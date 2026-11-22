@@ -8,10 +8,11 @@ import { fileURLToPath } from 'url';
 const app = express();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-import api from './api/index.js';
-import { requestId, notFound, errorHandler } from './middlewares/errors.middleware.js';
-import { apiLimiter } from './middlewares/rate-limit.middleware.js';
+import api from './routes.js';
+import { requestId, notFound, errorHandler } from './lib/http/error-handler.js';
+import { apiLimiter } from './lib/http/rate-limit.js';
 import { Forbidden } from './lib/errors.js';
+import { config } from './lib/config.js';
 
 app.set('trust proxy', 1);
 
@@ -25,7 +26,7 @@ app.use((req, res, next) => {
 });
 app.use(cookieParser());
 app.use(cors({
-	origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+	origin: config.frontendUrl || 'http://localhost:5173',
 	credentials: true,
 	exposedHeaders: ['X-Request-Id'],
 	optionsSuccessStatus: 200
@@ -36,7 +37,7 @@ app.use((req, res, next) => {
 	next();
 });
 
-const frontendOrigin = new URL(process.env.FRONTEND_URL || 'http://localhost:5173').origin;
+const frontendOrigin = new URL(config.frontendUrl || 'http://localhost:5173').origin;
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
 app.use((req, res, next) => {

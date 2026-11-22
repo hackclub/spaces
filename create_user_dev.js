@@ -1,5 +1,5 @@
-import pg from "./src/utils/db.js"
-import { hashToken, SESSION_MAX_AGE } from "./src/utils/sessions.js"
+import pg from "./src/lib/db.js"
+import { hashToken, SESSION_MAX_AGE } from "./src/modules/sessions/sessions.service.js"
 import readline from "readline"
 
 const rl = new readline.createInterface({

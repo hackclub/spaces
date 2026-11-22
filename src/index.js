@@ -1,8 +1,9 @@
 import app from './app.js';
-import pg from './utils/db.js';
-import { startAutoStopJob } from './utils/auto-stop.js';
+import pg from './lib/db.js';
+import { config } from './lib/config.js';
+import { startAutoStopJob } from './modules/spaces/auto-stop.service.js';
 
-const port = process.env.PORT || 3000;
+const port = config.port;
 
 async function main() {
 	await pg.migrate.latest({

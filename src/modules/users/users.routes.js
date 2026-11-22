@@ -1,0 +1,121 @@
+import express from 'express';
+import { validateUsername, validateExtensionList } from '../../lib/validation.js';
+import { requireAuth } from '../auth/auth.middleware.js';
+import { resolveAccess, isStaffPermissionList, grantableRoles } from '../roles/permissions.service.js';
+import { githubOAuthConfigured } from '../../integrations/github.js';
+import { hackatimeOAuthConfigured, revokeHackatimeToken, decryptToken } from '../../integrations/hackatime.js';
+import { BadRequest, Conflict } from '../../lib/errors.js';
+import { countUserSpaces, markHackatimePromptAnswered, findOtherUserByUsername, updateUser, findUserById } from './users.repo.js';
+
+const router = express.Router();
+
+router.get("/me", requireAuth, async (req, res) => {
+  const { user } = req;
+  const access = await resolveAccess(user, req);
+  const permissions = [...access.permissions];
+  const hackatimeAvailable = hackatimeOAuthConfigured();
+  const hackatimeLinked = Boolean(user.hackatime_linked_at);
+
+  return res.status(200).json({
+    success: true,
+    data: {
+      username: user.username,
+      email: user.email,
+      is_admin: isStaffPermissionList(permissions) || access.grants.length > 0 || Boolean(access.viewingAs),
+      is_superadmin: Boolean(access.user.is_superadmin),
+      permissions,
+      grantable_roles: await grantableRoles(access.grants),
+      viewing_as: access.viewingAs,
+      hackatime_api_key: user.hackatime_api_key,
+      hackatime_available: hackatimeAvailable,
+      hackatime_linked: hackatimeLinked,
+      hackatime_prompt: hackatimeAvailable && !hackatimeLinked && !user.hackatime_api_key && !user.hackatime_prompt_answered_at,
+      hackatime_needs_switch: hackatimeAvailable && !hackatimeLinked && Boolean(user.hackatime_api_key),
+      hackclub_id: user.hackclub_id,
+      hackclub_verification_status: user.hackclub_verification_status,
+      vscode_extensions: user.vscode_extensions,
+      github_username: user.github_linked_at ? user.github_username : null,
+      github_available: githubOAuthConfigured(),
+      github_linked: Boolean(user.github_linked_at)
+    }
+  })
+})
+
+router.get('/limits', requireAuth, async (req, res) => {
+  const { user } = req;
+
+  const counts = await countUserSpaces(user.id);
+
+  res.json({
+    success: true,
+    data: {
+      spaces: counts.spaces,
+      max_spaces: user.max_spaces ?? 3,
+      running: counts.running,
+      max_running: user.max_running ?? 1
+    }
+  });
+});
+
+router.post('/hackatime-prompt', requireAuth, async (req, res) => {
+  await markHackatimePromptAnswered(req.user.id);
+  res.json({ success: true });
+});
+
+router.put('/update', requireAuth, async (req, res) => {
+  const { user } = req;
+  const { username, hackatime_api_key, vscode_extensions } = req.body;
+
+  const updates = {};
+
+  if (username && username !== user.username) {
+    const usernameValidation = validateUsername(username);
+    if (!usernameValidation.valid) {
+      throw new BadRequest(usernameValidation.message);
+    }
+    const newUsername = usernameValidation.normalized;
+
+    const existingUser = await findOtherUserByUsername(newUsername, user.id);
+
+    if (existingUser) {
+      throw new Conflict('Username already taken');
+    }
+    updates.username = newUsername;
+  }
+
+  if (hackatime_api_key !== undefined && hackatime_api_key !== user.hackatime_api_key) {
+    updates.hackatime_api_key = hackatime_api_key;
+    updates.hackatime_user_id = null;
+    updates.hackatime_linked_at = null;
+    updates.hackatime_token = null;
+    revokeHackatimeToken(decryptToken(user.hackatime_token));
+  }
+
+  if (vscode_extensions !== undefined) {
+    const extensionsValidation = validateExtensionList(vscode_extensions);
+    if (!extensionsValidation.valid) {
+      throw new BadRequest(extensionsValidation.message);
+    }
+    updates.vscode_extensions = extensionsValidation.normalized;
+  }
+
+  if (Object.keys(updates).length > 0) {
+    await updateUser(user.id, updates);
+  }
+
+  const updatedUser = await findUserById(user.id);
+
+  res.status(200).json({
+    success: true,
+    message: 'Profile updated successfully',
+    data: {
+      username: updatedUser.username,
+      email: updatedUser.email,
+      is_admin: updatedUser.is_admin,
+      hackatime_api_key: updatedUser.hackatime_api_key,
+      vscode_extensions: updatedUser.vscode_extensions
+    }
+  });
+});
+
+export default router;

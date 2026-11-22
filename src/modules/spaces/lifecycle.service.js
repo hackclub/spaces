@@ -1,14 +1,15 @@
-import pg from "../../utils/db.js";
-import { ensureHackclubVerified } from "../../utils/user.js";
-import { getUserPrimaryMembership } from "../../utils/clubs.js";
-import { recordRunStart, recordRunStop } from "../../utils/space-runs.js";
-import { findTemplate } from "../../utils/templates.js";
-import { hasPermission } from "../../utils/permissions.js";
-import { currentHackatimeKey } from "../../utils/hackatime-oauth.js";
-import { currentGithubLogin } from "../../utils/github-oauth.js";
-import { newSpaceSecret } from "../../utils/space-tickets.js";
+import pg from "../../lib/db.js";
+import { ensureHackclubVerified } from "../users/users.service.js";
+import { getUserPrimaryMembership } from "../clubs/clubs.service.js";
+import { recordRunStart, recordRunStop } from "./space-runs.repo.js";
+import { findTemplate } from "./templates.service.js";
+import { hasPermission } from "../roles/permissions.service.js";
+import { currentHackatimeKey } from "../oauth/hackatime.service.js";
+import { currentGithubLogin } from "../oauth/github.service.js";
+import { newSpaceSecret } from "../../lib/space-tickets.js";
 import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailable } from "../../lib/errors.js";
 import crypto from "crypto";
+import { config as appConfig } from "../../lib/config.js";
 import {
   CODE_SERVER_PORT,
   GUI_PORT,
@@ -29,10 +30,11 @@ import {
   signInGithub,
   signOutGithub,
   clearHackatimeKey
-} from "../../utils/sandboxes.js";
+} from "../../integrations/vercel-sandbox.js";
 import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes, WAKATIME_CLI_VERSION } from "./catalog.js";
 import { DEFAULT_WORKSPACE_DIR, PROJECTS_DIR, sanitizeSpaceName, parseGithubRepo, toSandboxPath } from "./workspace.js";
 import { lockedError, requireSpaceId, findOwnedSpace } from "./spaces.service.js";
+import { findSpaceById } from "./spaces.repo.js";
 
 export const startSpaceApp = (sandbox, space, password) => {
   const config = configFor(space.type);
@@ -174,7 +176,7 @@ const lifecycleStep = async (failure, task) => {
 };
 
 export const createContainer = async (actor, type, name, repo = null) => {
-  if (process.env.SPACES_CREATION_PAUSED === 'true') {
+  if (appConfig.spacesCreationPaused) {
     throw new ServiceUnavailable("Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.");
   }
 
@@ -423,7 +425,7 @@ export const stopContainer = async (actor, spaceId) => {
 
 export const adminStopSpace = async (spaceId, { reason = 'admin' } = {}) => {
   requireSpaceId(spaceId);
-  return stopSpace(() => pg('spaces').where('id', spaceId).first(), reason);
+  return stopSpace(() => findSpaceById(spaceId), reason);
 };
 
 const removeSpace = async (space) => {
@@ -466,7 +468,7 @@ export const adminDeleteSpace = async (spaceId) => {
   requireSpaceId(spaceId);
 
   return lifecycleStep("Failed to delete space", async () => {
-    const space = await pg('spaces').where('id', spaceId).first();
+    const space = await findSpaceById(spaceId);
 
     if (!space) {
       throw new NotFound("Space not found");

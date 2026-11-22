@@ -1,8 +1,8 @@
-import pg from "../../utils/db.js";
-import { findSandbox } from "../../utils/sandboxes.js";
-import { spaceEnterUrl } from "../../utils/space-tickets.js";
+import { findSandbox } from "../../integrations/vercel-sandbox.js";
+import { spaceEnterUrl } from "../../lib/space-tickets.js";
 import { BadRequest, Conflict, Forbidden, NotFound } from "../../lib/errors.js";
 import { spaceNameFor } from "./workspace.js";
+import { findOwnedSpace as findOwnedSpaceRow, findOpenableSpace, touchLastOpened, listUserSpaceRows, listSpacesByUserId } from "./spaces.repo.js";
 
 export const lockedError = (space, action = "used") => new Forbidden(
   `This space was paused by Hack Club moderators and can't be ${action}${space.locked_reason ? `. Reason: ${space.locked_reason}` : "."}`,
@@ -15,10 +15,7 @@ export const requireSpaceId = (spaceId) => {
   }
 };
 
-export const findOwnedSpace = (actor, spaceId) => pg('spaces')
-  .where('id', spaceId)
-  .where('user_id', actor.id)
-  .first();
+export const findOwnedSpace = (actor, spaceId) => findOwnedSpaceRow(actor.id, spaceId);
 
 const withoutLogin = (url) => {
   if (!url) return null;
@@ -33,7 +30,7 @@ const withoutLogin = (url) => {
 };
 
 export const spaceOpenLink = async (spaceId, user) => {
-  const space = await pg('spaces').where({ id: spaceId, user_id: user.id }).where('creating', false).first();
+  const space = await findOpenableSpace(user.id, spaceId);
   if (!space) {
     throw new NotFound("Space not found");
   }
@@ -44,7 +41,7 @@ export const spaceOpenLink = async (spaceId, user) => {
     throw new Conflict("Start this space first.");
   }
 
-  await pg('spaces').where('id', space.id).update({ last_opened_at: new Date() });
+  await touchLastOpened(space.id);
 
   if (!space.ticket_login || !space.password) {
     return { needsRestart: true };
@@ -91,10 +88,7 @@ export const getContainerStatus = async (actor, spaceId) => {
 
 export const getUserSpaces = async (actor) => {
   try {
-    const spaces = await pg('spaces')
-      .where('user_id', actor.id)
-      .where('creating', false)
-      .select(['id', 'container_id', 'type', 'description', 'image', 'port', 'access_url', 'ticket_login', 'created_at', 'running', 'is_favorite', 'last_opened_at', 'name', 'workspace_dir', 'locked_at', 'locked_reason']);
+    const spaces = await listUserSpaceRows(actor.id);
 
     return spaces.map(({ workspace_dir, locked_at, locked_reason, ticket_login, ...space }) => {
       if (locked_at) {
@@ -129,11 +123,7 @@ export const getSpacesByUserId = async (userId) => {
   }
 
   try {
-    const spaces = await pg('spaces')
-      .where('user_id', userId)
-      .select(['id', 'container_id', 'type', 'description', 'image', 'port', 'access_url', 'created_at', 'updated_at']);
-
-    return spaces;
+    return await listSpacesByUserId(userId);
   } catch (err) {
     console.error("Database error:", err);
     throw new Error("Failed to get spaces for user", { cause: err });

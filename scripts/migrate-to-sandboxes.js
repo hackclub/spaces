@@ -6,7 +6,7 @@ import net from "net";
 import os from "os";
 import path from "path";
 import knex from "knex";
-import pg from "../src/utils/db.js";
+import pg from "../src/lib/db.js";
 import { spaceConfigs } from "../src/modules/spaces/catalog.js";
 import { toSandboxPath } from "../src/modules/spaces/workspace.js";
 import {
@@ -19,7 +19,7 @@ import {
   createSandbox,
   findSandbox,
   writeWelcomeFile
-} from "../src/utils/sandboxes.js";
+} from "../src/integrations/vercel-sandbox.js";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);

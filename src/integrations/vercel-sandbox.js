@@ -1,0 +1,569 @@
+import fs from "fs";
+import { Sandbox, Snapshot } from "@vercel/sandbox";
+import { createSpaceTicket } from "../lib/space-tickets.js";
+import { BadRequest } from "../lib/errors.js";
+import { config } from "../lib/config.js";
+
+export const CODE_SERVER_PORT = 8080;
+export const SANDBOX_IMAGE = "vercel/sandbox/universal";
+export const SANDBOX_ROOT = "/vercel/sandbox";
+export const SANDBOX_REGION = "arn1";
+export const SANDBOX_FAILOVER_REGIONS = ["fra1"];
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+
+export const SESSION_TIMEOUT_MS = 3 * HOUR;
+
+const VCPUS = config.sandboxVcpus;
+
+const credentials = () => {
+  if (!config.vercel.token) {
+    return {};
+  }
+
+  return {
+    token: config.vercel.token,
+    teamId: config.vercel.teamId,
+    projectId: config.vercel.projectId
+  };
+};
+
+export const sandboxNameFor = (uuid) => `space-${uuid}`;
+
+export const hackatimeMachineFor = (spaceId) => `hackclub-spaces-${spaceId}`;
+
+const SET_HACKATIME_KEY = 'if grep -q "^api_key" "$FILE"; then sed -i "s/^api_key.*/api_key = $KEY/" "$FILE"; else sed -i "/^\\[settings\\]/a api_key = $KEY" "$FILE"; fi';
+
+const TAG_HACKATIME_HOSTNAME = '[ -z "$MACHINE" ] || { if grep -q "^hostname" "$FILE"; then sed -i "s/^hostname.*/hostname = $MACHINE/" "$FILE"; else sed -i "/^\\[settings\\]/a hostname = $MACHINE" "$FILE"; fi; }';
+
+export const createSandbox = (name, { port = CODE_SERVER_PORT, vcpus = VCPUS, snapshotId = null } = {}) => Sandbox.create({
+  ...credentials(),
+  name,
+  ...(snapshotId ? { source: { type: "snapshot", snapshotId } } : { image: SANDBOX_IMAGE }),
+  region: SANDBOX_REGION,
+  failoverRegions: SANDBOX_FAILOVER_REGIONS,
+  ports: [port],
+  timeout: SESSION_TIMEOUT_MS,
+  resources: { vcpus },
+  persistent: true,
+  snapshotExpiration: 0,
+  keepLastSnapshots: { count: 1, deleteEvicted: true },
+  tags: { app: "spaces" }
+});
+
+export const getSandboxStats = async () => {
+  const [sandboxes, snapshots] = await Promise.all([
+    Sandbox.list({ ...credentials(), tags: { app: "spaces" } }).then((result) => result.toArray()),
+    Snapshot.list({ ...credentials() }).then((result) => result.toArray())
+  ]);
+  const stored = snapshots.filter((snapshot) => snapshot.status === "created");
+
+  return {
+    sandboxes: sandboxes.length,
+    running: sandboxes.filter((sandbox) => sandbox.status === "running").length,
+    snapshots: stored.length,
+    snapshotBytes: stored.reduce((total, snapshot) => total + snapshot.sizeBytes, 0)
+  };
+};
+
+export const findSandbox = async (name) => {
+  if (!name) {
+    return null;
+  }
+
+  try {
+    return await Sandbox.get({ ...credentials(), name });
+  } catch (err) {
+    if (err?.response?.status === 404) {
+      return null;
+    }
+    throw err;
+  }
+};
+
+const run = async (sandbox, script, { env, sudo = false, timeoutMs = 5 * MINUTE } = {}) => {
+  const result = await sandbox.runCommand({ cmd: "bash", args: ["-lc", script], env, sudo, timeoutMs });
+
+  if (result.exitCode !== 0) {
+    const output = await result.output("both").catch(() => "");
+    throw new Error(`Sandbox command exited with ${result.exitCode}: ${script}\n${output.slice(-2000)}`);
+  }
+
+  return result;
+};
+
+const sanitizeExtensions = (extensions) => [...new Set((extensions || "")
+  .split(/\r?\n/)
+  .map((extension) => extension.trim().replace(/[^a-zA-Z0-9._-]/g, ""))
+  .filter((extension) => /^[a-zA-Z0-9][a-zA-Z0-9_-]*\.[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(extension)))];
+
+const INSTALL_MISSING_EXTENSIONS = [
+  `installed=" $(code-server --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr '\\n' ' ') "`,
+  "for ext in $EXTENSIONS; do",
+  `  lower=$(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]')`,
+  `  case "$installed" in *" $lower "*) continue ;; esac`,
+  `  code-server --install-extension "$ext" >>/tmp/spaces-extensions.log 2>&1 || echo "couldn't install $ext" >>/tmp/spaces-extensions.log`,
+  "done"
+].join("\n");
+
+export const installUserExtensions = async (sandbox, extensions) => {
+  const list = sanitizeExtensions(extensions);
+  if (!list.length) {
+    return;
+  }
+
+  try {
+    await sandbox.runCommand({
+      cmd: "bash",
+      args: ["-lc", INSTALL_MISSING_EXTENSIONS],
+      env: { EXTENSIONS: list.join(" ") },
+      detached: true
+    });
+  } catch (err) {
+    console.error("Failed to start installing extensions:", err.message);
+  }
+};
+
+const sanitizeHackatimeKey = (apiKey) => (apiKey || "").replace(/[^a-zA-Z0-9\-_]/g, "");
+
+const installExtension = async (sandbox, extension) => {
+  try {
+    await run(sandbox, 'code-server --install-extension "$EXTENSION" --force', { env: { EXTENSION: extension } });
+  } catch (err) {
+    console.error(`Failed to install extension ${extension}:`, err.message);
+  }
+};
+
+export const ensureHackatime = async (sandbox, apiKey, machine = "") => {
+  const key = sanitizeHackatimeKey(apiKey);
+  if (!key) {
+    return;
+  }
+
+  try {
+    await run(
+      sandbox,
+      'command -v terminal-wakatime >/dev/null 2>&1 || curl -fsSL https://hack.club/setup/install.sh | bash -s -- "$HACKATIME_API_KEY" --yes',
+      { env: { HACKATIME_API_KEY: key } }
+    );
+    await run(
+      sandbox,
+      `FILE="$HOME/.wakatime.cfg"; [ -f "$FILE" ] || printf "[settings]\\napi_url = %s\\n" "$URL" > "$FILE"; ${SET_HACKATIME_KEY}; ${TAG_HACKATIME_HOSTNAME}; chmod 600 "$FILE"`,
+      { env: { MACHINE: machine, KEY: key, URL: HACKATIME_API_URL } }
+    );
+  } catch (err) {
+    console.error("Failed to set up Hackatime:", err.message);
+  }
+};
+
+const INSTALL_CODE_SERVER = "command -v code-server >/dev/null 2>&1 || curl -fsSL https://code-server.dev/install.sh | sh";
+
+const WELCOME_FILE = new URL("../../space-images/code-server/in-space.md", import.meta.url);
+
+export const writeWelcomeFile = async (sandbox, workspacePath, fileName) => {
+  try {
+    const content = fs.readFileSync(WELCOME_FILE, "utf8");
+    await run(sandbox, 'mkdir -p "$WORKSPACE" && { [ -e "$WORKSPACE/$FILE" ] || printf "%s" "$CONTENT" > "$WORKSPACE/$FILE"; }', {
+      env: { WORKSPACE: workspacePath, FILE: fileName, CONTENT: content }
+    });
+  } catch (err) {
+    console.error(`Failed to write ${fileName}:`, err.message);
+  }
+};
+
+const cloneRepo = async (sandbox, { repoUrl, workspacePath }) => {
+  try {
+    await run(sandbox, 'git clone --quiet -- "$REPO" "$WORKSPACE"', {
+      env: { REPO: repoUrl, WORKSPACE: workspacePath, GIT_TERMINAL_PROMPT: "0" },
+      timeoutMs: 5 * MINUTE
+    });
+  } catch (err) {
+    console.error(`Failed to clone ${repoUrl}:`, err.message);
+    throw new BadRequest("Couldn't copy that repo. Check the link. For a private repo, connect GitHub in Settings first.", { cause: err });
+  }
+};
+
+export const setupCodeServer = async (sandbox, { workspacePath, hackatimeApiKey, hackatimeMachine = "", repoUrl = null, github = null }) => {
+  await run(sandbox, INSTALL_CODE_SERVER, { sudo: true });
+  if (github) {
+    await signInGithub(sandbox, github);
+  }
+  if (repoUrl) {
+    await cloneRepo(sandbox, { repoUrl, workspacePath });
+  } else {
+    await run(sandbox, 'mkdir -p "$WORKSPACE"', { env: { WORKSPACE: workspacePath } });
+    await writeWelcomeFile(sandbox, workspacePath, "README.md");
+  }
+
+  if (sanitizeHackatimeKey(hackatimeApiKey)) {
+    await ensureHackatime(sandbox, hackatimeApiKey, hackatimeMachine);
+    await installExtension(sandbox, "wakatime.vscode-wakatime");
+  }
+};
+
+const SIGN_IN_GITHUB = [
+  "set -e",
+  "if command -v gh >/dev/null 2>&1; then",
+  `  printf '%s' "$GITHUB_LOGIN_TOKEN" | gh auth login --hostname github.com --git-protocol https --with-token`,
+  "  gh auth setup-git --hostname github.com",
+  "else",
+  "  git config --global credential.https://github.com.helper store",
+  `  ( umask 077; printf 'https://x-access-token:%s@github.com\\n' "$GITHUB_LOGIN_TOKEN" > "$HOME/.git-credentials" )`,
+  "fi",
+  'git config --global user.name "$GIT_NAME"',
+  'git config --global user.email "$GIT_EMAIL"'
+].join("\n");
+
+const SIGN_OUT_GITHUB = [
+  "gh auth logout --hostname github.com >/dev/null 2>&1 || true",
+  'rm -f "$HOME/.git-credentials"',
+  "git config --global --unset-all credential.https://github.com.helper >/dev/null 2>&1 || true"
+].join("\n");
+
+const inDesktopApp = (script) => [
+  `docker exec -i -u abc -e HOME=/config -e GITHUB_LOGIN_TOKEN -e GIT_NAME -e GIT_EMAIL ${GUI_CONTAINER} bash -s <<'SPACES_SCRIPT'`,
+  script,
+  "SPACES_SCRIPT"
+].join("\n");
+
+export const signInGithub = async (sandbox, { token, login, id, name }, { desktop = false } = {}) => {
+  try {
+    await run(sandbox, desktop ? inDesktopApp(SIGN_IN_GITHUB) : SIGN_IN_GITHUB, {
+      sudo: desktop,
+      env: {
+        GITHUB_LOGIN_TOKEN: token,
+        GIT_NAME: name || login,
+        GIT_EMAIL: `${id}+${login}@users.noreply.github.com`
+      }
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to sign the space in to GitHub:", err.message.split("\n")[0]);
+    return false;
+  }
+};
+
+export const signOutGithub = async (sandbox, { desktop = false } = {}) => {
+  try {
+    await run(sandbox, desktop ? inDesktopApp(SIGN_OUT_GITHUB) : SIGN_OUT_GITHUB, { sudo: desktop });
+    return true;
+  } catch (err) {
+    console.error("Failed to sign the space out of GitHub:", err.message.split("\n")[0]);
+    return false;
+  }
+};
+
+const DASHBOARD_URL = config.frontendUrl || "https://spaces.hackclub.com";
+const CODE_SERVER_INTERNAL_PORT = CODE_SERVER_PORT + 1;
+
+const checkSpaceLogin = (sandbox, port, secret) => run(
+  sandbox,
+  [
+    `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${port}/healthz && break; sleep 0.5; done`,
+    `[ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${port}/)" = 401 ] || { echo "the space answered without a login"; exit 2; }`,
+    `[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/__spaces/enter?ticket=$SPACE_TICKET")" = 302 ] || { echo "the space login rejected the pass from Spaces"; exit 3; }`
+  ].join("; "),
+  { env: { SPACE_TICKET: createSpaceTicket(secret) }, timeoutMs: 2 * MINUTE }
+);
+
+const startSpaceLogin = async (sandbox, { port, targetPort, secret, upstreamBasicAuth }) => {
+  await run(sandbox, "pkill -f '[/]opt/spaces-desktop/app/server.mjs' || true");
+  await sandbox.runCommand({
+    cmd: "node",
+    args: [`${DESKTOP_APP_DIR}/app/server.mjs`],
+    env: {
+      PORT: String(port),
+      TARGET_PORT: String(targetPort),
+      SPACE_PASSWORD: secret,
+      DESKTOP_USERNAME: GUI_USERNAME,
+      UPSTREAM_BASIC_AUTH: upstreamBasicAuth ? "1" : "0",
+      DASHBOARD_URL
+    },
+    detached: true
+  });
+  await checkSpaceLogin(sandbox, port, secret);
+};
+
+export const startCodeServer = async (sandbox, { password, workspacePath }) => {
+  await Promise.all([run(sandbox, INSTALL_CODE_SERVER, { sudo: true }), installDesktopApp(sandbox)]);
+  await run(sandbox, 'mkdir -p "$WORKSPACE"', { env: { WORKSPACE: workspacePath } });
+  await run(sandbox, "pkill -f '[/]usr/lib/code-server/' || true");
+
+  await sandbox.runCommand({
+    cmd: "code-server",
+    args: [
+      "--bind-addr", `127.0.0.1:${CODE_SERVER_INTERNAL_PORT}`,
+      "--auth", "none",
+      "--disable-telemetry",
+      "--disable-update-check",
+      "--ignore-last-opened",
+      workspacePath
+    ],
+    detached: true
+  });
+
+  await run(
+    sandbox,
+    `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${CODE_SERVER_INTERNAL_PORT}/healthz && exit 0; sleep 0.5; done; exit 1`,
+    { timeoutMs: 2 * MINUTE }
+  );
+
+  await startSpaceLogin(sandbox, { port: CODE_SERVER_PORT, targetPort: CODE_SERVER_INTERNAL_PORT, secret: password, upstreamBasicAuth: false });
+
+  return sandbox.domain(CODE_SERVER_PORT);
+};
+
+export const GUI_PORT = 3000;
+export const GUI_VCPUS = 2;
+export const GUI_USERNAME = "abc";
+const GUI_CONFIG_PATH = `${SANDBOX_ROOT}/config`;
+const GUI_CONTAINER = "space-app";
+
+const START_DOCKER = [
+  "pgrep -x containerd >/dev/null || (containerd >/var/log/containerd.log 2>&1 &)",
+  "for i in $(seq 1 40); do [ -S /run/containerd/containerd.sock ] && break; sleep 0.25; done",
+  "pgrep -x dockerd >/dev/null || (dockerd --containerd=/run/containerd/containerd.sock >/var/log/dockerd.log 2>&1 &)",
+  "for i in $(seq 1 60); do docker info >/dev/null 2>&1 && exit 0; sleep 1; done",
+  "exit 1"
+].join("; ");
+
+export const setupGuiApp = async (sandbox, { image, build }) => {
+  await run(
+    sandbox,
+    "command -v dockerd >/dev/null 2>&1 || (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io)",
+    { sudo: true }
+  );
+  await run(sandbox, START_DOCKER, { sudo: true, timeoutMs: 2 * MINUTE });
+  await run(
+    sandbox,
+    'docker image inspect "$IMAGE" >/dev/null 2>&1 && exit 0; for attempt in 1 2 3 4 5; do docker pull -q "$IMAGE" && exit 0; sleep $((attempt * 5)); done; exit 1',
+    { sudo: true, env: { IMAGE: image }, timeoutMs: 10 * MINUTE }
+  );
+  await run(sandbox, 'mkdir -p "$CONFIG" && chown 1000:1000 "$CONFIG"', { sudo: true, env: { CONFIG: GUI_CONFIG_PATH } });
+  if (build) {
+    await run(
+      sandbox,
+      'docker image inspect "$TAG" >/dev/null 2>&1 || { dir=$(mktemp -d) && printf "%s" "$DOCKERFILE" > "$dir/Dockerfile" && docker build -q -t "$TAG" "$dir" >/dev/null && rm -rf "$dir"; }',
+      { sudo: true, env: { TAG: build.tag, DOCKERFILE: build.dockerfile }, timeoutMs: 10 * MINUTE }
+    );
+  }
+  return build?.tag ?? image;
+};
+
+const HACKATIME_API_URL = "https://hackatime.hackclub.com/api/hackatime/v1";
+const HOME_WAKATIME_CONFIG = "/vercel/.wakatime.cfg";
+
+export const writeHackatimeConfig = async (sandbox, apiKey, machine = "", { inHome = false } = {}) => {
+  const key = sanitizeHackatimeKey(apiKey);
+  const write = 'rm -f "$FILE" && printf "[settings]\\napi_url = %s\\n" "$URL" > "$FILE" && { [ -z "$KEY" ] || printf "api_key = %s\\n" "$KEY" >> "$FILE"; } && printf "heartbeat_rate_limit_seconds = 30\\n" >> "$FILE"';
+  const owner = inHome ? "" : 'chown -h 1000:1000 "$FILE" && ';
+
+  try {
+    await run(sandbox, `{ [ ! -L "$FILE" ] || rm -f "$FILE"; } && ${key ? write : `{ [ -e "$FILE" ] || { ${write}; }; }`} && ${TAG_HACKATIME_HOSTNAME} && ${owner}chmod 600 "$FILE"`, {
+      sudo: !inHome,
+      env: { FILE: inHome ? HOME_WAKATIME_CONFIG : `${GUI_CONFIG_PATH}/.wakatime.cfg`, URL: HACKATIME_API_URL, KEY: key, MACHINE: machine }
+    });
+  } catch (err) {
+    console.error("Failed to set up Hackatime:", err.message);
+  }
+};
+
+export const clearHackatimeKey = async (sandbox, { desktop = false } = {}) => {
+  const files = desktop ? '"$CONFIG/.wakatime.cfg"' : '"$HOME/.wakatime.cfg" "$HOME_CONFIG"';
+  try {
+    await run(
+      sandbox,
+      `for f in ${files}; do if [ -L "$f" ]; then rm -f "$f" || exit 1; elif [ -f "$f" ]; then sed -i "/^[[:space:]]*api_key[[:space:]]*=/d" "$f" || exit 1; fi; done`,
+      { sudo: desktop, env: { CONFIG: GUI_CONFIG_PATH, HOME_CONFIG: HOME_WAKATIME_CONFIG } }
+    );
+    return true;
+  } catch (err) {
+    console.error("Failed to remove the Hackatime key from the space:", err.message.split("\n")[0]);
+    return false;
+  }
+};
+
+const LOVE_APP_DIR = "/opt/spaces-love";
+const LOVE_APP_SOURCE = `https://codeload.github.com/hackclub/spaces/tar.gz/${config.vercel.gitCommitSha || "main"}`;
+const DESKTOP_APP_DIR = "/opt/spaces-desktop";
+const DESKTOP_TARGET_PORT = 3001;
+
+const INSTALL_DESKTOP_APP = [
+  'set -e',
+  '[ "$(cat "$DIR/SOURCE" 2>/dev/null)" = "$SOURCE" ] && exit 0',
+  'tmp=$(mktemp -d)',
+  'trap \'rm -rf "$tmp"\' EXIT',
+  'curl -fsSL --retry 3 --retry-all-errors "$SOURCE" | tar -xz -C "$tmp" --strip-components=1 --wildcards "*/space-apps/desktop/*"',
+  'rm -rf "$DIR.new" && mkdir -p "$DIR.new"',
+  'mv "$tmp/space-apps/desktop" "$DIR.new/app"',
+  'chmod -R a+rX "$DIR.new" && printf "%s" "$SOURCE" > "$DIR.new/SOURCE"',
+  'rm -rf "$DIR" && mv "$DIR.new" "$DIR"'
+].join("\n");
+
+const installDesktopApp = async (sandbox) => {
+  try {
+    await run(sandbox, INSTALL_DESKTOP_APP, {
+      sudo: true,
+      env: { DIR: DESKTOP_APP_DIR, SOURCE: LOVE_APP_SOURCE },
+      timeoutMs: 5 * MINUTE
+    });
+  } catch (err) {
+    const installed = await sandbox.runCommand({ cmd: "test", args: ["-f", `${DESKTOP_APP_DIR}/app/server.mjs`] }).then((result) => result.exitCode === 0).catch(() => false);
+    if (!installed) throw err;
+    console.error("Failed to update the desktop login, using the installed one:", err.message);
+  }
+};
+
+const INSTALL_LOVE_APP = [
+  'set -e',
+  '[ "$(cat "$DIR/SOURCE" 2>/dev/null)" = "$SOURCE" ] && exit 0',
+  'tmp=$(mktemp -d)',
+  'trap \'rm -rf "$tmp"\' EXIT',
+  'curl -fsSL --retry 3 --retry-all-errors "$SOURCE" | tar -xz -C "$tmp" --strip-components=1 --wildcards "*/client/public/love/*" "*/space-apps/love/*"',
+  'curl -fsSL --retry 3 --retry-all-errors -o "$tmp/wakatime.zip" "https://github.com/wakatime/wakatime-cli/releases/download/$WAKATIME_VERSION/wakatime-cli-linux-amd64.zip"',
+  'mkdir -p "$tmp/wakatime" && { unzip -q -o "$tmp/wakatime.zip" -d "$tmp/wakatime" 2>/dev/null || python3 -m zipfile -e "$tmp/wakatime.zip" "$tmp/wakatime"; }',
+  'rm -rf "$DIR.new" && mkdir -p "$DIR.new"',
+  'mv "$tmp/client/public/love" "$DIR.new/cupid" && mv "$tmp/space-apps/love" "$DIR.new/app" && mv "$tmp/wakatime/wakatime-cli-linux-amd64" "$DIR.new/wakatime-cli"',
+  'chmod -R a+rX "$DIR.new" && chmod 755 "$DIR.new/wakatime-cli" && printf "%s" "$SOURCE" > "$DIR.new/SOURCE"',
+  'rm -rf "$DIR" && mv "$DIR.new" "$DIR"'
+].join("\n");
+
+const installLoveApp = async (sandbox, wakatimeVersion) => {
+  try {
+    await run(sandbox, INSTALL_LOVE_APP, {
+      sudo: true,
+      env: { DIR: LOVE_APP_DIR, SOURCE: LOVE_APP_SOURCE, WAKATIME_VERSION: wakatimeVersion },
+      timeoutMs: 5 * MINUTE
+    });
+  } catch (err) {
+    const installed = await sandbox.runCommand({ cmd: "test", args: ["-f", `${LOVE_APP_DIR}/app/server.mjs`] }).then((result) => result.exitCode === 0).catch(() => false);
+    if (!installed) throw err;
+    console.error("Failed to update the LÖVE editor, using the installed one:", err.message);
+  }
+};
+
+export const startLoveApp = async (sandbox, { password, dataPath, firstProjectName, wakatimeVersion }) => {
+  await installLoveApp(sandbox, wakatimeVersion);
+  await run(sandbox, 'mkdir -p "$DATA"', { env: { DATA: dataPath } });
+  await run(sandbox, "pkill -f '[/]opt/spaces-love/app/server.mjs' || true");
+
+  await sandbox.runCommand({
+    cmd: "node",
+    args: [`${LOVE_APP_DIR}/app/server.mjs`],
+    env: {
+      PORT: String(CODE_SERVER_PORT),
+      SPACE_PASSWORD: password,
+      CUPID_DIR: `${LOVE_APP_DIR}/cupid`,
+      DATA_DIR: dataPath,
+      WAKATIME_CLI: `${LOVE_APP_DIR}/wakatime-cli`,
+      WAKATIME_CONFIG: HOME_WAKATIME_CONFIG,
+      FIRST_PROJECT_NAME: firstProjectName || "",
+      DASHBOARD_URL
+    },
+    detached: true
+  });
+
+  await checkSpaceLogin(sandbox, CODE_SERVER_PORT, password);
+
+  return sandbox.domain(CODE_SERVER_PORT);
+};
+
+const STOP_DOCKER = [
+  "pkill -x dockerd",
+  "for i in $(seq 1 60); do pgrep -x dockerd >/dev/null || break; sleep 0.5; done",
+  "pkill -x containerd",
+  "for i in $(seq 1 60); do pgrep -x containerd >/dev/null || break; sleep 0.5; done",
+  "sync"
+].join("; ");
+
+const imageVersion = async (sandbox, image) => {
+  try {
+    const result = await run(sandbox, 'docker image inspect --format "{{json .Config.Labels}}" "$IMAGE"', { sudo: true, env: { IMAGE: image } });
+    const labels = JSON.parse((await result.stdout()).trim() || "{}") ?? {};
+    const version = labels["org.opencontainers.image.version"]
+      || labels.build_version?.match(/version:-\s*(\S+)/)?.[1];
+    return version ? String(version).slice(0, 100) : null;
+  } catch (err) {
+    console.error(`Failed to read the version of ${image}:`, err.message);
+    return null;
+  }
+};
+
+export const buildTemplateSnapshot = async (type, { image, build, vcpus }) => {
+  const sandbox = await Sandbox.create({
+    ...credentials(),
+    name: `spaces-template-${type}-${Date.now()}`,
+    image: SANDBOX_IMAGE,
+    region: SANDBOX_REGION,
+    timeout: 30 * MINUTE,
+    resources: { vcpus: vcpus ?? GUI_VCPUS },
+    persistent: false,
+    tags: { app: "spaces-template" }
+  });
+
+  try {
+    const runImage = await setupGuiApp(sandbox, { image, build });
+    const version = await imageVersion(sandbox, runImage);
+    await run(sandbox, STOP_DOCKER, { sudo: true, timeoutMs: 2 * MINUTE });
+    const snapshot = await sandbox.snapshot({ expiration: 0 });
+    return { snapshotId: snapshot.snapshotId, sizeBytes: snapshot.sizeBytes, version };
+  } finally {
+    await sandbox.delete().catch((err) => {
+      console.error(`Failed to clean up template sandbox for ${type}:`, err.message);
+    });
+  }
+};
+
+export const deleteSnapshot = async (snapshotId) => {
+  try {
+    const snapshot = await Snapshot.get({ ...credentials(), snapshotId });
+    await snapshot.delete();
+  } catch (err) {
+    if (err?.response?.status !== 404) {
+      throw err;
+    }
+  }
+};
+
+const GUI_STREAM_ENV = {
+  SELKIES_USE_CSS_SCALING: "true|locked",
+  SELKIES_FRAMERATE: "30",
+  SELKIES_VIDEO_STREAMING_MODE: "true",
+  SELKIES_USE_PAINT_OVER_QUALITY: "true"
+};
+
+export const startGuiApp = async (sandbox, { image, password, build, env: typeEnv = {}, resetFiles = [] }) => {
+  const [runImage] = await Promise.all([setupGuiApp(sandbox, { image, build }), installDesktopApp(sandbox)]);
+  const env = { ...GUI_STREAM_ENV, ...typeEnv };
+  const extraEnv = Object.keys(env).map((name) => `-e ${name}="$${name}"`).join(" ");
+
+  await run(
+    sandbox,
+    [
+      `docker rm -f ${GUI_CONTAINER} >/dev/null 2>&1 || true`,
+      ...resetFiles.map((file) => `dir=$(realpath -m "$(dirname "$CONFIG"/${JSON.stringify(file)})"); case "$dir/" in "$(realpath -m "$CONFIG")"/*) rm -f "$dir"/${JSON.stringify(file.split("/").pop())} ;; esac`),
+      `docker run -d --name ${GUI_CONTAINER} -p 127.0.0.1:${DESKTOP_TARGET_PORT}:3000 -e PUID=1000 -e PGID=1000 -e PASSWORD="$SPACE_PASSWORD" -e SELKIES_FILE_TRANSFERS=upload,download -e SELKIES_UI_SIDEBAR_SHOW_FILES=True --shm-size=1g ${extraEnv} -v "$CONFIG":/config "$IMAGE" >/dev/null`
+    ].join("; "),
+    { sudo: true, env: { ...env, SPACE_PASSWORD: password, CONFIG: GUI_CONFIG_PATH, IMAGE: runImage }, timeoutMs: 2 * MINUTE }
+  );
+
+  try {
+    await run(
+      sandbox,
+      [
+        `for i in $(seq 1 120); do code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${DESKTOP_TARGET_PORT}/); [ "$code" != 000 ] && break; sleep 0.5; done`,
+        `[ "$code" = 401 ] || { echo "desktop answered $code without a password"; exit 2; }`,
+        `[ "$(curl -s -o /dev/null -w '%{http_code}' -u "${GUI_USERNAME}:$SPACE_PASSWORD" http://127.0.0.1:${DESKTOP_TARGET_PORT}/)" = 200 ] || { echo "desktop rejected the space password"; exit 3; }`
+      ].join("; "),
+      { env: { SPACE_PASSWORD: password }, timeoutMs: 2 * MINUTE }
+    );
+  } catch (err) {
+    await run(sandbox, `docker rm -f ${GUI_CONTAINER} >/dev/null 2>&1 || true`, { sudo: true }).catch(() => {});
+    throw err;
+  }
+
+  await startSpaceLogin(sandbox, { port: GUI_PORT, targetPort: DESKTOP_TARGET_PORT, secret: password, upstreamBasicAuth: true });
+
+  return sandbox.domain(GUI_PORT);
+};

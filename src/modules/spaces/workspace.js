@@ -1,5 +1,5 @@
 import path from "path";
-import { SANDBOX_ROOT } from "../../utils/sandboxes.js";
+import { SANDBOX_ROOT } from "../../integrations/vercel-sandbox.js";
 import { BadRequest } from "../../lib/errors.js";
 
 export const DEFAULT_WORKSPACE_DIR = "/config/workspace";

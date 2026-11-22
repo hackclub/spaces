@@ -1,0 +1,22 @@
+import { decryptToken, fetchHackatimeKey } from '../../integrations/hackatime.js';
+import { updateHackatimeKey, dropHackatimeToken } from './oauth.repo.js';
+
+export const currentHackatimeKey = async (user) => {
+  const accessToken = decryptToken(user?.hackatime_token);
+  if (!accessToken) return user?.hackatime_api_key ?? null;
+
+  try {
+    const key = await fetchHackatimeKey(accessToken, 5000);
+    if (key !== user.hackatime_api_key) {
+      await updateHackatimeKey(user.id, key);
+    }
+    return key;
+  } catch (err) {
+    if (err.status === 401) {
+      await dropHackatimeToken(user.id);
+    } else {
+      console.error(`Failed to refresh the Hackatime key of user ${user.id}:`, err.message);
+    }
+    return user.hackatime_api_key ?? null;
+  }
+};
