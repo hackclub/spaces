@@ -7,7 +7,7 @@
   const confirmer = createConfirm(6000);
   const { armed } = confirmer;
   const PROMPTS = {
-    lock: "Lock this space? It stops now, its password changes, and the owner can't start or delete it until it's unlocked.",
+    lock: "Lock this space? It stops now, everyone in it is signed out, and the owner can't start or delete it until it's unlocked.",
     unlock: 'Unlock this space? The owner gets it back.'
   };
 
@@ -169,28 +169,6 @@
     }
   }
 
-  function openTab(tab, login) {
-    if (login.login_username) {
-      tab.location.href = login.access_url;
-      return;
-    }
-    const loginUrl = new URL(login.access_url, window.location.origin);
-    loginUrl.pathname = `${loginUrl.pathname.replace(/\/$/, '')}/login`;
-    const doc = tab.document;
-    const form = doc.createElement('form');
-    form.method = 'POST';
-    form.action = loginUrl.toString();
-    for (const [name, value] of Object.entries({ password: login.password, base: '.' })) {
-      const input = doc.createElement('input');
-      input.type = 'hidden';
-      input.name = name;
-      input.value = value;
-      form.appendChild(input);
-    }
-    (doc.body || doc.documentElement).appendChild(form);
-    form.submit();
-  }
-
   async function fullAccess() {
     accessError = '';
     if (!accessReason.trim()) {
@@ -211,9 +189,9 @@
       explored = true;
       if (tab) {
         tab.opener = null;
-        openTab(tab, access);
+        tab.location.href = access.open_url;
       } else {
-        accessError = 'Your browser blocked the new tab. Use the link below.';
+        window.location.href = access.open_url;
       }
     } catch (err) {
       accessError = 'Network error. Please try again.';
@@ -269,7 +247,7 @@
           <button class="btn" disabled={busy !== ''} on:click={unlock}>{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}</button>
         </div>
       {:else}
-        <p class="note">Stops the space and changes its password. The owner can't start, delete or change it, and sees this reason on their dashboard.</p>
+        <p class="note">Stops the space and signs everyone out of it. The owner can't start, delete or change it, and sees this reason on their dashboard.</p>
         <div class="row">
           <input type="text" placeholder="Reason (the owner sees this)" bind:value={lockReason} maxlength="1000" />
           <button class="lock-btn" disabled={busy !== ''} on:click={lock}>{busy === 'lock' ? 'Locking...' : 'Lock space'}</button>
@@ -361,11 +339,7 @@
       {#if opening}<p class="note">Starting the space if needed, this can take up to a minute...</p>{/if}
       {#if accessError}<p class="result error">{accessError}</p>{/if}
       {#if access}
-        <p class="note login">
-          <a href={access.access_url} target="_blank" rel="noopener noreferrer">Open again</a>
-          {#if access.login_username}· Username <code>{access.login_username}</code>{/if}
-          · Password <code>{access.password}</code>
-        </p>
+        <p class="note login">Opened in a new tab. Each opening link works once, so press Open space again if you need another tab.</p>
       {/if}
     </section>
     {/if}
@@ -504,13 +478,6 @@
   .lock-btn:disabled {
     opacity: 0.6;
     cursor: default;
-  }
-
-  .login code {
-    background: var(--ui-surface-alt);
-    padding: 1px 4px;
-    border-radius: 3px;
-    word-break: break-all;
   }
 
   .path-row {

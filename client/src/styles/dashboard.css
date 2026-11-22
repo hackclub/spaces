@@ -874,6 +874,16 @@
   color: var(--orange);
 }
 
+.restart-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--orange);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--orange) 12%, transparent);
+  font-size: 14px;
+  color: var(--black);
+}
+
 .space-info {
   margin-bottom: 16px;
   font-size: 14px;
@@ -897,12 +907,6 @@
 .space-info a:hover {
   color: var(--red);
   text-decoration: underline;
-}
-
-.space-share-section {
-  margin-bottom: 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--smoke);
 }
 
 .space-actions {
@@ -1035,19 +1039,6 @@
   background: transparent;
   color: var(--red);
 }
-.action-btn.copy {
-  transition: all 0.15s ease;
-}
-
-.action-btn.copy .copy-icon {
-  width: 18px;
-  height: 18px;
-}
-
-.action-btn.copy:has(svg[aria-label="Copied"]) {
-  color: var(--green);
-  border-color: var(--green);
-}
 .refresh-icon {
   width: 18px;
   height: 18px;
@@ -1103,13 +1094,6 @@
   margin-bottom: 0;
 }
 
-.space-card.list-mode .space-share-section {
-  margin-bottom: 0;
-  border-top: none;
-  padding-top: 0;
-  min-width: 220px;
-}
-
 .space-card.list-mode .space-actions {
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -1143,18 +1127,6 @@
 }
 
 
-
-.space-password {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.space-password code {
-  font-family: monospace;
-  word-break: break-all;
-}
 
 .link-button {
   background: none;

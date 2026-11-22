@@ -1,8 +1,8 @@
-import crypto from 'crypto';
 import path from 'path';
 import pg from './db.js';
-import { findSandbox, SANDBOX_ROOT, GUI_USERNAME, hasLoginInUrl } from './sandboxes.js';
-import { startSpaceApp, spaceConfigs } from './spaces.js';
+import { findSandbox, SANDBOX_ROOT } from './sandboxes.js';
+import { startSpaceApp } from './spaces.js';
+import { newSpaceSecret, spaceEnterUrl } from './space-tickets.js';
 import { recordRunStop } from './space-runs.js';
 
 export const stopSandbox = async (space) => {
@@ -20,7 +20,7 @@ export const lockSpace = async (space, actor, reason) => {
     .update({
       running: false,
       access_url: null,
-      password: crypto.randomBytes(16).toString('hex'),
+      password: newSpaceSecret(),
       locked_at: new Date(),
       locked_reason: reason,
       locked_by: actor.id
@@ -136,25 +136,17 @@ export const readSpaceFile = async (space, file, { maxBytes }) => {
 export const looksLikeText = (buffer) => !buffer.subarray(0, 8000).includes(0);
 
 export const openForModeration = async (space) => {
-  const gui = spaceConfigs[(space.type || '').toLowerCase()]?.kind === 'gui';
-  const login = (accessUrl, password) => ({
-    type: space.type,
-    access_url: accessUrl,
-    password,
-    login_username: gui && hasLoginInUrl(accessUrl) ? GUI_USERNAME : null
-  });
-
-  if (space.running && space.access_url && space.password) {
-    return { ...login(space.access_url, space.password), started: false };
+  if (space.running && space.access_url && space.password && space.ticket_login) {
+    return { type: space.type, open_url: spaceEnterUrl(space.access_url, space.password), started: false };
   }
 
   const sandbox = await sandboxFor(space);
-  const password = space.password || crypto.randomBytes(16).toString('hex');
-  const accessUrl = await startSpaceApp(sandbox, space, password);
+  const secret = newSpaceSecret();
+  const accessUrl = await startSpaceApp(sandbox, space, secret);
 
   await pg('spaces')
     .where('id', space.id)
-    .update({ access_url: space.locked_at ? null : accessUrl, password });
+    .update({ access_url: space.locked_at ? null : accessUrl, password: secret, ticket_login: true });
 
-  return { ...login(accessUrl, password), started: true };
+  return { type: space.type, open_url: spaceEnterUrl(accessUrl, secret), started: true };
 };

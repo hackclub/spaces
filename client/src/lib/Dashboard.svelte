@@ -5,7 +5,6 @@
   import { currentTheme } from "../stores/theme.js";
   import { themes } from "../themes.js";
   import FlagIcon from "../assets/flag.svg?raw";
-  import ShareWithClubToggle from "./ShareWithClubToggle.svelte";
   import ProgressNotice from "./ProgressNotice.svelte";
   import RepoPicker from "./RepoPicker.svelte";
   import { userData } from "../stores/user.svelte";
@@ -58,12 +57,9 @@
           : ["Creating your machine...", "Downloading the app, this is the slow part...", "Starting the desktop..."];
   let typeSearch = "";
   let typeCategory = "All";
-  let clubData = null;
-  let spaceShareStatus = {};
   let searchQuery = "";
   let filterType = "all";
   let filterStatus = "all";
-  let copyFeedback = {};
   let viewMode = "grid";
 
   let legacyGodotProjects = [];
@@ -71,46 +67,10 @@
   let legacyMessage = "";
 
   onMount(() => {
-    loadClubData();
     loadSpaces();
     loadSpaceTypes();
     findLegacyGodotProjects().then((projects) => (legacyGodotProjects = projects));
   });
-
-  async function loadClubData() {
-    try {
-      const response = await fetch(`${API_BASE}/clubs/me`, {
-        credentials: "include",
-      });
-      const data = await response.json();
-      if (response.ok && data.success && data.data.club) {
-        clubData = data.data.club;
-        loadSpaceShareStatuses();
-      }
-    } catch (err) {
-      console.error("Failed to load club data:", err);
-    }
-  }
-
-  async function loadSpaceShareStatuses() {
-    for (const space of spaces) {
-      try {
-        const response = await fetch(
-          `${API_BASE}/spaces/${space.id}/share/status`,
-          {
-            credentials: "include",
-          },
-        );
-        const data = await response.json();
-        if (response.ok && data.success) {
-          spaceShareStatus[space.id] = data.data;
-          spaceShareStatus = spaceShareStatus;
-        }
-      } catch (err) {
-        console.error("Failed to load share status:", err);
-      }
-    }
-  }
 
   let spaceTypes = [
     { value: "code-server", label: "VS Code Server", description: "Web-based code editor", kind: "editor", category: "Code", tracksHackatime: true },
@@ -167,66 +127,6 @@
   $: showTypeGroups = typeCategory === "All" && typeCategories.length > 1;
 
   $: createEstimate = kindOf(newSpaceType) === "web" ? 5 : !isGuiType(newSpaceType) ? 15 : isReadyType(newSpaceType) ? 10 : 60;
-  let revealedPasswords = new Set();
-
-  function togglePasswordReveal(spaceId) {
-    if (revealedPasswords.has(spaceId)) {
-      revealedPasswords.delete(spaceId);
-    } else {
-      revealedPasswords.add(spaceId);
-    }
-    revealedPasswords = revealedPasswords;
-  }
-
-  let passwordEditor = { spaceId: null, value: "", error: "", saving: false };
-
-  function openPasswordEditor(spaceId) {
-    passwordEditor = { spaceId, value: "", error: "", saving: false };
-  }
-
-  function closePasswordEditor() {
-    passwordEditor = { spaceId: null, value: "", error: "", saving: false };
-  }
-
-  async function submitPasswordChange(spaceId) {
-    if (passwordEditor.value.length < 8) {
-      passwordEditor = {
-        ...passwordEditor,
-        error: "Password must be at least 8 characters.",
-      };
-      return;
-    }
-
-    passwordEditor = { ...passwordEditor, saving: true, error: "" };
-
-    try {
-      const response = await fetch(`${API_BASE}/spaces/password/${spaceId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ password: passwordEditor.value }),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        closePasswordEditor();
-        await loadSpaces();
-      } else {
-        passwordEditor = {
-          ...passwordEditor,
-          saving: false,
-          error: data.error || "Failed to change password.",
-        };
-      }
-    } catch (err) {
-      passwordEditor = {
-        ...passwordEditor,
-        saving: false,
-        error: ERROR_MESSAGES.NETWORK_ERROR,
-      };
-    }
-  }
-
   let nameEditor = { spaceId: null, value: "", error: "", saving: false };
 
   function openNameEditor(space) {
@@ -276,46 +176,59 @@
     }
   }
 
-  function recordOpen(space) {
-    space.last_opened_at = new Date().toISOString();
-    spaces = spaces;
-    fetch(`${API_BASE}/spaces/${space.id}/open`, {
-      method: "POST",
-      credentials: "include",
-    }).catch((err) => console.error("Failed to record opening the space:", err));
-  }
-
   let switchPromptSpace = null;
   let switchConnecting = false;
   let switchError = "";
 
-  const opensDirectly = (space) => Boolean(space.login_username || !space.password || !space.access_url);
+  async function openSpace(space) {
+    actionError[space.id] = "";
+    actionError = actionError;
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
 
-  function openSpace(event, space) {
+    try {
+      const response = await fetch(`${API_BASE}/spaces/${space.id}/open`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data.url) {
+        tab?.close();
+        if (data.reason === "needs_restart") {
+          space.needs_restart = true;
+          spaces = spaces;
+          return;
+        }
+        actionError[space.id] = data.error || "Couldn't open this space. Please try again.";
+        actionError = actionError;
+        return;
+      }
+
+      space.last_opened_at = new Date().toISOString();
+      spaces = spaces;
+      if (tab) tab.location.href = data.url;
+      else window.location.href = data.url;
+    } catch (err) {
+      tab?.close();
+      actionError[space.id] = ERROR_MESSAGES.NETWORK_ERROR;
+      actionError = actionError;
+    }
+  }
+
+  function handleOpen(space) {
     if (userData.user?.hackatime_needs_switch) {
-      event.preventDefault();
       switchError = "";
       switchPromptSpace = space;
       return;
     }
-
-    recordOpen(space);
-    if (opensDirectly(space)) return;
-
-    event.preventDefault();
-    loginToSpace(space);
+    openSpace(space);
   }
 
   function openWithoutSwitching() {
     const space = switchPromptSpace;
     switchPromptSpace = null;
-    if (!space) return;
-    recordOpen(space);
-    if (opensDirectly(space)) {
-      if (space.access_url) window.open(space.access_url, "_blank", "noopener,noreferrer");
-      return;
-    }
-    loginToSpace(space);
+    if (space) openSpace(space);
   }
 
   async function connectHackatimeFromPrompt() {
@@ -337,47 +250,6 @@
       switchError = "Couldn't start connecting Hackatime. Please try again.";
     }
     switchConnecting = false;
-  }
-
-  function loginToSpace(space) {
-    const tab = window.open("", "_blank");
-    if (!tab) {
-      window.location.href = space.access_url;
-      return;
-    }
-    tab.opener = null;
-
-    const loginUrl = new URL(space.access_url, window.location.origin);
-    loginUrl.pathname = `${loginUrl.pathname.replace(/\/$/, "")}/login`;
-
-    try {
-      const doc = tab.document;
-      const form = doc.createElement("form");
-      form.method = "POST";
-      form.action = loginUrl.toString();
-
-      for (const [name, value] of Object.entries({ password: space.password, base: "." })) {
-        const input = doc.createElement("input");
-        input.type = "hidden";
-        input.name = name;
-        input.value = value;
-        form.appendChild(input);
-      }
-
-      (doc.body || doc.documentElement).appendChild(form);
-      form.submit();
-    } catch (err) {
-      console.error("Auto-login failed, falling back to the login page:", err);
-      tab.location.href = space.access_url;
-    }
-  }
-
-  async function copyPassword(password) {
-    try {
-      await navigator.clipboard.writeText(password);
-    } catch (err) {
-      console.error("Failed to copy password:", err);
-    }
   }
 
   function formatLastOpened(date) {
@@ -658,48 +530,6 @@
       actionLoading = actionLoading;
     }
   }
-  function withoutCredentials(url) {
-    try {
-      const parsed = new URL(url, window.location.origin);
-      parsed.username = "";
-      parsed.password = "";
-      return parsed.toString();
-    } catch (err) {
-      return url;
-    }
-  }
-
-  async function copySpaceUrl(spaceId, access_url) {
-    if (!access_url) return;
-    access_url = withoutCredentials(access_url);
-    const showSuccess = () => {
-      copyFeedback = {
-        ...copyFeedback,
-        [spaceId]: true,
-      };
-      setTimeout(() => {
-        const { [spaceId]: removed, ...rest } = copyFeedback;
-        copyFeedback = rest;
-      }, 1500);
-    };
-    try {
-      const el = document.createElement("textarea");
-      el.value = access_url;
-      document.body.appendChild(el);
-      el.select();
-
-      const copied = document.execCommand("copy");
-
-      document.body.removeChild(el);
-
-      if (copied) {
-        showSuccess();
-      }
-    } catch (fallbackErr) {
-      console.error("Failed to copy URL:", fallbackErr);
-    }
-  }
-
   function handleSignOut() {
     dispatch("signout");
   }
@@ -1198,103 +1028,11 @@
                     {/if}
                   </div>
                 {/if}
-                {#if space.password}
-                  {#if space.login_username}
-                    <p class="space-password">
-                      <strong>Username:</strong>
-                      <code>{space.login_username}</code>
-                      <button
-                        type="button"
-                        class="link-button"
-                        on:click={() => copyPassword(space.login_username)}
-                      >
-                        Copy
-                      </button>
-                    </p>
-                  {/if}
-                  <p class="space-password">
-                    <strong>Password:</strong>
-                    <code
-                      >{revealedPasswords.has(space.id)
-                        ? space.password
-                        : "••••••••"}</code
-                    >
-                    <button
-                      type="button"
-                      class="link-button"
-                      on:click={() => togglePasswordReveal(space.id)}
-                    >
-                      {revealedPasswords.has(space.id) ? "Hide" : "Show"}
-                    </button>
-                    <button
-                      type="button"
-                      class="link-button"
-                      on:click={() => copyPassword(space.password)}
-                    >
-                      Copy
-                    </button>
-                    <button
-                      type="button"
-                      class="link-button"
-                      on:click={() => openPasswordEditor(space.id)}
-                    >
-                      Change
-                    </button>
-                  </p>
-                  {#if passwordEditor.spaceId === space.id}
-                    <div class="password-editor">
-                      <input
-                        class="form-input"
-                        type="password"
-                        placeholder="New password (min. 8 characters)"
-                        bind:value={passwordEditor.value}
-                        disabled={passwordEditor.saving}
-                      />
-                      <button
-                        type="button"
-                        class="btn-primary"
-                        on:click={() => submitPasswordChange(space.id)}
-                        disabled={passwordEditor.saving}
-                      >
-                        {passwordEditor.saving ? "Saving..." : "Save"}
-                      </button>
-                      <button
-                        type="button"
-                        class="link-button"
-                        on:click={closePasswordEditor}
-                        disabled={passwordEditor.saving}
-                      >
-                        Cancel
-                      </button>
-                      {#if passwordEditor.error}
-                        <p class="password-editor-error">
-                          {passwordEditor.error}
-                        </p>
-                      {/if}
-                      <p class="password-editor-note">
-                        {space.running
-                          ? "Your space will restart so the new password takes effect."
-                          : "Takes effect next time you start this space."}
-                      </p>
-                    </div>
-                  {/if}
-                  {#if space.login_username}
-                    <p class="password-editor-note">
-                      If your browser asks you to log in when you open this
-                      space, use this username and password.
-                    </p>
-                  {/if}
-                {/if}
               </div>
 
-              <div class="space-share-section">
-                <ShareWithClubToggle
-                  spaceId={space.id}
-                  hasClub={!!clubData}
-                  initialShared={spaceShareStatus[space.id]?.shared || false}
-                  clubName={clubData?.displayName || clubData?.name || ""}
-                />
-              </div>
+              {#if space.needs_restart && !space.locked}
+                <p class="restart-note">Restart this space once to open it with the new Spaces sign-in: stop it, then start it again.</p>
+              {/if}
 
               {#if actionError[space.id]}
                 <div class="error-message small">
@@ -1324,58 +1062,12 @@
                 {:else}
                   {#if space.running || space.status?.toLowerCase() === "running"}
                     {#if space.access_url}
-                      <a
-                        href={space.access_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="action-btn open"
-                        on:click={(event) => openSpace(event, space)}
-                      >
-                        Open
-                      </a>
-
                       <button
                         type="button"
-                        class="action-btn copy"
-                        on:click={() =>
-                          copySpaceUrl(space.id, space.access_url)}
-                        title="Copy space URL"
+                        class="action-btn open"
+                        on:click={() => handleOpen(space)}
                       >
-                        {#if copyFeedback[space.id]}
-                          <svg
-                            class="copy-icon"
-                            viewBox="0 0 32 32"
-                            fill="currentColor"
-                            aria-label="Copied"
-                          >
-                            <path
-                              d="M10.707 14.293C10.317 14.683 10.317 15.317 10.707 15.707L15.293 20.293C15.683 20.683 16.317 20.683 16.707 20.293L28.293 8.70699C28.683 8.31699 28.683 7.68299 28.293 7.29299L27.957 6.95699C27.567 6.56699 26.933 6.56699 26.543 6.95699L16 17.5L12.457 13.957C12.067 13.567 11.433 13.567 11.043 13.957L10.707 14.293V14.293Z"
-                            />
-                          </svg>
-                        {:else}
-                          <svg
-                            class="copy-icon"
-                            viewBox="0 0 32 32"
-                            fill="currentColor"
-                            aria-label="Copy Url"
-                          >
-                            <path
-                              d="M10 14C10 13.448 10.448 13 11 13H22C22.552 13 23 13.448 23 14C23 14.552 22.552 15 22 15H11C10.448 15 10 14.552 10 14Z"
-                            />
-                            <path
-                              d="M10 18C10 17.448 10.448 17 11 17H22C22.552 17 23 17.448 23 18C23 18.552 22.552 19 22 19H11C10.448 19 10 18.552 10 18Z"
-                            />
-                            <path
-                              d="M10 22C10 21.448 10.448 21 11 21H19C19.552 21 20 21.448 20 22C20 22.552 19.552 23 19 23H11C10.448 23 10 22.552 10 22Z"
-                            />
-                            <path
-                              d="M17.96 3.93119C17.9648 3.95466 17.9674 3.97763 17.9679 4H20C20.552 4 21 4.448 21 5V7C21 7.552 20.552 8 20 8H12C11.448 8 11 7.552 11 7V5C11 4.448 11.448 4 12 4H14.0321C14.224 3.02719 15.034 2.31519 16 2.31519C16.965 2.31519 17.776 3.02719 17.96 3.93119Z"
-                            />
-                            <path
-                              d="M6 17C6 9.14915 6.42432 6.39217 10 5.45705V7C10 7.18211 10.0244 7.35854 10.07 7.52622C9.563 7.71106 9.28679 7.92979 9.099 8.155C8.779 8.539 8.458 9.249 8.255 10.752C8.046 12.283 8 14.274 8 17C8 19.725 8.046 21.717 8.255 23.248C8.458 24.751 8.779 25.461 9.099 25.845C9.375 26.176 9.842 26.493 10.952 26.709C12.164 26.95 13.744 27 16 27C18.256 27 19.836 26.95 21.048 26.709C22.158 26.493 22.625 26.176 22.901 25.845C23.221 25.461 23.542 24.751 23.744 23.248C23.954 21.717 24 19.725 24 17C24 14.274 23.954 12.283 23.744 10.752C23.542 9.249 23.221 8.539 22.901 8.155C22.7132 7.92979 22.437 7.71106 21.93 7.52622C21.9756 7.35854 22 7.18211 22 7V5.45705C25.5757 6.39217 26 9.14915 26 17C26 28 25.167 29 16 29C6.833 29 6 28 6 17Z"
-                            />
-                          </svg>
-                        {/if}
+                        Open
                       </button>
                     {/if}
 

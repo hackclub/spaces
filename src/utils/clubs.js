@@ -477,104 +477,12 @@ export async function getVerifiedLeaderMemberships(userId) {
   return { memberships: await getLeaderMemberships(userId), failed: false };
 }
 
-export async function shareSpaceWithClub(spaceId, clubId, userId) {
-  if (!spaceId || !clubId || !userId) {
-    throw new Error('Space ID, club ID, and user ID are required');
-  }
-
-  const existing = await pg('space_club_shares')
-    .where({ space_id: spaceId, club_id: clubId })
-    .whereNull('revoked_at')
-    .first();
-
-  if (existing) {
-    return existing;
-  }
-
-  const [share] = await pg('space_club_shares')
-    .insert({
-      space_id: spaceId,
-      club_id: clubId,
-      shared_by_user_id: userId,
-      permission: 'read'
-    })
-    .returning('*');
-
-  return share;
-}
-
-export async function revokeSpaceClubShares(spaceId) {
-  if (!spaceId) {
-    throw new Error('Space ID is required');
-  }
-
-  await pg('space_club_shares')
-    .where({ space_id: spaceId })
-    .whereNull('revoked_at')
-    .update({ revoked_at: new Date() });
-}
-
-export async function getSpaceShareStatus(spaceId) {
-  if (!spaceId) {
-    return null;
-  }
-
-  const share = await pg('space_club_shares')
-    .join('clubs', 'space_club_shares.club_id', 'clubs.id')
-    .where('space_club_shares.space_id', spaceId)
-    .whereNull('space_club_shares.revoked_at')
-    .select('space_club_shares.*', 'clubs.club_name', 'clubs.display_name')
-    .first();
-
-  return share;
-}
-
-export async function getSpacesSharedWithLeader(leaderMemberships) {
-  if (!leaderMemberships || leaderMemberships.length === 0) {
-    return [];
-  }
-
-  const clubIds = leaderMemberships.map(m => m.club_id);
-
-  const sharedSpaces = await pg('space_club_shares')
-    .join('spaces', 'space_club_shares.space_id', 'spaces.id')
-    .join('users', 'spaces.user_id', 'users.id')
-    .join('clubs', 'space_club_shares.club_id', 'clubs.id')
-    .whereIn('space_club_shares.club_id', clubIds)
-    .whereNull('space_club_shares.revoked_at')
-    .select(
-      'spaces.id as space_id',
-      'spaces.type',
-      'spaces.name',
-      'spaces.description',
-      'spaces.access_url',
-      'spaces.running',
-      'spaces.created_at',
-      'users.id as owner_id',
-      'users.username as owner_username',
-      'clubs.club_name',
-      'clubs.display_name as club_display_name',
-      'space_club_shares.permission',
-      'space_club_shares.created_at as shared_at'
-    );
-
-  return sharedSpaces;
-}
-
 export async function unlinkUserFromClub(userId, clubId) {
   if (!userId || !clubId) {
     throw new Error('User ID and club ID are required');
   }
 
-  await pg.transaction(async (trx) => {
-    await trx('space_club_shares')
-      .where('club_id', clubId)
-      .whereIn('space_id', trx('spaces').select('id').where('user_id', userId))
-      .whereNull('revoked_at')
-      .update({ revoked_at: new Date() });
-
-    await trx('user_club_memberships')
-      .where({ user_id: userId, club_id: clubId })
-      .delete();
-  });
+  await pg('user_club_memberships')
+    .where({ user_id: userId, club_id: clubId })
+    .delete();
 }

@@ -10,7 +10,9 @@ import { fileURLToPath } from "url";
 const PORT = Number.parseInt(process.env.PORT, 10) || 8080;
 const PASSWORD = process.env.SPACE_PASSWORD || "";
 const SESSION_COOKIE = "spaces_session";
-const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+const ENTER_PATH = "/__spaces/enter";
+const DASHBOARD_URL = process.env.DASHBOARD_URL || "https://spaces.hackclub.com";
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 const CUPID_DIR = path.resolve(process.env.CUPID_DIR || path.join(APP_DIR, "..", "cupid"));
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), "projects"));
@@ -77,73 +79,79 @@ const cookieValue = (req, name) => {
 };
 
 const loggedIn = (req) => Boolean(PASSWORD) && matches(cookieValue(req, SESSION_COOKIE), sessionToken);
+const usedTickets = new Map();
+
+const ticketIsValid = (ticket) => {
+  if (!PASSWORD || typeof ticket !== "string") return false;
+  const [payload, signature, extra] = ticket.split(".");
+  if (!payload || !signature || extra !== undefined) return false;
+  const expected = crypto.createHmac("sha256", PASSWORD).update(`spaces-ticket.${payload}`).digest("base64url");
+  if (!matches(signature, expected)) return false;
+  let data;
+  try {
+    data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  } catch {
+    return false;
+  }
+  const now = Date.now();
+  for (const [nonce, expires] of usedTickets) {
+    if (expires < now) usedTickets.delete(nonce);
+  }
+  if (typeof data?.e !== "number" || data.e < now || typeof data.n !== "string" || usedTickets.has(data.n)) return false;
+  usedTickets.set(data.n, data.e);
+  return true;
+};
 
 const sessionCookie = (req) => {
   const secure = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https" ? "; Secure" : "";
   return `${SESSION_COOKIE}=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure}`;
 };
 
-const loginPage = (message = "") => `<!doctype html>
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+const notSignedInPage = (message) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Log in to your LÖVE space</title>
+<title>Open your LÖVE space from Spaces</title>
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="data:,">
 <style>
-  :root { --bg: #fff; --text: #1f2d3d; --muted: #5c6b7a; --line: #c9d2dc; --accent: #ec3750; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #17171d; --text: #f2f4f7; --muted: #a3acb8; --line: #3a3a46; } }
+  :root { --bg: #fff; --text: #1f2d3d; --muted: #5c6b7a; --accent: #ec3750; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #17171d; --text: #f2f4f7; --muted: #a3acb8; } }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  form { width: min(360px, 100% - 32px); }
+  main { width: min(380px, 100% - 32px); }
   h1 { margin: 0 0 8px; font-size: 24px; }
-  p { margin: 0 0 16px; color: var(--muted); }
-  .error { color: var(--accent); }
-  input { box-sizing: border-box; width: 100%; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
-  button { width: 100%; padding: 10px 18px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  p { margin: 0 0 20px; color: var(--muted); }
+  a { display: inline-block; padding: 10px 18px; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
 </style>
 </head>
 <body>
-<form method="POST" action="login">
-  <h1>Your LÖVE space</h1>
-  <p>Enter the password shown for this space on your Spaces dashboard.</p>
-  ${message ? `<p class="error" role="alert">${message}</p>` : ""}
-  <input type="password" name="password" autocomplete="current-password" aria-label="Password" required autofocus>
-  <button type="submit">Log in</button>
-</form>
+<main>
+  <h1>Open this space from Spaces</h1>
+  <p>${escapeHtml(message)}</p>
+  <a href="${escapeHtml(DASHBOARD_URL)}">Go to your dashboard</a>
+</main>
 </body>
 </html>`;
 
-const readForm = (req) => new Promise((resolve, reject) => {
-  let body = "";
-  req.setEncoding("utf8");
-  req.on("data", (chunk) => {
-    body += chunk;
-    if (body.length > 10 * 1024) {
-      reject(httpError(413, "That's too long."));
-      req.destroy();
-    }
-  });
-  req.on("end", () => resolve(new URLSearchParams(body)));
-  req.on("error", reject);
-});
+const sendPage = (res, status, message, headers = {}) => {
+  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", ...headers });
+  return res.end(notSignedInPage(message));
+};
 
-const handleLogin = async (req, res, ip) => {
-  const html = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" };
-  if (req.method === "GET") {
-    res.writeHead(200, html);
-    return res.end(loginPage());
+const handleEnter = (req, res, url, ip) => {
+  if (tooManyFailures(ip)) {
+    return sendPage(res, 429, "Too many tries. Wait a few minutes, then open your space from your Spaces dashboard.", { "Retry-After": "900" });
   }
-  if (req.method !== "POST") throw httpError(405, "Method not allowed");
-  const form = await readForm(req);
-  if (PASSWORD && matches(form.get("password") || "", PASSWORD)) {
+  if (ticketIsValid(url.searchParams.get("ticket"))) {
     failedLogins.delete(ip);
-    res.writeHead(302, { "Set-Cookie": sessionCookie(req), Location: "./", "Cache-Control": "no-store" });
+    res.writeHead(302, { "Set-Cookie": sessionCookie(req), Location: "/", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
     return res.end();
   }
   recordFailure(ip);
-  res.writeHead(401, html);
-  return res.end(loginPage("That password isn't right."));
+  return sendPage(res, 403, "That link has expired or was already used. Open your space again from your Spaces dashboard.");
 };
 
 const tooManyFailures = (ip) => {
@@ -610,20 +618,13 @@ const server = http.createServer(async (req, res) => {
   const ip = clientIp(req);
 
   try {
-    if (url.pathname === "/login") {
-      if (req.method === "POST" && tooManyFailures(ip)) {
-        res.writeHead(429, { "Content-Type": "text/html; charset=utf-8", "Retry-After": "900" });
-        return res.end(loginPage("Too many wrong passwords. Try again in 15 minutes."));
-      }
-      return await handleLogin(req, res, ip);
-    }
+    if (url.pathname === ENTER_PATH) return handleEnter(req, res, url, ip);
 
     if (!loggedIn(req)) {
-      if (req.method === "GET" && url.pathname === "/") {
-        res.writeHead(302, { Location: "login", "Cache-Control": "no-store" });
-        return res.end();
+      if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/login" || req.headers["sec-fetch-dest"] === "document")) {
+        return sendPage(res, 401, "Spaces opens it for you and keeps you signed in until the space stops.");
       }
-      throw httpError(401, "Log in to your space first.");
+      throw httpError(401, "Open this space from your Spaces dashboard first.");
     }
 
     if (url.pathname.startsWith("/api/")) {

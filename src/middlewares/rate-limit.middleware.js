@@ -170,21 +170,3 @@ export const clubsLimiter = rateLimit({
     });
   }
 });
-
-export const spaceShareLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 10,
-  keyGenerator: requesterKey,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many share requests. Please try again in 1 minute.'
-  },
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: 'Too many share requests. Please try again in 1 minute.'
-    });
-  }
-});

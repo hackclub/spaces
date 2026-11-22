@@ -1,5 +1,6 @@
 import fs from "fs";
 import { Sandbox, Snapshot } from "@vercel/sandbox";
+import { createSpaceTicket } from "./space-tickets.js";
 
 export const CODE_SERVER_PORT = 8080;
 export const SANDBOX_IMAGE = "vercel/sandbox/universal";
@@ -245,30 +246,62 @@ export const signOutGithub = async (sandbox, { desktop = false } = {}) => {
   }
 };
 
+const DASHBOARD_URL = process.env.FRONTEND_URL || "https://spaces.hackclub.com";
+const CODE_SERVER_INTERNAL_PORT = CODE_SERVER_PORT + 1;
+
+const checkSpaceLogin = (sandbox, port, secret) => run(
+  sandbox,
+  [
+    `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${port}/healthz && break; sleep 0.5; done`,
+    `[ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${port}/)" = 401 ] || { echo "the space answered without a login"; exit 2; }`,
+    `[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/__spaces/enter?ticket=$SPACE_TICKET")" = 302 ] || { echo "the space login rejected the pass from Spaces"; exit 3; }`
+  ].join("; "),
+  { env: { SPACE_TICKET: createSpaceTicket(secret) }, timeoutMs: 2 * MINUTE }
+);
+
+const startSpaceLogin = async (sandbox, { port, targetPort, secret, upstreamBasicAuth }) => {
+  await run(sandbox, "pkill -f '[/]opt/spaces-desktop/app/server.mjs' || true");
+  await sandbox.runCommand({
+    cmd: "node",
+    args: [`${DESKTOP_APP_DIR}/app/server.mjs`],
+    env: {
+      PORT: String(port),
+      TARGET_PORT: String(targetPort),
+      SPACE_PASSWORD: secret,
+      DESKTOP_USERNAME: GUI_USERNAME,
+      UPSTREAM_BASIC_AUTH: upstreamBasicAuth ? "1" : "0",
+      DASHBOARD_URL
+    },
+    detached: true
+  });
+  await checkSpaceLogin(sandbox, port, secret);
+};
+
 export const startCodeServer = async (sandbox, { password, workspacePath }) => {
-  await run(sandbox, INSTALL_CODE_SERVER, { sudo: true });
+  await Promise.all([run(sandbox, INSTALL_CODE_SERVER, { sudo: true }), installDesktopApp(sandbox)]);
   await run(sandbox, 'mkdir -p "$WORKSPACE"', { env: { WORKSPACE: workspacePath } });
   await run(sandbox, "pkill -f '[/]usr/lib/code-server/' || true");
 
   await sandbox.runCommand({
     cmd: "code-server",
     args: [
-      "--bind-addr", `0.0.0.0:${CODE_SERVER_PORT}`,
-      "--auth", "password",
+      "--bind-addr", `127.0.0.1:${CODE_SERVER_INTERNAL_PORT}`,
+      "--auth", "none",
       "--disable-telemetry",
       "--disable-update-check",
       "--ignore-last-opened",
       workspacePath
     ],
-    env: { PASSWORD: password },
     detached: true
   });
 
   await run(
     sandbox,
-    `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${CODE_SERVER_PORT}/healthz && exit 0; sleep 0.5; done; exit 1`,
+    `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${CODE_SERVER_INTERNAL_PORT}/healthz && exit 0; sleep 0.5; done; exit 1`,
     { timeoutMs: 2 * MINUTE }
   );
+
+  await startSpaceLogin(sandbox, { port: CODE_SERVER_PORT, targetPort: CODE_SERVER_INTERNAL_PORT, secret: password, upstreamBasicAuth: false });
 
   return sandbox.domain(CODE_SERVER_PORT);
 };
@@ -286,14 +319,6 @@ const START_DOCKER = [
   "for i in $(seq 1 60); do docker info >/dev/null 2>&1 && exit 0; sleep 1; done",
   "exit 1"
 ].join("; ");
-
-export const hasLoginInUrl = (accessUrl) => {
-  try {
-    return Boolean(new URL(accessUrl).username);
-  } catch {
-    return false;
-  }
-};
 
 export const setupGuiApp = async (sandbox, { image, build }) => {
   await run(
@@ -410,20 +435,13 @@ export const startLoveApp = async (sandbox, { password, dataPath, firstProjectNa
       DATA_DIR: dataPath,
       WAKATIME_CLI: `${LOVE_APP_DIR}/wakatime-cli`,
       WAKATIME_CONFIG: HOME_WAKATIME_CONFIG,
-      FIRST_PROJECT_NAME: firstProjectName || ""
+      FIRST_PROJECT_NAME: firstProjectName || "",
+      DASHBOARD_URL
     },
     detached: true
   });
 
-  await run(
-    sandbox,
-    [
-      `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${CODE_SERVER_PORT}/healthz && break; sleep 0.5; done`,
-      `[ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${CODE_SERVER_PORT}/api/projects)" = 401 ] || { echo "the editor answered without a password"; exit 2; }`,
-      `[ "$(curl -s -o /dev/null -w '%{http_code}' --data-urlencode "password=$SPACE_PASSWORD" http://127.0.0.1:${CODE_SERVER_PORT}/login)" = 302 ] || { echo "the editor rejected the space password"; exit 3; }`
-    ].join("; "),
-    { env: { SPACE_PASSWORD: password }, timeoutMs: 2 * MINUTE }
-  );
+  await checkSpaceLogin(sandbox, CODE_SERVER_PORT, password);
 
   return sandbox.domain(CODE_SERVER_PORT);
 };
@@ -522,28 +540,7 @@ export const startGuiApp = async (sandbox, { image, password, build, env: typeEn
     throw err;
   }
 
-  await run(sandbox, "pkill -f '[/]opt/spaces-desktop/app/server.mjs' || true");
-  await sandbox.runCommand({
-    cmd: "node",
-    args: [`${DESKTOP_APP_DIR}/app/server.mjs`],
-    env: {
-      PORT: String(GUI_PORT),
-      TARGET_PORT: String(DESKTOP_TARGET_PORT),
-      SPACE_PASSWORD: password,
-      DESKTOP_USERNAME: GUI_USERNAME
-    },
-    detached: true
-  });
-
-  await run(
-    sandbox,
-    [
-      `for i in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:${GUI_PORT}/healthz && break; sleep 0.5; done`,
-      `[ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${GUI_PORT}/)" = 302 ] || { echo "the desktop login answered without a password"; exit 2; }`,
-      `[ "$(curl -s -o /dev/null -w '%{http_code}' --data-urlencode "password=$SPACE_PASSWORD" http://127.0.0.1:${GUI_PORT}/login)" = 302 ] || { echo "the desktop login rejected the space password"; exit 3; }`
-    ].join("; "),
-    { env: { SPACE_PASSWORD: password }, timeoutMs: 2 * MINUTE }
-  );
+  await startSpaceLogin(sandbox, { port: GUI_PORT, targetPort: DESKTOP_TARGET_PORT, secret: password, upstreamBasicAuth: true });
 
   return sandbox.domain(GUI_PORT);
 };

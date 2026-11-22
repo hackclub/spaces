@@ -10,9 +10,10 @@ Spaces is a web app that creates secure cloud based development environments, ac
   - Sandboxes run in Stockholm (`arn1`), with Frankfurt (`fra1`) as a fallback.
   - A session lasts at most 3 hours. A Vercel cron job calls `/api/v1/cron/auto-stop` every 5 minutes to stop spaces that have run longer and to fix the database for spaces that already stopped.
 - **VS Code spaces** run [code-server](https://github.com/coder/code-server) directly in the sandbox, on Vercel's default `universal` image. code-server is installed on first start, and the user's files live in `/vercel/sandbox/<space name>`. New spaces get [in-space.md](in-space.md) as their `README.md`, which lists the tools the image includes and how to install more with `sudo apt`. Spaces copied from the old server get it as `WELCOME.md`, so their own README is left alone.
-- **Blender, KiCad and FreeCAD spaces** run Docker inside the sandbox, with the [linuxserver.io](https://www.linuxserver.io/) image for each app. The app's files live in `/vercel/sandbox/config`. A small login server (`space-apps/desktop`) sits in front of the desktop: the browser logs in with the space's password and gets a cookie, and the server passes requests and the stream on to the container with its basic auth login (`abc` and the space's password). Safari doesn't send basic auth on WebSockets, so the desktop never reaches the browser directly.
-- **LÖVE spaces** run [Cupid](https://github.com/mostlime12195/cupid), an editor made for LÖVE, behind a small Node server in [space-apps/love/](space-apps/love/). On start, the sandbox downloads the deployed commit's `client/public/love` and `space-apps/love` from GitHub into `/opt/spaces-love`. Projects are saved in `/vercel/sandbox/projects`, one folder per project. Heartbeats follow the VS Code WakaTime extension's rules: one on every save, on switching files, and at most every 2 minutes while someone types or clicks in the editor, each with the cursor line and column, the file's line count and `category: coding`. The browser logs in with the space's password at `/login`, like code-server.
+- **Blender, KiCad and FreeCAD spaces** run Docker inside the sandbox, with the [linuxserver.io](https://www.linuxserver.io/) image for each app. The app's files live in `/vercel/sandbox/config`. A small login server (`space-apps/desktop`) sits in front of the desktop and passes requests and the stream on to the container with its basic auth login (`abc` and the space's secret). Safari doesn't send basic auth on WebSockets, so the desktop never reaches the browser directly.
+- **LÖVE spaces** run [Cupid](https://github.com/mostlime12195/cupid), an editor made for LÖVE, behind a small Node server in [space-apps/love/](space-apps/love/). On start, the sandbox downloads the deployed commit's `client/public/love` and `space-apps/love` from GitHub into `/opt/spaces-love`. Projects are saved in `/vercel/sandbox/projects`, one folder per project. Heartbeats follow the VS Code WakaTime extension's rules: one on every save, on switching files, and at most every 2 minutes while someone types or clicks in the editor, each with the cursor line and column, the file's line count and `category: coding`. It signs people in the same way as the login server below.
 - **Database:** PostgreSQL, hosted on Hack Club's Orchard. Migrations run with knex on every deploy.
+- **Opening a space:** spaces have no passwords. Each space gets a new random secret every time it starts, kept in `spaces.password` and passed to the app. The dashboard's Open button calls `POST /api/v1/spaces/:spaceId/open`, which returns a link to `/__spaces/enter` on the space with a single-use pass that expires after a minute, signed with that secret. The space's login server (`space-apps/desktop`, also in front of code-server, and built into the LÖVE server) swaps the pass for a cookie. Because the secret changes on every start, stopping a space signs everyone out of it. Moderators with full access get the same kind of pass, and it's written to the audit log.
 - **Login:** email codes (sent through an Airtable automation on the "Spaces Emails" table), Hack Club Auth (OAuth at auth.hackclub.com), or email and password for club members. Club membership and leader status come from the Clubs API.
 
 ## Local setup
@@ -159,8 +160,7 @@ Creating a space needs a verified Hack Club account or a club membership. Each u
     "description": "VS Code Server",
     "image": "vercel/sandbox/universal",
     "port": 8080,
-    "accessUrl": "https://sb-xxxx.vercel.run",
-    "password": "generated-password"
+    "accessUrl": "https://sb-xxxx.vercel.run"
   }
   ```
   `containerId` is the sandbox's name.
@@ -173,15 +173,11 @@ Creating a space needs a verified Hack Club account or a club membership. Each u
 | POST | `/stop/:spaceId` | Stop a space. Vercel saves its snapshot. |
 | GET | `/status/:spaceId` | `{ "spaceId", "containerId", "type", "description", "accessUrl", "status", "running", "startedAt" }` |
 | GET | `/types` | The space types this user can create: `{ value, label, description, kind, beta }`. Beta types only show for users with beta access and superadmins. |
-| GET | `/list` | The user's spaces, each with `id`, `type`, `name`, `folder` (VS Code spaces only), `access_url`, `password`, `running`, `is_favorite`, `last_opened_at` and `status` |
-| POST | `/password/:spaceId` | Change a space's password. Body: `{ "password" }` (8 to 128 characters). A running space restarts its app. |
+| GET | `/list` | The user's spaces, each with `id`, `type`, `name`, `folder` (VS Code spaces only), `access_url`, `running`, `needs_restart` (running since before the Spaces sign-in, so it must be restarted once to open), `is_favorite`, `last_opened_at` and `status` |
 | DELETE | `/delete/:spaceId` | Delete a space and its sandbox |
 | POST | `/:spaceId/favorite` | Toggle favourite |
 | POST | `/:spaceId/rename` | Rename a space on the dashboard. Body: `{ "name" }` (1 to 64 characters). The folder inside the space keeps its name. |
-| POST | `/:spaceId/open` | Record that the owner opened the space, for its "last opened" time |
-| POST | `/:spaceId/share/club` | Share with or unshare from the user's club leaders. Body: `{ "share": true }` |
-| GET | `/:spaceId/share/status` | Whether the space is shared |
-| GET | `/shared-with-me` | For club leaders: spaces their members shared. Links are returned without passwords. |
+| POST | `/:spaceId/open` | Returns `{ "url" }`, a single-use link that signs the owner in to their running space, and records the "last opened" time. A space that's still running from before the Spaces sign-in returns 409 with `reason: "needs_restart"`. |
 
 ### Space types
 
@@ -232,11 +228,11 @@ Superadmins only. Every route is a POST and is written to the audit log. Owners 
 
 | Path | Description |
 |---|---|
-| `/spaces/:spaceId/lock` | Stop the space, change its password and block the owner from starting, deleting or changing it. Body: `{ "reason" }` (required, shown to the owner) |
+| `/spaces/:spaceId/lock` | Stop the space, sign everyone out of it and block the owner from starting, deleting or changing it. Body: `{ "reason" }` (required, shown to the owner) |
 | `/spaces/:spaceId/unlock` | Give the space back to its owner. Body: `{ "reason" }` (optional, for the log) |
 | `/spaces/:spaceId/files` | List a folder in the space, as root. Body: `{ "path" }` (absolute, default `/vercel/sandbox`). A stopped space wakes up for this. |
 | `/spaces/:spaceId/file` | Read a file. Body: `{ "path", "download" }`. Without `download`, returns text files up to 1 MB as JSON; with `"download": true`, sends the file itself, up to 4 MB (Vercel's response limit). |
-| `/spaces/:spaceId/full-access` | Get the space's login to open it as its owner. Body: `{ "reason" }` (required). Joins the running session if the owner is using it; otherwise starts only the space's app, without marking the space as running. |
+| `/spaces/:spaceId/full-access` | Returns `{ "open_url" }`, a single-use link that opens the space as its owner. Body: `{ "reason" }` (required). Joins the running space if the owner is using it; otherwise starts only the space's app with a new secret, without marking the space as running. |
 | `/spaces/:spaceId/release` | Stop a space that was woken up for moderation, unless its owner is using it |
 
 ### Other

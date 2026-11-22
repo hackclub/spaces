@@ -8,12 +8,10 @@
 
   let clubData = null;
   let ships = [];
-  let sharedSpaces = [];
   let loading = true;
   let linkLoading = false;
   let shipsLoading = false;
   let shipsError = "";
-  let sharedLoading = false;
   let error = "";
   let message = "";
   let activeTab = "info";
@@ -37,9 +35,6 @@
         clubData = data.data.club;
         if (clubData) {
           loadShips();
-          if (clubData.role === "leader") {
-            loadSharedSpaces();
-          }
         }
       } else {
         error = data.message || "Failed to load club data";
@@ -73,26 +68,6 @@
       shipsError = "Couldn't load your club's ships.";
     } finally {
       shipsLoading = false;
-    }
-  }
-
-  async function loadSharedSpaces() {
-    sharedLoading = true;
-
-    try {
-      const response = await fetch(`${API_BASE}/spaces/shared-with-me`, {
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        sharedSpaces = data.data.spaces || [];
-      }
-    } catch (err) {
-      console.error("Failed to load shared spaces:", err);
-    } finally {
-      sharedLoading = false;
     }
   }
 
@@ -146,7 +121,6 @@
         message = "Successfully unlinked from club";
         clubData = null;
         ships = [];
-        sharedSpaces = [];
       } else {
         error = data.message || "Failed to unlink club";
       }
@@ -212,15 +186,6 @@
       >
         Ships ({ships.length})
       </button>
-      {#if clubData.role === "leader"}
-        <button
-          class="tab-btn"
-          class:active={activeTab === "shared"}
-          on:click={() => (activeTab = "shared")}
-        >
-          Shared Spaces ({sharedSpaces.length})
-        </button>
-      {/if}
     </div>
 
     {#if error}
@@ -238,13 +203,6 @@
             {clubData.role}
           </span>
         </div>
-
-        {#if clubData.leaderNeedsHackClub}
-          <p class="info-text">
-            You lead this club. Link your Hack Club account in Settings to
-            see spaces your members share with you.
-          </p>
-        {/if}
 
         <div class="club-details">
           {#if clubData.country}
@@ -350,57 +308,7 @@
           </div>
         {/if}
       </div>
-    {:else if activeTab === "shared"}
-      <div class="shared-section">
-        {#if sharedLoading}
-          <div class="loading">Loading shared spaces...</div>
-        {:else if sharedSpaces.length === 0}
-          <div class="empty-state">
-            <p>No spaces have been shared with you yet.</p>
-            <p class="hint">
-              Club members can share their spaces with you from the Dashboard.
-            </p>
-          </div>
-        {:else}
-          <div class="shared-spaces-grid">
-            {#each sharedSpaces as space}
-              <div class="shared-space-card">
-                <div class="space-header">
-                  <span class="space-type">{space.type}</span>
-                  <span class="space-status" class:running={space.running}>
-                    {space.running ? "Running" : "Stopped"}
-                  </span>
-                </div>
-                {#if space.name}
-                  <div class="space-owner">
-                    Name: <strong>{space.name}</strong>
-                  </div>
-                {/if}
-                <div class="space-owner">
-                  Shared by: <strong>{space.owner.username}</strong>
-                </div>
-                <div class="space-meta">
-                  <span>Shared: {formatDate(space.sharedAt)}</span>
-                </div>
-                {#if space.running && space.accessUrl}
-                  <a
-                    href={space.accessUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="btn-primary space-open-btn"
-                  >
-                    Open Space
-                  </a>
-                {:else}
-                  <div class="space-stopped-hint">
-                    Space must be running to access
-                  </div>
-                {/if}
-              </div>
-            {/each}
-          </div>
-        {/if}
-      </div>
+
     {/if}
   {/if}
 </div>
@@ -625,8 +533,7 @@
     border-radius: 4px;
   }
 
-  .ships-section,
-  .shared-section {
+  .ships-section {
     background: var(--snow);
     border: 1px solid var(--smoke);
     border-radius: 12px;
@@ -639,10 +546,6 @@
     color: var(--muted);
   }
 
-  .empty-state .hint {
-    font-size: 14px;
-    font-style: italic;
-  }
 
   .ships-grid {
     display: grid;
@@ -679,74 +582,14 @@
     text-decoration: underline;
   }
 
-  .shared-spaces-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 16px;
-  }
 
-  .shared-space-card {
-    background: var(--white);
-    border: 1px solid var(--smoke);
-    border-radius: 8px;
-    padding: 16px;
-  }
 
-  .space-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-  }
 
-  .space-type {
-    font-weight: 600;
-    color: var(--text);
-  }
 
-  .space-status {
-    padding: 4px 10px;
-    border-radius: 12px;
-    font-size: 12px;
-    background: rgba(156, 163, 175, 0.2);
-    color: var(--muted);
-  }
 
-  .space-status.running {
-    background: rgba(51, 214, 166, 0.15);
-    color: var(--green);
-  }
 
-  .space-owner {
-    color: var(--muted);
-    font-size: 14px;
-    margin-bottom: 8px;
-  }
 
-  .space-owner strong {
-    color: var(--text);
-  }
 
-  .space-meta {
-    color: var(--muted);
-    font-size: 12px;
-    margin-bottom: 12px;
-  }
 
-  .space-open-btn {
-    display: block;
-    text-align: center;
-    text-decoration: none;
-    width: 100%;
-    box-sizing: border-box;
-  }
 
-  .space-stopped-hint {
-    text-align: center;
-    color: var(--muted);
-    font-size: 13px;
-    padding: 8px;
-    background: var(--snow);
-    border-radius: 4px;
-  }
 </style>

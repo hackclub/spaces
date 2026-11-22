@@ -5,18 +5,22 @@ import crypto from "crypto";
 const PORT = Number.parseInt(process.env.PORT, 10) || 3000;
 const TARGET_PORT = Number.parseInt(process.env.TARGET_PORT, 10) || 3001;
 const TARGET_HOST = "127.0.0.1";
-const PASSWORD = process.env.SPACE_PASSWORD || "";
+const SECRET = process.env.SPACE_PASSWORD || "";
 const USERNAME = process.env.DESKTOP_USERNAME || "abc";
+const UPSTREAM_BASIC_AUTH = process.env.UPSTREAM_BASIC_AUTH !== "0";
+const DASHBOARD_URL = process.env.DASHBOARD_URL || "https://spaces.hackclub.com";
+const ENTER_PATH = "/__spaces/enter";
 const SESSION_COOKIE = "spaces_desktop_session";
-const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
-const FAILED_LOGIN_LIMIT = 20;
-const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+const FAILED_TICKET_LIMIT = 20;
+const FAILED_TICKET_WINDOW_MS = 15 * 60 * 1000;
 
 const digest = (value) => crypto.createHash("sha256").update(value).digest();
 const matches = (given, expected) => crypto.timingSafeEqual(digest(String(given)), digest(expected));
-const sessionToken = crypto.createHmac("sha256", PASSWORD).update("desktop-session").digest("hex");
-const upstreamAuth = `Basic ${Buffer.from(`${USERNAME}:${PASSWORD}`).toString("base64")}`;
-const failedLogins = new Map();
+const sessionToken = crypto.createHmac("sha256", SECRET).update("desktop-session").digest("hex");
+const upstreamAuth = `Basic ${Buffer.from(`${USERNAME}:${SECRET}`).toString("base64")}`;
+const failedTickets = new Map();
+const usedTickets = new Map();
 
 const clientIp = (req) => String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress || "";
 
@@ -34,105 +38,102 @@ const withoutSessionCookie = (header) => String(header || "")
   .filter((part) => part && !part.startsWith(`${SESSION_COOKIE}=`))
   .join("; ");
 
-const basicAuthMatches = (req) => {
-  const header = String(req.headers.authorization || "");
-  if (!header.toLowerCase().startsWith("basic ")) return false;
-  const decoded = Buffer.from(header.slice(6).trim(), "base64").toString("utf8");
-  const split = decoded.indexOf(":");
-  if (split < 0) return false;
-  return matches(decoded.slice(0, split), USERNAME) && matches(decoded.slice(split + 1), PASSWORD);
-};
+const loggedIn = (req) => Boolean(SECRET) && matches(cookieValue(req, SESSION_COOKIE), sessionToken);
 
-const loggedIn = (req) => Boolean(PASSWORD) && (matches(cookieValue(req, SESSION_COOKIE), sessionToken) || basicAuthMatches(req));
+const ticketIsValid = (ticket) => {
+  if (!SECRET || typeof ticket !== "string") return false;
+  const [payload, signature, extra] = ticket.split(".");
+  if (!payload || !signature || extra !== undefined) return false;
+  const expected = crypto.createHmac("sha256", SECRET).update(`spaces-ticket.${payload}`).digest("base64url");
+  if (!matches(signature, expected)) return false;
+  let data;
+  try {
+    data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  } catch {
+    return false;
+  }
+  const now = Date.now();
+  for (const [nonce, expires] of usedTickets) {
+    if (expires < now) usedTickets.delete(nonce);
+  }
+  if (typeof data?.e !== "number" || data.e < now || typeof data.n !== "string" || usedTickets.has(data.n)) return false;
+  usedTickets.set(data.n, data.e);
+  return true;
+};
 
 const sessionCookie = (req) => {
   const secure = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https" ? "; Secure" : "";
   return `${SESSION_COOKIE}=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure}`;
 };
 
-const loginPage = (message = "") => `<!doctype html>
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+const notSignedInPage = (message) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Log in to your space</title>
+<title>Open your space from Spaces</title>
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="data:,">
 <style>
-  :root { --bg: #fff; --text: #1f2d3d; --muted: #5c6b7a; --line: #c9d2dc; --accent: #ec3750; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #17171d; --text: #f2f4f7; --muted: #a3acb8; --line: #3a3a46; } }
+  :root { --bg: #fff; --text: #1f2d3d; --muted: #5c6b7a; --accent: #ec3750; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #17171d; --text: #f2f4f7; --muted: #a3acb8; } }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  form { width: min(360px, 100% - 32px); }
+  main { width: min(380px, 100% - 32px); }
   h1 { margin: 0 0 8px; font-size: 24px; }
-  p { margin: 0 0 16px; color: var(--muted); }
-  .error { color: var(--accent); }
-  input { box-sizing: border-box; width: 100%; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
-  button { width: 100%; padding: 10px 18px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  p { margin: 0 0 20px; color: var(--muted); }
+  a { display: inline-block; padding: 10px 18px; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
 </style>
 </head>
 <body>
-<form method="POST" action="/login">
-  <h1>Your space</h1>
-  <p>Enter the password shown for this space on your Spaces dashboard.</p>
-  ${message ? `<p class="error" role="alert">${message}</p>` : ""}
-  <input type="password" name="password" autocomplete="current-password" aria-label="Password" required autofocus>
-  <button type="submit">Log in</button>
-</form>
+<main>
+  <h1>Open this space from Spaces</h1>
+  <p>${escapeHtml(message)}</p>
+  <a href="${escapeHtml(DASHBOARD_URL)}">Go to your dashboard</a>
+</main>
 </body>
 </html>`;
 
 const tooManyFailures = (ip) => {
-  const entry = failedLogins.get(ip);
+  const entry = failedTickets.get(ip);
   if (!entry) return false;
-  if (Date.now() - entry.since > FAILED_LOGIN_WINDOW_MS) {
-    failedLogins.delete(ip);
+  if (Date.now() - entry.since > FAILED_TICKET_WINDOW_MS) {
+    failedTickets.delete(ip);
     return false;
   }
-  return entry.count >= FAILED_LOGIN_LIMIT;
+  return entry.count >= FAILED_TICKET_LIMIT;
 };
 
 const recordFailure = (ip) => {
-  const entry = failedLogins.get(ip);
-  if (!entry || Date.now() - entry.since > FAILED_LOGIN_WINDOW_MS) failedLogins.set(ip, { count: 1, since: Date.now() });
+  const entry = failedTickets.get(ip);
+  if (!entry || Date.now() - entry.since > FAILED_TICKET_WINDOW_MS) failedTickets.set(ip, { count: 1, since: Date.now() });
   else entry.count += 1;
 };
-
-const readForm = (req) => new Promise((resolve, reject) => {
-  let body = "";
-  req.setEncoding("utf8");
-  req.on("data", (chunk) => {
-    body += chunk;
-    if (body.length > 10 * 1024) {
-      reject(new Error("too long"));
-      req.destroy();
-    }
-  });
-  req.on("end", () => resolve(new URLSearchParams(body)));
-  req.on("error", reject);
-});
 
 const sendHtml = (res, status, html, headers = {}) => {
   res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", ...headers });
   res.end(html);
 };
 
-const handleLogin = async (req, res) => {
+const handleEnter = (req, res, url) => {
   const ip = clientIp(req);
-  if (req.method === "GET") return sendHtml(res, 200, loginPage());
-  if (req.method !== "POST") return sendHtml(res, 405, loginPage());
-  if (tooManyFailures(ip)) return sendHtml(res, 429, loginPage("Too many wrong passwords. Try again in 15 minutes."), { "Retry-After": "900" });
-  const form = await readForm(req);
-  if (PASSWORD && matches(form.get("password") || "", PASSWORD)) {
-    failedLogins.delete(ip);
-    res.writeHead(302, { "Set-Cookie": sessionCookie(req), Location: "/", "Cache-Control": "no-store" });
+  if (tooManyFailures(ip)) {
+    return sendHtml(res, 429, notSignedInPage("Too many tries. Wait a few minutes, then open your space from your Spaces dashboard."), { "Retry-After": "900" });
+  }
+  if (ticketIsValid(url.searchParams.get("ticket"))) {
+    failedTickets.delete(ip);
+    res.writeHead(302, { "Set-Cookie": sessionCookie(req), Location: "/", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
     return res.end();
   }
   recordFailure(ip);
-  return sendHtml(res, 401, loginPage("That password isn't right."));
+  return sendHtml(res, 403, notSignedInPage("That link has expired or was already used. Open your space again from your Spaces dashboard."));
 };
 
 const upstreamHeaders = (req) => {
-  const headers = { ...req.headers, authorization: upstreamAuth };
+  const headers = { ...req.headers };
+  if (UPSTREAM_BASIC_AUTH) headers.authorization = upstreamAuth;
+  else delete headers.authorization;
   const cookie = withoutSessionCookie(req.headers.cookie);
   if (cookie) headers.cookie = cookie;
   else delete headers.cookie;
@@ -149,40 +150,34 @@ const sameOrigin = (req) => {
   }
 };
 
-const pathOf = (req) => {
+const parseUrl = (req) => {
   try {
-    return new URL(req.url, "http://localhost").pathname;
+    return new URL(req.url, "http://localhost");
   } catch {
     return null;
   }
 };
 
-const server = http.createServer(async (req, res) => {
-  const path = pathOf(req);
-  if (path === null) {
+const server = http.createServer((req, res) => {
+  const url = parseUrl(req);
+  if (url === null) {
     res.writeHead(400, { "Content-Type": "text/plain" });
     return res.end("Bad request");
   }
 
-  if (path === "/healthz") {
+  if (url.pathname === "/healthz") {
     res.writeHead(200, { "Content-Type": "text/plain" });
     return res.end("ok");
   }
 
-  try {
-    if (path === "/login") return await handleLogin(req, res);
-  } catch {
-    if (!res.headersSent) return sendHtml(res, 400, loginPage("Something went wrong. Try again."));
-    return res.destroy();
-  }
+  if (url.pathname === ENTER_PATH) return handleEnter(req, res, url);
 
   if (!loggedIn(req)) {
-    if (req.method === "GET" && (req.headers["sec-fetch-dest"] === "document" || path === "/")) {
-      res.writeHead(302, { Location: "/login", "Cache-Control": "no-store" });
-      return res.end();
+    if (req.method === "GET" && (req.headers["sec-fetch-dest"] === "document" || url.pathname === "/" || url.pathname === "/login")) {
+      return sendHtml(res, 401, notSignedInPage("Spaces opens it for you and keeps you signed in until the space stops."));
     }
     res.writeHead(401, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
-    return res.end("Log in to your space first.");
+    return res.end("Open this space from your Spaces dashboard first.");
   }
 
   const upstream = http.request({
@@ -200,7 +195,7 @@ const server = http.createServer(async (req, res) => {
   upstream.on("error", () => {
     if (!res.headersSent) {
       res.writeHead(502, { "Content-Type": "text/plain" });
-      res.end("Your desktop is still starting. Refresh in a few seconds.");
+      res.end("Your space is still starting. Refresh in a few seconds.");
     } else {
       res.destroy();
     }
@@ -232,5 +227,5 @@ server.on("upgrade", (req, socket, head) => {
 });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Desktop login is listening on port ${PORT}`);
+  console.log(`Space login is listening on port ${PORT}`);
 });

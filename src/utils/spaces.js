@@ -1,19 +1,18 @@
 import pg from "./db.js";
 import { getUser, ensureHackclubVerified } from "./user.js";
-import { getUserPrimaryMembership, getSpaceShareStatus } from "./clubs.js";
+import { getUserPrimaryMembership } from "./clubs.js";
 import { recordRunStart, recordRunStop } from "./space-runs.js";
 import { findTemplate } from "./templates.js";
 import { hasPermission } from "./permissions.js";
 import { currentHackatimeKey } from "./hackatime-oauth.js";
 import { currentGithubLogin } from "./github-oauth.js";
+import { newSpaceSecret, spaceEnterUrl } from "./space-tickets.js";
 import path from "path";
 import crypto from "crypto";
 import {
   CODE_SERVER_PORT,
   GUI_PORT,
   GUI_VCPUS,
-  GUI_USERNAME,
-  hasLoginInUrl,
   SANDBOX_IMAGE,
   SANDBOX_ROOT,
   sandboxNameFor,
@@ -547,11 +546,10 @@ const githubTarget = (config) => {
   return null;
 };
 
-const syncSpaceGithub = async (sandbox, user, spaceId, config) => {
+const syncSpaceGithub = async (sandbox, user, config) => {
   const target = githubTarget(config);
   if (!target) return;
-  const shared = Boolean(await getSpaceShareStatus(spaceId));
-  const github = shared ? null : await currentGithubLogin(user);
+  const github = await currentGithubLogin(user);
   if (github) {
     await signInGithub(sandbox, github, target);
   } else {
@@ -559,90 +557,39 @@ const syncSpaceGithub = async (sandbox, user, spaceId, config) => {
   }
 };
 
-export const signOutSharedSpace = async (space) => {
-  const target = githubTarget(configFor(space?.type));
-  if (!space?.running || !target) return;
-  try {
-    const sandbox = await findSandbox(space.container_id);
-    if (sandbox) await signOutGithub(sandbox, target);
-  } catch (err) {
-    console.error(`Failed to sign shared space ${space.id} out of GitHub:`, err.message);
-  }
-};
-
 const writeSpaceHackatime = (sandbox, config, apiKey, spaceId) =>
   writeHackatimeConfig(sandbox, apiKey, hackatimeMachineFor(spaceId), { inHome: config.kind !== "gui" });
 
-export const changeSpacePassword = async (spaceId, newPassword, authorization) => {
-  if (!spaceId) {
-    throw new Error("Space ID is required");
+const withoutLogin = (url) => {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    parsed.username = '';
+    parsed.password = '';
+    return parsed.toString();
+  } catch {
+    return null;
   }
+};
 
-  if (!authorization) {
-    throw new Error("Missing authorization token");
-  }
-
-  if (!newPassword || typeof newPassword !== "string") {
-    const error = new Error("A new password is required");
-    error.statusCode = 400;
-    throw error;
-  }
-
-  if (newPassword.length < 8) {
-    const error = new Error("Password must be at least 8 characters long");
-    error.statusCode = 400;
-    throw error;
-  }
-
-  if (newPassword.length > 128) {
-    const error = new Error("Password must be 128 characters or fewer");
-    error.statusCode = 400;
-    throw error;
-  }
-
-  const user = await getUser(authorization);
-  if (!user) {
-    throw new Error("Invalid authorization token");
-  }
-
-  const space = await pg('spaces')
-    .where('id', spaceId)
-    .where('user_id', user.id)
-    .first();
-
+export const spaceOpenLink = async (spaceId, user) => {
+  const space = await pg('spaces').where({ id: spaceId, user_id: user.id }).where('creating', false).first();
   if (!space) {
-    const error = new Error("Space not found or not owned by user");
-    error.statusCode = 404;
-    throw error;
+    throw limitError("Space not found", 404);
   }
-
   if (space.locked_at) {
-    throw lockedError(space, "changed");
+    throw lockedError(space, "opened");
+  }
+  if (!space.running || !space.access_url) {
+    throw limitError("Start this space first.", 409);
   }
 
-  const wasRunning = Boolean(space.running);
-  const updateData = { password: newPassword };
+  await pg('spaces').where('id', space.id).update({ last_opened_at: new Date() });
 
-  if (wasRunning) {
-    const sandbox = await findSandbox(space.container_id);
-    if (sandbox) {
-      updateData.access_url = await startSpaceApp(sandbox, space, newPassword);
-    }
+  if (!space.ticket_login || !space.password) {
+    return { needsRestart: true };
   }
-
-  const [updated] = await pg('spaces')
-    .where('id', space.id)
-    .update(updateData)
-    .returning(['id', 'access_url', 'running']);
-
-  return {
-    message: wasRunning
-      ? "Password changed. Your space was restarted for the change to take effect."
-      : "Password changed.",
-    spaceId: updated.id,
-    accessUrl: updated.access_url,
-    running: updated.running
-  };
+  return { url: spaceEnterUrl(space.access_url, space.password) };
 };
 
 const createGuiSandbox = async (sandboxName, type, config) => {
@@ -737,7 +684,7 @@ const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) => pg.tr
   return reservedId;
 });
 
-export const createContainer = async (password, type, authorization, name, repo = null) => {
+export const createContainer = async (type, authorization, name, repo = null) => {
   if (process.env.SPACES_CREATION_PAUSED === 'true') {
     const error = new Error("Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.");
     error.statusCode = 503;
@@ -780,7 +727,7 @@ export const createContainer = async (password, type, authorization, name, repo 
 
   const isGui = config.kind === "gui";
   const isEditor = config.kind === "editor";
-  password = crypto.randomBytes(16).toString('hex');
+  const secret = newSpaceSecret();
   const githubRepo = isEditor ? parseGithubRepo(repo) : null;
   const spaceName = isGui ? null : sanitizeSpaceName(name) || sanitizeSpaceName(githubRepo?.name);
   if (!isGui && !spaceName) {
@@ -801,7 +748,8 @@ export const createContainer = async (password, type, authorization, name, repo 
       image: isGui ? config.image : SANDBOX_IMAGE,
       port: isGui ? GUI_PORT : CODE_SERVER_PORT,
       workspace_dir: workspaceDir,
-      password
+      password: secret,
+      ticket_login: true
     }
   });
 
@@ -829,12 +777,12 @@ export const createContainer = async (password, type, authorization, name, repo 
       });
     }
 
-    const access_url = await startSpaceApp(sandbox, { type: typeLower, workspace_dir: workspaceDir, name: spaceName }, password);
+    const access_url = await startSpaceApp(sandbox, { type: typeLower, workspace_dir: workspaceDir, name: spaceName }, secret);
     if (isEditor) {
       await installUserExtensions(sandbox, user.vscode_extensions);
     }
     if (isGui && config.github) {
-      await syncSpaceGithub(sandbox, user, reservedId, config);
+      await syncSpaceGithub(sandbox, user, config);
     }
 
     const [newSpace] = await pg('spaces')
@@ -848,7 +796,7 @@ export const createContainer = async (password, type, authorization, name, repo 
         started_at: new Date(),
         last_opened_at: new Date()
       })
-      .returning(['id', 'container_id', 'type', 'description', 'image', 'port', 'access_url', 'password', 'running']);
+      .returning(['id', 'container_id', 'type', 'description', 'image', 'port', 'access_url', 'running']);
 
     await recordRunStart({ id: newSpace.id, user_id: user.id, type: newSpace.type });
 
@@ -863,9 +811,6 @@ export const createContainer = async (password, type, authorization, name, repo 
       accessUrl: newSpace.access_url
     };
 
-    if (newSpace.password) {
-      result.password = newSpace.password;
-    }
 
     return result;
   } catch (err) {
@@ -937,7 +882,7 @@ export const startContainer = async (spaceId, authorization) => {
       throw error;
     }
 
-    const password = space.password || crypto.randomBytes(16).toString('hex');
+    const secret = newSpaceSecret();
 
     const config = configFor(space.type);
     user.hackatime_api_key = await currentHackatimeKey(user);
@@ -945,12 +890,12 @@ export const startContainer = async (spaceId, authorization) => {
       await writeSpaceHackatime(sandbox, config, user.hackatime_api_key, space.id);
     }
 
-    const access_url = await startSpaceApp(sandbox, space, password);
+    const access_url = await startSpaceApp(sandbox, space, secret);
 
     if (config?.kind === "editor" && user.hackatime_api_key) {
       await ensureHackatime(sandbox, user.hackatime_api_key, hackatimeMachineFor(space.id));
     }
-    await syncSpaceGithub(sandbox, user, space.id, config);
+    await syncSpaceGithub(sandbox, user, config);
     if (config?.kind === "editor") {
       await installUserExtensions(sandbox, user.vscode_extensions);
     }
@@ -963,7 +908,8 @@ export const startContainer = async (spaceId, authorization) => {
         started_at: new Date(),
         last_opened_at: new Date(),
         access_url,
-        password
+        password: secret,
+        ticket_login: true
       });
     reserved = false;
 
@@ -1116,17 +1062,16 @@ export const getUserSpaces = async (authorization) => {
     const spaces = await pg('spaces')
       .where('user_id', user.id)
       .where('creating', false)
-      .select(['id', 'container_id', 'type', 'description', 'image', 'port', 'access_url', 'password', 'created_at', 'running', 'is_favorite', 'last_opened_at', 'name', 'workspace_dir', 'locked_at', 'locked_reason']);
+      .select(['id', 'container_id', 'type', 'description', 'image', 'port', 'access_url', 'ticket_login', 'created_at', 'running', 'is_favorite', 'last_opened_at', 'name', 'workspace_dir', 'locked_at', 'locked_reason']);
 
-    const spacesWithStatus = spaces.map(({ workspace_dir, locked_at, locked_reason, ...space }) => {
+    const spacesWithStatus = spaces.map(({ workspace_dir, locked_at, locked_reason, ticket_login, ...space }) => {
       if (locked_at) {
         return {
           ...space,
           access_url: null,
-          password: null,
           running: false,
           folder: space.type === "code-server" ? spaceNameFor(workspace_dir) : null,
-          login_username: null,
+          needs_restart: false,
           locked: true,
           locked_reason,
           status: 'locked'
@@ -1134,8 +1079,9 @@ export const getUserSpaces = async (authorization) => {
       }
       return {
         ...space,
+        access_url: withoutLogin(space.access_url),
         folder: space.type === "code-server" ? spaceNameFor(workspace_dir) : null,
-        login_username: configFor(space.type)?.kind === "gui" && hasLoginInUrl(space.access_url) ? GUI_USERNAME : null,
+        needs_restart: Boolean(space.running && !ticket_login),
         status: space.running ? 'running' : 'stopped'
       };
     });
