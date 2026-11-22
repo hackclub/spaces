@@ -229,7 +229,7 @@
     if (errorCode) hackatimeError = HACKATIME_ERRORS[errorCode] || HACKATIME_ERRORS.failed;
     const githubErrorCode = params.get("github_error");
     if (params.get("github") === "linked") {
-      githubMessage = "GitHub connected. VS Code spaces you create or start from now on are signed in.";
+      githubMessage = "GitHub connected. VS Code, Godot and Ren'Py spaces you create or start from now on are signed in.";
     }
     if (githubErrorCode) githubError = GITHUB_ERRORS[githubErrorCode] || GITHUB_ERRORS.failed;
     if (params.has("hackatime") || errorCode || params.has("github") || githubErrorCode) {
@@ -419,7 +419,7 @@
   <section class="settings-section" aria-labelledby="connections-heading">
     <div class="section-intro">
       <h2 id="connections-heading">Connections</h2>
-      <p>You need a verified Hack Club account to create spaces. Hackatime logs the time you spend coding in them, and GitHub lets your VS Code spaces use your repos.</p>
+      <p>You need a verified Hack Club account to create spaces. Hackatime logs the time you spend coding in them, and GitHub lets your spaces use your repos.</p>
     </div>
 
     <div class="settings-panel">
@@ -511,9 +511,9 @@
             </div>
             <p class="row-detail">
               {#if isGithubLinked}
-                Signed in as <strong>@{user.github_username}</strong>. Your VS Code spaces can clone and push to your repos, private ones too. Spaces you share with your club stay signed out.
+                Signed in as <strong>@{user.github_username}</strong>. Your VS Code, Godot and Ren'Py spaces can clone and push to your repos, private ones too.
               {:else if user.github_available}
-                Connect it so your VS Code spaces can clone and push to your repos, private ones too.
+                Connect it so your VS Code, Godot and Ren'Py spaces can clone and push to your repos, private ones too.
               {:else}
                 Connecting GitHub isn't available yet.
               {/if}
