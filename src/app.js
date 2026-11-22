@@ -9,10 +9,12 @@ const app = express();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 import api from './api/index.js';
-import { notFound, errorHandler } from './middlewares/errors.middleware.js';
+import { requestId, notFound, errorHandler } from './middlewares/errors.middleware.js';
 import { apiLimiter } from './middlewares/rate-limit.middleware.js';
 
 app.set('trust proxy', 1);
+
+app.use(requestId);
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
@@ -24,6 +26,7 @@ app.use(cookieParser());
 app.use(cors({
 	origin: process.env.FRONTEND_URL || 'http://localhost:5173',
 	credentials: true,
+	exposedHeaders: ['X-Request-Id'],
 	optionsSuccessStatus: 200
 }));
 

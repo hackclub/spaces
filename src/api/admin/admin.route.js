@@ -9,6 +9,7 @@ import { getSandboxStats } from '../../utils/sandboxes.js';
 import { getUsage } from '../../utils/space-runs.js';
 import { getStats } from '../../utils/stats.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from '../../utils/admin-log.js';
+import { publicErrorMessage } from '../../middlewares/errors.middleware.js';
 
 const router = express.Router();
 
@@ -598,8 +599,8 @@ router.post('/hackatime/import', requireSuperadmin, async (req, res) => {
     const progress = await continueHetznerImport();
     res.status(200).json({ success: true, data: { progress } });
   } catch (error) {
-    console.error('Error importing old-server Hackatime time:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to import' });
+    console.error(`Error importing old-server Hackatime time (request ${req.id}):`, error);
+    res.status(500).json({ success: false, message: publicErrorMessage(error, 'Failed to import'), requestId: req.id });
   }
 });
 
@@ -618,8 +619,8 @@ router.post('/hackatime/recalculate', requireSuperadmin, async (req, res) => {
     if (afterId === 0) await logAdminAction(req.user, 'hackatime.recalculate', {});
     res.status(200).json({ success: true, data: { phase: 'spaces', ...(await recalculateSpacesActivity({ afterId })) } });
   } catch (error) {
-    console.error('Error recalculating Hackatime time:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to recalculate' });
+    console.error(`Error recalculating Hackatime time (request ${req.id}):`, error);
+    res.status(500).json({ success: false, message: publicErrorMessage(error, 'Failed to recalculate'), requestId: req.id });
   }
 });
 
