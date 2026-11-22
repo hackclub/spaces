@@ -4,6 +4,7 @@ import { findSandbox, SANDBOX_ROOT } from './sandboxes.js';
 import { startSpaceApp, removeSpaceCredentials } from './spaces.js';
 import { newSpaceSecret, spaceEnterUrl } from './space-tickets.js';
 import { recordRunStop } from './space-runs.js';
+import { BadRequest, Forbidden, NotFound, PayloadTooLarge, ServiceUnavailable } from '../lib/errors.js';
 
 export const stopSandbox = async (space) => {
   const sandbox = await findSandbox(space.container_id);
@@ -39,20 +40,14 @@ export const MAX_PREVIEW_BYTES = 1024 * 1024;
 export const MAX_DOWNLOAD_BYTES = 4 * 1024 * 1024;
 export const DEFAULT_BROWSE_PATH = SANDBOX_ROOT;
 
-const fileError = (message, statusCode) => {
-  const error = new Error(message);
-  error.statusCode = statusCode;
-  return error;
-};
-
 export const cleanPath = (value) => {
   const raw = typeof value === 'string' && value.trim() ? value.trim() : DEFAULT_BROWSE_PATH;
   if (!raw.startsWith('/') || raw.includes('\0')) {
-    throw fileError(`Use a path inside ${SANDBOX_ROOT}`, 400);
+    throw new BadRequest(`Use a path inside ${SANDBOX_ROOT}`);
   }
   const clean = path.posix.normalize(raw);
   if (clean !== SANDBOX_ROOT && !clean.startsWith(`${SANDBOX_ROOT}/`)) {
-    throw fileError(`Only the space's own files, inside ${SANDBOX_ROOT}, can be browsed here`, 403);
+    throw new Forbidden(`Only the space's own files, inside ${SANDBOX_ROOT}, can be browsed here`);
   }
   return clean;
 };
@@ -68,14 +63,14 @@ const RESOLVE = [
 ].join('; ');
 
 const pathErrors = (exitCode) => {
-  if (exitCode === 5) throw fileError(`That leads outside ${SANDBOX_ROOT}, so it can't be opened here`, 403);
-  if (exitCode === 6) throw fileError("That's a login or key file, so it can't be opened here", 403);
+  if (exitCode === 5) throw new Forbidden(`That leads outside ${SANDBOX_ROOT}, so it can't be opened here`);
+  if (exitCode === 6) throw new Forbidden("That's a login or key file, so it can't be opened here");
 };
 
 const sandboxFor = async (space) => {
   const sandbox = await findSandbox(space.container_id);
   if (!sandbox) {
-    throw fileError("This space's machine could not be found", 404);
+    throw new NotFound("This space's machine could not be found");
   }
   return sandbox;
 };
@@ -94,7 +89,7 @@ export const listDirectory = async (space, dir) => {
   );
   pathErrors(exitCode);
   if (exitCode === 3) {
-    throw fileError('That folder does not exist', 404);
+    throw new NotFound('That folder does not exist');
   }
 
   const kinds = { d: 'folder', f: 'file', l: 'link' };
@@ -116,9 +111,9 @@ export const readSpaceFile = async (space, file, { maxBytes }) => {
     { TARGET: file, ROOT: SANDBOX_ROOT, MAX: String(maxBytes) }
   );
   pathErrors(exitCode);
-  const tooBig = (size) => fileError(`That file is ${size ? `${Math.ceil(size / 1024 / 1024)} MB, ` : ''}over the ${Math.round(maxBytes / 1024 / 1024)} MB limit here. Use full access to get it.`, 413);
+  const tooBig = (size) => new PayloadTooLarge(`That file is ${size ? `${Math.ceil(size / 1024 / 1024)} MB, ` : ''}over the ${Math.round(maxBytes / 1024 / 1024)} MB limit here. Use full access to get it.`);
   if (exitCode === 3) {
-    throw fileError('That file does not exist', 404);
+    throw new NotFound('That file does not exist');
   }
   if (exitCode === 4) {
     throw tooBig(Number(stdout.trim()));
@@ -137,7 +132,7 @@ export const looksLikeText = (buffer) => !buffer.subarray(0, 8000).includes(0);
 
 const removeOwnerCredentials = async (sandbox, space) => {
   if (!(await removeSpaceCredentials(sandbox, space))) {
-    throw fileError("Couldn't sign this space out of the owner's GitHub and Hackatime, so full access wasn't opened. Try again.", 503);
+    throw new ServiceUnavailable("Couldn't sign this space out of the owner's GitHub and Hackatime, so full access wasn't opened. Try again.");
   }
 };
 

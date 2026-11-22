@@ -2,6 +2,7 @@ import Airtable from 'airtable';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
 import pg from './db.js';
+import { TooManyRequests } from '../lib/errors.js';
 
 dotenv.config();
 
@@ -100,9 +101,7 @@ export const sendEmail = async (email) => {
 
   const lastSent = recentSends[0] ? new Date(recentSends[0].created_at).getTime() : 0;
   if (recentSends.length >= MAX_SENDS_PER_HOUR || Date.now() - lastSent < SEND_COOLDOWN_MS) {
-    const error = new Error('Too many verification codes requested. Please wait a minute and try again.');
-    error.statusCode = 429;
-    throw error;
+    throw new TooManyRequests('Too many verification codes requested. Please wait a minute and try again.');
   }
 
   const code = crypto.randomInt(100000, 1000000);

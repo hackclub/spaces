@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { HttpError, NotFound } from '../lib/errors.js';
 
 const GENERIC_MESSAGE = 'Something went wrong. Please try again.';
 
@@ -20,6 +21,20 @@ function publicErrorMessage(err, fallback = GENERIC_MESSAGE) {
   return fallback;
 }
 
+function errorBody(err, id) {
+  const message = publicErrorMessage(err);
+  const known = err instanceof HttpError;
+  return {
+    ...(known && err.data ? err.data : {}),
+    success: false,
+    message,
+    error: message,
+    ...(known && err.code ? { code: err.code } : {}),
+    requestId: id,
+    ...(isProduction() ? {} : { stack: err?.stack }),
+  };
+}
+
 function requestId(req, res, next) {
   req.id = crypto.randomUUID();
   res.set('X-Request-Id', req.id);
@@ -27,10 +42,7 @@ function requestId(req, res, next) {
 }
 
 function notFound(req, res, next) {
-  const error = new Error(`🔍 - Not Found - ${req.originalUrl}`);
-  error.statusCode = 404;
-  error.expose = true;
-  next(error);
+  next(new NotFound(`🔍 - Not Found - ${req.originalUrl}`));
 }
 
 function errorHandler(err, req, res, next) {
@@ -44,12 +56,7 @@ function errorHandler(err, req, res, next) {
   if (res.headersSent) return next(err);
 
   res.set('X-Request-Id', id);
-  res.status(status).json({
-    success: false,
-    message: publicErrorMessage(err),
-    requestId: id,
-    ...(isProduction() ? {} : { stack: err?.stack }),
-  });
+  res.status(status).json(errorBody(err, id));
 }
 
 export {

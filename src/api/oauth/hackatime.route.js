@@ -14,6 +14,7 @@ import {
   fetchHackatimeKey,
   revokeHackatimeToken
 } from '../../utils/hackatime-oauth.js';
+import { BadRequest, ServiceUnavailable, Unauthorized } from '../../lib/errors.js';
 
 const router = express.Router();
 router.use(extractAuth);
@@ -38,49 +39,43 @@ const stateMatchesCookie = (req, state) => {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
-const currentUser = async (req, res) => {
+const currentUser = async (req) => {
   const user = req.authToken ? await getUser(req.authToken) : null;
-  if (!user) res.status(401).json({ success: false, message: 'Unauthorized' });
+  if (!user) throw new Unauthorized('Unauthorized');
   return user;
 };
 
 router.post('/link', async (req, res) => {
-  try {
-    if (!hackatimeOAuthConfigured()) {
-      return res.status(503).json({ success: false, message: 'Connecting Hackatime is not set up on this server yet' });
-    }
-    const user = await currentUser(req, res);
-    if (!user) return;
-
-    await pg('oauth_states').where('created_at', '<', new Date(Date.now() - STATE_TTL_MS)).delete();
-
-    const state = crypto.randomBytes(32).toString('hex');
-    const codeVerifier = crypto.randomBytes(32).toString('base64url');
-    const codeChallenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
-
-    await pg('oauth_states').insert({
-      state,
-      mode: 'hackatime',
-      user_id: user.id,
-      code_verifier: codeVerifier,
-      created_at: new Date()
-    });
-
-    const url = new URL(AUTHORIZE_URL);
-    url.searchParams.set('client_id', process.env.HACKATIME_CLIENT_ID);
-    url.searchParams.set('redirect_uri', process.env.HACKATIME_REDIRECT_URI);
-    url.searchParams.set('response_type', 'code');
-    url.searchParams.set('scope', HACKATIME_SCOPES);
-    url.searchParams.set('state', state);
-    url.searchParams.set('code_challenge', codeChallenge);
-    url.searchParams.set('code_challenge_method', 'S256');
-
-    res.cookie(STATE_COOKIE, state, STATE_COOKIE_OPTIONS);
-    res.json({ success: true, url: url.toString() });
-  } catch (error) {
-    console.error('Error starting Hackatime link:', error);
-    res.status(500).json({ success: false, message: 'Failed to start connecting Hackatime' });
+  if (!hackatimeOAuthConfigured()) {
+    throw new ServiceUnavailable('Connecting Hackatime is not set up on this server yet');
   }
+  const user = await currentUser(req);
+
+  await pg('oauth_states').where('created_at', '<', new Date(Date.now() - STATE_TTL_MS)).delete();
+
+  const state = crypto.randomBytes(32).toString('hex');
+  const codeVerifier = crypto.randomBytes(32).toString('base64url');
+  const codeChallenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
+
+  await pg('oauth_states').insert({
+    state,
+    mode: 'hackatime',
+    user_id: user.id,
+    code_verifier: codeVerifier,
+    created_at: new Date()
+  });
+
+  const url = new URL(AUTHORIZE_URL);
+  url.searchParams.set('client_id', process.env.HACKATIME_CLIENT_ID);
+  url.searchParams.set('redirect_uri', process.env.HACKATIME_REDIRECT_URI);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('scope', HACKATIME_SCOPES);
+  url.searchParams.set('state', state);
+  url.searchParams.set('code_challenge', codeChallenge);
+  url.searchParams.set('code_challenge_method', 'S256');
+
+  res.cookie(STATE_COOKIE, state, STATE_COOKIE_OPTIONS);
+  res.json({ success: true, url: url.toString() });
 });
 
 router.get('/callback', async (req, res) => {
@@ -158,27 +153,21 @@ router.get('/callback', async (req, res) => {
 });
 
 router.post('/unlink', async (req, res) => {
-  try {
-    const user = await currentUser(req, res);
-    if (!user) return;
+  const user = await currentUser(req);
 
-    if (!user.hackatime_linked_at) {
-      return res.status(400).json({ success: false, message: 'Hackatime is not connected' });
-    }
-
-    await pg('users').where({ id: user.id }).update({
-      hackatime_api_key: null,
-      hackatime_user_id: null,
-      hackatime_token: null,
-      hackatime_linked_at: null
-    });
-    await revokeHackatimeToken(decryptToken(user.hackatime_token));
-
-    res.json({ success: true, message: 'Hackatime disconnected' });
-  } catch (error) {
-    console.error('Error unlinking Hackatime:', error);
-    res.status(500).json({ success: false, message: 'Failed to disconnect Hackatime' });
+  if (!user.hackatime_linked_at) {
+    throw new BadRequest('Hackatime is not connected');
   }
+
+  await pg('users').where({ id: user.id }).update({
+    hackatime_api_key: null,
+    hackatime_user_id: null,
+    hackatime_token: null,
+    hackatime_linked_at: null
+  });
+  await revokeHackatimeToken(decryptToken(user.hackatime_token));
+
+  res.json({ success: true, message: 'Hackatime disconnected' });
 });
 
 export default router;

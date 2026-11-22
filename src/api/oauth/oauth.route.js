@@ -6,6 +6,7 @@ import { extractAuth } from '../../middlewares/auth.middleware.js';
 import { createSession, setSessionCookie } from '../../utils/sessions.js';
 import { oauthLoginLimiter } from '../../middlewares/rate-limit.middleware.js';
 import { normalizeEmail } from '../../utils/validation.js';
+import { BadGateway, BadRequest, Unauthorized } from '../../lib/errors.js';
 
 const router = express.Router();
 router.use(extractAuth);
@@ -71,55 +72,41 @@ router.get('/hackclub/login', oauthLoginLimiter, async (req, res) => {
 });
 
 router.post('/hackclub/link', async (req, res) => {
-  try {
-    const authorization = req.authToken;
+  const authorization = req.authToken;
 
-    if (!authorization) {
-      return res.status(401).json({
-        success: false,
-        message: 'Authorization required to link account'
-      });
-    }
-
-    const user = await getUser(authorization);
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid authorization token'
-      });
-    }
-
-    if (user.hackclub_id) {
-      return res.status(400).json({
-        success: false,
-        message: 'Account already linked to Hack Club'
-      });
-    }
-
-    await cleanupExpiredStates();
-
-    const state = generateState();
-
-    await pg('oauth_states').insert({
-      state,
-      mode: 'link',
-      user_id: user.id,
-      created_at: new Date()
-    });
-
-    const url = new URL(HACKCLUB_AUTH_URL);
-    url.searchParams.set('client_id', process.env.HACKCLUB_CLIENT_ID);
-    url.searchParams.set('redirect_uri', process.env.HACKCLUB_REDIRECT_URI);
-    url.searchParams.set('response_type', 'code');
-    url.searchParams.set('scope', 'email name verification_status');
-    url.searchParams.set('state', state);
-
-    setStateCookie(res, state);
-    res.json({ success: true, url: url.toString() });
-  } catch (error) {
-    console.error('Error initiating OAuth link:', error);
-    res.status(500).json({ success: false, message: 'Failed to initiate account linking' });
+  if (!authorization) {
+    throw new Unauthorized('Authorization required to link account');
   }
+
+  const user = await getUser(authorization);
+  if (!user) {
+    throw new Unauthorized('Invalid authorization token');
+  }
+
+  if (user.hackclub_id) {
+    throw new BadRequest('Account already linked to Hack Club');
+  }
+
+  await cleanupExpiredStates();
+
+  const state = generateState();
+
+  await pg('oauth_states').insert({
+    state,
+    mode: 'link',
+    user_id: user.id,
+    created_at: new Date()
+  });
+
+  const url = new URL(HACKCLUB_AUTH_URL);
+  url.searchParams.set('client_id', process.env.HACKCLUB_CLIENT_ID);
+  url.searchParams.set('redirect_uri', process.env.HACKCLUB_REDIRECT_URI);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('scope', 'email name verification_status');
+  url.searchParams.set('state', state);
+
+  setStateCookie(res, state);
+  res.json({ success: true, url: url.toString() });
 });
 
 router.get('/callback', async (req, res) => {
@@ -298,81 +285,61 @@ router.get('/callback', async (req, res) => {
   }
 });
 
-router.get('/status', async (req, res) => {
-  try {
-    const authorization = req.authToken;
-
-    if (!authorization) {
-      return res.status(401).json({ success: false, message: 'Unauthorized' });
-    }
-
-    const user = await getUser(authorization);
-    if (!user) {
-      return res.status(401).json({ success: false, message: 'Invalid token' });
-    }
-
-    res.json({
-      success: true,
-      data: {
-        hackclub_linked: !!user.hackclub_id,
-        hackclub_id: user.hackclub_id,
-        hackclub_verification_status: user.hackclub_verification_status,
-        hackclub_linked_at: user.hackclub_linked_at
-      }
-    });
-  } catch (error) {
-    console.error('Error getting OAuth status:', error);
-    res.status(500).json({ success: false, message: 'Failed to get OAuth status' });
+const signedInUser = async (req) => {
+  if (!req.authToken) {
+    throw new Unauthorized('Unauthorized');
   }
+  const user = await getUser(req.authToken);
+  if (!user) {
+    throw new Unauthorized('Invalid token');
+  }
+  return user;
+};
+
+router.get('/status', async (req, res) => {
+  const user = await signedInUser(req);
+
+  res.json({
+    success: true,
+    data: {
+      hackclub_linked: !!user.hackclub_id,
+      hackclub_id: user.hackclub_id,
+      hackclub_verification_status: user.hackclub_verification_status,
+      hackclub_linked_at: user.hackclub_linked_at
+    }
+  });
 });
 
 router.post('/refresh-verification', async (req, res) => {
-  try {
-    const authorization = req.authToken;
+  const user = await signedInUser(req);
 
-    if (!authorization) {
-      return res.status(401).json({ success: false, message: 'Unauthorized' });
-    }
+  const checkResponse = await fetch(
+    `https://auth.hackclub.com/api/external/check?email=${encodeURIComponent(user.email)}`
+  );
 
-    const user = await getUser(authorization);
-    if (!user) {
-      return res.status(401).json({ success: false, message: 'Invalid token' });
-    }
-
-    const checkResponse = await fetch(
-      `https://auth.hackclub.com/api/external/check?email=${encodeURIComponent(user.email)}`
-    );
-
-    if (!checkResponse.ok) {
-      return res.status(502).json({
-        success: false,
-        message: 'Unable to verify status with Hack Club'
-      });
-    }
-
-    const checkData = await checkResponse.json();
-    const newStatus = checkData.result || 'not_found';
-
-    let normalizedStatus = newStatus;
-    if (newStatus === 'verified_eligible' || newStatus === 'verified_but_over_18') {
-      normalizedStatus = newStatus;
-    }
-
-    await pg('users').where({ id: user.id }).update({
-      hackclub_verification_status: normalizedStatus,
-      hackclub_last_checked_at: new Date()
-    });
-
-    res.json({
-      success: true,
-      data: {
-        verification_status: normalizedStatus
-      }
-    });
-  } catch (error) {
-    console.error('Error refreshing verification:', error);
-    res.status(500).json({ success: false, message: 'Failed to refresh verification status' });
+  if (!checkResponse.ok) {
+    throw new BadGateway('Unable to verify status with Hack Club');
   }
+
+  const checkData = await checkResponse.json();
+  const newStatus = checkData.result || 'not_found';
+
+  let normalizedStatus = newStatus;
+  if (newStatus === 'verified_eligible' || newStatus === 'verified_but_over_18') {
+    normalizedStatus = newStatus;
+  }
+
+  await pg('users').where({ id: user.id }).update({
+    hackclub_verification_status: normalizedStatus,
+    hackclub_last_checked_at: new Date()
+  });
+
+  res.json({
+    success: true,
+    data: {
+      verification_status: normalizedStatus
+    }
+  });
 });
 
 export default router;

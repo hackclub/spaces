@@ -1,6 +1,7 @@
 import fs from "fs";
 import { Sandbox, Snapshot } from "@vercel/sandbox";
 import { createSpaceTicket } from "./space-tickets.js";
+import { BadRequest } from "../lib/errors.js";
 
 export const CODE_SERVER_PORT = 8080;
 export const SANDBOX_IMAGE = "vercel/sandbox/universal";
@@ -178,9 +179,7 @@ const cloneRepo = async (sandbox, { repoUrl, workspacePath }) => {
     });
   } catch (err) {
     console.error(`Failed to clone ${repoUrl}:`, err.message);
-    const error = new Error(`Couldn't clone ${repoUrl}`);
-    error.userMessage = "Couldn't copy that repo. Check the link. For a private repo, connect GitHub in Settings first.";
-    throw error;
+    throw new BadRequest("Couldn't copy that repo. Check the link. For a private repo, connect GitHub in Settings first.", { cause: err });
   }
 };
 

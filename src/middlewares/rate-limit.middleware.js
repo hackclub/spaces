@@ -1,5 +1,6 @@
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { postgresStore } from '../utils/rate-limit-store.js';
+import { TooManyRequests } from '../lib/errors.js';
 
 export const SEND_CODE_WINDOW_MS = 60 * 60 * 1000;
 export const SEND_CODE_PER_IP = 20;
@@ -28,22 +29,17 @@ export const anonymousKey = (req) => {
   return ipKey(req);
 };
 
+const rejectWith = (message) => (req, res, next) => {
+  next(new TooManyRequests(message));
+};
+
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 300,
   keyGenerator: ipKey,
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many requests. Please slow down and try again shortly.'
-  },
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: 'Too many requests. Please slow down and try again shortly.'
-    });
-  }
+  handler: rejectWith('Too many requests. Please slow down and try again shortly.')
 });
 
 export const sendCodeIpLimiter = rateLimit({
@@ -54,16 +50,7 @@ export const sendCodeIpLimiter = rateLimit({
   skipFailedRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many verification codes were requested from your network. Please try again in an hour, or continue with Hack Club.'
-  },
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: 'Too many verification codes were requested from your network. Please try again in an hour, or continue with Hack Club.'
-    });
-  }
+  handler: rejectWith('Too many verification codes were requested from your network. Please try again in an hour, or continue with Hack Club.')
 });
 
 export const sendCodeGlobalLimiter = rateLimit({
@@ -74,16 +61,7 @@ export const sendCodeGlobalLimiter = rateLimit({
   skipFailedRequests: true,
   standardHeaders: false,
   legacyHeaders: false,
-  message: {
-    success: false,
-    message: "We're sending a lot of verification codes right now. Please try again in a little while, or continue with Hack Club."
-  },
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: "We're sending a lot of verification codes right now. Please try again in a little while, or continue with Hack Club."
-    });
-  }
+  handler: rejectWith("We're sending a lot of verification codes right now. Please try again in a little while, or continue with Hack Club.")
 });
 
 export const authLimiter = rateLimit({
@@ -93,16 +71,7 @@ export const authLimiter = rateLimit({
   store: postgresStore('auth-email:'),
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many authentication attempts. Please try again in 15 minutes.'
-  },
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: 'Too many authentication attempts. Please try again in 15 minutes.'
-    });
-  }
+  handler: rejectWith('Too many authentication attempts. Please try again in 15 minutes.')
 });
 
 export const accountIpLimiter = rateLimit({
@@ -113,16 +82,7 @@ export const accountIpLimiter = rateLimit({
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many failed attempts from your network. Please try again in 15 minutes.'
-  },
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: 'Too many failed attempts from your network. Please try again in 15 minutes.'
-    });
-  }
+  handler: rejectWith('Too many failed attempts from your network. Please try again in 15 minutes.')
 });
 
 export const oauthLoginLimiter = rateLimit({
@@ -143,14 +103,7 @@ export const containerOpsLimiter = rateLimit({
   keyGenerator: requesterKey,
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    error: 'Too many space actions. Please try again in 1 minute.'
-  },
-  handler: (req, res) => {
-    res.status(429).json({
-      error: 'Too many space actions. Please try again in 1 minute.'
-    });
-  }
+  handler: rejectWith('Too many space actions. Please try again in 1 minute.')
 });
 
 export const clubsLimiter = rateLimit({
@@ -159,14 +112,5 @@ export const clubsLimiter = rateLimit({
   keyGenerator: requesterKey,
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many club API requests. Please try again in 10 minutes.'
-  },
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: 'Too many club API requests. Please try again in 10 minutes.'
-    });
-  }
+  handler: rejectWith('Too many club API requests. Please try again in 10 minutes.')
 });

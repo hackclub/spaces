@@ -15,6 +15,7 @@ import {
 } from '../../utils/clubs.js';
 import { extractAuth } from '../../middlewares/auth.middleware.js';
 import { clubsLimiter } from '../../middlewares/rate-limit.middleware.js';
+import { BadGateway, BadRequest, Forbidden, HttpError, NotFound, ServiceUnavailable, Unauthorized } from '../../lib/errors.js';
 
 
 const router = express.Router();
@@ -32,6 +33,17 @@ const toLink = (value) => {
   }
 };
 
+const signedInUser = async (req) => {
+  if (!req.authToken) {
+    throw new Unauthorized('Unauthorized');
+  }
+  const user = await getUser(req.authToken);
+  if (!user) {
+    throw new Unauthorized('Invalid authorization token');
+  }
+  return user;
+};
+
 router.get('/', (req, res) => {
   res.status(200).json({
     message: 'Clubs API Route'
@@ -39,316 +51,169 @@ router.get('/', (req, res) => {
 });
 
 router.post('/link', async (req, res) => {
-  try {
-    const authorization = req.authToken;
+  const user = await signedInUser(req);
 
-    if (!authorization) {
-      return res.status(401).json({
-        success: false,
-        message: 'Unauthorized'
-      });
-    }
-
-    const user = await getUser(authorization);
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid authorization token'
-      });
-    }
-
-    const existingMembership = await getUserPrimaryMembership(user.id);
-    if (existingMembership) {
-      return res.status(400).json({
-        success: false,
-        message: 'You are already linked to a club. Unlink first to link to a different club.'
-      });
-    }
-
-    const { affiliated, role, clubName, failed } = await checkClubAffiliation(user.email);
-
-    if (failed) {
-      return res.status(503).json({
-        success: false,
-        message: "Couldn't check your club right now. Please try again in a few minutes."
-      });
-    }
-
-    if (!affiliated || !clubName) {
-      return res.status(404).json({
-        success: false,
-        message: 'No club found for your account. Make sure you are registered as a leader or member with your email.'
-      });
-    }
-
-    if (role === 'leader' && !user.hackclub_id) {
-      return res.status(403).json({
-        success: false,
-        message: 'Club leaders need a Hack Club account. Link it in Settings, then link your club again.'
-      });
-    }
-
-    const club = await getOrCreateClubByName(clubName);
-    if (!club) {
-      return res.status(500).json({
-        success: false,
-        message: 'Failed to create club record'
-      });
-    }
-
-    const source = role === 'leader' ? 'leader_email' : 'member_lookup';
-    const membership = await linkUserToClub(user.id, club.id, role, source);
-
-    res.status(200).json({
-      success: true,
-      message: `Successfully linked to club as ${role}`,
-      data: {
-        clubName: club.club_name,
-        displayName: club.display_name,
-        role: membership.role,
-        linkedAt: membership.created_at
-      }
-    });
-  } catch (error) {
-    console.error('Error in /link route:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to link club',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
+  const existingMembership = await getUserPrimaryMembership(user.id);
+  if (existingMembership) {
+    throw new BadRequest('You are already linked to a club. Unlink first to link to a different club.');
   }
+
+  const { affiliated, role, clubName, failed } = await checkClubAffiliation(user.email);
+
+  if (failed) {
+    throw new ServiceUnavailable("Couldn't check your club right now. Please try again in a few minutes.");
+  }
+
+  if (!affiliated || !clubName) {
+    throw new NotFound('No club found for your account. Make sure you are registered as a leader or member with your email.');
+  }
+
+  if (role === 'leader' && !user.hackclub_id) {
+    throw new Forbidden('Club leaders need a Hack Club account. Link it in Settings, then link your club again.');
+  }
+
+  const club = await getOrCreateClubByName(clubName);
+  if (!club) {
+    throw new HttpError(500, 'Failed to create club record');
+  }
+
+  const source = role === 'leader' ? 'leader_email' : 'member_lookup';
+  const membership = await linkUserToClub(user.id, club.id, role, source);
+
+  res.status(200).json({
+    success: true,
+    message: `Successfully linked to club as ${role}`,
+    data: {
+      clubName: club.club_name,
+      displayName: club.display_name,
+      role: membership.role,
+      linkedAt: membership.created_at
+    }
+  });
 });
 
 router.post('/unlink', async (req, res) => {
-  try {
-    const authorization = req.authToken;
+  const user = await signedInUser(req);
 
-    if (!authorization) {
-      return res.status(401).json({
-        success: false,
-        message: 'Unauthorized'
-      });
-    }
-
-    const user = await getUser(authorization);
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid authorization token'
-      });
-    }
-
-    const memberships = await getUserMemberships(user.id);
-    if (memberships.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'You are not linked to any club'
-      });
-    }
-
-    for (const membership of memberships) {
-      await unlinkUserFromClub(user.id, membership.club_id);
-    }
-
-    res.status(200).json({
-      success: true,
-      message: 'Successfully unlinked from club'
-    });
-  } catch (error) {
-    console.error('Error in /unlink route:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to unlink club',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
+  const memberships = await getUserMemberships(user.id);
+  if (memberships.length === 0) {
+    throw new BadRequest('You are not linked to any club');
   }
+
+  for (const membership of memberships) {
+    await unlinkUserFromClub(user.id, membership.club_id);
+  }
+
+  res.status(200).json({
+    success: true,
+    message: 'Successfully unlinked from club'
+  });
 });
 
 router.get('/me', async (req, res) => {
-  try {
-    const authorization = req.authToken;
+  const user = await signedInUser(req);
 
-    if (!authorization) {
-      return res.status(401).json({
-        success: false,
-        message: 'Unauthorized'
-      });
-    }
+  const membership = await refreshMembershipIfStale(user.id, 24);
 
-    const user = await getUser(authorization);
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid authorization token'
-      });
-    }
-
-    const membership = await refreshMembershipIfStale(user.id, 24);
-
-    if (!membership) {
-      return res.status(200).json({
-        success: true,
-        data: {
-          club: null,
-          message: 'No club linked to your account'
-        }
-      });
-    }
-
-    let metadata = membership.metadata;
-    if (typeof metadata === 'string') {
-      try {
-        metadata = JSON.parse(metadata);
-      } catch (e) {
-        metadata = null;
-      }
-    }
-
-    res.status(200).json({
+  if (!membership) {
+    return res.status(200).json({
       success: true,
       data: {
-        club: {
-          name: membership.club_name,
-          displayName: membership.display_name || membership.club_name,
-          country: membership.country,
-          role: membership.role === 'leader' && !user.hackclub_id ? 'member' : membership.role,
-          leaderNeedsHackClub: membership.role === 'leader' && !user.hackclub_id,
-          isPrimary: membership.is_primary,
-          lastVerifiedAt: membership.last_verified_at,
-          metadata: metadata ? {
-            attendees: metadata['Est. # of Attendees'],
-            meetingDays: metadata.call_meeting_days,
-            meetingLength: metadata.call_meeting_length,
-            status: metadata.club_status,
-            level: metadata.level
-          } : null
-        }
+        club: null,
+        message: 'No club linked to your account'
       }
     });
-  } catch (error) {
-    console.error('Error in /me route:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get club info',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
   }
+
+  let metadata = membership.metadata;
+  if (typeof metadata === 'string') {
+    try {
+      metadata = JSON.parse(metadata);
+    } catch (e) {
+      metadata = null;
+    }
+  }
+
+  res.status(200).json({
+    success: true,
+    data: {
+      club: {
+        name: membership.club_name,
+        displayName: membership.display_name || membership.club_name,
+        country: membership.country,
+        role: membership.role === 'leader' && !user.hackclub_id ? 'member' : membership.role,
+        leaderNeedsHackClub: membership.role === 'leader' && !user.hackclub_id,
+        isPrimary: membership.is_primary,
+        lastVerifiedAt: membership.last_verified_at,
+        metadata: metadata ? {
+          attendees: metadata['Est. # of Attendees'],
+          meetingDays: metadata.call_meeting_days,
+          meetingLength: metadata.call_meeting_length,
+          status: metadata.club_status,
+          level: metadata.level
+        } : null
+      }
+    }
+  });
 });
 
 router.get('/me/details', async (req, res) => {
-  try {
-    const authorization = req.authToken;
+  const user = await signedInUser(req);
 
-    if (!authorization) {
-      return res.status(401).json({
-        success: false,
-        message: 'Unauthorized'
-      });
-    }
-
-    const user = await getUser(authorization);
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid authorization token'
-      });
-    }
-
-    const membership = await getUserPrimaryMembership(user.id);
-    if (!membership) {
-      return res.status(404).json({
-        success: false,
-        message: 'No club linked to your account'
-      });
-    }
-
-    const [info, level, status] = await Promise.all([
-      getClubInfo(membership.club_name),
-      getClubLevel(membership.club_name),
-      getClubStatus(membership.club_name)
-    ]);
-
-    res.status(200).json({
-      success: true,
-      data: {
-        clubName: membership.club_name,
-        displayName: membership.display_name,
-        role: membership.role,
-        info: info ? {
-          attendees: info['Est. # of Attendees'],
-          meetingDays: info.call_meeting_days,
-          meetingLength: info.call_meeting_length,
-          country: info.venue_address_country
-        } : null,
-        level,
-        status
-      }
-    });
-  } catch (error) {
-    console.error('Error in /me/details route:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get club details',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
+  const membership = await getUserPrimaryMembership(user.id);
+  if (!membership) {
+    throw new NotFound('No club linked to your account');
   }
+
+  const [info, level, status] = await Promise.all([
+    getClubInfo(membership.club_name),
+    getClubLevel(membership.club_name),
+    getClubStatus(membership.club_name)
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      clubName: membership.club_name,
+      displayName: membership.display_name,
+      role: membership.role,
+      info: info ? {
+        attendees: info['Est. # of Attendees'],
+        meetingDays: info.call_meeting_days,
+        meetingLength: info.call_meeting_length,
+        country: info.venue_address_country
+      } : null,
+      level,
+      status
+    }
+  });
 });
 
 router.get('/me/ships', async (req, res) => {
-  try {
-    const authorization = req.authToken;
+  const user = await signedInUser(req);
 
-    if (!authorization) {
-      return res.status(401).json({
-        success: false,
-        message: 'Unauthorized'
-      });
-    }
-
-    const user = await getUser(authorization);
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid authorization token'
-      });
-    }
-
-    const membership = await getUserPrimaryMembership(user.id);
-    if (!membership) {
-      return res.status(404).json({
-        success: false,
-        message: 'No club linked to your account'
-      });
-    }
-
-    const ships = await getClubShips(membership.club_name);
-    if (!ships) {
-      return res.status(502).json({
-        success: false,
-        message: "Couldn't load your club's ships right now. Please try again later."
-      });
-    }
-
-    res.status(200).json({
-      success: true,
-      data: {
-        clubName: membership.club_name,
-        ships: ships.map(ship => ({
-          id: ship.id,
-          ysws: ship.fields?.YSWS || null,
-          codeUrl: toLink(ship.fields?.['Code URL']),
-          playUrl: toLink(ship.fields?.['Playable URL'])
-        }))
-      }
-    });
-  } catch (error) {
-    console.error('Error in /me/ships route:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get club ships',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
+  const membership = await getUserPrimaryMembership(user.id);
+  if (!membership) {
+    throw new NotFound('No club linked to your account');
   }
+
+  const ships = await getClubShips(membership.club_name);
+  if (!ships) {
+    throw new BadGateway("Couldn't load your club's ships right now. Please try again later.");
+  }
+
+  res.status(200).json({
+    success: true,
+    data: {
+      clubName: membership.club_name,
+      ships: ships.map(ship => ({
+        id: ship.id,
+        ysws: ship.fields?.YSWS || null,
+        codeUrl: toLink(ship.fields?.['Code URL']),
+        playUrl: toLink(ship.fields?.['Playable URL'])
+      }))
+    }
+  });
 });
 
 export default router;

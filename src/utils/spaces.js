@@ -7,6 +7,7 @@ import { hasPermission } from "./permissions.js";
 import { currentHackatimeKey } from "./hackatime-oauth.js";
 import { currentGithubLogin } from "./github-oauth.js";
 import { newSpaceSecret, spaceEnterUrl } from "./space-tickets.js";
+import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailable } from "../lib/errors.js";
 import path from "path";
 import crypto from "crypto";
 import {
@@ -77,9 +78,7 @@ export const parseGithubRepo = (value) => {
   if (typeof value !== "string" || !value.trim()) return null;
   const match = value.trim().length <= 300 ? value.trim().match(GITHUB_REPO_PATTERN) : null;
   if (!match || match[2].startsWith(".") || match[2].startsWith("-")) {
-    const error = new Error("Use a GitHub repo link like https://github.com/you/project");
-    error.statusCode = 400;
-    throw error;
+    throw new BadRequest("Use a GitHub repo link like https://github.com/you/project");
   }
   return { owner: match[1], name: match[2], url: `https://github.com/${match[1]}/${match[2]}.git` };
 };
@@ -524,11 +523,10 @@ export const availableSpaceTypes = (user, readyTypes = new Set(), versions = new
     version: config.versions?.[0]?.current ?? versions.get(value) ?? null
   }));
 
-export const lockedError = (space, action = "used") => {
-  const error = new Error(`This space was paused by Hack Club moderators and can't be ${action}${space.locked_reason ? `. Reason: ${space.locked_reason}` : "."}`);
-  error.statusCode = 403;
-  return error;
-};
+export const lockedError = (space, action = "used") => new Forbidden(
+  `This space was paused by Hack Club moderators and can't be ${action}${space.locked_reason ? `. Reason: ${space.locked_reason}` : "."}`,
+  { code: "space_locked" }
+);
 
 export const startSpaceApp = (sandbox, space, password) => {
   const config = configFor(space.type);
@@ -586,13 +584,13 @@ const withoutLogin = (url) => {
 export const spaceOpenLink = async (spaceId, user) => {
   const space = await pg('spaces').where({ id: spaceId, user_id: user.id }).where('creating', false).first();
   if (!space) {
-    throw limitError("Space not found", 404);
+    throw new NotFound("Space not found");
   }
   if (space.locked_at) {
     throw lockedError(space, "opened");
   }
   if (!space.running || !space.access_url) {
-    throw limitError("Start this space first.", 409);
+    throw new Conflict("Start this space first.");
   }
 
   await pg('spaces').where('id', space.id).update({ last_opened_at: new Date() });
@@ -626,21 +624,12 @@ const createGuiSandbox = async (sandboxName, type, config) => {
 const SPACE_LIMIT_LOCK = 7301;
 const RESERVATION_MS = 15 * 60 * 1000;
 
-const limitError = (message, statusCode) => {
-  const error = new Error(message);
-  error.statusCode = statusCode;
-  return error;
-};
-
-const runningLimitError = (maxRunning) => {
-  const error = limitError(maxRunning === 1
-    ? "You can only have one space running at a time. Please stop your other space first."
-    : maxRunning === 0
-      ? "You can't start spaces right now."
-      : `You can only have ${maxRunning} spaces running at a time. Please stop one first.`, 400);
-  if (maxRunning > 0) error.reason = "running_limit";
-  return error;
-};
+const runningLimitError = (maxRunning) => new BadRequest(maxRunning === 1
+  ? "You can only have one space running at a time. Please stop your other space first."
+  : maxRunning === 0
+    ? "You can't start spaces right now."
+    : `You can only have ${maxRunning} spaces running at a time. Please stop one first.`,
+  maxRunning > 0 ? { code: "running_limit", data: { reason: "running_limit" } } : undefined);
 
 const removeStalePlaceholders = async (user) => {
   const stale = await pg('spaces')
@@ -669,7 +658,7 @@ const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) => pg.tr
   if (placeholder) {
     const maxSpaces = user.max_spaces ?? 3;
     if (spaces.length >= maxSpaces) {
-      throw limitError(`Maximum space limit reached (${maxSpaces} spaces)`, 403);
+      throw new Forbidden(`Maximum space limit reached (${maxSpaces} spaces)`, { code: "space_limit" });
     }
   }
 
@@ -687,7 +676,7 @@ const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) => pg.tr
   } else {
     const current = spaces.find((space) => space.id === spaceId);
     if (current?.reserved_at && new Date(current.reserved_at) > freshSince) {
-      throw limitError("This space is already starting. Give it a moment.", 409);
+      throw new Conflict("This space is already starting. Give it a moment.");
     }
     await trx('spaces').where('id', spaceId).update({ reserved_at: new Date() });
   }
@@ -697,22 +686,20 @@ const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) => pg.tr
 
 export const createContainer = async (type, authorization, name, repo = null) => {
   if (process.env.SPACES_CREATION_PAUSED === 'true') {
-    const error = new Error("Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.");
-    error.statusCode = 503;
-    throw error;
+    throw new ServiceUnavailable("Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.");
   }
 
   if (!type) {
-    throw new Error("Missing space type");
+    throw new BadRequest("Missing space type");
   }
 
   if (!authorization) {
-    throw new Error("Missing authorization token");
+    throw new BadRequest("Missing authorization token");
   }
 
   const user = await getUser(authorization);
   if (!user) {
-    throw new Error("Invalid authorization token");
+    throw new BadRequest("Invalid authorization token");
   }
 
   if (!(await hasPermission(user, 'spaces.skip_verification'))) {
@@ -720,9 +707,7 @@ export const createContainer = async (type, authorization, name, repo = null) =>
     if (!membership) {
       const verificationStatus = await ensureHackclubVerified(user);
       if (!['verified', 'verified_eligible', 'verified_but_over_18'].includes(verificationStatus)) {
-        const error = new Error("You must be a verified Hack Club member or a club member to create a space. Please link your Hack Club account and complete verification, or link to a club.");
-        error.statusCode = 403;
-        throw error;
+        throw new Forbidden("You must be a verified Hack Club member or a club member to create a space. Please link your Hack Club account and complete verification, or link to a club.", { code: "verification_required" });
       }
     }
   }
@@ -731,9 +716,9 @@ export const createContainer = async (type, authorization, name, repo = null) =>
 
   const config = spaceConfigs[typeLower];
   if (!config || (config.beta && !hasBetaAccess(user))) {
-    const error = new Error("Invalid space type");
-    error.validTypes = availableSpaceTypes(user).map((spaceType) => spaceType.value);
-    throw error;
+    throw new BadRequest("Invalid space type", {
+      data: { validTypes: availableSpaceTypes(user).map((spaceType) => spaceType.value) }
+    });
   }
 
   const isGui = config.kind === "gui";
@@ -742,9 +727,7 @@ export const createContainer = async (type, authorization, name, repo = null) =>
   const githubRepo = isEditor ? parseGithubRepo(repo) : null;
   const spaceName = isGui ? null : sanitizeSpaceName(name) || sanitizeSpaceName(githubRepo?.name);
   if (!isGui && !spaceName) {
-    const error = new Error("Give your space a name, using letters, numbers, dashes, underscores or dots.");
-    error.statusCode = 400;
-    throw error;
+    throw new BadRequest("Give your space a name, using letters, numbers, dashes, underscores or dots.");
   }
   const workspaceDir = isEditor ? `/config/${spaceName}` : isGui ? DEFAULT_WORKSPACE_DIR : PROJECTS_DIR;
   const sandboxName = sandboxNameFor(crypto.randomUUID());
@@ -837,28 +820,26 @@ export const createContainer = async (type, authorization, name, repo = null) =>
       console.error(`Failed to remove the placeholder for ${sandboxName}:`, deleteErr.message);
     });
 
-    if (err.userMessage) {
-      const error = new Error(err.userMessage);
-      error.statusCode = 400;
-      throw error;
+    if (err instanceof HttpError) {
+      throw err;
     }
 
-    throw new Error("Failed to create space");
+    throw new Error("Failed to create space", { cause: err });
   }
 };
 
 export const startContainer = async (spaceId, authorization) => {
   if (!spaceId) {
-    throw new Error("Space ID is required");
+    throw new BadRequest("Space ID is required");
   }
 
   if (!authorization) {
-    throw new Error("Missing authorization token");
+    throw new BadRequest("Missing authorization token");
   }
 
   const user = await getUser(authorization);
   if (!user) {
-    throw new Error("Invalid authorization token");
+    throw new BadRequest("Invalid authorization token");
   }
 
   let reserved = false;
@@ -870,9 +851,7 @@ export const startContainer = async (spaceId, authorization) => {
       .first();
 
     if (!space) {
-      const error = new Error("Space not found or not owned by user");
-      error.statusCode = 404;
-      throw error;
+      throw new NotFound("Space not found or not owned by user");
     }
 
     if (space.locked_at) {
@@ -880,7 +859,7 @@ export const startContainer = async (spaceId, authorization) => {
     }
 
     if (space.creating) {
-      throw limitError("This space is still being created.", 409);
+      throw new Conflict("This space is still being created.");
     }
 
     await reserveSpaceSlot(user, { spaceId: space.id });
@@ -888,9 +867,7 @@ export const startContainer = async (spaceId, authorization) => {
 
     const sandbox = await findSandbox(space.container_id);
     if (!sandbox) {
-      const error = new Error("This space's machine could not be found");
-      error.statusCode = 404;
-      throw error;
+      throw new NotFound("This space's machine could not be found");
     }
 
     const secret = newSpaceSecret();
@@ -938,29 +915,29 @@ export const startContainer = async (spaceId, authorization) => {
       await pg('spaces').where('id', spaceId).update({ reserved_at: null }).catch(() => {});
     }
 
-    if (err.statusCode) {
+    if (err instanceof HttpError) {
       throw err;
     }
 
-    throw new Error("Failed to start space");
+    throw new Error("Failed to start space", { cause: err });
   }
 };
 
 export const stopContainer = async (spaceId, authorization, { isAdmin = false, reason = 'user' } = {}) => {
   if (!spaceId) {
-    throw new Error("Space ID is required");
+    throw new BadRequest("Space ID is required");
   }
 
   let spaceQuery = pg('spaces').where('id', spaceId);
 
   if (!isAdmin) {
     if (!authorization) {
-      throw new Error("Missing authorization token");
+      throw new BadRequest("Missing authorization token");
     }
 
     const user = await getUser(authorization);
     if (!user) {
-      throw new Error("Invalid authorization token");
+      throw new BadRequest("Invalid authorization token");
     }
 
     spaceQuery = spaceQuery.where('user_id', user.id);
@@ -970,9 +947,7 @@ export const stopContainer = async (spaceId, authorization, { isAdmin = false, r
     const space = await spaceQuery.first();
 
     if (!space) {
-      const error = new Error("Space not found or not owned by user");
-      error.statusCode = 404;
-      throw error;
+      throw new NotFound("Space not found or not owned by user");
     }
 
     const sandbox = await findSandbox(space.container_id);
@@ -996,26 +971,26 @@ export const stopContainer = async (spaceId, authorization, { isAdmin = false, r
   } catch (err) {
     console.error("Sandbox error:", err);
 
-    if (err.statusCode === 404) {
+    if (err instanceof NotFound) {
       throw err;
     }
 
-    throw new Error("Failed to stop space");
+    throw new Error("Failed to stop space", { cause: err });
   }
 };
 
 export const getContainerStatus = async (spaceId, authorization) => {
   if (!spaceId) {
-    throw new Error("Space ID is required");
+    throw new BadRequest("Space ID is required");
   }
 
   if (!authorization) {
-    throw new Error("Missing authorization token");
+    throw new BadRequest("Missing authorization token");
   }
 
   const user = await getUser(authorization);
   if (!user) {
-    throw new Error("Invalid authorization token");
+    throw new BadRequest("Invalid authorization token");
   }
 
   try {
@@ -1025,16 +1000,12 @@ export const getContainerStatus = async (spaceId, authorization) => {
       .first();
 
     if (!space) {
-      const error = new Error("Space not found or not owned by user");
-      error.statusCode = 404;
-      throw error;
+      throw new NotFound("Space not found or not owned by user");
     }
 
     const sandbox = await findSandbox(space.container_id);
     if (!sandbox) {
-      const error = new Error("This space's machine could not be found");
-      error.statusCode = 404;
-      throw error;
+      throw new NotFound("This space's machine could not be found");
     }
 
     return {
@@ -1051,22 +1022,22 @@ export const getContainerStatus = async (spaceId, authorization) => {
   } catch (err) {
     console.error("Sandbox error:", err);
 
-    if (err.statusCode === 404) {
+    if (err instanceof NotFound) {
       throw err;
     }
 
-    throw new Error("Failed to get space status");
+    throw new Error("Failed to get space status", { cause: err });
   }
 };
 
 export const getUserSpaces = async (authorization) => {
   if (!authorization) {
-    throw new Error("Missing authorization token");
+    throw new BadRequest("Missing authorization token");
   }
 
   const user = await getUser(authorization);
   if (!user) {
-    throw new Error("Invalid authorization token");
+    throw new BadRequest("Invalid authorization token");
   }
 
   try {
@@ -1100,13 +1071,13 @@ export const getUserSpaces = async (authorization) => {
     return spacesWithStatus;
   } catch (err) {
     console.error("Database error:", err);
-    throw new Error("Failed to get user spaces");
+    throw new Error("Failed to get user spaces", { cause: err });
   }
 };
 
 export const getSpacesByUserId = async (userId) => {
   if (!userId) {
-    throw new Error("User ID is required");
+    throw new BadRequest("User ID is required");
   }
 
   try {
@@ -1117,23 +1088,23 @@ export const getSpacesByUserId = async (userId) => {
     return spaces;
   } catch (err) {
     console.error("Database error:", err);
-    throw new Error("Failed to get spaces for user");
+    throw new Error("Failed to get spaces for user", { cause: err });
   }
 };
 
 export const deleteSpace = async (spaceId, authorization, { isAdmin = false } = {}) => {
   if (!spaceId) {
-    throw new Error("Space ID is required");
+    throw new BadRequest("Space ID is required");
   }
 
   if (!isAdmin) {
     if (!authorization) {
-      throw new Error("Missing authorization token");
+      throw new BadRequest("Missing authorization token");
     }
 
     const user = await getUser(authorization);
     if (!user) {
-      throw new Error("Invalid authorization token");
+      throw new BadRequest("Invalid authorization token");
     }
   }
 
@@ -1148,9 +1119,7 @@ export const deleteSpace = async (spaceId, authorization, { isAdmin = false } = 
     const space = await spaceQuery.first();
 
     if (!space) {
-      const error = new Error(isAdmin ? "Space not found" : "Space not found or not owned by user");
-      error.statusCode = 404;
-      throw error;
+      throw new NotFound(isAdmin ? "Space not found" : "Space not found or not owned by user");
     }
 
     if (space.locked_at && !isAdmin) {
@@ -1175,10 +1144,10 @@ export const deleteSpace = async (spaceId, authorization, { isAdmin = false } = 
   } catch (err) {
     console.error("Error deleting space:", err);
 
-    if (err.statusCode) {
+    if (err instanceof HttpError) {
       throw err;
     }
 
-    throw new Error("Failed to delete space");
+    throw new Error("Failed to delete space", { cause: err });
   }
 }

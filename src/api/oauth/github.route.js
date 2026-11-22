@@ -15,6 +15,7 @@ import {
   revokeGithubGrant,
   clearGithubLink
 } from '../../utils/github-oauth.js';
+import { BadRequest, ServiceUnavailable, Unauthorized } from '../../lib/errors.js';
 
 const router = express.Router();
 router.use(extractAuth);
@@ -39,37 +40,31 @@ const stateMatchesCookie = (req, state) => {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
-const currentUser = async (req, res) => {
+const currentUser = async (req) => {
   const user = req.authToken ? await getUser(req.authToken) : null;
-  if (!user) res.status(401).json({ success: false, message: 'Unauthorized' });
+  if (!user) throw new Unauthorized('Unauthorized');
   return user;
 };
 
 router.post('/link', async (req, res) => {
-  try {
-    if (!githubOAuthConfigured()) {
-      return res.status(503).json({ success: false, message: 'Connecting GitHub is not set up on this server yet' });
-    }
-    const user = await currentUser(req, res);
-    if (!user) return;
-
-    await pg('oauth_states').where('created_at', '<', new Date(Date.now() - STATE_TTL_MS)).delete();
-
-    const state = crypto.randomBytes(32).toString('hex');
-    await pg('oauth_states').insert({ state, mode: 'github', user_id: user.id, created_at: new Date() });
-
-    const url = new URL(AUTHORIZE_URL);
-    url.searchParams.set('client_id', process.env.GITHUB_CLIENT_ID);
-    url.searchParams.set('redirect_uri', process.env.GITHUB_REDIRECT_URI);
-    url.searchParams.set('scope', GITHUB_SCOPES);
-    url.searchParams.set('state', state);
-
-    res.cookie(STATE_COOKIE, state, STATE_COOKIE_OPTIONS);
-    res.json({ success: true, url: url.toString() });
-  } catch (error) {
-    console.error('Error starting GitHub link:', error);
-    res.status(500).json({ success: false, message: 'Failed to start connecting GitHub' });
+  if (!githubOAuthConfigured()) {
+    throw new ServiceUnavailable('Connecting GitHub is not set up on this server yet');
   }
+  const user = await currentUser(req);
+
+  await pg('oauth_states').where('created_at', '<', new Date(Date.now() - STATE_TTL_MS)).delete();
+
+  const state = crypto.randomBytes(32).toString('hex');
+  await pg('oauth_states').insert({ state, mode: 'github', user_id: user.id, created_at: new Date() });
+
+  const url = new URL(AUTHORIZE_URL);
+  url.searchParams.set('client_id', process.env.GITHUB_CLIENT_ID);
+  url.searchParams.set('redirect_uri', process.env.GITHUB_REDIRECT_URI);
+  url.searchParams.set('scope', GITHUB_SCOPES);
+  url.searchParams.set('state', state);
+
+  res.cookie(STATE_COOKIE, state, STATE_COOKIE_OPTIONS);
+  res.json({ success: true, url: url.toString() });
 });
 
 router.get('/callback', async (req, res) => {
@@ -141,41 +136,29 @@ router.get('/callback', async (req, res) => {
 });
 
 router.post('/unlink', async (req, res) => {
-  try {
-    const user = await currentUser(req, res);
-    if (!user) return;
+  const user = await currentUser(req);
 
-    if (!user.github_linked_at) {
-      return res.status(400).json({ success: false, message: 'GitHub is not connected' });
-    }
-
-    await clearGithubLink(user.id);
-    await revokeGithubGrant(decryptGithubToken(user.github_token));
-
-    res.json({ success: true, message: 'GitHub disconnected' });
-  } catch (error) {
-    console.error('Error unlinking GitHub:', error);
-    res.status(500).json({ success: false, message: 'Failed to disconnect GitHub' });
+  if (!user.github_linked_at) {
+    throw new BadRequest('GitHub is not connected');
   }
+
+  await clearGithubLink(user.id);
+  await revokeGithubGrant(decryptGithubToken(user.github_token));
+
+  res.json({ success: true, message: 'GitHub disconnected' });
 });
 
 router.get('/repos', async (req, res) => {
+  const user = await currentUser(req);
+
+  const accessToken = decryptGithubToken(user.github_token);
+  if (!accessToken) return res.json({ success: true, data: [] });
+
   try {
-    const user = await currentUser(req, res);
-    if (!user) return;
-
-    const accessToken = decryptGithubToken(user.github_token);
-    if (!accessToken) return res.json({ success: true, data: [] });
-
-    try {
-      res.json({ success: true, data: await fetchGithubRepos(accessToken) });
-    } catch (err) {
-      if (err.status === 401) await clearGithubLink(user.id);
-      res.json({ success: true, data: [] });
-    }
-  } catch (error) {
-    console.error('Error listing GitHub repos:', error);
-    res.status(500).json({ success: false, message: 'Failed to list your GitHub repos' });
+    res.json({ success: true, data: await fetchGithubRepos(accessToken) });
+  } catch (err) {
+    if (err.status === 401) await clearGithubLink(user.id);
+    res.json({ success: true, data: [] });
   }
 });
 

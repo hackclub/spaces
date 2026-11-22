@@ -11,6 +11,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 import api from './api/index.js';
 import { requestId, notFound, errorHandler } from './middlewares/errors.middleware.js';
 import { apiLimiter } from './middlewares/rate-limit.middleware.js';
+import { Forbidden } from './lib/errors.js';
 
 app.set('trust proxy', 1);
 
@@ -49,10 +50,7 @@ app.use((req, res, next) => {
 
 	if (origin === frontendOrigin || originHost === req.get('host')) return next();
 
-	res.status(403).json({
-		success: false,
-		message: 'Requests from other websites are not allowed'
-	});
+	next(new Forbidden('Requests from other websites are not allowed'));
 });
 
 app.get('/', (req, res) => {

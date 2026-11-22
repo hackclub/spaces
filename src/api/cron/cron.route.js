@@ -1,5 +1,6 @@
 import express from "express";
 import crypto from "crypto";
+import { Unauthorized } from "../../lib/errors.js";
 import { stopExpiredSpaces } from "../../utils/auto-stop.js";
 import { deleteExpiredSessions } from "../../utils/sessions.js";
 import { rebuildTemplates } from "../../utils/templates.js";
@@ -14,7 +15,7 @@ const requireCronSecret = (req, res, next) => {
   const expected = Buffer.from(`Bearer ${cronSecret}`);
   const given = Buffer.from(req.headers.authorization || "");
   if (!cronSecret || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
-    return res.status(401).json({ success: false });
+    throw new Unauthorized("Unauthorized");
   }
 
   next();
