@@ -117,27 +117,54 @@
   }
 
   .actions button {
-    padding: 10px 16px;
-    border-radius: 8px;
-    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.2;
     cursor: pointer;
+    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .actions button:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .actions button:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
   }
 
   .actions button:disabled {
     opacity: 0.6;
-    cursor: default;
+    cursor: not-allowed;
   }
 
   .primary {
     background: var(--red);
-    color: var(--white);
-    border: none;
+    color: var(--ui-on-accent);
+  }
+
+  .primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--red) 86%, var(--black));
   }
 
   .secondary {
     background: transparent;
-    color: var(--text);
-    border: 1px solid var(--muted);
+    border-color: var(--ui-border);
+    color: var(--ui-text);
+  }
+
+  .secondary:hover:not(:disabled) {
+    background: var(--ui-hover);
   }
 
   .toast {

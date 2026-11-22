@@ -210,12 +210,50 @@
   }
 
   .show-more-btn {
-    display: block;
-    margin: 15px auto 0;
-    padding: 8px 16px;
-    background: none;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
     cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .show-more-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .show-more-btn:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .show-more-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .show-more-btn {
+    padding: 0 12px;
+    background: transparent;
+    border-color: transparent;
+    color: var(--ui-text);
+    display: flex;
+    width: fit-content;
+    margin: 15px auto 0;
+  }
+
+  .show-more-btn:hover:not(:disabled) {
+    background: var(--ui-hover);
   }
 </style>

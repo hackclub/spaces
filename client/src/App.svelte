@@ -11,6 +11,7 @@
     import { applyTheme, currentTheme } from "./stores/theme.js";
     import { get } from "svelte/store";
     import HackatimePrompt from "./lib/HackatimePrompt.svelte";
+    import ConfirmDialog from "./lib/ConfirmDialog.svelte";
 
     import { userData } from "./stores/user.svelte";
 
@@ -155,6 +156,8 @@
     {/if}
 </main>
 
+<ConfirmDialog />
+
 <style>
     main {
         position: relative;
@@ -178,7 +181,7 @@
         background: transparent;
         color: var(--ui-text);
         border: none;
-        border-radius: 6px;
+        border-radius: 8px;
         font-size: 14px;
         font-weight: 700;
         cursor: pointer;

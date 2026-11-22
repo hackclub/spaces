@@ -10,10 +10,8 @@
   import AdminSpaceTypes from './AdminSpaceTypes.svelte';
   import AdminGiveRoles from './AdminGiveRoles.svelte';
   import { userData } from '../stores/user.svelte';
-  import { createConfirm } from './confirm.js';
+  import { confirmAction, requestOrThrow } from './confirm.js';
 
-  const confirmer = createConfirm();
-  const { armed } = confirmer;
 
   let analytics = {
     totalUsers: 0,
@@ -114,24 +112,52 @@
     }
   }
 
-  async function deleteSelectedSpaces() {
-    if (selectedSpaces.size === 0) return;
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-    const deleted = [];
-    for (const spaceId of selectedSpaces) {
-      try {
-        const response = await fetch(`${API_BASE}/admin/spaces/${spaceId}/delete`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include'
-        });
-        if (response.ok) deleted.push(spaceId);
-      } catch (err) {
-        console.error(`Failed to delete space ${spaceId}:`, err);
+  function deleteSpaceRequest(spaceId) {
+    return requestOrThrow(`${API_BASE}/admin/spaces/${spaceId}/delete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, `Couldn't delete space #${spaceId}.`);
+  }
+
+  async function deleteSelectedSpaces() {
+    const ids = [...selectedSpaces];
+    if (ids.length === 0) return;
+    const chosen = spaces.filter(space => selectedSpaces.has(space.id));
+    const running = chosen.filter(space => space.running).length;
+    const owners = new Set(chosen.map(space => space.email)).size;
+
+    await confirmAction({
+      icon: 'trash',
+      title: `Delete ${plural(ids.length, 'space')}?`,
+      subtitle: owners > 1 ? `Owned by ${owners} people` : chosen[0] ? `Owned by ${chosen[0].username}` : '',
+      message: `This deletes ${ids.length === 1 ? 'the space' : 'these spaces'} and all the files in ${ids.length === 1 ? 'it' : 'them'}. Owners aren't told, and deleted spaces can't be recovered.`,
+      warning: !running ? '' : ids.length === 1 ? "It's running right now and will be shut down." : running === ids.length ? 'All of them are running and will be shut down.' : `${running} of them ${running === 1 ? 'is' : 'are'} running and will be shut down.`,
+      confirmLabel: `Delete ${plural(ids.length, 'space')}`,
+      busyLabel: 'Deleting…',
+      action: async () => {
+        const failed = [];
+        const deleted = [];
+        let reason = '';
+        for (const spaceId of ids) {
+          try {
+            await deleteSpaceRequest(spaceId);
+            deleted.push(spaceId);
+          } catch (err) {
+            failed.push(spaceId);
+            reason ||= err.message;
+          }
+        }
+        removeSpacesLocally(deleted);
+        selectedSpaces = new Set(failed);
+        if (failed.length) {
+          const done = deleted.length ? `Deleted ${deleted.length} of ${ids.length}. ` : '';
+          const list = failed.map(id => `#${id}`).join(', ');
+          throw new Error(`${done}Couldn't delete ${list}: ${reason} ${failed.length === 1 ? "It's" : "They're"} still selected.`);
+        }
       }
-    }
-    removeSpacesLocally(deleted);
-    selectedSpaces = new Set();
+    });
   }
 
   function formatBytes(bytes = 0) {
@@ -430,20 +456,21 @@
     }
   }
 
-  async function deleteSpace(spaceId) {
-    
-    try {
-      const response = await fetch(`${API_BASE}/admin/spaces/${spaceId}/delete`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include'
-      });
-      if (response.ok) {
-        removeSpacesLocally([spaceId]);
+  function deleteSpace(space) {
+    return confirmAction({
+      icon: 'trash',
+      title: `Delete ${space.name ?? space.type}?`,
+      subtitle: `${space.type} space #${space.id} · owned by ${space.username}`,
+      message: "This deletes the space and all the files in it. The owner isn't told, and deleted spaces can't be recovered.",
+      warning: space.running ? "It's running right now and will be shut down." : '',
+      confirmLabel: 'Delete space',
+      busyLabel: 'Deleting…',
+      action: async () => {
+        await deleteSpaceRequest(space.id);
+        removeSpacesLocally([space.id]);
+        if (selectedSpaces.delete(space.id)) selectedSpaces = selectedSpaces;
       }
-    } catch (err) {
-      console.error('Failed to delete space:', err);
-    }
+    });
   }
 
   function userChanged() {
@@ -756,8 +783,8 @@
     </div>
     <div class="spaces-controls">
       {#if can('spaces.delete') && selectedSpaces.size > 0}
-        <button on:click={() => confirmer.ask('delete-selected', deleteSelectedSpaces)} class="delete-selected-btn">
-          {$armed === 'delete-selected' ? `Really delete ${selectedSpaces.size}?` : `Delete Selected (${selectedSpaces.size})`}
+        <button on:click={deleteSelectedSpaces} class="delete-selected-btn">
+          Delete Selected ({selectedSpaces.size})
         </button>
       {/if}
     </div>
@@ -803,7 +830,7 @@
                       <button class="manage-btn" on:click={() => (moderating = space)}>Moderate</button>
                     {/if}
                     {#if can('spaces.delete')}
-                      <button on:click={() => confirmer.ask(`delete-${space.id}`, () => deleteSpace(space.id))} class="delete-btn">{$armed === `delete-${space.id}` ? 'Really delete?' : 'Delete'}</button>
+                      <button on:click={() => deleteSpace(space)} class="delete-btn">Delete</button>
                     {/if}
                   </td>
                 {/if}
@@ -964,14 +991,69 @@
     font-size: 14px;
   }
 
-  .view-as-banner button {
-    padding: 6px 12px;
-    border: 1px solid #664d03;
-    border-radius: 4px;
-    background: #fff;
-    color: #664d03;
-    cursor: pointer;
+  .view-as-banner button,
+  .delete-btn,
+  .link-btn,
+  .show-more-btn,
+  .delete-selected-btn,
+  .manage-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.2;
     white-space: nowrap;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .view-as-banner button:active:not(:disabled),
+  .delete-btn:active:not(:disabled),
+  .link-btn:active:not(:disabled),
+  .show-more-btn:active:not(:disabled),
+  .delete-selected-btn:active:not(:disabled),
+  .manage-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .view-as-banner button:focus-visible,
+  .delete-btn:focus-visible,
+  .link-btn:focus-visible,
+  .show-more-btn:focus-visible,
+  .delete-selected-btn:focus-visible,
+  .manage-btn:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .view-as-banner button:disabled,
+  .delete-btn:disabled,
+  .link-btn:disabled,
+  .show-more-btn:disabled,
+  .delete-selected-btn:disabled,
+  .manage-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .view-as-banner button {
+    background: transparent;
+    border-color: color-mix(in srgb, #664d03 50%, transparent);
+    color: #664d03;
+  }
+
+  .view-as-banner button:hover:not(:disabled) {
+    border-color: color-mix(in srgb, #664d03 70%, transparent);
+    background: color-mix(in srgb, #664d03 8%, transparent);
   }
 
   .analytics {
@@ -1075,16 +1157,13 @@
   }
 
   .delete-btn {
-    padding: 5px 10px;
-    background-color: #dc3545;
-    color: white;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
+    background: var(--red);
+    border-color: transparent;
+    color: var(--ui-on-accent);
   }
 
-  .delete-btn:hover {
-    background-color: #c82333;
+  .delete-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--red) 86%, var(--black));
   }
 
   .spaces-controls {
@@ -1104,28 +1183,31 @@
   }
 
   .link-btn {
-    padding: 0;
-    background: none;
-    border: none;
+    padding: 0 12px;
+    background: transparent;
+    border-color: transparent;
     color: var(--ui-accent);
-    text-decoration: underline;
-    cursor: pointer;
-    font: inherit;
+    min-height: 32px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+
+  .link-btn:hover:not(:disabled) {
+    background: var(--ui-hover);
   }
 
   .show-more-btn {
-    display: block;
+    padding: 0 12px;
+    background: transparent;
+    border-color: transparent;
+    color: var(--ui-text);
+    display: flex;
+    width: fit-content;
     margin: 15px auto 0;
-    padding: 8px 16px;
-    background: none;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 14px;
   }
 
-  .show-more-btn:hover {
-    border-color: var(--ui-accent);
+  .show-more-btn:hover:not(:disabled) {
+    background: var(--ui-hover);
   }
 
   .search-input {
@@ -1146,17 +1228,13 @@
   }
 
   .delete-selected-btn {
-    padding: 8px 16px;
-    background-color: #dc3545;
-    color: white;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 14px;
+    background: var(--red);
+    border-color: transparent;
+    color: var(--ui-on-accent);
   }
 
-  .delete-selected-btn:hover {
-    background-color: #c82333;
+  .delete-selected-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--red) 86%, var(--black));
   }
 
   .row-actions {
@@ -1168,14 +1246,20 @@
   }
 
   .manage-btn {
-    padding: 5px 12px;
-    background: var(--ui-surface);
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
-    cursor: pointer;
+    background: transparent;
+    border-color: var(--ui-border);
+    color: var(--ui-text);
   }
 
-  .manage-btn:hover {
-    border-color: var(--ui-accent);
+  .manage-btn:hover:not(:disabled) {
+    background: var(--ui-hover);
+  }
+
+  .manage-btn,
+  .delete-btn {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 14px;
+    border-radius: 8px;
   }
 </style>

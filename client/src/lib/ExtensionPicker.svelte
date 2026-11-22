@@ -387,7 +387,7 @@
     margin: 0;
     padding: 0;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     background: transparent;
     color: var(--ui-text-secondary);
     cursor: pointer;

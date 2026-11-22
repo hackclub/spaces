@@ -149,23 +149,64 @@
   }
 
   .btn {
-    padding: 6px 12px;
-    background: var(--ui-surface);
-    color: var(--ui-text);
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
     cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
   }
 
   .btn:disabled {
     opacity: 0.6;
-    cursor: default;
+    cursor: not-allowed;
+  }
+
+  .btn {
+    background: transparent;
+    border-color: var(--ui-border);
+    color: var(--ui-text);
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--ui-hover);
   }
 
   .btn.primary {
-    background: var(--ui-accent);
-    border-color: var(--ui-accent);
-    color: #fff;
+    background: var(--red);
+    border-color: transparent;
+    color: var(--ui-on-accent);
+  }
+
+  .btn.primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--red) 86%, var(--black));
+  }
+
+  .people .btn {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 14px;
+    border-radius: 8px;
   }
 
   .people {

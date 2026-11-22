@@ -36,18 +36,18 @@
       description: 'Each space is isolated and secure, with your files saved automatically.'
     },
     {
-      icon: 'community',
-      title: 'Clubs Integration',
-      description: 'Share spaces with your Hack Club and collaborate with friends.'
+      icon: 'github',
+      title: 'Works with GitHub',
+      description: "Sign in with GitHub to clone and push from VS Code, Godot and Ren'Py spaces, private repos included."
     }
   ];
 </script>
 
-<a href="https://hackclub.com/">
-  <img class="flag-banner" src="https://assets.hackclub.com/flag-orpheus-top.svg" alt="Hack Club"/>
-</a>
-
 <div class="landing">
+  <a href="https://hackclub.com/">
+    <img class="flag-banner" src="https://assets.hackclub.com/flag-orpheus-top.svg" alt="Hack Club"/>
+  </a>
+
   <section class="hero">
     <div class="hero-content">
       <div class="hero-logo" style="color: var(--red)">

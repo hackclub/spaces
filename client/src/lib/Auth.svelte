@@ -1,7 +1,8 @@
 <script>
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
   import { API_BASE, ERROR_MESSAGES } from '../config.js';
   import '../styles/auth.css';
+  import FlagIcon from '../assets/flag.svg?raw';
 
   const dispatch = createEventDispatcher();
 
@@ -15,6 +16,12 @@
   let message = '';
   let displayMode = 'login';
   let needsAccount = false;
+  let resending = false;
+  let resendNotice = '';
+  let resendCooldown = 0;
+  let resendTimer;
+
+  const RESEND_COOLDOWN_SECONDS = 30;
 
   onMount(() => {
     const hash = window.location.hash.startsWith('#') 
@@ -65,33 +72,73 @@
     window.location.href = `${API_BASE}/oauth/hackclub/login`;
   }
 
-  async function sendVerificationCode() {
-    error = '';
-    message = '';
-    loading = true;
+  onDestroy(() => clearInterval(resendTimer));
 
+  async function requestCode() {
     try {
       const response = await fetch(`${API_BASE}/users/send`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email, mode }),
+        body: JSON.stringify({ email, mode: authIntent }),
       });
 
       const data = await response.json();
 
-      if (response.ok) {
-        message = 'Verification code sent to your email!';
-        mode = 'verify';
-      } else {
-        error = data.message || 'Failed to send verification code';
-      }
+      return response.ok ? '' : data.message || 'Failed to send verification code';
     } catch (err) {
-      error = ERROR_MESSAGES.NETWORK_ERROR;
-    } finally {
-      loading = false;
+      return ERROR_MESSAGES.NETWORK_ERROR;
     }
+  }
+
+  function startResendCooldown() {
+    clearInterval(resendTimer);
+    resendCooldown = RESEND_COOLDOWN_SECONDS;
+    resendTimer = setInterval(() => {
+      resendCooldown -= 1;
+      if (resendCooldown <= 0) clearInterval(resendTimer);
+    }, 1000);
+  }
+
+  async function sendVerificationCode() {
+    error = '';
+    message = '';
+    resendNotice = '';
+    loading = true;
+
+    const failure = await requestCode();
+    loading = false;
+
+    if (failure) {
+      error = failure;
+    } else {
+      message = 'Verification code sent to your email!';
+      mode = 'verify';
+      startResendCooldown();
+    }
+  }
+
+  async function resendCode() {
+    if (resending || resendCooldown > 0) return;
+    error = '';
+    resendNotice = '';
+    resending = true;
+
+    const failure = await requestCode();
+    resending = false;
+
+    if (failure) {
+      error = failure;
+    } else {
+      resendNotice = 'Code sent';
+      startResendCooldown();
+    }
+  }
+
+  function useDifferentEmail() {
+    resendNotice = '';
+    switchMode(authIntent);
   }
 
   async function handleLogin() {
@@ -180,6 +227,7 @@
 
 
 
+<div class="auth-page">
 <a href="https://hackclub.com/">
   <img class="flag-banner" src="https://assets.hackclub.com/flag-orpheus-top.svg" alt="Hack Club"/>
 </a>
@@ -188,7 +236,7 @@
   <div class="auth-panel auth-form-panel">
     <div class="auth-form-content">
       <div class="auth-header">
-        <img class="auth-logo" src="https://icons.hackclub.com/api/icons/ec3750/flag" alt="Hack Club" />
+        <div class="auth-logo" role="img" aria-label="Hack Club">{@html FlagIcon}</div>
         <h2 class="auth-title">{displayMode === 'signup' ? 'Join Hack Club Spaces' : 'Welcome Back'}</h2>
         <p class="auth-subtitle">Build amazing projects in the cloud</p>
       </div>
@@ -295,8 +343,14 @@
                 {loading ? 'Verifying...' : 'Complete Sign Up'}
               </button>
 
-              <button class="secondary-button" type="button" on:click={sendVerificationCode}>
-                Resend Code
+              <button class="secondary-button" type="button" on:click={resendCode} disabled={resending || resendCooldown > 0}>
+                {resending ? 'Sending...' : resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
+              </button>
+
+              <p class="resend-status" role="status">{resendNotice}</p>
+
+              <button class="quiet-button" type="button" on:click={useDifferentEmail}>
+                Use a different email
               </button>
             </form>
         </div>
@@ -354,8 +408,14 @@
             </button>
           {/if}
 
-          <button class="secondary-button" type="button" on:click={() => switchMode('login')}>
-            Resend Code
+          <button class="secondary-button" type="button" on:click={resendCode} disabled={resending || resendCooldown > 0}>
+            {resending ? 'Sending...' : resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
+          </button>
+
+          <p class="resend-status" role="status">{resendNotice}</p>
+
+          <button class="quiet-button" type="button" on:click={useDifferentEmail}>
+            Use a different email
           </button>
         </form>
       {/if}
@@ -370,4 +430,5 @@
       </div>
     </div>
   </div>
+</div>
 </div>

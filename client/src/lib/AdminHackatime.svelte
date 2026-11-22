@@ -436,17 +436,52 @@
     margin: 16px 0;
   }
 
-  .btn {
-    padding: 8px 14px;
-    background: var(--ui-surface);
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
+  .btn,
+  .expand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
     cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  .btn:disabled {
+  .btn:active:not(:disabled),
+  .expand:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:focus-visible,
+  .expand:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .btn:disabled,
+  .expand:disabled {
     opacity: 0.6;
-    cursor: default;
+    cursor: not-allowed;
+  }
+
+  .btn {
+    background: transparent;
+    border-color: var(--ui-border);
+    color: var(--ui-text);
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--ui-hover);
   }
 
   .table-wrap {
@@ -485,14 +520,23 @@
   }
 
   .expand {
-    width: 22px;
-    height: 22px;
-    margin-right: 8px;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    flex-shrink: 0;
     background: transparent;
-    cursor: pointer;
+    border-color: transparent;
+    color: var(--ui-text-muted);
+    margin-right: 8px;
+    vertical-align: middle;
+    font-size: 18px;
     line-height: 1;
+  }
+
+  .expand:hover:not(:disabled) {
+    background: var(--ui-hover);
+    color: var(--ui-text);
   }
 
   .tag {

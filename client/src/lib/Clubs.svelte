@@ -1,10 +1,7 @@
 <script>
   import { onMount } from "svelte";
   import { API_BASE } from "../config.js";
-  import { createConfirm } from "./confirm.js";
-
-  const confirmer = createConfirm();
-  const { armed } = confirmer;
+  import { confirmAction, requestOrThrow } from "./confirm.js";
 
   let clubData = null;
   let ships = [];
@@ -102,34 +99,21 @@
   }
 
   async function unlinkClub() {
-    linkLoading = true;
     error = "";
     message = "";
-
-    try {
-      const response = await fetch(`${API_BASE}/clubs/unlink`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        message = "Successfully unlinked from club";
-        clubData = null;
-        ships = [];
-      } else {
-        error = data.message || "Failed to unlink club";
-      }
-    } catch (err) {
-      error = "Network error. Please try again.";
-      console.error(err);
-    } finally {
-      linkLoading = false;
-    }
+    const clubName = clubData.displayName || clubData.name;
+    const unlinked = await confirmAction({
+      title: `Unlink ${clubName}?`,
+      message: `You stop being a ${clubData.role === "leader" ? "leader" : "member"} of ${clubName} on Spaces, and this page stops showing its info and ships. You can link it again with your registered email.`,
+      warning: "Without a club, you can only create new spaces if your Hack Club account is linked and verified.",
+      confirmLabel: "Unlink club",
+      busyLabel: "Unlinking…",
+      action: () => requestOrThrow(`${API_BASE}/clubs/unlink`, { method: "POST" }, "Failed to unlink club"),
+    });
+    if (!unlinked) return;
+    message = "Successfully unlinked from club";
+    clubData = null;
+    ships = [];
   }
 
   function getRoleBadgeClass(role) {
@@ -257,10 +241,10 @@
           </button>
           <button
             class="btn-danger"
-            on:click={() => confirmer.ask("unlink", unlinkClub)}
+            on:click={unlinkClub}
             disabled={linkLoading}
           >
-            {linkLoading ? "Unlinking..." : $armed === "unlink" ? "Really unlink?" : "Unlink Club"}
+            Unlink Club
           </button>
         </div>
       </div>
@@ -359,37 +343,44 @@
     font-style: italic;
   }
 
-  .club-tabs {
+.club-tabs {
     display: flex;
     gap: 4px;
     margin-bottom: 20px;
-    background: var(--snow);
     padding: 4px;
-    border-radius: 8px;
-    border: 1px solid var(--smoke);
+    background: var(--ui-surface-alt);
+    border: 1px solid var(--ui-border-soft);
+    border-radius: 12px;
   }
 
   .tab-btn {
     flex: 1;
-    padding: 10px 16px;
+    min-height: 36px;
+    padding: 0 16px;
     border: none;
+    border-radius: 8px;
     background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-    border-radius: 6px;
+    color: var(--ui-text-muted);
+    font-family: Phantom Sans, sans-serif;
     font-size: 14px;
-    font-weight: 500;
-    transition: all 0.2s;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.15s ease-in-out, color 0.15s ease-in-out;
   }
 
-  .tab-btn:hover {
-    background: var(--smoke);
-    color: var(--text);
+  .tab-btn:hover:not(.active) {
+    color: var(--ui-text);
+  }
+
+  .tab-btn:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
   }
 
   .tab-btn.active {
-    background: var(--blue);
-    color: var(--white);
+    background: var(--white);
+    color: var(--ui-text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   }
 
   .club-info-card {
@@ -466,55 +457,76 @@
     gap: 12px;
   }
 
-  .btn-primary {
-    background: var(--blue);
-    color: var(--white);
-    border: none;
-    padding: 10px 20px;
-    border-radius: 6px;
+.btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
     cursor: pointer;
-    font-size: 14px;
-    font-weight: 500;
-    transition: background 0.2s;
+    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  .btn-primary:hover {
-    background: var(--cyan);
+  .btn-primary:active:not(:disabled),
+  .btn-secondary:active:not(:disabled),
+  .btn-danger:active:not(:disabled) {
+    transform: translateY(1px);
   }
 
-  .btn-primary:disabled {
+  .btn-primary:focus-visible,
+  .btn-secondary:focus-visible,
+  .btn-danger:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .btn-primary:disabled,
+  .btn-secondary:disabled,
+  .btn-danger:disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
 
-  .btn-secondary {
-    background: var(--slate);
-    color: var(--white);
-    border: none;
-    padding: 10px 20px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 14px;
-    transition: background 0.2s;
+  .btn-primary {
+    background: var(--red);
+    color: var(--ui-on-accent);
   }
 
-  .btn-secondary:hover {
-    background: var(--muted);
+  .btn-primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--red) 86%, var(--black));
+  }
+
+  .btn-secondary {
+    background: transparent;
+    border-color: var(--ui-border);
+    color: var(--ui-text);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--ui-hover);
   }
 
   .btn-danger {
     background: transparent;
-    color: var(--red);
-    border: 1px solid var(--red);
-    padding: 10px 20px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 14px;
-    transition: all 0.2s;
+    border-color: var(--ui-border);
+    color: var(--ui-text);
   }
 
-  .btn-danger:hover {
-    background: rgba(236, 55, 80, 0.1);
+  .btn-danger:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--red) 70%, transparent);
+    background: color-mix(in srgb, var(--red) 8%, transparent);
+    color: var(--red);
   }
 
   .error {

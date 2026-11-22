@@ -1,13 +1,11 @@
 <script>
   import { onMount, createEventDispatcher } from 'svelte';
   import { API_BASE } from '../config.js';
-  import { createConfirm } from './confirm.js';
+  import { confirmAction } from './confirm.js';
 
   export let users = [];
 
   const dispatch = createEventDispatcher();
-  const confirmer = createConfirm(6000);
-  const { armed } = confirmer;
 
   let roles = [];
   let permissions = [];
@@ -83,7 +81,6 @@
     memberSearch = '';
     message = '';
     error = '';
-    confirmer.disarm();
     loadMembers(role.id);
   }
 
@@ -136,14 +133,30 @@
     dispatch('changed');
   });
 
-  const remove = () => run('delete', async () => {
-    const result = await api(`/${draft.id}/delete`);
-    selectedId = null;
-    draft = null;
+  async function remove() {
+    message = '';
+    error = '';
+    const role = selected;
+    let result;
+    const deleted = await confirmAction({
+      icon: 'trash',
+      title: `Delete the ${role.name} role?`,
+      message: `The role and its permission settings are removed for good. Nobody has it right now${givenBy.length ? `, but ${givenBy.map((giver) => giver.name).join(', ')} can no longer give it out` : ''}.`,
+      confirmLabel: 'Delete role',
+      busyLabel: 'Deleting…',
+      action: async () => {
+        result = await api(`/${role.id}/delete`);
+      }
+    });
+    if (!deleted) return;
+    if (selectedId === role.id) {
+      selectedId = null;
+      draft = null;
+    }
     await loadRoles();
     message = result.message;
     dispatch('changed');
-  });
+  }
 
   const changeMember = (user, adding) => run(`member-${user.id}`, async () => {
     const result = await api(`/${selectedId}/members/${adding ? 'add' : 'remove'}`, { userId: user.id });
@@ -232,8 +245,8 @@
             <button class="btn" disabled={busy !== '' || changed} title={changed ? 'Save your changes first' : ''} on:click={() => dispatch('viewas', selected)}>
               See the panel as this role
             </button>
-            <button class="btn danger" disabled={busy !== '' || members.length > 0} title={members.length ? 'Remove everyone from this role first' : ''} on:click={() => confirmer.ask('delete-role', remove)}>
-              {busy === 'delete' ? 'Deleting...' : $armed === 'delete-role' ? 'Really delete?' : 'Delete role'}
+            <button class="btn danger" disabled={busy !== '' || members.length > 0} title={members.length ? 'Remove everyone from this role first' : ''} on:click={remove}>
+              Delete role
             </button>
           {/if}
         </div>
@@ -277,7 +290,6 @@
           {/if}
         {/if}
 
-        {#if $armed === 'delete-role'}<p class="result prompt">Delete the {draft.name} role? Click the same button again to confirm.</p>{/if}
         {#if message}<p class="result">{message}</p>{/if}
         {#if error}<p class="result error">{error}</p>{/if}
       </div>
@@ -413,40 +425,93 @@
     margin-top: 12px;
   }
 
-  .btn {
-    padding: 6px 12px;
-    background: var(--ui-surface);
-    color: var(--ui-text);
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
+  .btn,
+  .link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
     cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  .btn:disabled {
+  .btn:active:not(:disabled),
+  .link:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:focus-visible,
+  .link:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .btn:disabled,
+  .link:disabled {
     opacity: 0.6;
-    cursor: default;
+    cursor: not-allowed;
+  }
+
+  .btn {
+    background: transparent;
+    border-color: var(--ui-border);
+    color: var(--ui-text);
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--ui-hover);
   }
 
   .btn.primary {
-    background: var(--ui-accent);
-    border-color: var(--ui-accent);
-    color: #fff;
+    background: var(--red);
+    border-color: transparent;
+    color: var(--ui-on-accent);
+  }
+
+  .btn.primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--red) 86%, var(--black));
   }
 
   .btn.danger {
-    background: #dc3545;
-    border-color: #dc3545;
-    color: #fff;
+    background: var(--red);
+    border-color: transparent;
+    color: var(--ui-on-accent);
+  }
+
+  .btn.danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--red) 86%, var(--black));
+  }
+
+  .people .btn {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 14px;
+    border-radius: 8px;
   }
 
   .link {
-    background: none;
-    border: none;
-    padding: 0;
-    font-weight: bold;
-    font-size: 13px;
+    padding: 0 12px;
+    background: transparent;
+    border-color: transparent;
     color: var(--ui-accent);
-    cursor: pointer;
+    min-height: 32px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+
+  .link:hover:not(:disabled) {
+    background: var(--ui-hover);
   }
 
   .people {
@@ -491,10 +556,6 @@
     margin: 12px 0 0 0;
     font-size: 13px;
     color: var(--ui-success);
-  }
-
-  .result.prompt {
-    color: var(--ui-warning);
   }
 
   .result.error {

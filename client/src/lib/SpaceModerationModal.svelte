@@ -1,15 +1,8 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import { API_BASE } from '../config.js';
-  import { createConfirm } from './confirm.js';
+  import { confirmAction, requestOrThrow } from './confirm.js';
   import { userData } from '../stores/user.svelte';
-
-  const confirmer = createConfirm(6000);
-  const { armed } = confirmer;
-  const PROMPTS = {
-    lock: "Lock this space? It stops now, everyone in it is signed out, and the owner can't start or delete it until it's unlocked.",
-    unlock: 'Unlock this space? The owner gets it back.'
-  };
 
   export let space;
 
@@ -38,30 +31,47 @@
   let message = '';
   let error = '';
 
+  function moderateRequest(path, body = {}) {
+    return requestOrThrow(`${API_BASE}/admin/moderation/spaces/${space.id}/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }, 'Something went wrong.');
+  }
+
   async function moderate(name, path, body = {}) {
     busy = name;
     message = '';
     error = '';
     try {
-      const response = await fetch(`${API_BASE}/admin/moderation/spaces/${space.id}/${path}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(body)
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        error = data.message || 'Something went wrong.';
-        return null;
-      }
+      const data = await moderateRequest(path, body);
       message = data.message || 'Done.';
       return data;
     } catch (err) {
-      error = 'Network error. Please try again.';
+      error = err.message;
       return null;
     } finally {
       busy = '';
     }
+  }
+
+  async function confirmModeration(name, path, body, prompt) {
+    message = '';
+    error = '';
+    let data;
+    const done = await confirmAction({
+      ...prompt,
+      action: async () => {
+        busy = name;
+        try {
+          data = await moderateRequest(path, body);
+        } finally {
+          busy = '';
+        }
+      }
+    });
+    if (done) message = data.message || 'Done.';
+    return done;
   }
 
   async function setHackatimeExcluded(excluded) {
@@ -72,31 +82,37 @@
   }
 
   async function lock() {
-    if (!lockReason.trim()) {
+    const reason = lockReason.trim();
+    if (!reason) {
       error = 'Give a reason. The owner sees it on their dashboard.';
       return;
     }
-    confirmer.ask('lock', doLock);
+    const locked = await confirmModeration('lock', 'lock', { reason }, {
+      title: `Lock ${space.name ?? space.type}?`,
+      subtitle: `${space.type} space #${space.id} · owned by ${space.username}`,
+      message: "It stops now and everyone in it is signed out. The owner can't start, delete or change it until it's unlocked, and sees your reason on their dashboard.",
+      warning: space.running ? "It's running right now, so anything unsaved in it is lost." : '',
+      confirmLabel: 'Lock space',
+      busyLabel: 'Locking…'
+    });
+    if (!locked) return;
+    space = { ...space, running: false, locked_at: new Date().toISOString(), locked_reason: reason };
+    lockReason = '';
+    dispatch('changed');
   }
 
-  async function doLock() {
-    if (await moderate('lock', 'lock', { reason: lockReason.trim() })) {
-      space = { ...space, running: false, locked_at: new Date().toISOString(), locked_reason: lockReason.trim() };
-      lockReason = '';
-      dispatch('changed');
-    }
-  }
-
-  function unlock() {
-    confirmer.ask('unlock', doUnlock);
-  }
-
-  async function doUnlock() {
-    if (await moderate('unlock', 'unlock', { reason: unlockNote.trim() || null })) {
-      space = { ...space, locked_at: null, locked_reason: null };
-      unlockNote = '';
-      dispatch('changed');
-    }
+  async function unlock() {
+    const unlocked = await confirmModeration('unlock', 'unlock', { reason: unlockNote.trim() || null }, {
+      title: `Unlock ${space.name ?? space.type}?`,
+      subtitle: `${space.type} space #${space.id} · owned by ${space.username}`,
+      message: 'The owner gets it back and can start, change and delete it again.',
+      confirmLabel: 'Unlock space',
+      busyLabel: 'Unlocking…'
+    });
+    if (!unlocked) return;
+    space = { ...space, locked_at: null, locked_reason: null };
+    unlockNote = '';
+    dispatch('changed');
   }
 
   async function post(path, body) {
@@ -344,7 +360,6 @@
     </section>
     {/if}
 
-    {#if $armed && PROMPTS[$armed]}<p class="result prompt">{PROMPTS[$armed]} Click the same button again to confirm.</p>{/if}
     {#if message}<p class="result">{message}</p>{/if}
     {#if error}<p class="result error">{error}</p>{/if}
   </div>
@@ -404,13 +419,68 @@
     word-break: break-all;
   }
 
+  .btn,
+  .lock-btn,
+  .close-btn,
+  .link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .btn:active:not(:disabled),
+  .lock-btn:active:not(:disabled),
+  .close-btn:active:not(:disabled),
+  .link:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:focus-visible,
+  .lock-btn:focus-visible,
+  .close-btn:focus-visible,
+  .link:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .btn:disabled,
+  .lock-btn:disabled,
+  .close-btn:disabled,
+  .link:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
   .close-btn {
-    background: none;
-    border: none;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    flex-shrink: 0;
+    background: transparent;
+    border-color: transparent;
+    color: var(--ui-text-muted);
     font-size: 24px;
     line-height: 1;
-    cursor: pointer;
-    color: var(--ui-text-muted);
+  }
+
+  .close-btn:hover:not(:disabled) {
+    background: var(--ui-hover);
+    color: var(--ui-text);
   }
 
   .badges {
@@ -454,30 +524,23 @@
   }
 
   .btn {
-    padding: 6px 12px;
-    background: var(--ui-surface);
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
-    cursor: pointer;
+    background: transparent;
+    border-color: var(--ui-border);
+    color: var(--ui-text);
   }
 
   .btn:hover:not(:disabled) {
-    background: var(--ui-surface-alt);
+    background: var(--ui-hover);
   }
 
   .lock-btn {
-    padding: 6px 12px;
-    background: #e67e22;
-    color: #fff;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
+    background: var(--orange);
+    border-color: transparent;
+    color: var(--ui-on-accent);
   }
 
-  .btn:disabled,
-  .lock-btn:disabled {
-    opacity: 0.6;
-    cursor: default;
+  .lock-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--orange) 86%, var(--black));
   }
 
   .path-row {
@@ -533,14 +596,18 @@
   }
 
   .link {
-    margin-left: 8px;
-    padding: 0;
-    background: none;
-    border: none;
+    padding: 0 12px;
+    background: transparent;
+    border-color: transparent;
     color: var(--ui-accent);
-    text-decoration: underline;
-    cursor: pointer;
-    font: inherit;
+    min-height: 32px;
+    margin-left: 8px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+
+  .link:hover:not(:disabled) {
+    background: var(--ui-hover);
   }
 
   .preview {
@@ -579,10 +646,6 @@
     margin: 16px 0 0 0;
     font-size: 13px;
     color: var(--ui-success);
-  }
-
-  .result.prompt {
-    color: var(--ui-warning);
   }
 
   .result.error {

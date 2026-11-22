@@ -1,11 +1,7 @@
 <script>
   import { createEventDispatcher, onMount } from 'svelte';
   import { API_BASE } from '../config.js';
-  import { createConfirm } from './confirm.js';
-
-  const confirmer = createConfirm(6000);
-  const { armed } = confirmer;
-  let prompts = {};
+  import { confirmAction, requestOrThrow } from './confirm.js';
 
   export let user;
   export let me;
@@ -50,42 +46,91 @@
     chosenRoles = chosenRoles;
   }
 
-  function act(name, path, body = {}, confirmText = null) {
-    if (!confirmText) return run(name, path, body);
-    const key = `${name}:${path}:${JSON.stringify(body)}`;
-    prompts = { ...prompts, [key]: confirmText };
-    message = '';
-    error = '';
-    return confirmer.ask(key, () => run(name, path, body));
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+  function request(path, body) {
+    return requestOrThrow(`${API_BASE}/admin/users/${user.id}/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }, 'Something went wrong.');
   }
 
-  async function run(name, path, body) {
-    busy = name;
+  function applyResult(path, data) {
+    message = data.message || 'Saved.';
+    if (data.data) user = { ...user, ...data.data };
+    if (path === 'roles') chosenRoles = new Set((user.roles ?? []).map((role) => role.id));
+    dispatch('changed');
+    if (path === 'delete') dispatch('close');
+  }
+
+  async function act(name, path, body = {}, prompt = null) {
     message = '';
     error = '';
-    try {
-      const response = await fetch(`${API_BASE}/admin/users/${user.id}/${path}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(body)
+    if (prompt) {
+      let data;
+      const done = await confirmAction({
+        ...prompt,
+        action: async () => {
+          busy = name;
+          try {
+            data = await request(path, body);
+          } finally {
+            busy = '';
+          }
+        }
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        error = data.message || 'Something went wrong.';
-        return;
-      }
-      message = data.message || 'Saved.';
-      if (data.data) user = { ...user, ...data.data };
-      if (path === 'roles') chosenRoles = new Set((user.roles ?? []).map((role) => role.id));
-      dispatch('changed');
-      if (path === 'delete') dispatch('close');
+      if (done) applyResult(path, data);
+      return;
+    }
+    busy = name;
+    try {
+      applyResult(path, await request(path, body));
     } catch (err) {
-      error = 'Network error. Please try again.';
+      error = err.message;
     } finally {
       busy = '';
     }
   }
+
+  const PROMPTS = {
+    removeSuperadmin: () => ({
+      title: `Remove superadmin from ${user.username}?`,
+      message: "They lose every permission that comes from being a superadmin, including managing roles and other superadmins. Any roles they have still apply.",
+      confirmLabel: 'Remove superadmin',
+      busyLabel: 'Removing…'
+    }),
+    makeSuperadmin: () => ({
+      title: `Make ${user.username} a superadmin?`,
+      message: "They'll get every permission, including managing roles and other superadmins, and can see and change everything in this panel.",
+      confirmLabel: 'Make superadmin',
+      busyLabel: 'Saving…'
+    }),
+    signOut: () => ({
+      title: `Sign ${user.username} out everywhere?`,
+      message: "Every login on every device ends, so they'll have to log in again. Their running spaces keep running.",
+      confirmLabel: 'Sign out everywhere',
+      busyLabel: 'Signing out…'
+    }),
+    stop: () => ({
+      title: `Stop ${user.username}'s running spaces?`,
+      message: `${plural(user.runningCount, 'space')} ${user.runningCount === 1 ? 'stops' : 'stop'} now. Their files are kept, and they can start them again.`,
+      warning: "Anything they haven't saved in those spaces is lost.",
+      confirmLabel: 'Stop spaces',
+      busyLabel: 'Stopping…'
+    }),
+    remove: () => ({
+      icon: 'trash',
+      title: `Delete ${user.username}?`,
+      subtitle: `${user.email} · ID ${user.id}`,
+      message: user.spaceCount === 0
+        ? "This deletes the account. They don't have any spaces. It can't be undone."
+        : `This deletes the account and ${user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`}, including their files. It can't be undone.`,
+      warning: user.runningCount ? `${plural(user.runningCount, 'space')} ${user.runningCount === 1 ? 'is' : 'are'} running and will be shut down.` : '',
+      confirmLabel: 'Delete user',
+      busyLabel: 'Deleting…'
+    })
+  };
 
   function close() {
     dispatch('close');
@@ -165,9 +210,9 @@
             <p class="note">You can't change your own superadmin.</p>
           {:else if user.is_superadmin}
             <p class="note">Superadmins have every permission and manage roles. Their roles above still apply if superadmin is removed.</p>
-            <button class="btn" disabled={busy !== ''} on:click={() => act('superadmin', 'superadmin', { is_superadmin: false }, `Remove superadmin from ${user.username}? They keep their roles.`)}>Remove superadmin</button>
+            <button class="btn" disabled={busy !== ''} on:click={() => act('superadmin', 'superadmin', { is_superadmin: false }, PROMPTS.removeSuperadmin())}>Remove superadmin</button>
           {:else}
-            <button class="btn" disabled={busy !== ''} on:click={() => act('superadmin', 'superadmin', { is_superadmin: true }, `Make ${user.username} a superadmin? They'll get every permission, including managing roles and other superadmins.`)}>Make superadmin</button>
+            <button class="btn" disabled={busy !== ''} on:click={() => act('superadmin', 'superadmin', { is_superadmin: true }, PROMPTS.makeSuperadmin())}>Make superadmin</button>
           {/if}
         </section>
       {/if}
@@ -216,12 +261,12 @@
               <button class="btn" on:click={() => dispatch('showspaces', user)}>Show their spaces</button>
             {/if}
             {#if can('users.sign_out')}
-              <button class="btn" disabled={busy !== ''} on:click={() => act('signout', 'sign-out', {}, `Sign ${user.username} out on every device?`)}>
+              <button class="btn" disabled={busy !== ''} on:click={() => act('signout', 'sign-out', {}, PROMPTS.signOut())}>
                 {busy === 'signout' ? 'Signing out...' : 'Sign out everywhere'}
               </button>
             {/if}
             {#if can('users.stop_spaces') && user.runningCount > 0}
-              <button class="btn" disabled={busy !== ''} on:click={() => act('stop', 'stop-spaces', {}, `Stop ${user.username}'s running spaces?`)}>
+              <button class="btn" disabled={busy !== ''} on:click={() => act('stop', 'stop-spaces', {}, PROMPTS.stop())}>
                 {busy === 'stop' ? 'Stopping...' : 'Stop running spaces'}
               </button>
             {/if}
@@ -233,14 +278,13 @@
         <section class="danger">
           <h3>Delete</h3>
           <p class="note">Deletes the account and all {user.spaceCount} of their spaces, including their files. This can't be undone.</p>
-          <button class="delete-btn" disabled={busy !== ''} on:click={() => act('delete', 'delete', {}, `Delete ${user.username} and all their spaces? This can't be undone.`)}>
+          <button class="delete-btn" disabled={busy !== ''} on:click={() => act('delete', 'delete', {}, PROMPTS.remove())}>
             {busy === 'delete' ? 'Deleting...' : 'Delete user'}
           </button>
         </section>
       {/if}
     {/if}
 
-    {#if $armed && prompts[$armed]}<p class="result prompt">{prompts[$armed]} Click the same button again to confirm.</p>{/if}
     {#if message}<p class="result">{message}</p>{/if}
     {#if error}<p class="result error">{error}</p>{/if}
   </div>
@@ -295,13 +339,64 @@
     word-break: break-all;
   }
 
+  .btn,
+  .delete-btn,
   .close-btn {
-    background: none;
-    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .btn:active:not(:disabled),
+  .delete-btn:active:not(:disabled),
+  .close-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:focus-visible,
+  .delete-btn:focus-visible,
+  .close-btn:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .btn:disabled,
+  .delete-btn:disabled,
+  .close-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .close-btn {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    flex-shrink: 0;
+    background: transparent;
+    border-color: transparent;
+    color: var(--ui-text-muted);
     font-size: 24px;
     line-height: 1;
-    cursor: pointer;
-    color: var(--ui-text-muted);
+  }
+
+  .close-btn:hover:not(:disabled) {
+    background: var(--ui-hover);
+    color: var(--ui-text);
   }
 
   .badges {
@@ -353,30 +448,30 @@
   }
 
   .btn {
-    padding: 6px 12px;
-    background: var(--ui-surface);
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
-    cursor: pointer;
+    background: transparent;
+    border-color: var(--ui-border);
+    color: var(--ui-text);
   }
 
   .btn:hover:not(:disabled) {
-    background: var(--ui-surface-alt);
-  }
-
-  .btn:disabled,
-  .delete-btn:disabled {
-    opacity: 0.6;
-    cursor: default;
+    background: var(--ui-hover);
   }
 
   .delete-btn {
-    padding: 6px 12px;
-    background-color: #dc3545;
-    color: white;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
+    background: var(--red);
+    border-color: transparent;
+    color: var(--ui-on-accent);
+  }
+
+  .delete-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--red) 86%, var(--black));
+  }
+
+  .grant .btn {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 14px;
+    border-radius: 8px;
   }
 
   .role-list {
@@ -424,10 +519,6 @@
     margin: 16px 0 0 0;
     font-size: 13px;
     color: var(--ui-success);
-  }
-
-  .result.prompt {
-    color: var(--ui-warning);
   }
 
   .result.error {

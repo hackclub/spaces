@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { API_BASE, ERROR_MESSAGES } from '../config.js';
   import '../styles/auth.css';
+  import FlagIcon from '../assets/flag.svg?raw';
 
   const dispatch = createEventDispatcher();
 
@@ -197,6 +198,7 @@
   }
 </script>
 
+<div class="auth-page">
 <a href="https://hackclub.com/">
   <img class="flag-banner" src="https://assets.hackclub.com/flag-orpheus-top.svg" alt="Hack Club"/>
 </a>
@@ -205,7 +207,7 @@
   <div class="auth-panel auth-form-panel">
     <div class="auth-form-content">
       <div class="auth-header">
-        <img class="auth-logo" src="https://icons.hackclub.com/api/icons/ec3750/flag" alt="Hack Club" />
+        <div class="auth-logo" role="img" aria-label="Hack Club">{@html FlagIcon}</div>
         <h2 class="auth-title">
           {#if step === 'email'}
             Club Member Login
@@ -394,4 +396,5 @@
       </div>
     </div>
   </div>
+</div>
 </div>

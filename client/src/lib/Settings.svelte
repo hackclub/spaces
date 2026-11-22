@@ -3,6 +3,7 @@
   import { API_BASE } from "../config.js";
   import { userData } from "../stores/user.svelte";
   import ExtensionPicker from "./ExtensionPicker.svelte";
+  import { confirmAction, requestOrThrow } from "./confirm.js";
   import { themes } from "../themes.js";
   import { currentTheme, setTheme } from "../stores/theme.js";
 
@@ -159,24 +160,18 @@
   }
 
   async function disconnectGithub() {
-    if (!confirm("Disconnect GitHub? Your spaces lose access to your repos right away.")) return;
     githubError = "";
     githubMessage = "";
-    githubLoading = true;
-    try {
-      const response = await fetch(`${API_BASE}/oauth/github/unlink`, { method: "POST", credentials: "include" });
-      const data = await response.json();
-      if (response.ok) {
-        githubMessage = "GitHub disconnected.";
-        await refreshUser();
-      } else {
-        githubError = data.message || "Couldn't disconnect GitHub.";
-      }
-    } catch (err) {
-      console.error(err);
-      githubError = "Couldn't disconnect GitHub. Please try again.";
-    }
-    githubLoading = false;
+    const disconnected = await confirmAction({
+      title: "Disconnect GitHub?",
+      message: `Your spaces lose access to your repos right away, so they can't clone or push as @${user.github_username} anymore. You can connect it again any time.`,
+      confirmLabel: "Disconnect GitHub",
+      busyLabel: "Disconnecting…",
+      action: () => requestOrThrow(`${API_BASE}/oauth/github/unlink`, { method: "POST" }, "Couldn't disconnect GitHub."),
+    });
+    if (!disconnected) return;
+    githubMessage = "GitHub disconnected.";
+    await refreshUser();
   }
 
   let vscodeExtensionsMessage = "";
@@ -265,57 +260,34 @@
   }
   
   async function disconnectHackatime() {
-    if (!confirm("Disconnect Hackatime? New spaces will stop tracking your time.")) return;
     hackatimeError = "";
     hackatimeMessage = "";
-    hackatimeLoading = true;
-    try {
-      const response = await fetch(`${API_BASE}/oauth/hackatime/unlink`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await response.json();
-      if (response.ok) {
-        hackatimeMessage = "Hackatime disconnected";
-        await refreshUser();
-      } else {
-        hackatimeError = data.message || "Failed to disconnect Hackatime";
-      }
-    } catch (err) {
-      console.error(err);
-      hackatimeError = "An error occurred. Please try again.";
-    }
-    hackatimeLoading = false;
+    const disconnected = await confirmAction({
+      title: "Disconnect Hackatime?",
+      message: "Spaces you create or restart from now on stop logging your coding time to Hackatime. The time already logged stays on Hackatime, and you can connect it again any time.",
+      confirmLabel: "Disconnect Hackatime",
+      busyLabel: "Disconnecting…",
+      action: () => requestOrThrow(`${API_BASE}/oauth/hackatime/unlink`, { method: "POST" }, "Couldn't disconnect Hackatime."),
+    });
+    if (!disconnected) return;
+    hackatimeMessage = "Hackatime disconnected.";
+    await refreshUser();
   }
 
   async function unlinkHackClub() {
     hackclubMessage = "";
     hackclubError = "";
-    hackclubLoading = true;
-
-    try {
-      const response = await fetch(`${API_BASE}/oauth/unlink`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        hackclubMessage = "Hack Club account unlinked successfully";
-        await refreshUser();
-      } else {
-        hackclubError = data.message || "Failed to unlink account";
-      }
-    } catch (err) {
-      hackclubError = "An error occurred. Please try again.";
-      console.error(err);
-    } finally {
-      hackclubLoading = false;
-    }
+    const unlinked = await confirmAction({
+      title: "Unlink your Hack Club account?",
+      message: "Your Spaces account stops being linked to your Hack Club account and its verification. Your existing spaces keep working.",
+      warning: "Without a linked, verified Hack Club account you can't create new spaces, unless you're in a club.",
+      confirmLabel: "Unlink Hack Club",
+      busyLabel: "Unlinking…",
+      action: () => requestOrThrow(`${API_BASE}/oauth/unlink`, { method: "POST" }, "Couldn't unlink your Hack Club account."),
+    });
+    if (!unlinked) return;
+    hackclubMessage = "Hack Club account unlinked.";
+    await refreshUser();
   }
 
   async function refreshVerification() {
@@ -946,16 +918,23 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 8px;
     min-height: 40px;
-    padding: 0 16px;
-    border-radius: 6px;
-    border: 1px solid transparent;
+    padding: 0 18px;
+    border-radius: 10px;
+    border: 2px solid transparent;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 700;
+    line-height: 1.2;
     white-space: nowrap;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
   }
 
   .btn:focus-visible {
@@ -965,16 +944,16 @@
 
   .btn:disabled {
     cursor: not-allowed;
-    opacity: 0.5;
+    opacity: 0.6;
   }
 
   .btn-primary {
-    background: var(--blue);
+    background: var(--red);
     color: var(--ui-on-accent);
   }
 
   .btn-primary:not(:disabled):hover {
-    background: color-mix(in srgb, var(--blue) 85%, var(--black));
+    background: color-mix(in srgb, var(--red) 86%, var(--black));
   }
 
   .btn-secondary {
