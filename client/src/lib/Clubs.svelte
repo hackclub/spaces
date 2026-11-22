@@ -136,11 +136,11 @@
       <div class="no-club-icon">🏫</div>
       <h3>No Club Linked</h3>
       <p>
-        Link your Hack Club to see your club information and share spaces with
-        your club leaders.
+        Link your club to see its details and ships here. Club members can also
+        create spaces without a verified Hack Club account.
       </p>
       <p class="info-text">
-        Link using your registered email as a club leader or member.
+        We find your club from the email you signed in with, as a leader or a member.
       </p>
 
       {#if error}
