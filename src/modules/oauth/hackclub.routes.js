@@ -4,7 +4,7 @@ import { createSession, setSessionCookie } from '../sessions/sessions.service.js
 import { oauthLoginLimiter } from '../../lib/http/rate-limit.js';
 import { normalizeEmail } from '../../lib/validation.js';
 import { BadGateway, BadRequest } from '../../lib/errors.js';
-import { randomHex, safeEqual } from '../../lib/crypto.js';
+import { createPkcePair, randomHex, safeEqual } from '../../lib/crypto.js';
 import { authorizeUrl, requestAccessToken, requestIdentity, requestVerificationStatus } from '../../integrations/hackclub-auth.js';
 import { updateVerificationStatus } from '../users/users.repo.js';
 import { deleteStatesOlderThan, insertState, findHackclubState, deleteState } from './oauth.repo.js';
@@ -28,21 +28,29 @@ const setStateCookie = (res, state) => {
 
 const cleanupExpiredStates = () => deleteStatesOlderThan(new Date(Date.now() - STATE_TTL_MS));
 
+const startAuthorization = async (mode, userId) => {
+  const state = randomHex(32);
+  const { codeVerifier, codeChallenge } = createPkcePair();
+
+  await insertState({
+    state,
+    mode,
+    user_id: userId,
+    code_verifier: codeVerifier,
+    created_at: new Date()
+  });
+
+  return { state, url: authorizeUrl({ state, codeChallenge }) };
+};
+
 router.get('/hackclub/login', oauthLoginLimiter, async (req, res) => {
   try {
     await cleanupExpiredStates();
 
-    const state = randomHex(32);
-
-    await insertState({
-      state,
-      mode: 'login',
-      user_id: null,
-      created_at: new Date()
-    });
+    const { state, url } = await startAuthorization('login', null);
 
     setStateCookie(res, state);
-    res.redirect(authorizeUrl(state));
+    res.redirect(url);
   } catch (error) {
     console.error('Error initiating OAuth login:', error);
     res.redirect('/?error=oauth_init_failed');
@@ -58,17 +66,10 @@ router.post('/hackclub/link', requireAuth, async (req, res) => {
 
   await cleanupExpiredStates();
 
-  const state = randomHex(32);
-
-  await insertState({
-    state,
-    mode: 'link',
-    user_id: user.id,
-    created_at: new Date()
-  });
+  const { state, url } = await startAuthorization('link', user.id);
 
   setStateCookie(res, state);
-  res.json({ success: true, url: authorizeUrl(state) });
+  res.json({ success: true, url });
 });
 
 router.get('/callback', async (req, res) => {
@@ -102,7 +103,7 @@ router.get('/callback', async (req, res) => {
 
     await deleteState(state);
 
-    const tokenResponse = await requestAccessToken(code);
+    const tokenResponse = await requestAccessToken({ code, codeVerifier: stateRow.code_verifier });
 
     if (!tokenResponse.ok) {
       const errorText = await tokenResponse.text();
