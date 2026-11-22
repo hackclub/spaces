@@ -1,15 +1,13 @@
 import express from 'express';
 import crypto from 'crypto';
 import pg from '../../utils/db.js';
-import { getUser } from '../../utils/user.js';
-import { extractAuth } from '../../middlewares/auth.middleware.js';
+import { requireAuth, getRequestUser } from '../../middlewares/auth.middleware.js';
 import { createSession, setSessionCookie } from '../../utils/sessions.js';
 import { oauthLoginLimiter } from '../../middlewares/rate-limit.middleware.js';
 import { normalizeEmail } from '../../utils/validation.js';
-import { BadGateway, BadRequest, Unauthorized } from '../../lib/errors.js';
+import { BadGateway, BadRequest } from '../../lib/errors.js';
 
 const router = express.Router();
-router.use(extractAuth);
 
 const HACKCLUB_AUTH_URL = 'https://auth.hackclub.com/oauth/authorize';
 const HACKCLUB_TOKEN_URL = 'https://auth.hackclub.com/oauth/token';
@@ -71,17 +69,8 @@ router.get('/hackclub/login', oauthLoginLimiter, async (req, res) => {
   }
 });
 
-router.post('/hackclub/link', async (req, res) => {
-  const authorization = req.authToken;
-
-  if (!authorization) {
-    throw new Unauthorized('Authorization required to link account');
-  }
-
-  const user = await getUser(authorization);
-  if (!user) {
-    throw new Unauthorized('Invalid authorization token');
-  }
+router.post('/hackclub/link', requireAuth, async (req, res) => {
+  const { user } = req;
 
   if (user.hackclub_id) {
     throw new BadRequest('Account already linked to Hack Club');
@@ -202,7 +191,7 @@ router.get('/callback', async (req, res) => {
         return res.redirect('/?error=oauth_link_user_not_found');
       }
 
-      const sessionUser = await getUser(req.authToken);
+      const sessionUser = await getRequestUser(req);
       if (sessionUser && sessionUser.id !== currentUser.id) {
         return res.redirect('/?error=oauth_link_user_mismatch');
       }
@@ -285,19 +274,8 @@ router.get('/callback', async (req, res) => {
   }
 });
 
-const signedInUser = async (req) => {
-  if (!req.authToken) {
-    throw new Unauthorized('Unauthorized');
-  }
-  const user = await getUser(req.authToken);
-  if (!user) {
-    throw new Unauthorized('Invalid token');
-  }
-  return user;
-};
-
-router.get('/status', async (req, res) => {
-  const user = await signedInUser(req);
+router.get('/status', requireAuth, async (req, res) => {
+  const { user } = req;
 
   res.json({
     success: true,
@@ -310,8 +288,8 @@ router.get('/status', async (req, res) => {
   });
 });
 
-router.post('/refresh-verification', async (req, res) => {
-  const user = await signedInUser(req);
+router.post('/refresh-verification', requireAuth, async (req, res) => {
+  const { user } = req;
 
   const checkResponse = await fetch(
     `https://auth.hackclub.com/api/external/check?email=${encodeURIComponent(user.email)}`

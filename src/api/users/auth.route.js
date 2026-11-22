@@ -3,74 +3,50 @@ import { sendEmail, verifyCode, consumeCode } from '../../utils/airtable.js';
 import pg from '../../utils/db.js';
 import { sendCodeIpLimiter, sendCodeGlobalLimiter, authLimiter, accountIpLimiter } from '../../middlewares/rate-limit.middleware.js';
 import { validateEmail, validateUsername, normalizeEmail, validateExtensionList } from '../../utils/validation.js';
-import { extractAuth } from '../../middlewares/auth.middleware.js';
-import { getUser } from '../../utils/user.js';
+import { requireAuth, getRequestToken } from '../../middlewares/auth.middleware.js';
 import { resolveAccess, isStaffPermissionList, grantableRoles } from '../../utils/permissions.js';
 import { createSession, deleteSession, setSessionCookie, hashToken, listUserSessions, deleteUserSession, deleteOtherSessions } from '../../utils/sessions.js';
 import { describeUserAgent } from '../../utils/user-agent.js';
 import { githubOAuthConfigured } from '../../utils/github-oauth.js';
 import { hackatimeOAuthConfigured, revokeHackatimeToken, decryptToken } from '../../utils/hackatime-oauth.js';
-import { BadRequest, Conflict, NotFound, Unauthorized } from '../../lib/errors.js';
+import { BadRequest, Conflict, NotFound } from '../../lib/errors.js';
 
 const router = express.Router();
-router.use(extractAuth);
 
-router.get("/me", async (req, res) => {
-  try {
-    const authorization = req.authToken;
-    if (!authorization) {
-      throw new Unauthorized();
+router.get("/me", requireAuth, async (req, res) => {
+  const { user } = req;
+  const access = await resolveAccess(user, req);
+  const permissions = [...access.permissions];
+  const hackatimeAvailable = hackatimeOAuthConfigured();
+  const hackatimeLinked = Boolean(user.hackatime_linked_at);
+
+  return res.status(200).json({
+    success: true,
+    data: {
+      username: user.username,
+      email: user.email,
+      is_admin: isStaffPermissionList(permissions) || access.grants.length > 0 || Boolean(access.viewingAs),
+      is_superadmin: Boolean(access.user.is_superadmin),
+      permissions,
+      grantable_roles: await grantableRoles(access.grants),
+      viewing_as: access.viewingAs,
+      hackatime_api_key: user.hackatime_api_key,
+      hackatime_available: hackatimeAvailable,
+      hackatime_linked: hackatimeLinked,
+      hackatime_prompt: hackatimeAvailable && !hackatimeLinked && !user.hackatime_api_key && !user.hackatime_prompt_answered_at,
+      hackatime_needs_switch: hackatimeAvailable && !hackatimeLinked && Boolean(user.hackatime_api_key),
+      hackclub_id: user.hackclub_id,
+      hackclub_verification_status: user.hackclub_verification_status,
+      vscode_extensions: user.vscode_extensions,
+      github_username: user.github_linked_at ? user.github_username : null,
+      github_available: githubOAuthConfigured(),
+      github_linked: Boolean(user.github_linked_at)
     }
-
-    const user = await getUser(authorization);
-
-    if (!user) {
-      throw new Unauthorized();
-    }
-
-    const access = await resolveAccess(user, req);
-    const permissions = [...access.permissions];
-    const hackatimeAvailable = hackatimeOAuthConfigured();
-    const hackatimeLinked = Boolean(user.hackatime_linked_at);
-
-    return res.status(200).json({
-      success: true,
-      data: {
-        username: user.username,
-        email: user.email,
-        is_admin: isStaffPermissionList(permissions) || access.grants.length > 0 || Boolean(access.viewingAs),
-        is_superadmin: Boolean(access.user.is_superadmin),
-        permissions,
-        grantable_roles: await grantableRoles(access.grants),
-        viewing_as: access.viewingAs,
-        hackatime_api_key: user.hackatime_api_key,
-        hackatime_available: hackatimeAvailable,
-        hackatime_linked: hackatimeLinked,
-        hackatime_prompt: hackatimeAvailable && !hackatimeLinked && !user.hackatime_api_key && !user.hackatime_prompt_answered_at,
-        hackatime_needs_switch: hackatimeAvailable && !hackatimeLinked && Boolean(user.hackatime_api_key),
-        hackclub_id: user.hackclub_id,
-        hackclub_verification_status: user.hackclub_verification_status,
-        vscode_extensions: user.vscode_extensions,
-        github_username: user.github_linked_at ? user.github_username : null,
-        github_available: githubOAuthConfigured(),
-        github_linked: Boolean(user.github_linked_at)
-      }
-    })
-  } catch (error) {
-    throw new Unauthorized('Unauthorized', { cause: error });
-  }
+  })
 })
 
-const signedInUser = async (req) => {
-  const user = req.authToken ? await getUser(req.authToken) : null;
-  if (!user) {
-    throw new Unauthorized('Unauthorized');
-  }
-  return user;
-};
-
-router.get('/limits', async (req, res) => {
-  const user = await signedInUser(req);
+router.get('/limits', requireAuth, async (req, res) => {
+  const { user } = req;
 
   const counts = await pg('spaces')
     .where('user_id', user.id)
@@ -87,8 +63,8 @@ router.get('/limits', async (req, res) => {
   });
 });
 
-router.get('/sessions', async (req, res) => {
-  const user = await signedInUser(req);
+router.get('/sessions', requireAuth, async (req, res) => {
+  const { user } = req;
 
   const currentHash = hashToken(req.authToken);
   const sessions = await listUserSessions(user.id);
@@ -106,8 +82,8 @@ router.get('/sessions', async (req, res) => {
   });
 });
 
-router.delete('/sessions/:id', async (req, res) => {
-  const user = await signedInUser(req);
+router.delete('/sessions/:id', requireAuth, async (req, res) => {
+  const { user } = req;
 
   const sessionId = Number.parseInt(req.params.id, 10);
   if (!Number.isSafeInteger(sessionId)) {
@@ -126,15 +102,15 @@ router.delete('/sessions/:id', async (req, res) => {
   res.json({ success: true });
 });
 
-router.post('/sessions/sign-out-others', async (req, res) => {
-  const user = await signedInUser(req);
+router.post('/sessions/sign-out-others', requireAuth, async (req, res) => {
+  const { user } = req;
 
   const ended = await deleteOtherSessions(user.id, req.authToken);
   res.json({ success: true, data: { ended } });
 });
 
-router.post('/hackatime-prompt', async (req, res) => {
-  const user = await signedInUser(req);
+router.post('/hackatime-prompt', requireAuth, async (req, res) => {
+  const { user } = req;
 
   await pg('users')
     .where({ id: user.id })
@@ -292,7 +268,7 @@ router.post('/login', accountIpLimiter, authLimiter, async (req, res) => {
 // POST /api/v1/users/signout
 router.post('/signout', async (req, res) => {
   try {
-    const authorization = req.headers.authorization || req.cookies?.auth_token;
+    const authorization = getRequestToken(req);
 
     if (authorization) {
       await deleteSession(authorization);
@@ -309,19 +285,9 @@ router.post('/signout', async (req, res) => {
 });
 
 // PUT /api/v1/users/update
-router.put('/update', async (req, res) => {
-  const authorization = req.authToken;
+router.put('/update', requireAuth, async (req, res) => {
+  const { user } = req;
   const { username, hackatime_api_key, vscode_extensions } = req.body;
-
-  if (!authorization) {
-    throw new Unauthorized('Unauthorized');
-  }
-
-  const user = await getUser(authorization);
-
-  if (!user) {
-    throw new NotFound('User not found');
-  }
 
   const updates = {};
 

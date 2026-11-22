@@ -1,6 +1,7 @@
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { postgresStore } from '../utils/rate-limit-store.js';
 import { TooManyRequests } from '../lib/errors.js';
+import { getRequestToken } from './auth.middleware.js';
 
 export const SEND_CODE_WINDOW_MS = 60 * 60 * 1000;
 export const SEND_CODE_PER_IP = 20;
@@ -14,7 +15,7 @@ export const OAUTH_LOGIN_PER_IP = 30;
 export const ipKey = (req) => `ip:${ipKeyGenerator(req.ip)}`;
 
 export const requesterKey = (req) => {
-  const token = req.headers?.authorization || req.cookies?.auth_token;
+  const token = getRequestToken(req);
   if (token) return `user:${token}`;
 
   return ipKey(req);

@@ -1,8 +1,7 @@
 import express from 'express';
 import crypto from 'crypto';
 import pg from '../../utils/db.js';
-import { getUser } from '../../utils/user.js';
-import { extractAuth } from '../../middlewares/auth.middleware.js';
+import { requireAuth, getRequestUser } from '../../middlewares/auth.middleware.js';
 import {
   GITHUB_SCOPES,
   AUTHORIZE_URL,
@@ -15,10 +14,9 @@ import {
   revokeGithubGrant,
   clearGithubLink
 } from '../../utils/github-oauth.js';
-import { BadRequest, ServiceUnavailable, Unauthorized } from '../../lib/errors.js';
+import { BadRequest, ServiceUnavailable } from '../../lib/errors.js';
 
 const router = express.Router();
-router.use(extractAuth);
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 const STATE_COOKIE = 'github_oauth_state';
@@ -40,17 +38,15 @@ const stateMatchesCookie = (req, state) => {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
-const currentUser = async (req) => {
-  const user = req.authToken ? await getUser(req.authToken) : null;
-  if (!user) throw new Unauthorized('Unauthorized');
-  return user;
-};
-
-router.post('/link', async (req, res) => {
+const requireConfigured = (req, res, next) => {
   if (!githubOAuthConfigured()) {
     throw new ServiceUnavailable('Connecting GitHub is not set up on this server yet');
   }
-  const user = await currentUser(req);
+  next();
+};
+
+router.post('/link', requireConfigured, requireAuth, async (req, res) => {
+  const { user } = req;
 
   await pg('oauth_states').where('created_at', '<', new Date(Date.now() - STATE_TTL_MS)).delete();
 
@@ -88,7 +84,7 @@ router.get('/callback', async (req, res) => {
       return finish(res, { github_error: 'state_expired' });
     }
 
-    const sessionUser = req.authToken ? await getUser(req.authToken) : null;
+    const sessionUser = await getRequestUser(req);
     if (sessionUser && sessionUser.id !== stateRow.user_id) {
       return finish(res, { github_error: 'user_mismatch' });
     }
@@ -135,8 +131,8 @@ router.get('/callback', async (req, res) => {
   }
 });
 
-router.post('/unlink', async (req, res) => {
-  const user = await currentUser(req);
+router.post('/unlink', requireAuth, async (req, res) => {
+  const { user } = req;
 
   if (!user.github_linked_at) {
     throw new BadRequest('GitHub is not connected');
@@ -148,8 +144,8 @@ router.post('/unlink', async (req, res) => {
   res.json({ success: true, message: 'GitHub disconnected' });
 });
 
-router.get('/repos', async (req, res) => {
-  const user = await currentUser(req);
+router.get('/repos', requireAuth, async (req, res) => {
+  const { user } = req;
 
   const accessToken = decryptGithubToken(user.github_token);
   if (!accessToken) return res.json({ success: true, data: [] });

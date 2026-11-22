@@ -1,21 +1,9 @@
-import { getUser } from '../utils/user.js';
 import { resolveAccess } from '../utils/permissions.js';
-import { Forbidden, Unauthorized } from '../lib/errors.js';
+import { Forbidden } from '../lib/errors.js';
+import { authenticate } from './auth.middleware.js';
 
 const requireRole = (allowed, message) => async (req, res, next) => {
-  const authorization = req.headers.authorization || req.cookies?.auth_token || req.body?.authorization;
-
-  if (!authorization) {
-    throw new Unauthorized('Authorization token required');
-  }
-
-  const user = await getUser(authorization);
-
-  if (!user) {
-    throw new Unauthorized('Invalid authorization token');
-  }
-
-  const access = await resolveAccess(user, req);
+  const access = await resolveAccess(await authenticate(req), req);
 
   if (!allowed(access.user, access.permissions, access.grants)) {
     throw new Forbidden(message);

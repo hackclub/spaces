@@ -3,26 +3,7 @@ import { findSessionUser } from './sessions.js';
 
 export const getUser = async (authorization) => {
   if (!authorization) return null;
-
-  try {
-    const user = await findSessionUser(authorization);
-
-    return user;
-  } catch (error) {
-    
-    console.error('Error fetching user:', error);
-    throw error;
-  }
-};
-
-export const getUserFromRequest = async (req) => {
-  const authHeader = req.headers.authorization;
-  const authCookie = req.cookies?.auth_token;
-  const authorization = authHeader || authCookie;
-  
-  if (!authorization) return null;
-  
-  return getUser(authorization);
+  return findSessionUser(authorization);
 };
 
 export const ensureHackclubVerified = async (user) => {

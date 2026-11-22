@@ -1,5 +1,4 @@
 import express from 'express';
-import { getUser } from '../../utils/user.js';
 import {
   checkClubAffiliation,
   getOrCreateClubByName,
@@ -13,13 +12,12 @@ import {
   getClubStatus,
   unlinkUserFromClub
 } from '../../utils/clubs.js';
-import { extractAuth } from '../../middlewares/auth.middleware.js';
+import { requireAuth } from '../../middlewares/auth.middleware.js';
 import { clubsLimiter } from '../../middlewares/rate-limit.middleware.js';
-import { BadGateway, BadRequest, Forbidden, HttpError, NotFound, ServiceUnavailable, Unauthorized } from '../../lib/errors.js';
+import { BadGateway, BadRequest, Forbidden, HttpError, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 
 
 const router = express.Router();
-router.use(extractAuth);
 router.use(clubsLimiter);
 
 const toLink = (value) => {
@@ -33,25 +31,14 @@ const toLink = (value) => {
   }
 };
 
-const signedInUser = async (req) => {
-  if (!req.authToken) {
-    throw new Unauthorized('Unauthorized');
-  }
-  const user = await getUser(req.authToken);
-  if (!user) {
-    throw new Unauthorized('Invalid authorization token');
-  }
-  return user;
-};
-
 router.get('/', (req, res) => {
   res.status(200).json({
     message: 'Clubs API Route'
   });
 });
 
-router.post('/link', async (req, res) => {
-  const user = await signedInUser(req);
+router.post('/link', requireAuth, async (req, res) => {
+  const { user } = req;
 
   const existingMembership = await getUserPrimaryMembership(user.id);
   if (existingMembership) {
@@ -92,8 +79,8 @@ router.post('/link', async (req, res) => {
   });
 });
 
-router.post('/unlink', async (req, res) => {
-  const user = await signedInUser(req);
+router.post('/unlink', requireAuth, async (req, res) => {
+  const { user } = req;
 
   const memberships = await getUserMemberships(user.id);
   if (memberships.length === 0) {
@@ -110,8 +97,8 @@ router.post('/unlink', async (req, res) => {
   });
 });
 
-router.get('/me', async (req, res) => {
-  const user = await signedInUser(req);
+router.get('/me', requireAuth, async (req, res) => {
+  const { user } = req;
 
   const membership = await refreshMembershipIfStale(user.id, 24);
 
@@ -157,8 +144,8 @@ router.get('/me', async (req, res) => {
   });
 });
 
-router.get('/me/details', async (req, res) => {
-  const user = await signedInUser(req);
+router.get('/me/details', requireAuth, async (req, res) => {
+  const { user } = req;
 
   const membership = await getUserPrimaryMembership(user.id);
   if (!membership) {
@@ -189,8 +176,8 @@ router.get('/me/details', async (req, res) => {
   });
 });
 
-router.get('/me/ships', async (req, res) => {
-  const user = await signedInUser(req);
+router.get('/me/ships', requireAuth, async (req, res) => {
+  const { user } = req;
 
   const membership = await getUserPrimaryMembership(user.id);
   if (!membership) {
