@@ -92,7 +92,6 @@ Vercel deploys the production branch automatically on every push. Production bui
 ## Scripts
 
 - [scripts/migrate-to-sandboxes.js](scripts/migrate-to-sandboxes.js): one-time copy of spaces from the old Docker server into sandboxes. Run it on the old server. Flags: `--dry-run`, `--link`, `--concurrency`, `--limit`, `--id`, `--redo-since <ISO time>`, `--log`.
-- [scripts/spaces-backup.sh](scripts/spaces-backup.sh): nightly database backup on the old Docker server, until it's retired.
 
 ## API Documentation
 
