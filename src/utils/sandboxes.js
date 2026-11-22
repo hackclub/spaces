@@ -31,6 +31,8 @@ export const sandboxNameFor = (uuid) => `space-${uuid}`;
 
 export const hackatimeMachineFor = (spaceId) => `hackclub-spaces-${spaceId}`;
 
+const SET_HACKATIME_KEY = 'if grep -q "^api_key" "$FILE"; then sed -i "s/^api_key.*/api_key = $KEY/" "$FILE"; else sed -i "/^\\[settings\\]/a api_key = $KEY" "$FILE"; fi';
+
 const TAG_HACKATIME_HOSTNAME = '[ -z "$MACHINE" ] || { if grep -q "^hostname" "$FILE"; then sed -i "s/^hostname.*/hostname = $MACHINE/" "$FILE"; else sed -i "/^\\[settings\\]/a hostname = $MACHINE" "$FILE"; fi; }';
 
 export const createSandbox = (name, { port = CODE_SERVER_PORT, vcpus = VCPUS, snapshotId = null } = {}) => Sandbox.create({
@@ -143,7 +145,11 @@ export const ensureHackatime = async (sandbox, apiKey, machine = "") => {
       'command -v terminal-wakatime >/dev/null 2>&1 || curl -fsSL https://hack.club/setup/install.sh | bash -s -- "$HACKATIME_API_KEY" --yes',
       { env: { HACKATIME_API_KEY: key } }
     );
-    await run(sandbox, `FILE="$HOME/.wakatime.cfg"; [ -f "$FILE" ] || exit 0; ${TAG_HACKATIME_HOSTNAME}`, { env: { MACHINE: machine } });
+    await run(
+      sandbox,
+      `FILE="$HOME/.wakatime.cfg"; [ -f "$FILE" ] || printf "[settings]\\napi_url = %s\\n" "$URL" > "$FILE"; ${SET_HACKATIME_KEY}; ${TAG_HACKATIME_HOSTNAME}; chmod 600 "$FILE"`,
+      { env: { MACHINE: machine, KEY: key, URL: HACKATIME_API_URL } }
+    );
   } catch (err) {
     console.error("Failed to set up Hackatime:", err.message);
   }
@@ -241,8 +247,10 @@ export const signInGithub = async (sandbox, { token, login, id, name }, { deskto
 export const signOutGithub = async (sandbox, { desktop = false } = {}) => {
   try {
     await run(sandbox, desktop ? inDesktopApp(SIGN_OUT_GITHUB) : SIGN_OUT_GITHUB, { sudo: desktop });
+    return true;
   } catch (err) {
     console.error("Failed to sign the space out of GitHub:", err.message.split("\n")[0]);
+    return false;
   }
 };
 
@@ -358,6 +366,21 @@ export const writeHackatimeConfig = async (sandbox, apiKey, machine = "", { inHo
     });
   } catch (err) {
     console.error("Failed to set up Hackatime:", err.message);
+  }
+};
+
+export const clearHackatimeKey = async (sandbox, { desktop = false } = {}) => {
+  const files = desktop ? '"$CONFIG/.wakatime.cfg"' : '"$HOME/.wakatime.cfg" "$HOME_CONFIG"';
+  try {
+    await run(
+      sandbox,
+      `for f in ${files}; do if [ -L "$f" ]; then rm -f "$f" || exit 1; elif [ -f "$f" ]; then sed -i "/^[[:space:]]*api_key[[:space:]]*=/d" "$f" || exit 1; fi; done`,
+      { sudo: desktop, env: { CONFIG: GUI_CONFIG_PATH, HOME_CONFIG: HOME_WAKATIME_CONFIG } }
+    );
+    return true;
+  } catch (err) {
+    console.error("Failed to remove the Hackatime key from the space:", err.message.split("\n")[0]);
+    return false;
   }
 };
 

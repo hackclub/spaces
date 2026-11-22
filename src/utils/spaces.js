@@ -28,7 +28,8 @@ import {
   writeHackatimeConfig,
   hackatimeMachineFor,
   signInGithub,
-  signOutGithub
+  signOutGithub,
+  clearHackatimeKey
 } from "./sandboxes.js";
 
 const DEFAULT_WORKSPACE_DIR = "/config/workspace";
@@ -555,6 +556,16 @@ const syncSpaceGithub = async (sandbox, user, config) => {
   } else {
     await signOutGithub(sandbox, target);
   }
+};
+
+export const removeSpaceCredentials = async (sandbox, space) => {
+  const config = configFor(space.type);
+  const target = githubTarget(config);
+  const [signedOut, keyCleared] = await Promise.all([
+    target ? signOutGithub(sandbox, target) : true,
+    clearHackatimeKey(sandbox, { desktop: config?.kind === "gui" })
+  ]);
+  return signedOut && keyCleared;
 };
 
 const writeSpaceHackatime = (sandbox, config, apiKey, spaceId) =>

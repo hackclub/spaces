@@ -1,7 +1,7 @@
 import path from 'path';
 import pg from './db.js';
 import { findSandbox, SANDBOX_ROOT } from './sandboxes.js';
-import { startSpaceApp } from './spaces.js';
+import { startSpaceApp, removeSpaceCredentials } from './spaces.js';
 import { newSpaceSecret, spaceEnterUrl } from './space-tickets.js';
 import { recordRunStop } from './space-runs.js';
 
@@ -135,18 +135,27 @@ export const readSpaceFile = async (space, file, { maxBytes }) => {
 
 export const looksLikeText = (buffer) => !buffer.subarray(0, 8000).includes(0);
 
+const removeOwnerCredentials = async (sandbox, space) => {
+  if (!(await removeSpaceCredentials(sandbox, space))) {
+    throw fileError("Couldn't sign this space out of the owner's GitHub and Hackatime, so full access wasn't opened. Try again.", 503);
+  }
+};
+
 export const openForModeration = async (space) => {
+  const sandbox = await sandboxFor(space);
+
   if (space.running && space.access_url && space.password && space.ticket_login) {
-    return { type: space.type, open_url: spaceEnterUrl(space.access_url, space.password), started: false };
+    await removeOwnerCredentials(sandbox, space);
+    return { type: space.type, open_url: spaceEnterUrl(space.access_url, space.password), started: false, credentials_removed: true };
   }
 
-  const sandbox = await sandboxFor(space);
   const secret = newSpaceSecret();
   const accessUrl = await startSpaceApp(sandbox, space, secret);
+  await removeOwnerCredentials(sandbox, space);
 
   await pg('spaces')
     .where('id', space.id)
     .update({ access_url: space.locked_at ? null : accessUrl, password: secret, ticket_login: true });
 
-  return { type: space.type, open_url: spaceEnterUrl(accessUrl, secret), started: true };
+  return { type: space.type, open_url: spaceEnterUrl(accessUrl, secret), started: true, credentials_removed: true };
 };
