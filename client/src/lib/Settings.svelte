@@ -274,22 +274,6 @@
     await refreshUser();
   }
 
-  async function unlinkHackClub() {
-    hackclubMessage = "";
-    hackclubError = "";
-    const unlinked = await confirmAction({
-      title: "Unlink your Hack Club account?",
-      message: "Your Spaces account stops being linked to your Hack Club account and its verification. Your existing spaces keep working.",
-      warning: "Without a linked, verified Hack Club account you can't create new spaces, unless you're in a club.",
-      confirmLabel: "Unlink Hack Club",
-      busyLabel: "Unlinking…",
-      action: () => requestOrThrow(`${API_BASE}/oauth/unlink`, { method: "POST" }, "Couldn't unlink your Hack Club account."),
-    });
-    if (!unlinked) return;
-    hackclubMessage = "Hack Club account unlinked.";
-    await refreshUser();
-  }
-
   async function refreshVerification() {
     hackclubMessage = "";
     hackclubError = "";
@@ -447,7 +431,6 @@
             <button class="btn btn-secondary" on:click={refreshVerification} disabled={hackclubLoading}>
               {hackclubLoading ? "Refreshing…" : "Refresh status"}
             </button>
-            <button class="btn btn-quiet-danger" on:click={unlinkHackClub} disabled={hackclubLoading}>Unlink</button>
           {:else}
             <button class="btn btn-primary" on:click={linkHackClub} disabled={hackclubLoading}>
               {hackclubLoading ? "Redirecting…" : "Link Hack Club"}

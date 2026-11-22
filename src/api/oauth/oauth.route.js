@@ -375,41 +375,4 @@ router.post('/refresh-verification', async (req, res) => {
   }
 });
 
-router.post('/unlink', async (req, res) => {
-  try {
-    const authorization = req.authToken;
-
-    if (!authorization) {
-      return res.status(401).json({ success: false, message: 'Unauthorized' });
-    }
-
-    const user = await getUser(authorization);
-    if (!user) {
-      return res.status(401).json({ success: false, message: 'Invalid token' });
-    }
-
-    if (!user.hackclub_id) {
-      return res.status(400).json({
-        success: false,
-        message: 'No Hack Club account linked'
-      });
-    }
-
-    await pg('users').where({ id: user.id }).update({
-      hackclub_id: null,
-      hackclub_verification_status: null,
-      hackclub_linked_at: null,
-      hackclub_last_checked_at: null
-    });
-
-    res.json({
-      success: true,
-      message: 'Hack Club account unlinked successfully'
-    });
-  } catch (error) {
-    console.error('Error unlinking account:', error);
-    res.status(500).json({ success: false, message: 'Failed to unlink account' });
-  }
-});
-
 export default router;

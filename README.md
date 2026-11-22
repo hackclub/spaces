@@ -133,7 +133,6 @@ Codes allow five wrong guesses, expire after 5 minutes and work once.
 When a space is created or started, Spaces asks Hackatime for the user's current API key with the stored token, so a key regenerated on Hackatime keeps working. If the token was revoked on Hackatime, the user is shown as disconnected again.
 | GET | `/status` | Whether the user's Hack Club account is linked, and its verification status |
 | POST | `/refresh-verification` | Re-check the verification status with Hack Club |
-| POST | `/unlink` | Unlink the Hack Club account |
 
 ### Spaces API (`/api/v1/spaces`)
 
