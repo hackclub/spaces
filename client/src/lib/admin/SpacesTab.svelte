@@ -1,0 +1,381 @@
+<script>
+  import { createEventDispatcher } from 'svelte';
+  import { confirmAction } from '../confirm.js';
+  import * as adminApi from '../api/admin.js';
+  import { PAGE_SIZE, formatDate, lastOpened, matches, spaceSorts, spaceStatuses } from './helpers.js';
+
+  export let can;
+  export let canModerate = false;
+  export let spaces = [];
+  export let loadingSpaces = true;
+  export let inactiveDays = 90;
+  export let spaceSearch = '';
+  export let spaceType = 'all';
+  export let spaceStatus = 'all';
+  export let spaceSort = 'newest';
+  export let spaceLimit = PAGE_SIZE;
+  export let selectedSpaces = new Set();
+
+  const dispatch = createEventDispatcher();
+
+  $: allSelected = shownSpaces.length > 0 && shownSpaces.every(s => selectedSpaces.has(s.id));
+
+  function toggleSpaceSelection(spaceId) {
+    if (selectedSpaces.has(spaceId)) {
+      selectedSpaces.delete(spaceId);
+    } else {
+      selectedSpaces.add(spaceId);
+    }
+    selectedSpaces = selectedSpaces;
+  }
+
+  function toggleSelectAll() {
+    if (allSelected) {
+      selectedSpaces = new Set();
+    } else {
+      selectedSpaces = new Set(shownSpaces.map(s => s.id));
+    }
+  }
+
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+  async function deleteSelectedSpaces() {
+    const ids = [...selectedSpaces];
+    if (ids.length === 0) return;
+    const chosen = spaces.filter(space => selectedSpaces.has(space.id));
+    const running = chosen.filter(space => space.running).length;
+    const owners = new Set(chosen.map(space => space.email)).size;
+
+    await confirmAction({
+      icon: 'trash',
+      title: `Delete ${plural(ids.length, 'space')}?`,
+      subtitle: owners > 1 ? `Owned by ${owners} people` : chosen[0] ? `Owned by ${chosen[0].username}` : '',
+      message: `This deletes ${ids.length === 1 ? 'the space' : 'these spaces'} and all the files in ${ids.length === 1 ? 'it' : 'them'}. Owners aren't told, and deleted spaces can't be recovered.`,
+      warning: !running ? '' : ids.length === 1 ? "It's running right now and will be shut down." : running === ids.length ? 'All of them are running and will be shut down.' : `${running} of them ${running === 1 ? 'is' : 'are'} running and will be shut down.`,
+      confirmLabel: `Delete ${plural(ids.length, 'space')}`,
+      busyLabel: 'Deleting…',
+      action: async () => {
+        const failed = [];
+        const deleted = [];
+        let reason = '';
+        for (const spaceId of ids) {
+          try {
+            await adminApi.deleteSpace(spaceId);
+            deleted.push(spaceId);
+          } catch (err) {
+            failed.push(spaceId);
+            reason ||= err.message;
+          }
+        }
+        dispatch('deleted', deleted);
+        selectedSpaces = new Set(failed);
+        if (failed.length) {
+          const done = deleted.length ? `Deleted ${deleted.length} of ${ids.length}. ` : '';
+          const list = failed.map(id => `#${id}`).join(', ');
+          throw new Error(`${done}Couldn't delete ${list}: ${reason} ${failed.length === 1 ? "It's" : "They're"} still selected.`);
+        }
+      }
+    });
+  }
+
+  $: spaceTypes = [...new Set(spaces.map(space => space.type).filter(Boolean))].sort();
+
+  $: filteredSpaces = spaces
+    .filter(space => spaceType === 'all' || space.type === spaceType)
+    .filter((space) => spaceStatuses[spaceStatus](space, inactiveDays))
+    .filter(space => matches(spaceSearch, [space.id, space.name, space.type, space.username, space.email, space.container_id]))
+    .sort(spaceSorts[spaceSort]);
+  $: shownSpaces = filteredSpaces.slice(0, spaceLimit);
+
+  function deleteSpace(space) {
+    return confirmAction({
+      icon: 'trash',
+      title: `Delete ${space.name ?? space.type}?`,
+      subtitle: `${space.type} space #${space.id} · owned by ${space.username}`,
+      message: "This deletes the space and all the files in it. The owner isn't told, and deleted spaces can't be recovered.",
+      warning: space.running ? "It's running right now and will be shut down." : '',
+      confirmLabel: 'Delete space',
+      busyLabel: 'Deleting…',
+      action: async () => {
+        await adminApi.deleteSpace(space.id);
+        dispatch('deleted', [space.id]);
+        if (selectedSpaces.delete(space.id)) selectedSpaces = selectedSpaces;
+      }
+    });
+  }
+</script>
+
+<div class="spaces-controls">
+  <input
+    type="text"
+    placeholder="Search by ID, name, owner, email, or sandbox..."
+    bind:value={spaceSearch}
+    class="search-input"
+  />
+  <select bind:value={spaceType} class="sort-select">
+    <option value="all">All types</option>
+    {#each spaceTypes as type}
+      <option value={type}>{type}</option>
+    {/each}
+  </select>
+  <select bind:value={spaceStatus} class="sort-select">
+    <option value="all">Any status</option>
+    <option value="running">Running</option>
+    <option value="stopped">Stopped</option>
+    <option value="locked">Locked</option>
+    <option value="favorite">Favourited</option>
+    <option value="inactive">Inactive &gt; {inactiveDays ?? 90} days</option>
+    <option value="never">Never opened</option>
+  </select>
+  <select bind:value={spaceSort} class="sort-select">
+    <option value="newest">Newest first</option>
+    <option value="oldest">Oldest first</option>
+    <option value="opened">Recently opened</option>
+    <option value="owner">Owner A–Z</option>
+    <option value="type">Type</option>
+  </select>
+  <span class="result-count">{filteredSpaces.length} of {spaces.length}</span>
+</div>
+<div class="spaces-controls">
+  {#if can('spaces.delete') && selectedSpaces.size > 0}
+    <button on:click={deleteSelectedSpaces} class="delete-selected-btn">
+      Delete Selected ({selectedSpaces.size})
+    </button>
+  {/if}
+</div>
+{#if loadingSpaces}
+  <p class="loading-note">Loading spaces...</p>
+{:else}
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          {#if can('spaces.delete')}<th><input type="checkbox" checked={allSelected} on:change={toggleSelectAll} /></th>{/if}
+          <th>ID</th>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Owner</th>
+          <th>Email</th>
+          <th>Status</th>
+          <th>Last Opened</th>
+          <th>Created</th>
+          <th>Sandbox</th>
+          {#if canModerate || can('spaces.delete')}<th>Actions</th>{/if}
+        </tr>
+      </thead>
+      <tbody>
+        {#each shownSpaces as space (space.id)}
+          <tr>
+            {#if can('spaces.delete')}<td><input type="checkbox" checked={selectedSpaces.has(space.id)} on:change={() => toggleSpaceSelection(space.id)} /></td>{/if}
+            <td>{space.id}</td>
+            <td>{space.name ?? '—'}</td>
+            <td>{space.type}</td>
+            <td>{space.username}</td>
+            <td>{space.email}</td>
+            <td>
+              {space.locked_at ? 'Locked' : space.running ? 'Running' : 'Stopped'}
+              {#if space.locked_at && space.locked_reason}<p class="stat-sub">{space.locked_reason}</p>{/if}
+            </td>
+            <td>{lastOpened(space) ? new Date(lastOpened(space)).toLocaleString() : 'Never'}</td>
+            <td>{formatDate(space.created_at)}</td>
+            <td class="sandbox-name">{space.container_id ?? '—'}</td>
+            {#if canModerate || can('spaces.delete')}
+              <td class="row-actions">
+                {#if canModerate}
+                  <button class="manage-btn" on:click={() => dispatch('moderate', space)}>Moderate</button>
+                {/if}
+                {#if can('spaces.delete')}
+                  <button on:click={() => deleteSpace(space)} class="delete-btn">Delete</button>
+                {/if}
+              </td>
+            {/if}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+  {#if filteredSpaces.length > shownSpaces.length}
+    <button class="show-more-btn" on:click={() => (spaceLimit += PAGE_SIZE)}>
+      Show more ({filteredSpaces.length - shownSpaces.length} left)
+    </button>
+  {/if}
+{/if}
+
+<style>
+  .delete-btn,
+  .show-more-btn,
+  .delete-selected-btn,
+  .manage-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .delete-btn:active:not(:disabled),
+  .show-more-btn:active:not(:disabled),
+  .delete-selected-btn:active:not(:disabled),
+  .manage-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .delete-btn:focus-visible,
+  .show-more-btn:focus-visible,
+  .delete-selected-btn:focus-visible,
+  .manage-btn:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .delete-btn:disabled,
+  .show-more-btn:disabled,
+  .delete-selected-btn:disabled,
+  .manage-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .stat-sub {
+    margin: 6px 0 0 0;
+    font-size: 12px;
+    color: var(--ui-text-muted);
+  }
+
+  .sandbox-name {
+    font-family: monospace;
+    font-size: 12px;
+  }
+
+  .result-count {
+    font-size: 13px;
+    color: var(--ui-text-muted);
+    white-space: nowrap;
+  }
+
+  .table-container {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+  }
+
+  th, td {
+    padding: 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--ui-border);
+  }
+
+  th {
+    background-color: var(--ui-surface-alt);
+    font-weight: bold;
+  }
+
+  input[type="checkbox"] {
+    cursor: pointer;
+  }
+
+  .delete-btn {
+    background: var(--btn-red);
+    border-color: transparent;
+    color: var(--on-red);
+  }
+
+  .delete-btn:hover:not(:disabled) {
+    background: var(--btn-red-hover);
+  }
+
+  .spaces-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+  }
+
+  .loading-note {
+    color: var(--ui-text-muted);
+  }
+
+  .show-more-btn {
+    padding: 0 12px;
+    background: transparent;
+    border-color: transparent;
+    color: var(--ui-text);
+    display: flex;
+    width: fit-content;
+    margin: 15px auto 0;
+  }
+
+  .show-more-btn:hover:not(:disabled) {
+    background: var(--ui-hover);
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 220px;
+    padding: 8px 12px;
+    border: 1px solid var(--ui-border);
+    border-radius: 4px;
+    font-size: 14px;
+  }
+
+  .sort-select {
+    padding: 8px 12px;
+    border: 1px solid var(--ui-border);
+    border-radius: 4px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .delete-selected-btn {
+    background: var(--btn-red);
+    border-color: transparent;
+    color: var(--on-red);
+  }
+
+  .delete-selected-btn:hover:not(:disabled) {
+    background: var(--btn-red-hover);
+  }
+
+  .row-actions {
+    white-space: nowrap;
+  }
+
+  .row-actions button + button {
+    margin-left: 6px;
+  }
+
+  .manage-btn {
+    background: transparent;
+    border-color: var(--ui-border);
+    color: var(--ui-text);
+  }
+
+  .manage-btn:hover:not(:disabled) {
+    background: var(--ui-hover);
+  }
+
+  .manage-btn,
+  .delete-btn {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+</style>

@@ -1,0 +1,227 @@
+<script>
+  import { createEventDispatcher } from "svelte";
+  import { logoFor } from "../spaceTypeIcons.js";
+  import ProgressNotice from "../components/ProgressNotice.svelte";
+  import SpaceRenameForm from "./SpaceRenameForm.svelte";
+  import { isGuiType, kindOf, typeLabel } from "./spaceTypes.js";
+
+  export let space;
+  export let spaceTypes = [];
+  export let now = Date.now();
+  export let listMode = false;
+  export let loading = null;
+  export let error = "";
+  export let started = false;
+  export let deleting = false;
+  export let stoppingId = null;
+  export let editor = null;
+
+  const dispatch = createEventDispatcher();
+
+  const STATUS_LABELS = {
+    running: "Running",
+    starting: "Starting",
+    stopping: "Stopping",
+    stopped: "Stopped",
+    deleting: "Deleting",
+    locked: "Locked by Hack Club moderators",
+    unknown: "Status unknown",
+  };
+
+  function statusOf(space, loading, deleting, stoppingId) {
+    if (space.locked || space.status?.toLowerCase() === "locked") return "locked";
+    if (deleting) return "deleting";
+    if (loading === "starting") return "starting";
+    if (loading === "stopping" || stoppingId === space.id) return "stopping";
+    const status = space.status?.toLowerCase();
+    if (space.running || status === "running") return "running";
+    if (status === "stopped") return "stopped";
+    return "unknown";
+  }
+
+  const plural = (count, unit) => `${count} ${unit}${count === 1 ? "" : "s"} ago`;
+  const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+  function timeAgo(value, current) {
+    const then = new Date(value);
+    const at = new Date(current);
+    const minutes = Math.floor((at - then) / 60000);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return plural(minutes, "minute");
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return plural(hours, "hour");
+    const days = Math.round((startOfDay(at) - startOfDay(then)) / 86400000);
+    if (days <= 1) return "yesterday";
+    if (days < 7) return `${days} days ago`;
+    if (days < 14) return "last week";
+    const months = (at.getFullYear() - then.getFullYear()) * 12 + at.getMonth() - then.getMonth() - (at.getDate() < then.getDate() ? 1 : 0);
+    if (months < 1) return plural(Math.min(Math.floor(days / 7), 4), "week");
+    if (months === 1) return "last month";
+    if (months < 12) return `${months} months ago`;
+    const years = Math.floor(months / 12);
+    return years === 1 ? "last year" : `${years} years ago`;
+  }
+
+  const fullDate = (value) => new Date(value).toLocaleString(undefined, {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  $: label = typeLabel(spaceTypes, space.type);
+  $: status = statusOf(space, loading, deleting, stoppingId);
+</script>
+
+<div class="space-card" class:list-mode={listMode}>
+  <div class="space-header" class:renaming={editor}>
+    <div class="space-identity">
+      {#if logoFor(space.type)}
+        <img class="space-logo" src={logoFor(space.type).src} alt={label} title={label} width="36" height="36" />
+      {:else}
+        <span class="space-logo space-logo-fallback" title={label}>{(label || "?").slice(0, 1)}</span>
+      {/if}
+      {#if editor}
+        <SpaceRenameForm initial={space.name || ""} saving={editor.saving} on:submit={(e) => dispatch("rename", e.detail)} on:cancel={() => dispatch("renamecancel")} />
+      {:else}
+        <h4 class="space-name" title={space.name || label}>{space.name || label}</h4>
+        <button type="button" class="icon-btn rename-btn" title="Rename" aria-label={`Rename ${space.name || label}`} on:click={() => dispatch("renamestart")}>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
+        </button>
+      {/if}
+    </div>
+    <div class="space-header-right">
+      <button
+        class="fav-btn"
+        class:active={space.is_favorite}
+        on:click={() => dispatch("favorite")}
+        title={space.is_favorite
+          ? "Remove from favourites"
+          : "Add to Favourites"}
+      >
+        {#if space.is_favorite}
+          <svg
+            fill-rule="evenodd"
+            clip-rule="evenodd"
+            stroke-linejoin="round"
+            stroke-miterlimit="1.414"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 32 32"
+            preserveAspectRatio="xMidYMid meet"
+            fill="currentColor"
+            width="18"
+            height="18"
+            ><path
+              d="M14.6549 6.72548C15.2051 5.61061 16.7949 5.61061 17.3451 6.72548L19.1777 10.4387C19.3962 10.8814 19.8185 11.1883 20.3071 11.2593L24.4049 11.8547C25.6353 12.0335 26.1265 13.5455 25.2363 14.4133L22.271 17.3037C21.9175 17.6483 21.7562 18.1448 21.8396 18.6313L22.5396 22.7126C22.7498 23.938 21.4637 24.8724 20.3632 24.2939L16.698 22.367C16.261 22.1372 15.739 22.1372 15.302 22.367L11.6368 24.2939C10.5363 24.8724 9.2502 23.938 9.46036 22.7126L10.1604 18.6314C10.2438 18.1448 10.0825 17.6483 9.72896 17.3037L6.76375 14.4133C5.87347 13.5455 6.36474 12.0335 7.59507 11.8547L11.6929 11.2593C12.1815 11.1883 12.6038 10.8814 12.8223 10.4387L14.6549 6.72548Z"
+            /></svg
+          >
+        {:else}
+          <svg
+            fill-rule="evenodd"
+            clip-rule="evenodd"
+            stroke-linejoin="round"
+            stroke-miterlimit="1.414"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 32 32"
+            preserveAspectRatio="xMidYMid meet"
+            fill="currentColor"
+            width="18"
+            height="18"
+            ><path
+              d="M16 8.51912L14.6158 11.3239C14.1059 12.3569 13.1205 13.0729 11.9805 13.2385L8.88523 13.6883L11.125 15.8715C11.9499 16.6756 12.3263 17.8341 12.1316 18.9695L11.6028 22.0522L14.3713 20.5967C15.3909 20.0607 16.609 20.0607 17.6287 20.5967L20.3971 22.0522L19.8684 18.9695C19.6737 17.8341 20.0501 16.6756 20.875 15.8715L23.1147 13.6883L20.0195 13.2385C18.8795 13.0729 17.894 12.3569 17.3842 11.3239L16 8.51912ZM17.3451 6.72549C16.7949 5.61063 15.2051 5.61063 14.6549 6.7255L12.8223 10.4387C12.6038 10.8815 12.1814 11.1883 11.6929 11.2593L7.59505 11.8548C6.36472 12.0335 5.87346 13.5455 6.76373 14.4133L9.72894 17.3037C10.0825 17.6483 10.2438 18.1448 10.1603 18.6314L9.46035 22.7126C9.25018 23.938 10.5363 24.8724 11.6368 24.2939L15.302 22.367C15.739 22.1372 16.261 22.1372 16.698 22.367L20.3632 24.2939C21.4636 24.8724 22.7498 23.938 22.5396 22.7126L21.8396 18.6314C21.7562 18.1448 21.9175 17.6483 22.271 17.3037L25.2362 14.4133C26.1265 13.5455 25.6352 12.0335 24.4049 11.8548L20.3071 11.2593C19.8185 11.1883 19.3962 10.8815 19.1777 10.4387L17.3451 6.72549Z"
+            /></svg
+          >
+        {/if}
+      </button>
+      <span class="status-dot status-{status}" role="img" aria-label={STATUS_LABELS[status]} title={STATUS_LABELS[status]}>
+        {#if status === "locked"}
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+        {/if}
+      </span>
+    </div>
+  </div>
+
+  {#if editor && (editor.error || space.folder)}
+    <div class="rename-notes">
+      {#if editor.error}<p class="rename-error">{editor.error}</p>{/if}
+      {#if space.folder}
+        <p class="rename-note">
+          This only changes the name on your dashboard. The folder in VS Code stays "{space.folder}", and Hackatime keeps tracking this project under that name.
+        </p>
+      {/if}
+    </div>
+  {/if}
+
+  <p class="space-meta">
+    {#if space.last_opened_at}
+      <span>Opened <time datetime={space.last_opened_at} title={fullDate(space.last_opened_at)}>{timeAgo(space.last_opened_at, now)}</time></span>
+    {:else}
+      <span>Never opened</span>
+    {/if}
+    <span class="meta-dot" aria-hidden="true">·</span>
+    <span title="Space ID">#{space.id}</span>
+  </p>
+
+  {#if space.needs_restart && !space.locked}
+    <p class="restart-note">Restart this space once to open it with the new Spaces sign-in: stop it, then start it again.</p>
+  {/if}
+
+  {#if error}
+    <div class="error-message small">
+      {error}
+    </div>
+  {/if}
+
+  {#if loading === "starting"}
+    <ProgressNotice
+      expectedSeconds={isGuiType(spaceTypes, space.type) ? 30 : kindOf(spaceTypes, space.type) === "web" ? 8 : 15}
+      steps={["Starting your machine...", isGuiType(spaceTypes, space.type) ? "Starting the desktop..." : kindOf(spaceTypes, space.type) === "web" ? "Starting the editor..." : "Starting VS Code..."]}
+      done={started}
+      note="Your space picks up right where you left it. This usually takes a few seconds."
+    />
+  {/if}
+
+  <div class="space-actions">
+    {#if space.locked}
+      <p class="locked-note">
+        Paused by Hack Club moderators{space.locked_reason ? `: ${space.locked_reason}` : '.'}
+        Contact Hack Club if you think this is a mistake.
+      </p>
+    {:else if loading}
+      <button disabled class="action-btn busy">
+        <span class="btn-spinner" aria-hidden="true"></span>
+        {loading}…
+      </button>
+    {:else}
+      <div class="primary-actions">
+        {#if space.running || space.status?.toLowerCase() === "running"}
+          {#if space.access_url}
+            <button type="button" class="action-btn open" on:click={() => dispatch("open")}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></svg>
+              Open
+            </button>
+          {/if}
+          <button type="button" class="action-btn stop" on:click={() => dispatch("stop")}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none" /></svg>
+            Stop
+          </button>
+        {:else}
+          <button type="button" class="action-btn start" on:click={() => dispatch("start")}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z" fill="currentColor" stroke="none" /></svg>
+            Start
+          </button>
+        {/if}
+      </div>
+      <div class="tool-actions">
+        <button type="button" class="icon-btn tool" on:click={() => dispatch("refresh")} title="Refresh status" aria-label="Refresh status">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
+        </button>
+        <button type="button" class="icon-btn tool danger" on:click={() => dispatch("delete")} title="Delete space" aria-label={`Delete ${space.name || label}`}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /></svg>
+        </button>
+      </div>
+    {/if}
+  </div>
+</div>

@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
-  import { errorMessage } from './api/client.js';
-  import { getLogs } from './api/admin.js';
+  import { errorMessage } from '../api/client.js';
+  import { getLogs } from '../api/admin.js';
 
   const LABELS = {
     'user.limits': 'Changed limits',

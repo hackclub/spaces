@@ -1,6 +1,6 @@
 <script>
-  import { getHackatimeReport, importHackatime, recalculateHackatime } from './api/admin.js';
-  import StatChart from './StatChart.svelte';
+  import { getHackatimeReport, importHackatime, recalculateHackatime } from '../api/admin.js';
+  import StatChart from '../components/StatChart.svelte';
 
   export let canImport = false;
 

@@ -3,17 +3,17 @@
     import Landing from "./lib/Landing.svelte";
     import Auth from "./lib/Auth.svelte";
     import ClubMemberAuth from "./lib/ClubMemberAuth.svelte";
-    import Dashboard from "./lib/Dashboard.svelte";
-    import AdminPanel from "./lib/AdminPanel.svelte";
-    import Settings from "./lib/Settings.svelte";
-    import Clubs from "./lib/Clubs.svelte";
+    import Dashboard from "./lib/dashboard/Dashboard.svelte";
+    import AdminPanel from "./lib/admin/AdminPanel.svelte";
+    import Settings from "./lib/settings/Settings.svelte";
+    import Clubs from "./lib/clubs/Clubs.svelte";
     import { onUnauthorized } from "./lib/api/client.js";
     import { listSpaces } from "./lib/api/spaces.js";
     import { signOut } from "./lib/api/users.js";
     import { applyTheme, currentTheme } from "./stores/theme.js";
     import { get } from "svelte/store";
     import HackatimePrompt from "./lib/HackatimePrompt.svelte";
-    import ConfirmDialog from "./lib/ConfirmDialog.svelte";
+    import ConfirmDialog from "./lib/components/ConfirmDialog.svelte";
 
     import { userData } from "./stores/user.svelte";
 

@@ -1,6 +1,6 @@
 <script>
   import { onMount, onDestroy } from "svelte";
-  import { getExtension, searchExtensions } from "./api/openVsx.js";
+  import { getExtension, searchExtensions } from "../api/openVsx.js";
 
   export let value = null;
   export let max = 30;

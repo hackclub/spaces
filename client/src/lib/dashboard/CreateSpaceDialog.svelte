@@ -1,0 +1,270 @@
+<script>
+  import { createEventDispatcher } from "svelte";
+  import { ERROR_MESSAGES } from "../../config.js";
+  import { errorMessage } from "../api/client.js";
+  import * as spacesApi from "../api/spaces.js";
+  import { listGithubRepos } from "../api/oauth.js";
+  import { userData } from "../../stores/user.svelte";
+  import ProgressNotice from "../components/ProgressNotice.svelte";
+  import RepoPicker from "../components/RepoPicker.svelte";
+  import SpaceTypePicker from "./SpaceTypePicker.svelte";
+  import RunningConflict from "./RunningConflict.svelte";
+  import { isGuiType, isReadyType, kindOf, spaceLabel } from "./spaceTypes.js";
+
+  export let open = false;
+  export let spaceTypes = [];
+  export let spaces = [];
+  export let stoppingId = null;
+  export let loadSpaces;
+  export let stopSpace;
+
+  const dispatch = createEventDispatcher();
+
+  let createDialog;
+  let newSpaceType = "code-server";
+  let newSpaceName = "";
+  let newSpaceRepo = "";
+  let nameFromRepo = "";
+  let githubRepos = [];
+  let githubReposFor = "";
+  let githubReposLoading = false;
+  let error = "";
+  let loading = false;
+  let createDone = false;
+  let typeSearch = "";
+  let typeCategory = "All";
+  let runningConflict = [];
+
+  const holdFinishedBar = () => new Promise((resolve) => setTimeout(resolve, 800));
+
+  const createSteps = (spaceTypes, type) =>
+    kindOf(spaceTypes, type) === "editor"
+      ? ["Creating your machine...", "Installing VS Code...", "Starting VS Code..."]
+      : kindOf(spaceTypes, type) === "web"
+        ? ["Creating your machine...", "Installing the editor...", "Starting the editor..."]
+        : isReadyType(spaceTypes, type)
+          ? ["Creating your machine...", "Starting the desktop..."]
+          : ["Creating your machine...", "Downloading the app, this is the slow part...", "Starting the desktop..."];
+
+  $: if (createDialog) {
+    if (open && !createDialog.open) createDialog.showModal();
+    else if (!open && createDialog.open) createDialog.close();
+  }
+
+  function closeCreateDialog() {
+    if (!loading) open = false;
+  }
+
+  function handleDialogCancel(event) {
+    event.preventDefault();
+    closeCreateDialog();
+  }
+
+  function handleDialogClick(event) {
+    if (event.target === createDialog) closeCreateDialog();
+  }
+
+  $: if (spaceTypes.length && !spaceTypes.some((spaceType) => spaceType.value === newSpaceType)) newSpaceType = spaceTypes[0].value;
+
+  $: createEstimate = kindOf(spaceTypes, newSpaceType) === "web" ? 5 : !isGuiType(spaceTypes, newSpaceType) ? 15 : isReadyType(spaceTypes, newSpaceType) ? 10 : 60;
+  $: selectedType = spaceTypes.find((type) => type.value === newSpaceType) || spaceTypes[0];
+
+  function repoNameFrom(value) {
+    const match = value.trim().match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?[A-Za-z0-9-]+\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?$/);
+    return match ? match[1] : "";
+  }
+
+  $: if (open && userData.user?.github_linked && githubReposFor !== userData.user.github_username) {
+    loadGithubRepos(userData.user.github_username);
+  }
+
+  async function loadGithubRepos(login) {
+    githubReposFor = login;
+    githubReposLoading = true;
+    try {
+      const data = await listGithubRepos();
+      githubRepos = Array.isArray(data.data) ? data.data : [];
+    } catch (err) {
+      githubRepos = [];
+    }
+    githubReposLoading = false;
+  }
+
+  function handleRepoInput() {
+    const repoName = repoNameFrom(newSpaceRepo);
+    if (!newSpaceName.trim() || newSpaceName === nameFromRepo) {
+      newSpaceName = repoName;
+      nameFromRepo = repoName;
+    }
+  }
+
+  $: if (!open) runningConflict = [];
+
+  async function stopAndCreate(space) {
+    stoppingId = space.id;
+    const stopError = await stopSpace(space.id);
+    stoppingId = null;
+    if (stopError) {
+      error = `Couldn't stop ${spaceLabel(space)}: ${stopError}`;
+      runningConflict = [];
+      return;
+    }
+    await createSpace();
+  }
+
+  async function createSpace() {
+    error = "";
+    runningConflict = [];
+
+    const body = { type: newSpaceType };
+    if (!isGuiType(spaceTypes, newSpaceType)) {
+      if (!newSpaceName.trim()) {
+        error = "Give your space a name.";
+        return;
+      }
+      body.name = newSpaceName.trim();
+    }
+    if (kindOf(spaceTypes, newSpaceType) === "editor") {
+      if (newSpaceRepo.trim()) body.repo = newSpaceRepo.trim();
+    }
+
+    loading = true;
+
+    try {
+      await spacesApi.createSpace(body);
+      createDone = true;
+      await holdFinishedBar();
+      open = false;
+      newSpaceName = "";
+      newSpaceRepo = "";
+      nameFromRepo = "";
+      await loadSpaces();
+    } catch (err) {
+      error = errorMessage(err, ERROR_MESSAGES.CREATE_FAILED);
+      if (err.data?.reason === "running_limit") {
+        await loadSpaces();
+        runningConflict = spaces.filter((space) => space.running);
+      }
+    } finally {
+      loading = false;
+      createDone = false;
+    }
+  }
+</script>
+
+<dialog
+  class="create-dialog"
+  bind:this={createDialog}
+  aria-labelledby="create-dialog-title"
+  on:cancel={handleDialogCancel}
+  on:close={() => (open = false)}
+  on:click={handleDialogClick}
+>
+{#if open}
+  <div class="create-form">
+    <div class="create-dialog-head">
+      <h3 class="create-form-title" id="create-dialog-title">Create a new space</h3>
+      <button
+        type="button"
+        class="create-dialog-close"
+        on:click={closeCreateDialog}
+        disabled={loading}
+        aria-label="Close"
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg>
+      </button>
+    </div>
+
+    <div class="create-layout">
+      <SpaceTypePicker bind:value={newSpaceType} bind:search={typeSearch} bind:chosen={typeCategory} {spaceTypes} disabled={loading} />
+
+      <div class="type-summary" aria-live="polite">
+        <div class="type-summary-head">
+          <h4 class="type-summary-title">{selectedType.label}</h4>
+          {#if selectedType.version}<span class="type-version">v{selectedType.version.replace(/^v/, "")}</span>{/if}
+          {#if selectedType.beta}<span class="beta-badge">Beta</span>{/if}
+        </div>
+        <p class="type-summary-text">{selectedType.details && selectedType.details !== selectedType.label && selectedType.details !== selectedType.description ? selectedType.details : selectedType.description}</p>
+
+        {#if selectedType.beta}
+          <p class="type-summary-note">This space type is in beta, so things may still change or break.</p>
+        {/if}
+
+        {#if selectedType.tracksHackatime && userData.user.hackatime_available && !userData.user.hackatime_linked}
+          <div class="warn-message">
+            Connect Hackatime in Settings to track the time you spend in this space.
+          </div>
+        {:else if selectedType.tracksHackatime && !userData.user.hackatime_api_key}
+          <div class="warn-message">
+            Hackatime tracking isn't set up for your account yet.
+          </div>
+        {:else if selectedType.tracksHackatime}
+          <p class="type-summary-note">Time you spend in this space is tracked on Hackatime.</p>
+        {/if}
+
+        {#if !isGuiType(spaceTypes, newSpaceType)}
+          <div class="form-group">
+            <label class="form-label" for="spaceName">Name <span class="required-mark" aria-hidden="true">*</span></label>
+            <input
+              class="form-input"
+              id="spaceName"
+              type="text"
+              maxlength="64"
+              required
+              disabled={loading}
+              bind:value={newSpaceName}
+              placeholder="my-project"
+              aria-describedby="spaceNameHint"
+            />
+            <p class="form-hint" id="spaceNameHint">Letters, numbers, dashes, underscores and dots.</p>
+          </div>
+        {/if}
+
+        {#if kindOf(spaceTypes, newSpaceType) === "editor"}
+          <div class="form-group">
+            <label class="form-label" for="spaceRepo">Start from a GitHub repo <span class="optional-mark">(optional)</span></label>
+            <RepoPicker
+              id="spaceRepo"
+              describedby="spaceRepoHint"
+              bind:value={newSpaceRepo}
+              repos={userData.user.github_linked ? githubRepos : []}
+              loading={userData.user.github_linked && githubReposLoading}
+              disabled={loading}
+              placeholder={userData.user.github_linked ? `Search your repos or paste a link` : "https://github.com/you/project"}
+              on:input={handleRepoInput}
+            />
+            <p class="form-hint" id="spaceRepoHint">
+              {#if userData.user.github_linked}
+                Pick one of your repos, private ones too, or paste a link to any public repo. Your space can push to GitHub as you.
+              {:else if userData.user.github_available}
+                Public repos only. <button type="button" class="link-button" on:click={() => dispatch("settings")}>Connect GitHub in Settings</button> to use private repos and push your work.
+              {:else}
+                Public repos only. It's copied into your space so you can keep working on it.
+              {/if}
+            </p>
+          </div>
+        {/if}
+
+        {#if runningConflict.length}
+          <RunningConflict spaces={runningConflict} title={error} busy={loading} {stoppingId} on:stop={(e) => stopAndCreate(e.detail)} />
+        {:else if error}
+          <div class="error-message">{error}</div>
+        {/if}
+
+        <button class="btn-primary type-create" on:click={createSpace} disabled={loading}>
+          {loading ? "Creating..." : `Create ${selectedType.label} space`}
+        </button>
+
+        {#if loading}
+          <ProgressNotice
+            expectedSeconds={isGuiType(spaceTypes, newSpaceType) ? (isReadyType(spaceTypes, newSpaceType) ? 15 : 90) : kindOf(spaceTypes, newSpaceType) === "web" ? 8 : 25}
+            steps={createSteps(spaceTypes, newSpaceType)}
+            done={createDone}
+            note={`~${createEstimate} seconds`}
+          />
+        {/if}
+      </div>
+    </div>
+  </div>
+{/if}
+</dialog>

@@ -1,6 +1,6 @@
 <script>
   import { tick } from 'svelte';
-  import { confirmRequest } from './confirm.js';
+  import { confirmRequest } from '../confirm.js';
 
   let dialog;
   let cancelButton;

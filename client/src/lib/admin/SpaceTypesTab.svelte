@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { listSpaceTypes, rebuildTemplates } from './api/admin.js';
+  import { listSpaceTypes, rebuildTemplates } from '../api/admin.js';
 
   let types = [];
   let loading = true;

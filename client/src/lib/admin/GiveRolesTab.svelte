@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { roleInviteAction } from './api/admin.js';
+  import { roleInviteAction } from '../api/admin.js';
 
   let roles = [];
   let invites = [];

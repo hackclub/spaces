@@ -1,7 +1,7 @@
 <script>
   import { onMount, createEventDispatcher } from 'svelte';
-  import { roleAction } from './api/admin.js';
-  import { confirmAction } from './confirm.js';
+  import { roleAction } from '../api/admin.js';
+  import { confirmAction } from '../confirm.js';
 
   export let users = [];
 
