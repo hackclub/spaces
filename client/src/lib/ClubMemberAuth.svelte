@@ -1,6 +1,7 @@
 <script>
   import { createEventDispatcher } from 'svelte';
-  import { API_BASE, ERROR_MESSAGES } from '../config.js';
+  import { errorMessage } from './api/client.js';
+  import { checkClubMember, clubMemberLogin, clubMemberSignup, requestLoginCode } from './api/users.js';
   import '../styles/auth.css';
   import FlagIcon from '../assets/flag.svg?raw';
 
@@ -21,33 +22,19 @@
     loading = true;
 
     try {
-      const response = await fetch(`${API_BASE}/users/club-member/check`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, verificationCode: parseInt(verificationCode) }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        const membershipInfo = data.data;
-        if (membershipInfo.hasExistingAccount && membershipInfo.hasPasswordAuth) {
-          resetToEmail();
-          error = 'You already have an account. Log in with your password.';
-        } else if (membershipInfo.hasExistingAccount) {
-          error = 'This email already has an account using a different login method. Please use email verification or Hack Club OAuth.';
-        } else if (membershipInfo.isLeader) {
-          error = 'Club leaders sign in with their Hack Club account. Go back and choose Continue with Hack Club.';
-        } else {
-          step = 'signup';
-        }
+      const membershipInfo = (await checkClubMember({ email, verificationCode: parseInt(verificationCode) })).data;
+      if (membershipInfo.hasExistingAccount && membershipInfo.hasPasswordAuth) {
+        resetToEmail();
+        error = 'You already have an account. Log in with your password.';
+      } else if (membershipInfo.hasExistingAccount) {
+        error = 'This email already has an account using a different login method. Please use email verification or Hack Club OAuth.';
+      } else if (membershipInfo.isLeader) {
+        error = 'Club leaders sign in with their Hack Club account. Go back and choose Continue with Hack Club.';
       } else {
-        error = data.message || 'No club membership found for this email';
+        step = 'signup';
       }
     } catch (err) {
-      error = ERROR_MESSAGES.NETWORK_ERROR;
+      error = errorMessage(err, 'No club membership found for this email');
     } finally {
       loading = false;
     }
@@ -83,23 +70,10 @@
     codeSent = false;
 
     try {
-      const response = await fetch(`${API_BASE}/users/send`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        codeSent = true;
-      } else {
-        error = data.message || 'Failed to send verification code';
-      }
+      await requestLoginCode({ email });
+      codeSent = true;
     } catch (err) {
-      error = ERROR_MESSAGES.NETWORK_ERROR;
+      error = errorMessage(err, 'Failed to send verification code');
     }
   }
 
@@ -119,31 +93,17 @@
     loading = true;
 
     try {
-      const response = await fetch(`${API_BASE}/users/club-member/signup`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ email, username, password, verificationCode: parseInt(verificationCode) }),
+      const data = await clubMemberSignup({ email, username, password, verificationCode: parseInt(verificationCode) });
+      dispatch('authenticated', {
+        username: data.data.username,
+        email: data.data.email,
+        is_admin: data.data.is_admin,
+        hackatime_api_key: data.data.hackatime_api_key,
+        hackclub_id: data.data.hackclub_id,
+        hackclub_verification_status: data.data.hackclub_verification_status
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        dispatch('authenticated', {
-          username: data.data.username,
-          email: data.data.email,
-          is_admin: data.data.is_admin,
-          hackatime_api_key: data.data.hackatime_api_key,
-          hackclub_id: data.data.hackclub_id,
-          hackclub_verification_status: data.data.hackclub_verification_status
-        });
-      } else {
-        error = data.message || 'Signup failed';
-      }
     } catch (err) {
-      error = ERROR_MESSAGES.NETWORK_ERROR;
+      error = errorMessage(err, 'Signup failed');
     } finally {
       loading = false;
     }
@@ -154,31 +114,17 @@
     loading = true;
 
     try {
-      const response = await fetch(`${API_BASE}/users/club-member/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ email, password }),
+      const data = await clubMemberLogin({ email, password });
+      dispatch('authenticated', {
+        username: data.data.username,
+        email: data.data.email,
+        is_admin: data.data.is_admin,
+        hackatime_api_key: data.data.hackatime_api_key,
+        hackclub_id: data.data.hackclub_id,
+        hackclub_verification_status: data.data.hackclub_verification_status
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        dispatch('authenticated', {
-          username: data.data.username,
-          email: data.data.email,
-          is_admin: data.data.is_admin,
-          hackatime_api_key: data.data.hackatime_api_key,
-          hackclub_id: data.data.hackclub_id,
-          hackclub_verification_status: data.data.hackclub_verification_status
-        });
-      } else {
-        error = data.message || 'Login failed';
-      }
     } catch (err) {
-      error = ERROR_MESSAGES.NETWORK_ERROR;
+      error = errorMessage(err, 'Login failed');
     } finally {
       loading = false;
     }

@@ -1,4 +1,4 @@
-import { API_BASE } from "../config";
+import { getMe } from "../lib/api/users.js";
 
 class UserData {
     user = $state<{
@@ -22,15 +22,12 @@ class UserData {
     }>()
 
     async refresh() {
-        const response = await fetch(`${API_BASE}/users/me`, {
-            credentials: "include",
-        });
-        const json = await response.json()
-        if (json.success == false) {
-            return false
-        } else {
+        try {
+            const json = await getMe()
             this.user = json.data
             return true
+        } catch {
+            return false
         }
     }
 

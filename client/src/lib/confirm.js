@@ -19,15 +19,3 @@ export function confirmAction({
     });
   });
 }
-
-export async function requestOrThrow(url, options = {}, fallback = 'Something went wrong. Try again in a moment.') {
-  let response;
-  try {
-    response = await fetch(url, { credentials: 'include', ...options });
-  } catch (err) {
-    throw new Error('Network error. Please try again.');
-  }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.success === false) throw new Error(data.message || data.error || fallback);
-  return data;
-}

@@ -1,6 +1,8 @@
 <script>
   import { createEventDispatcher, onMount, onDestroy } from 'svelte';
-  import { API_BASE, ERROR_MESSAGES } from '../config.js';
+  import { errorMessage } from './api/client.js';
+  import { hackClubLoginUrl } from './api/oauth.js';
+  import { login, requestLoginCode, signup } from './api/users.js';
   import '../styles/auth.css';
   import FlagIcon from '../assets/flag.svg?raw';
 
@@ -69,26 +71,17 @@
   });
 
   function loginWithHackClub() {
-    window.location.href = `${API_BASE}/oauth/hackclub/login`;
+    window.location.href = hackClubLoginUrl();
   }
 
   onDestroy(() => clearInterval(resendTimer));
 
   async function requestCode() {
     try {
-      const response = await fetch(`${API_BASE}/users/send`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, mode: authIntent }),
-      });
-
-      const data = await response.json();
-
-      return response.ok ? '' : data.message || 'Failed to send verification code';
+      await requestLoginCode({ email, mode: authIntent });
+      return '';
     } catch (err) {
-      return ERROR_MESSAGES.NETWORK_ERROR;
+      return errorMessage(err, 'Failed to send verification code');
     }
   }
 
@@ -146,32 +139,20 @@
     loading = true;
 
     try {
-      const response = await fetch(`${API_BASE}/users/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ email, verificationCode: parseInt(verificationCode) }),
+      const data = await login({ email, verificationCode: parseInt(verificationCode) });
+      dispatch('authenticated', {
+        username: data.data.username,
+        email: data.data.email,
+        is_admin: data.data.is_admin,
+        hackatime_api_key: data.data.hackatime_api_key
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        dispatch('authenticated', {
-          username: data.data.username,
-          email: data.data.email,
-          is_admin: data.data.is_admin,
-          hackatime_api_key: data.data.hackatime_api_key
-        });
-      } else if (response.status === 404) {
-        needsAccount = true;
-        error = data.message || 'No account uses this email yet. Choose a username to create one.';
-      } else {
-        error = data.message || 'Login failed';
-      }
     } catch (err) {
-      error = ERROR_MESSAGES.NETWORK_ERROR;
+      if (err.status === 404) {
+        needsAccount = true;
+        error = errorMessage(err, 'No account uses this email yet. Choose a username to create one.');
+      } else {
+        error = errorMessage(err, 'Login failed');
+      }
     } finally {
       loading = false;
     }
@@ -182,29 +163,15 @@
     loading = true;
 
     try {
-      const response = await fetch(`${API_BASE}/users/signup`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ email, username, verificationCode: parseInt(verificationCode) }),
+      const data = await signup({ email, username, verificationCode: parseInt(verificationCode) });
+      dispatch('authenticated', {
+        username: data.data.username,
+        email: data.data.email,
+        is_admin: data.data.is_admin,
+        hackatime_api_key: data.data.hackatime_api_key
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        dispatch('authenticated', {
-          username: data.data.username,
-          email: data.data.email,
-          is_admin: data.data.is_admin,
-          hackatime_api_key: data.data.hackatime_api_key
-        });
-      } else {
-        error = data.message || 'Signup failed';
-      }
     } catch (err) {
-      error = ERROR_MESSAGES.NETWORK_ERROR;
+      error = errorMessage(err, 'Signup failed');
     } finally {
       loading = false;
     }

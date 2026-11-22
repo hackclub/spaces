@@ -1,7 +1,8 @@
 <script>
   import { onMount } from "svelte";
-  import { API_BASE } from "../config.js";
-  import { confirmAction, requestOrThrow } from "./confirm.js";
+  import { confirmAction } from "./confirm.js";
+  import { errorMessage } from "./api/client.js";
+  import * as clubsApi from "./api/clubs.js";
 
   let clubData = null;
   let ships = [];
@@ -22,22 +23,13 @@
     error = "";
 
     try {
-      const response = await fetch(`${API_BASE}/clubs/me`, {
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        clubData = data.data.club;
-        if (clubData) {
-          loadShips();
-        }
-      } else {
-        error = data.message || "Failed to load club data";
+      const data = await clubsApi.getMyClub();
+      clubData = data.data.club;
+      if (clubData) {
+        loadShips();
       }
     } catch (err) {
-      error = "Network error. Please try again.";
+      error = errorMessage(err, "Failed to load club data");
       console.error(err);
     } finally {
       loading = false;
@@ -49,20 +41,11 @@
     shipsError = "";
 
     try {
-      const response = await fetch(`${API_BASE}/clubs/me/ships`, {
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        ships = data.data.ships || [];
-      } else {
-        shipsError = data.message || "Couldn't load your club's ships.";
-      }
+      const data = await clubsApi.getMyClubShips();
+      ships = data.data.ships || [];
     } catch (err) {
       console.error("Failed to load ships:", err);
-      shipsError = "Couldn't load your club's ships.";
+      shipsError = errorMessage(err, "Couldn't load your club's ships.", "Couldn't load your club's ships.");
     } finally {
       shipsLoading = false;
     }
@@ -74,24 +57,11 @@
     message = "";
 
     try {
-      const response = await fetch(`${API_BASE}/clubs/link`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        message = "Successfully linked to your club!";
-        await loadClubData();
-      } else {
-        error = data.message || "Failed to link club";
-      }
+      await clubsApi.linkClub();
+      message = "Successfully linked to your club!";
+      await loadClubData();
     } catch (err) {
-      error = "Network error. Please try again.";
+      error = errorMessage(err, "Failed to link club");
       console.error(err);
     } finally {
       linkLoading = false;
@@ -108,7 +78,7 @@
       warning: "Without a club, you can only create new spaces if your Hack Club account is linked and verified.",
       confirmLabel: "Unlink club",
       busyLabel: "Unlinking…",
-      action: () => requestOrThrow(`${API_BASE}/clubs/unlink`, { method: "POST" }, "Failed to unlink club"),
+      action: clubsApi.unlinkClub,
     });
     if (!unlinked) return;
     message = "Successfully unlinked from club";

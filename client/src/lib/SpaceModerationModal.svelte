@@ -1,7 +1,8 @@
 <script>
   import { createEventDispatcher } from 'svelte';
-  import { API_BASE } from '../config.js';
-  import { confirmAction, requestOrThrow } from './confirm.js';
+  import { confirmAction } from './confirm.js';
+  import { errorMessage } from './api/client.js';
+  import * as moderationApi from './api/moderation.js';
   import { userData } from '../stores/user.svelte';
 
   export let space;
@@ -31,20 +32,12 @@
   let message = '';
   let error = '';
 
-  function moderateRequest(path, body = {}) {
-    return requestOrThrow(`${API_BASE}/admin/moderation/spaces/${space.id}/${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    }, 'Something went wrong.');
-  }
-
   async function moderate(name, path, body = {}) {
     busy = name;
     message = '';
     error = '';
     try {
-      const data = await moderateRequest(path, body);
+      const data = await moderationApi.moderate(space.id, path, body);
       message = data.message || 'Done.';
       return data;
     } catch (err) {
@@ -64,7 +57,7 @@
       action: async () => {
         busy = name;
         try {
-          data = await moderateRequest(path, body);
+          data = await moderationApi.moderate(space.id, path, body);
         } finally {
           busy = '';
         }
@@ -115,31 +108,16 @@
     dispatch('changed');
   }
 
-  async function post(path, body) {
-    return fetch(`${API_BASE}/admin/moderation/spaces/${space.id}/${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(body)
-    });
-  }
-
   async function browse(dir) {
     filesLoading = true;
     filesError = '';
     preview = null;
     explored = true;
     try {
-      const response = await post('files', { path: dir });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        filesError = data.message || "Couldn't list that folder.";
-        return;
-      }
-      explorer = data.data;
+      explorer = (await moderationApi.listFiles(space.id, dir)).data;
       pathInput = explorer.path;
     } catch (err) {
-      filesError = 'Network error. Please try again.';
+      filesError = errorMessage(err, "Couldn't list that folder.");
     } finally {
       filesLoading = false;
     }
@@ -151,15 +129,9 @@
     filesLoading = true;
     filesError = '';
     try {
-      const response = await post('file', { path: file });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        filesError = data.message || "Couldn't open that file.";
-        return;
-      }
-      preview = data.data;
+      preview = (await moderationApi.readFile(space.id, file)).data;
     } catch (err) {
-      filesError = 'Network error. Please try again.';
+      filesError = errorMessage(err, "Couldn't open that file.");
     } finally {
       filesLoading = false;
     }
@@ -168,20 +140,14 @@
   async function download(file) {
     filesError = '';
     try {
-      const response = await post('file', { path: file, download: true });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        filesError = data.message || "Couldn't download that file.";
-        return;
-      }
-      const url = URL.createObjectURL(await response.blob());
+      const url = URL.createObjectURL(await moderationApi.downloadFile(space.id, file));
       const link = document.createElement('a');
       link.href = url;
       link.download = file.split('/').pop() || 'file';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
-      filesError = 'Network error. Please try again.';
+      filesError = errorMessage(err, "Couldn't download that file.");
     }
   }
 
@@ -194,14 +160,7 @@
     const tab = window.open('', '_blank');
     opening = true;
     try {
-      const response = await post('full-access', { reason: accessReason.trim() });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        accessError = data.message || "Couldn't open the space.";
-        tab?.close();
-        return;
-      }
-      access = data.data;
+      access = (await moderationApi.openFullAccess(space.id, accessReason.trim())).data;
       explored = true;
       if (tab) {
         tab.opener = null;
@@ -210,7 +169,7 @@
         window.location.href = access.open_url;
       }
     } catch (err) {
-      accessError = 'Network error. Please try again.';
+      accessError = errorMessage(err, "Couldn't open the space.");
       tab?.close();
     } finally {
       opening = false;
@@ -225,7 +184,7 @@
 
   function close() {
     if (explored && !space.running) {
-      post('release', {}).catch(() => {});
+      moderationApi.release(space.id).catch(() => {});
     }
     dispatch('close');
   }

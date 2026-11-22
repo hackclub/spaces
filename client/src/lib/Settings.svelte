@@ -1,9 +1,11 @@
  <script>
   import { onMount } from "svelte";
-  import { API_BASE } from "../config.js";
   import { userData } from "../stores/user.svelte";
   import ExtensionPicker from "./ExtensionPicker.svelte";
-  import { confirmAction, requestOrThrow } from "./confirm.js";
+  import { confirmAction } from "./confirm.js";
+  import { errorMessage } from "./api/client.js";
+  import * as usersApi from "./api/users.js";
+  import * as oauthApi from "./api/oauth.js";
   import { themes } from "../themes.js";
   import { currentTheme, setTheme } from "../stores/theme.js";
 
@@ -33,10 +35,7 @@
 
   async function loadLimits() {
     try {
-      const response = await fetch(`${API_BASE}/users/limits`, { credentials: "include" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message);
-      limits = data.data;
+      limits = (await usersApi.getLimits()).data;
     } catch (err) {
       console.error(err);
       limitsError = "Couldn't load your limits.";
@@ -45,10 +44,7 @@
 
   async function loadSessions() {
     try {
-      const response = await fetch(`${API_BASE}/users/sessions`, { credentials: "include" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message);
-      sessions = data.data;
+      sessions = (await usersApi.listSessions()).data;
     } catch (err) {
       console.error(err);
       sessionsError = "Couldn't load where you're logged in.";
@@ -61,13 +57,11 @@
     sessionsMessage = "";
     endingSession = id;
     try {
-      const response = await fetch(`${API_BASE}/users/sessions/${id}`, { method: "DELETE", credentials: "include" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Couldn't sign that session out.");
+      await usersApi.endSession(id);
       sessions = sessions.filter((session) => session.id !== id);
       sessionsMessage = "Signed out.";
     } catch (err) {
-      sessionsError = err.message;
+      sessionsError = errorMessage(err, "Couldn't sign that session out.");
     }
     endingSession = null;
   }
@@ -77,13 +71,11 @@
     sessionsMessage = "";
     endingSession = "others";
     try {
-      const response = await fetch(`${API_BASE}/users/sessions/sign-out-others`, { method: "POST", credentials: "include" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Couldn't sign out your other sessions.");
+      const data = await usersApi.endOtherSessions();
       sessions = sessions.filter((session) => session.current);
       sessionsMessage = data.data.ended === 1 ? "Signed out 1 other session." : `Signed out ${data.data.ended} other sessions.`;
     } catch (err) {
-      sessionsError = err.message;
+      sessionsError = errorMessage(err, "Couldn't sign out your other sessions.");
     }
     endingSession = null;
   }
@@ -145,16 +137,15 @@
     githubMessage = "";
     githubLoading = true;
     try {
-      const response = await fetch(`${API_BASE}/oauth/github/link`, { method: "POST", credentials: "include" });
-      const data = await response.json();
-      if (response.ok && data.url) {
+      const data = await oauthApi.linkGithub();
+      if (data.url) {
         window.location.href = data.url;
         return;
       }
       githubError = data.message || "Couldn't start connecting GitHub.";
     } catch (err) {
       console.error(err);
-      githubError = "Couldn't start connecting GitHub. Please try again.";
+      githubError = errorMessage(err, "Couldn't start connecting GitHub.", "Couldn't start connecting GitHub. Please try again.");
     }
     githubLoading = false;
   }
@@ -167,7 +158,7 @@
       message: `Your spaces lose access to your repos right away, so they can't clone or push as @${user.github_username} anymore. You can connect it again any time.`,
       confirmLabel: "Disconnect GitHub",
       busyLabel: "Disconnecting…",
-      action: () => requestOrThrow(`${API_BASE}/oauth/github/unlink`, { method: "POST" }, "Couldn't disconnect GitHub."),
+      action: oauthApi.unlinkGithub,
     });
     if (!disconnected) return;
     githubMessage = "GitHub disconnected.";
@@ -197,24 +188,16 @@
     hackclubLoading = true;
 
     try {
-      const response = await fetch(`${API_BASE}/oauth/hackclub/link`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-      });
+      const data = await oauthApi.linkHackClub();
 
-      const data = await response.json();
-
-      if (response.ok && data.url) {
+      if (data.url) {
         window.location.href = data.url;
       } else {
         hackclubError = data.message || "Failed to initiate Hack Club linking";
         hackclubLoading = false;
       }
     } catch (err) {
-      hackclubError = "An error occurred. Please try again.";
+      hackclubError = errorMessage(err, "Failed to initiate Hack Club linking", "An error occurred. Please try again.");
       console.error(err);
       hackclubLoading = false;
     }
@@ -242,19 +225,15 @@
     hackatimeMessage = "";
     hackatimeLoading = true;
     try {
-      const response = await fetch(`${API_BASE}/oauth/hackatime/link`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await response.json();
-      if (response.ok && data.url) {
+      const data = await oauthApi.linkHackatime();
+      if (data.url) {
         window.location.href = data.url;
         return;
       }
       hackatimeError = data.message || "Failed to start connecting Hackatime";
     } catch (err) {
       console.error(err);
-      hackatimeError = "An error occurred. Please try again.";
+      hackatimeError = errorMessage(err, "Failed to start connecting Hackatime", "An error occurred. Please try again.");
     }
     hackatimeLoading = false;
   }
@@ -267,7 +246,7 @@
       message: "Spaces you create or restart from now on stop logging your coding time to Hackatime. The time already logged stays on Hackatime, and you can connect it again any time.",
       confirmLabel: "Disconnect Hackatime",
       busyLabel: "Disconnecting…",
-      action: () => requestOrThrow(`${API_BASE}/oauth/hackatime/unlink`, { method: "POST" }, "Couldn't disconnect Hackatime."),
+      action: oauthApi.unlinkHackatime,
     });
     if (!disconnected) return;
     hackatimeMessage = "Hackatime disconnected.";
@@ -280,24 +259,11 @@
     hackclubLoading = true;
 
     try {
-      const response = await fetch(`${API_BASE}/oauth/refresh-verification`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        hackclubMessage = "Verification status refreshed";
-        await refreshUser();
-      } else {
-        hackclubError = data.message || "Failed to refresh verification";
-      }
+      await oauthApi.refreshVerification();
+      hackclubMessage = "Verification status refreshed";
+      await refreshUser();
     } catch (err) {
-      hackclubError = "An error occurred. Please try again.";
+      hackclubError = errorMessage(err, "Failed to refresh verification", "An error occurred. Please try again.");
       console.error(err);
     } finally {
       hackclubLoading = false;
@@ -333,28 +299,12 @@
     savingProfile = true;
 
     try {
-      const response = await fetch(`${API_BASE}/users/update`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({
-          username: username.trim(),
-        }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        username = data.data.username;
-        message = "Username saved.";
-        await refreshUser();
-      } else {
-        error = data.message || "Couldn't save your username.";
-      }
+      const data = await usersApi.updateUser({ username: username.trim() });
+      username = data.data.username;
+      message = "Username saved.";
+      await refreshUser();
     } catch (err) {
-      error = "Couldn't save your username. Please try again.";
+      error = errorMessage(err, "Couldn't save your username.", "Couldn't save your username. Please try again.");
       console.error(err);
     }
     savingProfile = false;
@@ -366,28 +316,12 @@
     savingExtensions = true;
 
     try {
-      const response = await fetch(`${API_BASE}/users/update`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({
-          vscode_extensions: vscodeExtensions,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        vscodeExtensions = data.data.vscode_extensions;
-        vscodeExtensionsMessage = "Saved. Your VS Code spaces will install these next time they start.";
-        await refreshUser();
-      } else {
-        vscodeExtensionsError = data.message || "Couldn't save your extensions.";
-      }
+      const data = await usersApi.updateUser({ vscode_extensions: vscodeExtensions });
+      vscodeExtensions = data.data.vscode_extensions;
+      vscodeExtensionsMessage = "Saved. Your VS Code spaces will install these next time they start.";
+      await refreshUser();
     } catch (err) {
-      vscodeExtensionsError = "Couldn't save your extensions. Please try again.";
+      vscodeExtensionsError = errorMessage(err, "Couldn't save your extensions.", "Couldn't save your extensions. Please try again.");
       console.error(err);
     }
     savingExtensions = false;

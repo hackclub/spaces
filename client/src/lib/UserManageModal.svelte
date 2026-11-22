@@ -1,7 +1,7 @@
 <script>
   import { createEventDispatcher, onMount } from 'svelte';
-  import { API_BASE } from '../config.js';
-  import { confirmAction, requestOrThrow } from './confirm.js';
+  import { confirmAction } from './confirm.js';
+  import { listAllRoles, manageUser } from './api/admin.js';
 
   export let user;
   export let me;
@@ -28,13 +28,7 @@
   onMount(async () => {
     if (!me?.is_superadmin) return;
     try {
-      const response = await fetch(`${API_BASE}/admin/roles`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include'
-      });
-      const data = await response.json();
-      if (response.ok) allRoles = data.data.roles;
+      allRoles = (await listAllRoles()).data.roles;
     } catch (err) {
       console.error('Failed to load roles:', err);
     }
@@ -47,14 +41,6 @@
   }
 
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
-
-  function request(path, body) {
-    return requestOrThrow(`${API_BASE}/admin/users/${user.id}/${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    }, 'Something went wrong.');
-  }
 
   function applyResult(path, data) {
     message = data.message || 'Saved.';
@@ -74,7 +60,7 @@
         action: async () => {
           busy = name;
           try {
-            data = await request(path, body);
+            data = await manageUser(user.id, path, body);
           } finally {
             busy = '';
           }
@@ -85,7 +71,7 @@
     }
     busy = name;
     try {
-      applyResult(path, await request(path, body));
+      applyResult(path, await manageUser(user.id, path, body));
     } catch (err) {
       error = err.message;
     } finally {

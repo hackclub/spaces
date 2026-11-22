@@ -1,5 +1,5 @@
 <script>
-  import { API_BASE } from '../config.js';
+  import { getHackatimeReport, importHackatime, recalculateHackatime } from './api/admin.js';
   import StatChart from './StatChart.svelte';
 
   export let canImport = false;
@@ -29,15 +29,7 @@
     loading = true;
     error = '';
     try {
-      const response = await fetch(`${API_BASE}/admin/hackatime`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ days, type: type || null })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Failed to load Hackatime time');
-      report = data.data;
+      report = (await getHackatimeReport({ days, type: type || null })).data;
     } catch (err) {
       error = err.message;
     } finally {
@@ -64,15 +56,7 @@
     try {
       let progress;
       do {
-        const response = await fetch(`${API_BASE}/admin/hackatime/import`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ retryFailed })
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || 'Import failed');
-        progress = data.data.progress;
+        progress = (await importHackatime(retryFailed)).data.progress;
         retryFailed = false;
         importMessage = describeImport(progress);
       } while (progress.pending > 0);
@@ -84,18 +68,6 @@
     }
   }
 
-  async function post(path, body) {
-    const response = await fetch(`${API_BASE}/admin/hackatime/${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(body)
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Something went wrong');
-    return data.data;
-  }
-
   async function recalculate() {
     importing = true;
     importMessage = '';
@@ -104,7 +76,7 @@
       let failed = 0;
       let result;
       do {
-        result = await post('recalculate', { afterId });
+        result = (await recalculateHackatime({ afterId })).data;
         afterId = result.afterId;
         failed += result.failed;
         importMessage = `Recounting spaces, ${result.remaining} left${failed ? `, ${failed} failed` : ''}`;
@@ -113,7 +85,7 @@
         let restart = true;
         let progress;
         do {
-          progress = (await post('recalculate', { phase: 'hetzner', restart })).progress;
+          progress = (await recalculateHackatime({ phase: 'hetzner', restart })).data.progress;
           restart = false;
           importMessage = `Recounting old server time: ${describeImport(progress)}`;
         } while (progress.pending > 0);

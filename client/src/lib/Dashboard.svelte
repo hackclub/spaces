@@ -1,7 +1,10 @@
 <script>
   import { createEventDispatcher, onMount, onDestroy } from "svelte";
   import { logoFor } from "./spaceTypeIcons.js";
-  import { API_BASE, ERROR_MESSAGES } from "../config.js";
+  import { ERROR_MESSAGES } from "../config.js";
+  import { errorMessage } from "./api/client.js";
+  import * as spacesApi from "./api/spaces.js";
+  import { linkHackatime, listGithubRepos } from "./api/oauth.js";
   import "../styles/dashboard.css";
   import { currentTheme } from "../stores/theme.js";
   import { themes } from "../themes.js";
@@ -79,11 +82,8 @@
 
   async function loadSpaceTypes() {
     try {
-      const response = await fetch(`${API_BASE}/spaces/types`, {
-        credentials: "include",
-      });
-      const data = await response.json();
-      if (response.ok && Array.isArray(data.types) && data.types.length) {
+      const data = await spacesApi.listSpaceTypes();
+      if (Array.isArray(data.types) && data.types.length) {
         spaceTypes = data.types;
       }
     } catch (err) {
@@ -145,31 +145,16 @@
     nameEditor = { ...nameEditor, saving: true, error: "" };
 
     try {
-      const response = await fetch(`${API_BASE}/spaces/${spaceId}/rename`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ name }),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        spaces = spaces.map((s) =>
-          s.id === spaceId ? { ...s, name: data.name } : s,
-        );
-        closeNameEditor();
-      } else {
-        nameEditor = {
-          ...nameEditor,
-          saving: false,
-          error: data.error || "Failed to rename the space.",
-        };
-      }
+      const data = await spacesApi.renameSpace(spaceId, name);
+      spaces = spaces.map((s) =>
+        s.id === spaceId ? { ...s, name: data.name } : s,
+      );
+      closeNameEditor();
     } catch (err) {
       nameEditor = {
         ...nameEditor,
         saving: false,
-        error: ERROR_MESSAGES.NETWORK_ERROR,
+        error: errorMessage(err, "Failed to rename the space."),
       };
     }
   }
@@ -184,34 +169,35 @@
     const tab = window.open("", "_blank");
     if (tab) tab.opener = null;
 
+    let data;
     try {
-      const response = await fetch(`${API_BASE}/spaces/${space.id}/open`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok || !data.url) {
+      data = await spacesApi.openSpace(space.id);
+    } catch (err) {
+      if (err.network) {
         tab?.close();
-        if (data.reason === "needs_restart") {
-          space.needs_restart = true;
-          spaces = spaces;
-          return;
-        }
-        actionError[space.id] = data.error || "Couldn't open this space. Please try again.";
+        actionError[space.id] = ERROR_MESSAGES.NETWORK_ERROR;
         actionError = actionError;
         return;
       }
-
-      space.last_opened_at = new Date().toISOString();
-      spaces = spaces;
-      if (tab) tab.location.href = data.url;
-      else window.location.href = data.url;
-    } catch (err) {
-      tab?.close();
-      actionError[space.id] = ERROR_MESSAGES.NETWORK_ERROR;
-      actionError = actionError;
+      data = err.data;
     }
+
+    if (!data.url) {
+      tab?.close();
+      if (data.reason === "needs_restart") {
+        space.needs_restart = true;
+        spaces = spaces;
+        return;
+      }
+      actionError[space.id] = data.error || "Couldn't open this space. Please try again.";
+      actionError = actionError;
+      return;
+    }
+
+    space.last_opened_at = new Date().toISOString();
+    spaces = spaces;
+    if (tab) tab.location.href = data.url;
+    else window.location.href = data.url;
   }
 
   function handleOpen(space) {
@@ -233,19 +219,15 @@
     switchError = "";
     switchConnecting = true;
     try {
-      const response = await fetch(`${API_BASE}/oauth/hackatime/link`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await response.json();
-      if (response.ok && data.url) {
+      const data = await linkHackatime();
+      if (data.url) {
         window.location.href = data.url;
         return;
       }
       switchError = data.message || "Couldn't start connecting Hackatime. Please try again.";
     } catch (err) {
       console.error(err);
-      switchError = "Couldn't start connecting Hackatime. Please try again.";
+      switchError = errorMessage(err, "Couldn't start connecting Hackatime. Please try again.", "Couldn't start connecting Hackatime. Please try again.");
     }
     switchConnecting = false;
   }
@@ -295,11 +277,7 @@
   };
   async function toggleFavorite(spaceId) {
     try {
-      const response = await fetch(`${API_BASE}/spaces/${spaceId}/favorite`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await response.json();
+      const data = await spacesApi.toggleFavorite(spaceId);
       if (data.success) {
         spaces = spaces.map((s) =>
           s.id === spaceId ? { ...s, is_favorite: data.is_favorite } : s,
@@ -323,9 +301,8 @@
     githubReposFor = login;
     githubReposLoading = true;
     try {
-      const response = await fetch(`${API_BASE}/oauth/github/repos`, { credentials: "include" });
-      const data = response.ok ? await response.json() : null;
-      githubRepos = Array.isArray(data?.data) ? data.data : [];
+      const data = await listGithubRepos();
+      githubRepos = Array.isArray(data.data) ? data.data : [];
     } catch (err) {
       githubRepos = [];
     }
@@ -378,42 +355,20 @@
     loading = true;
 
     try {
-
-      const response = await fetch(`${API_BASE}/spaces/create`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify(body),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        createDone = true;
-        await holdFinishedBar();
-        showCreateForm = false;
-        newSpaceName = "";
-        newSpaceRepo = "";
-        nameFromRepo = "";
-        await loadSpaces();
-      } else {
-        if (
-          response.status === 403 &&
-          data.error?.includes("Maximum space limit")
-        ) {
-          error = data.error;
-        } else {
-          error = data.error || ERROR_MESSAGES.CREATE_FAILED;
-        }
-        if (data.reason === "running_limit") {
-          await loadSpaces();
-          runningConflict = spaces.filter((space) => space.running);
-        }
-      }
+      await spacesApi.createSpace(body);
+      createDone = true;
+      await holdFinishedBar();
+      showCreateForm = false;
+      newSpaceName = "";
+      newSpaceRepo = "";
+      nameFromRepo = "";
+      await loadSpaces();
     } catch (err) {
-      error = ERROR_MESSAGES.NETWORK_ERROR;
+      error = errorMessage(err, ERROR_MESSAGES.CREATE_FAILED);
+      if (err.data?.reason === "running_limit") {
+        await loadSpaces();
+        runningConflict = spaces.filter((space) => space.running);
+      }
     } finally {
       loading = false;
       createDone = false;
@@ -422,15 +377,7 @@
 
   async function loadSpaces() {
     try {
-      const response = await fetch(`${API_BASE}/spaces/list`, {
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        spaces = data.spaces;
-      }
+      spaces = (await spacesApi.listSpaces()).spaces;
     } catch (err) {
       console.error("Failed to load spaces:", err);
     }
@@ -443,28 +390,13 @@
     actionError = actionError;
 
     try {
-      const response = await fetch(`${API_BASE}/spaces/start/${spaceId}`, {
-        method: "POST",
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        startDone[spaceId] = true;
-        startDone = startDone;
-        await holdFinishedBar();
-        await loadSpaces();
-      } else {
-        if (data.error?.includes("only have one space running")) {
-          actionError[spaceId] = data.error;
-        } else {
-          actionError[spaceId] = data.error || ERROR_MESSAGES.START_FAILED;
-        }
-        actionError = actionError;
-      }
+      await spacesApi.startSpace(spaceId);
+      startDone[spaceId] = true;
+      startDone = startDone;
+      await holdFinishedBar();
+      await loadSpaces();
     } catch (err) {
-      actionError[spaceId] = ERROR_MESSAGES.NETWORK_ERROR;
+      actionError[spaceId] = errorMessage(err, ERROR_MESSAGES.START_FAILED);
       actionError = actionError;
     } finally {
       delete actionLoading[spaceId];
@@ -481,21 +413,10 @@
     actionError = actionError;
 
     try {
-      const response = await fetch(`${API_BASE}/spaces/stop/${spaceId}`, {
-        method: "POST",
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        await loadSpaces();
-      } else {
-        actionError[spaceId] = data.error || ERROR_MESSAGES.STOP_FAILED;
-        actionError = actionError;
-      }
+      await spacesApi.stopSpace(spaceId);
+      await loadSpaces();
     } catch (err) {
-      actionError[spaceId] = ERROR_MESSAGES.NETWORK_ERROR;
+      actionError[spaceId] = errorMessage(err, ERROR_MESSAGES.STOP_FAILED);
       actionError = actionError;
     } finally {
       delete actionLoading[spaceId];
@@ -510,20 +431,10 @@
     actionError = actionError;
 
     try {
-      const response = await fetch(`${API_BASE}/spaces/status/${spaceId}`, {
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        await loadSpaces();
-      } else {
-        actionError[spaceId] = data.error || ERROR_MESSAGES.STATUS_FAILED;
-        actionError = actionError;
-      }
+      await spacesApi.getSpaceStatus(spaceId);
+      await loadSpaces();
     } catch (err) {
-      actionError[spaceId] = ERROR_MESSAGES.NETWORK_ERROR;
+      actionError[spaceId] = errorMessage(err, ERROR_MESSAGES.STATUS_FAILED);
       actionError = actionError;
     } finally {
       delete actionLoading[spaceId];
@@ -555,14 +466,7 @@
   async function deleteSpace(space) {
     deletingId = space.id;
     try {
-      const response = await fetch(`${API_BASE}/spaces/delete/${space.id}`, {
-        method: "DELETE",
-        credentials: "include",
-      }).catch(() => {
-        throw new Error(ERROR_MESSAGES.NETWORK_ERROR);
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Couldn't delete this space. Try again in a moment.");
+      await spacesApi.deleteSpace(space.id);
     } catch (err) {
       deletingId = null;
       throw err;

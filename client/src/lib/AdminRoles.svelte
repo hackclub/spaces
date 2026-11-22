@@ -1,6 +1,6 @@
 <script>
   import { onMount, createEventDispatcher } from 'svelte';
-  import { API_BASE } from '../config.js';
+  import { roleAction } from './api/admin.js';
   import { confirmAction } from './confirm.js';
 
   export let users = [];
@@ -38,21 +38,9 @@
       .slice(0, 8)
     : [];
 
-  async function api(path, body = {}) {
-    const response = await fetch(`${API_BASE}/admin/roles${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(body)
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || 'Something went wrong.');
-    return data;
-  }
-
   async function loadRoles() {
     try {
-      const { data } = await api('');
+      const { data } = await roleAction('');
       roles = data.roles;
       permissions = data.permissions;
       loadError = '';
@@ -66,7 +54,7 @@
   async function loadMembers(roleId) {
     membersLoading = true;
     try {
-      members = (await api(`/${roleId}/members`)).data;
+      members = (await roleAction(`/${roleId}/members`)).data;
     } catch (err) {
       error = err.message;
     } finally {
@@ -125,7 +113,7 @@
 
   const save = () => run('save', async () => {
     const body = { name: draft.name, description: draft.description, permissions: draft.permissions, grants: draft.grants };
-    const result = isNew ? await api('/create', body) : await api(`/${draft.id}/update`, body);
+    const result = isNew ? await roleAction('/create', body) : await roleAction(`/${draft.id}/update`, body);
     await loadRoles();
     const role = roles.find((existing) => existing.id === result.data.id);
     if (role) pick(role);
@@ -145,7 +133,7 @@
       confirmLabel: 'Delete role',
       busyLabel: 'Deleting…',
       action: async () => {
-        result = await api(`/${role.id}/delete`);
+        result = await roleAction(`/${role.id}/delete`);
       }
     });
     if (!deleted) return;
@@ -159,7 +147,7 @@
   }
 
   const changeMember = (user, adding) => run(`member-${user.id}`, async () => {
-    const result = await api(`/${selectedId}/members/${adding ? 'add' : 'remove'}`, { userId: user.id });
+    const result = await roleAction(`/${selectedId}/members/${adding ? 'add' : 'remove'}`, { userId: user.id });
     memberSearch = '';
     await Promise.all([loadMembers(selectedId), loadRoles()]);
     message = result.message;

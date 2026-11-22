@@ -1,10 +1,10 @@
 <script>
   import { onMount, onDestroy } from "svelte";
+  import { getExtension, searchExtensions } from "./api/openVsx.js";
 
   export let value = null;
   export let max = 30;
 
-  const OPEN_VSX = "https://open-vsx.org";
   const ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*\.[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
   const listId = `extension-results-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -30,12 +30,9 @@
   }
 
   async function describe(id) {
-    const dot = id.indexOf(".");
     try {
-      const response = await fetch(`${OPEN_VSX}/api/${encodeURIComponent(id.slice(0, dot))}/${encodeURIComponent(id.slice(dot + 1))}`);
-      if (response.status === 404) return { missing: true };
-      if (!response.ok) return {};
-      const data = await response.json();
+      const data = await getExtension(id);
+      if (!data) return { missing: true };
       return { name: data.displayName || data.name, icon: data.files?.icon || null };
     } catch {
       return {};
@@ -71,10 +68,7 @@
     timer = setTimeout(async () => {
       controller = new AbortController();
       try {
-        const response = await fetch(`${OPEN_VSX}/api/-/search?${new URLSearchParams({ query: text, size: "8" })}`, { signal: controller.signal });
-        if (!response.ok) throw new Error(String(response.status));
-        const data = await response.json();
-        results = (data.extensions || []).filter((extension) => !extension.deprecated && ID_PATTERN.test(idOf(extension)));
+        results = (await searchExtensions(text, controller.signal)).filter((extension) => !extension.deprecated && ID_PATTERN.test(idOf(extension)));
         active = results.length ? 0 : -1;
       } catch (err) {
         if (err.name === "AbortError") return;

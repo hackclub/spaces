@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { API_BASE } from '../config.js';
+  import { roleInviteAction } from './api/admin.js';
 
   let roles = [];
   let invites = [];
@@ -12,21 +12,9 @@
   let message = '';
   let error = '';
 
-  async function api(path, body = {}) {
-    const response = await fetch(`${API_BASE}/admin/role-invites${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(body)
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || 'Something went wrong.');
-    return data;
-  }
-
   async function load() {
     try {
-      const { data } = await api('');
+      const { data } = await roleInviteAction('');
       roles = data.roles;
       invites = data.invites;
       if (roleId === null && roles.length) roleId = roles[0].id;
@@ -43,7 +31,7 @@
     message = '';
     error = '';
     try {
-      const result = await api('/set', { email: targetEmail, roleId: targetRoleId, granted });
+      const result = await roleInviteAction('/set', { email: targetEmail, roleId: targetRoleId, granted });
       invites = result.data.invites;
       message = result.message;
       if (key === 'give' || key === 'remove') email = '';

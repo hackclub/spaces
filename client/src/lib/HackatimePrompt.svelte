@@ -1,6 +1,8 @@
 <script>
   import { createEventDispatcher, onDestroy } from "svelte";
-  import { API_BASE } from "../config.js";
+  import { errorMessage } from "./api/client.js";
+  import { linkHackatime } from "./api/oauth.js";
+  import { answerHackatimePrompt } from "./api/users.js";
 
   const dispatch = createEventDispatcher();
 
@@ -10,29 +12,22 @@
   let toastTimer;
 
   const markAnswered = () =>
-    fetch(`${API_BASE}/users/hackatime-prompt`, {
-      method: "POST",
-      credentials: "include",
-    }).catch((err) => console.error("Failed to save Hackatime prompt answer:", err));
+    answerHackatimePrompt().catch((err) => console.error("Failed to save Hackatime prompt answer:", err));
 
   async function connect() {
     error = "";
     loading = true;
     try {
       await markAnswered();
-      const response = await fetch(`${API_BASE}/oauth/hackatime/link`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await response.json();
-      if (response.ok && data.url) {
+      const data = await linkHackatime();
+      if (data.url) {
         window.location.href = data.url;
         return;
       }
       error = data.message || "Couldn't start connecting Hackatime. You can try again from Settings.";
     } catch (err) {
       console.error(err);
-      error = "Couldn't start connecting Hackatime. You can try again from Settings.";
+      error = errorMessage(err, "Couldn't start connecting Hackatime. You can try again from Settings.", "Couldn't start connecting Hackatime. You can try again from Settings.");
     }
     loading = false;
   }

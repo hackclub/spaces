@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
-  import { API_BASE } from '../config.js';
+  import { errorMessage } from './api/client.js';
+  import { getLogs } from './api/admin.js';
 
   const LABELS = {
     'user.limits': 'Changed limits',
@@ -68,26 +69,16 @@
     loading = true;
     error = '';
     try {
-      const response = await fetch(`${API_BASE}/admin/logs`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          action: action || null,
-          search: search || null,
-          before: more && entries.length ? entries[entries.length - 1].id : null
-        })
+      const data = await getLogs({
+        action: action || null,
+        search: search || null,
+        before: more && entries.length ? entries[entries.length - 1].id : null
       });
-      const data = await response.json();
-      if (!response.ok) {
-        error = data.message || "Couldn't load the log.";
-        return;
-      }
       entries = more ? [...entries, ...data.data.entries] : data.data.entries;
       actions = data.data.actions;
       hasMore = data.data.hasMore;
     } catch (err) {
-      error = "Couldn't load the log.";
+      error = errorMessage(err, "Couldn't load the log.", "Couldn't load the log.");
     } finally {
       loading = false;
     }

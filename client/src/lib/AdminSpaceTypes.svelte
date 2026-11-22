@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { API_BASE } from '../config.js';
+  import { listSpaceTypes, rebuildTemplates } from './api/admin.js';
 
   let types = [];
   let loading = true;
@@ -38,14 +38,7 @@
 
   async function load() {
     try {
-      const response = await fetch(`${API_BASE}/admin/space-types`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include'
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Failed to load space types');
-      types = data.data;
+      types = (await listSpaceTypes()).data;
       error = '';
     } catch (err) {
       error = err.message;
@@ -58,16 +51,18 @@
     rebuilding = type ?? 'all';
     message = '';
     try {
-      const response = await fetch(`${API_BASE}/admin/templates/rebuild`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(type ? { type } : {})
-      });
-      const data = await response.json();
+      let data;
+      let ok = true;
+      try {
+        data = await rebuildTemplates(type);
+      } catch (err) {
+        if (err.network) throw err;
+        data = err.data;
+        ok = false;
+      }
       if (data.data?.types) types = data.data.types;
       const failed = (data.data?.results || []).filter((result) => !result.ok);
-      message = response.ok && !failed.length
+      message = ok && !failed.length
         ? type ? `${types.find((item) => item.type === type)?.title ?? type} template rebuilt.` : 'All templates rebuilt.'
         : failed.length
           ? `Couldn't rebuild ${failed.map((result) => result.type).join(', ')}: ${failed[0].error}`

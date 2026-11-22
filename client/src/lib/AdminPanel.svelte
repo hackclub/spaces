@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { API_BASE } from '../config.js';
+  import * as adminApi from './api/admin.js';
   import StatChart from './StatChart.svelte';
   import UserManageModal from './UserManageModal.svelte';
   import SpaceModerationModal from './SpaceModerationModal.svelte';
@@ -10,7 +10,7 @@
   import AdminSpaceTypes from './AdminSpaceTypes.svelte';
   import AdminGiveRoles from './AdminGiveRoles.svelte';
   import { userData } from '../stores/user.svelte';
-  import { confirmAction, requestOrThrow } from './confirm.js';
+  import { confirmAction } from './confirm.js';
 
 
   let analytics = {
@@ -114,13 +114,6 @@
 
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-  function deleteSpaceRequest(spaceId) {
-    return requestOrThrow(`${API_BASE}/admin/spaces/${spaceId}/delete`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' }
-    }, `Couldn't delete space #${spaceId}.`);
-  }
-
   async function deleteSelectedSpaces() {
     const ids = [...selectedSpaces];
     if (ids.length === 0) return;
@@ -142,7 +135,7 @@
         let reason = '';
         for (const spaceId of ids) {
           try {
-            await deleteSpaceRequest(spaceId);
+            await adminApi.deleteSpace(spaceId);
             deleted.push(spaceId);
           } catch (err) {
             failed.push(spaceId);
@@ -341,15 +334,7 @@
 
   async function loadAnalytics() {
     try {
-      const response = await fetch(`${API_BASE}/admin/analytics`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include'
-      });
-      const data = await response.json();
-      if (response.ok) {
-        analytics = data.data;
-      }
+      analytics = (await adminApi.getAnalytics()).data;
     } catch (err) {
       console.error('Failed to load analytics:', err);
     } finally {
@@ -359,13 +344,7 @@
 
   async function loadSandboxStats() {
     try {
-      const response = await fetch(`${API_BASE}/admin/sandbox-stats`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include'
-      });
-      const data = await response.json();
-      sandboxStats = response.ok ? data.data : null;
+      sandboxStats = (await adminApi.getSandboxStats()).data;
     } catch (err) {
       console.error('Failed to load sandbox stats:', err);
       sandboxStats = null;
@@ -377,14 +356,8 @@
   async function loadStats(days) {
     loadingStats = true;
     try {
-      const response = await fetch(`${API_BASE}/admin/stats`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ days })
-      });
-      const data = await response.json();
-      if (response.ok && data.data.days === statsDays) {
+      const data = await adminApi.getStats(days);
+      if (data.data.days === statsDays) {
         stats = data.data;
       }
     } catch (err) {
@@ -403,14 +376,8 @@
   async function loadUsage(days) {
     loadingUsage = true;
     try {
-      const response = await fetch(`${API_BASE}/admin/usage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ days })
-      });
-      const data = await response.json();
-      if (response.ok && data.data.days === usageDays) {
+      const data = await adminApi.getUsage(days);
+      if (data.data.days === usageDays) {
         usage = data.data;
       }
     } catch (err) {
@@ -422,15 +389,7 @@
 
   async function loadUsers() {
     try {
-      const response = await fetch(`${API_BASE}/admin/users`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include'
-      });
-      const data = await response.json();
-      if (response.ok) {
-        users = data.data;
-      }
+      users = (await adminApi.listUsers()).data;
     } catch (err) {
       console.error('Failed to load users:', err);
     } finally {
@@ -440,15 +399,7 @@
 
   async function loadSpaces() {
     try {
-      const response = await fetch(`${API_BASE}/admin/spaces`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include'
-      });
-      const data = await response.json();
-      if (response.ok) {
-        spaces = data.data;
-      }
+      spaces = (await adminApi.listSpaces()).data;
     } catch (err) {
       console.error('Failed to load spaces:', err);
     } finally {
@@ -466,7 +417,7 @@
       confirmLabel: 'Delete space',
       busyLabel: 'Deleting…',
       action: async () => {
-        await deleteSpaceRequest(space.id);
+        await adminApi.deleteSpace(space.id);
         removeSpacesLocally([space.id]);
         if (selectedSpaces.delete(space.id)) selectedSpaces = selectedSpaces;
       }
