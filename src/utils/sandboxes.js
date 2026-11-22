@@ -214,9 +214,16 @@ const SIGN_OUT_GITHUB = [
   "git config --global --unset-all credential.https://github.com.helper >/dev/null 2>&1 || true"
 ].join("\n");
 
-export const signInGithub = async (sandbox, { token, login, id, name }) => {
+const inDesktopApp = (script) => [
+  `docker exec -i -u abc -e HOME=/config -e GITHUB_LOGIN_TOKEN -e GIT_NAME -e GIT_EMAIL ${GUI_CONTAINER} bash -s <<'SPACES_SCRIPT'`,
+  script,
+  "SPACES_SCRIPT"
+].join("\n");
+
+export const signInGithub = async (sandbox, { token, login, id, name }, { desktop = false } = {}) => {
   try {
-    await run(sandbox, SIGN_IN_GITHUB, {
+    await run(sandbox, desktop ? inDesktopApp(SIGN_IN_GITHUB) : SIGN_IN_GITHUB, {
+      sudo: desktop,
       env: {
         GITHUB_LOGIN_TOKEN: token,
         GIT_NAME: name || login,
@@ -230,9 +237,9 @@ export const signInGithub = async (sandbox, { token, login, id, name }) => {
   }
 };
 
-export const signOutGithub = async (sandbox) => {
+export const signOutGithub = async (sandbox, { desktop = false } = {}) => {
   try {
-    await run(sandbox, SIGN_OUT_GITHUB);
+    await run(sandbox, desktop ? inDesktopApp(SIGN_OUT_GITHUB) : SIGN_OUT_GITHUB, { sudo: desktop });
   } catch (err) {
     console.error("Failed to sign the space out of GitHub:", err.message.split("\n")[0]);
   }

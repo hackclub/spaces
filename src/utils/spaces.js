@@ -379,6 +379,7 @@ export const spaceConfigs = {
     description: "Godot Engine",
     vcpus: 4,
     hackatime: true,
+    github: true,
     versions: [
       { name: "Godot", current: GODOT_VERSION, latestUrl: "https://github.com/godotengine/godot/releases/latest" },
       { name: "Godot Super-Wakatime", current: GODOT_WAKATIME_VERSION, latestUrl: "https://github.com/BudzioT/Godot_Super-Wakatime/releases/latest" },
@@ -457,6 +458,7 @@ export const spaceConfigs = {
     description: "Ren'Py Visual Novel Engine",
     vcpus: 4,
     hackatime: true,
+    github: true,
     versions: [
       { name: "Ren'Py", current: RENPY_VERSION, latestUrl: "https://www.renpy.org/latest.html" },
       { name: "VSCodium", current: VSCODIUM_VERSION, latestUrl: "https://github.com/VSCodium/vscodium/releases/latest" },
@@ -465,7 +467,7 @@ export const spaceConfigs = {
       { name: "Desktop base", current: "baseimage-selkies:debiantrixie", latestUrl: "https://github.com/linuxserver/docker-baseimage-selkies/releases" }
     ],
     build: {
-      tag: `spaces-renpy:${RENPY_VERSION}-3`,
+      tag: `spaces-renpy:${RENPY_VERSION}-4`,
       dockerfile: [
         "FROM ghcr.io/linuxserver/baseimage-selkies:debiantrixie",
         `ARG RENPY_VERSION=${RENPY_VERSION}`,
@@ -473,7 +475,7 @@ export const spaceConfigs = {
         `ARG VSCODIUM_VERSION=${VSCODIUM_VERSION}`,
         `ARG VSCODIUM_SHA256=${VSCODIUM_SHA256}`,
         `ARG WAKATIME_CLI_VERSION=${WAKATIME_CLI_VERSION}`,
-        "RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl bzip2 unzip xdg-utils libgl1 libegl1 libglx-mesa0 libgl1-mesa-dri libfontconfig1 libxcursor1 libxinerama1 libxrandr2 libxi6 libasound2t64 libpulse0 && curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/codium.deb \"https://github.com/VSCodium/vscodium/releases/download/${VSCODIUM_VERSION}/codium_${VSCODIUM_VERSION}_amd64.deb\" && echo \"${VSCODIUM_SHA256}  /tmp/codium.deb\" | sha256sum -c - && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/codium.deb && rm -rf /tmp/codium.deb /var/lib/apt/lists/*",
+        "RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl bzip2 unzip xdg-utils libgl1 libegl1 libglx-mesa0 libgl1-mesa-dri libfontconfig1 libxcursor1 libxinerama1 libxrandr2 libxi6 libasound2t64 libpulse0 git gh openssh-client && curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/codium.deb \"https://github.com/VSCodium/vscodium/releases/download/${VSCODIUM_VERSION}/codium_${VSCODIUM_VERSION}_amd64.deb\" && echo \"${VSCODIUM_SHA256}  /tmp/codium.deb\" | sha256sum -c - && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/codium.deb && rm -rf /tmp/codium.deb /var/lib/apt/lists/*",
         "RUN mkdir -p /opt/renpy /opt/wakatime && curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/renpy.tar.bz2 \"https://www.renpy.org/dl/${RENPY_VERSION}/renpy-${RENPY_VERSION}-sdk.tar.bz2\" && echo \"${RENPY_SHA256}  /tmp/renpy.tar.bz2\" | sha256sum -c - && tar -xjf /tmp/renpy.tar.bz2 -C /opt/renpy && mv /opt/renpy/renpy-*-sdk /opt/renpy/sdk && chown -R 1000:1000 /opt/renpy/sdk && curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/wakatime.zip \"https://github.com/wakatime/wakatime-cli/releases/download/${WAKATIME_CLI_VERSION}/wakatime-cli-linux-amd64.zip\" && unzip -q /tmp/wakatime.zip -d /opt/wakatime && chmod 755 /opt/wakatime/wakatime-cli-linux-amd64 && rm -f /tmp/renpy.tar.bz2 /tmp/wakatime.zip",
         `RUN echo ${base64(RENPY_LAUNCHER)} | base64 -d > /opt/renpy/run && echo ${base64(RENPY_CODIUM_EDITOR)} | base64 -d > /opt/renpy/codium.edit.py && chmod 755 /opt/renpy/run && chmod 644 /opt/renpy/codium.edit.py && echo /opt/renpy/run > /defaults/autostart && echo ${base64('<?xml version="1.0" encoding="utf-8"?>\n<openbox_menu xmlns="http://openbox.org/3.4/menu"><menu id="root-menu" label="MENU"></menu></openbox_menu>')} | base64 -d > /defaults/menu.xml`
       ].join("\n")
@@ -539,21 +541,30 @@ export const startSpaceApp = (sandbox, space, password) => {
   return startCodeServer(sandbox, { password, workspacePath: toSandboxPath(space.workspace_dir) });
 };
 
-const syncSpaceGithub = async (sandbox, user, spaceId) => {
+const githubTarget = (config) => {
+  if (config?.kind === "editor") return { desktop: false };
+  if (config?.kind === "gui" && config.github) return { desktop: true };
+  return null;
+};
+
+const syncSpaceGithub = async (sandbox, user, spaceId, config) => {
+  const target = githubTarget(config);
+  if (!target) return;
   const shared = Boolean(await getSpaceShareStatus(spaceId));
   const github = shared ? null : await currentGithubLogin(user);
   if (github) {
-    await signInGithub(sandbox, github);
+    await signInGithub(sandbox, github, target);
   } else {
-    await signOutGithub(sandbox);
+    await signOutGithub(sandbox, target);
   }
 };
 
 export const signOutSharedSpace = async (space) => {
-  if (!space?.running || configFor(space.type)?.kind !== "editor") return;
+  const target = githubTarget(configFor(space?.type));
+  if (!space?.running || !target) return;
   try {
     const sandbox = await findSandbox(space.container_id);
-    if (sandbox) await signOutGithub(sandbox);
+    if (sandbox) await signOutGithub(sandbox, target);
   } catch (err) {
     console.error(`Failed to sign shared space ${space.id} out of GitHub:`, err.message);
   }
@@ -822,6 +833,9 @@ export const createContainer = async (password, type, authorization, name, repo 
     if (isEditor) {
       await installUserExtensions(sandbox, user.vscode_extensions);
     }
+    if (isGui && config.github) {
+      await syncSpaceGithub(sandbox, user, reservedId, config);
+    }
 
     const [newSpace] = await pg('spaces')
       .where('id', reservedId)
@@ -936,8 +950,8 @@ export const startContainer = async (spaceId, authorization) => {
     if (config?.kind === "editor" && user.hackatime_api_key) {
       await ensureHackatime(sandbox, user.hackatime_api_key, hackatimeMachineFor(space.id));
     }
+    await syncSpaceGithub(sandbox, user, space.id, config);
     if (config?.kind === "editor") {
-      await syncSpaceGithub(sandbox, user, space.id);
       await installUserExtensions(sandbox, user.vscode_extensions);
     }
 
