@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.wasm binary
+*.love binary
+*.woff binary
+*.woff2 binary
+client/public/love/** linguist-vendored
