@@ -248,12 +248,12 @@
     transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
     -webkit-tap-highlight-color: transparent;
     margin-top: 8px;
-    background: var(--red);
-    color: var(--ui-on-accent);
+    background: var(--btn-red);
+    color: var(--on-red);
   }
 
   .primary-button:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--red) 86%, var(--black));
+    background: var(--btn-red-hover);
   }
 
   .primary-button:active:not(:disabled) {

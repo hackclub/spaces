@@ -474,23 +474,23 @@
   }
 
   .btn.primary {
-    background: var(--red);
+    background: var(--btn-red);
     border-color: transparent;
-    color: var(--ui-on-accent);
+    color: var(--on-red);
   }
 
   .btn.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--red) 86%, var(--black));
+    background: var(--btn-red-hover);
   }
 
   .btn.danger {
-    background: var(--red);
+    background: var(--btn-red);
     border-color: transparent;
-    color: var(--ui-on-accent);
+    color: var(--on-red);
   }
 
   .btn.danger:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--red) 86%, var(--black));
+    background: var(--btn-red-hover);
   }
 
   .people .btn {

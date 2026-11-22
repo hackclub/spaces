@@ -931,12 +931,12 @@
   }
 
   .btn-primary {
-    background: var(--red);
-    color: var(--ui-on-accent);
+    background: var(--btn-red);
+    color: var(--on-red);
   }
 
   .btn-primary:not(:disabled):hover {
-    background: color-mix(in srgb, var(--red) 86%, var(--black));
+    background: var(--btn-red-hover);
   }
 
   .btn-secondary {

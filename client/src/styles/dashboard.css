@@ -131,12 +131,12 @@
 
 .btn-primary {
   border-color: transparent;
-  background: var(--red);
-  color: var(--ui-on-accent);
+  background: var(--btn-red);
+  color: var(--on-red);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--red) 86%, var(--black));
+  background: var(--btn-red-hover);
 }
 
 .btn-secondary {
@@ -398,8 +398,8 @@
 
 .type-chip.active {
   border-color: var(--red);
-  background: var(--red);
-  color: var(--ui-on-accent);
+  background: var(--btn-red);
+  color: var(--on-red);
 }
 
 .type-chip:focus-visible,
@@ -681,12 +681,12 @@
 
 .running-conflict-button {
   border-color: transparent;
-  background: var(--red);
-  color: var(--ui-on-accent);
+  background: var(--btn-red);
+  color: var(--on-red);
 }
 
 .running-conflict-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--red) 86%, var(--black));
+  background: var(--btn-red-hover);
 }
 
 .warn-message {
@@ -1108,21 +1108,21 @@
 }
 
 .action-btn.open {
-  background: var(--blue);
-  color: var(--ui-on-accent);
+  background: var(--btn-blue);
+  color: var(--on-blue);
 }
 
 .action-btn.open:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--blue) 86%, var(--black));
+  background: var(--btn-blue-hover);
 }
 
 .action-btn.start {
-  background: var(--green);
-  color: var(--ui-on-accent);
+  background: var(--btn-green);
+  color: var(--on-green);
 }
 
 .action-btn.start:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--green) 86%, var(--black));
+  background: var(--btn-green-hover);
 }
 
 .action-btn.stop {
@@ -1369,12 +1369,12 @@
 
 .legacy-download {
   border-color: transparent;
-  background: var(--red);
-  color: var(--ui-on-accent);
+  background: var(--btn-red);
+  color: var(--on-red);
 }
 
 .legacy-download:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--red) 86%, var(--black));
+  background: var(--btn-red-hover);
 }
 
 .switch-overlay {

@@ -19,6 +19,9 @@
   --ui-border: color-mix(in srgb, var(--muted) 40%, transparent);
   --ui-text: var(--black);
   --ui-on-accent: var(--white);
+  --btn-red: color-mix(in srgb, var(--red) 90%, var(--black));
+  --btn-red-hover: color-mix(in srgb, var(--btn-red) 88%, var(--black));
+  --on-red: var(--white);
   color-scheme: light;
   min-height: 100vh;
   background: var(--snow);
@@ -123,12 +126,12 @@
   }
 
   .btn-cta {
-    background: var(--red);
-    color: var(--ui-on-accent);
+    background: var(--btn-red);
+    color: var(--on-red);
   }
 
   .btn-cta:hover {
-    background: color-mix(in srgb, var(--red) 86%, var(--black));
+    background: var(--btn-red-hover);
   }
 
   .btn-cta.large {

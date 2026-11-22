@@ -149,12 +149,12 @@
   }
 
   .primary {
-    background: var(--red);
-    color: var(--ui-on-accent);
+    background: var(--btn-red);
+    color: var(--on-red);
   }
 
   .primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--red) 86%, var(--black));
+    background: var(--btn-red-hover);
   }
 
   .secondary {

@@ -534,13 +534,13 @@
   }
 
   .lock-btn {
-    background: var(--orange);
+    background: var(--btn-orange);
     border-color: transparent;
-    color: var(--ui-on-accent);
+    color: var(--on-orange);
   }
 
   .lock-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--orange) 86%, var(--black));
+    background: var(--btn-orange-hover);
   }
 
   .path-row {

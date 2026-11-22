@@ -458,13 +458,13 @@
   }
 
   .delete-btn {
-    background: var(--red);
+    background: var(--btn-red);
     border-color: transparent;
-    color: var(--ui-on-accent);
+    color: var(--on-red);
   }
 
   .delete-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--red) 86%, var(--black));
+    background: var(--btn-red-hover);
   }
 
   .grant .btn {

@@ -77,6 +77,60 @@
   --ui-on-accent: var(--white);
 }
 
+:root {
+  --btn-red: var(--red);
+  --btn-red-hover: color-mix(in srgb, var(--btn-red) 88%, var(--black));
+  --on-red: var(--white);
+  --btn-blue: var(--blue);
+  --btn-blue-hover: color-mix(in srgb, var(--btn-blue) 88%, var(--black));
+  --on-blue: var(--white);
+  --btn-green: var(--green);
+  --btn-green-hover: color-mix(in srgb, var(--btn-green) 88%, var(--black));
+  --on-green: var(--white);
+  --btn-orange: var(--orange);
+  --btn-orange-hover: color-mix(in srgb, var(--btn-orange) 88%, var(--black));
+  --on-orange: var(--white);
+}
+
+:root[data-theme="light"] {
+  --btn-red: color-mix(in srgb, var(--red) 90%, var(--black));
+  --btn-red-hover: color-mix(in srgb, var(--btn-red) 88%, var(--black));
+  --on-red: var(--white);
+  --btn-blue: color-mix(in srgb, var(--blue) 78%, var(--black));
+  --btn-blue-hover: color-mix(in srgb, var(--btn-blue) 88%, var(--black));
+  --on-blue: var(--white);
+  --btn-green: var(--green);
+  --btn-green-hover: color-mix(in srgb, var(--btn-green) 88%, var(--white));
+  --on-green: var(--black);
+  --btn-orange: var(--orange);
+  --btn-orange-hover: color-mix(in srgb, var(--btn-orange) 88%, var(--white));
+  --on-orange: var(--black);
+}
+
+:root[data-theme="nord"] {
+  --btn-red: color-mix(in srgb, var(--red) 81%, var(--black));
+  --btn-red-hover: color-mix(in srgb, var(--btn-red) 88%, var(--black));
+  --on-red: var(--white);
+}
+
+:root[data-theme="sunset"] {
+  --btn-red: color-mix(in srgb, var(--red) 83%, var(--black));
+  --btn-red-hover: color-mix(in srgb, var(--btn-red) 88%, var(--black));
+  --on-red: var(--white);
+  --btn-green: color-mix(in srgb, var(--green) 76%, var(--black));
+  --btn-green-hover: color-mix(in srgb, var(--btn-green) 88%, var(--black));
+  --on-green: var(--white);
+  --btn-orange: var(--orange);
+  --btn-orange-hover: color-mix(in srgb, var(--btn-orange) 88%, var(--white));
+  --on-orange: var(--black);
+}
+
+:root[data-theme="forest"] {
+  --btn-red: color-mix(in srgb, var(--red) 81%, var(--black));
+  --btn-red-hover: color-mix(in srgb, var(--btn-red) 88%, var(--black));
+  --on-red: var(--white);
+}
+
 :root[data-theme]:not([data-theme="light"]):not([data-theme="sunset"]) {
   color-scheme: dark;
 }
