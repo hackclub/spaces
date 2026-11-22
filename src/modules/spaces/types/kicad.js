@@ -1,0 +1,13 @@
+import { linuxserverVersions } from "./shared.js";
+
+export default {
+  kind: "gui",
+  category: "PCB design",
+  image: "linuxserver/kicad",
+  versions: linuxserverVersions("KiCad", "docker-kicad"),
+  label: "KiCad",
+  title: "KiCad",
+  summary: "PCB design software",
+  about: "KiCad is a free and open-source electronics design suite for drawing schematics and laying out printed circuit boards, with 3D board previews and Gerber files for manufacturing.",
+  description: "KiCad PCB Design"
+};

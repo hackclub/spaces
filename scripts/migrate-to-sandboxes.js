@@ -7,7 +7,8 @@ import os from "os";
 import path from "path";
 import knex from "knex";
 import pg from "../src/utils/db.js";
-import { spaceConfigs, toSandboxPath } from "../src/utils/spaces.js";
+import { spaceConfigs } from "../src/modules/spaces/catalog.js";
+import { toSandboxPath } from "../src/modules/spaces/workspace.js";
 import {
   CODE_SERVER_PORT,
   GUI_PORT,

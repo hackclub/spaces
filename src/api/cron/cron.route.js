@@ -4,7 +4,7 @@ import { Unauthorized } from "../../lib/errors.js";
 import { stopExpiredSpaces } from "../../utils/auto-stop.js";
 import { deleteExpiredSessions } from "../../utils/sessions.js";
 import { rebuildTemplates } from "../../utils/templates.js";
-import { spaceConfigs } from "../../utils/spaces.js";
+import { spaceConfigs } from "../../modules/spaces/catalog.js";
 import { syncSpacesActivity, typeDeletedSpacesActivity } from "../../utils/hackatime.js";
 
 const router = express.Router();

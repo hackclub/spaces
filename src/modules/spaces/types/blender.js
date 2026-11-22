@@ -1,0 +1,31 @@
+import { renderImageFile } from "../images.js";
+import { WAKATIME_CLI_VERSION, linuxserverVersions, wakatimeCliVersion } from "./shared.js";
+
+const BLENDER_HACKATIME_VERSION = "0.1.0";
+const BLENDER_HACKATIME_SHA256 = "4eb975a9c83e6a141c8e81f5b4a449c3153b525fe37b0a40f117a3219a64afeb";
+
+export default {
+  kind: "gui",
+  category: "CAD design",
+  image: "linuxserver/blender",
+  label: "Blender",
+  title: "Blender",
+  summary: "3D modeling and animation",
+  about: "Blender is a free and open-source 3D creation suite for modeling, sculpting, animation, rendering and video editing. This space comes with Blender Hackatime, so the time you spend in Blender is tracked on Hackatime.",
+  description: "Blender 3D",
+  hackatime: true,
+  versions: [
+    ...linuxserverVersions("Blender", "docker-blender"),
+    { name: "Blender Hackatime", current: BLENDER_HACKATIME_VERSION, latestUrl: "https://github.com/wally-hc/blender-hackatime/releases/latest" },
+    wakatimeCliVersion()
+  ],
+  build: {
+    tag: `spaces-blender-hackatime:${BLENDER_HACKATIME_VERSION}-3`,
+    dockerfile: renderImageFile(new URL("../../../../space-images/blender/Dockerfile", import.meta.url), {
+      values: { WAKATIME_CLI_VERSION, BLENDER_HACKATIME_VERSION, BLENDER_HACKATIME_SHA256 },
+      files: {
+        install: new URL("../../../../space-images/blender/hackatime-install.sh", import.meta.url)
+      }
+    })
+  }
+};

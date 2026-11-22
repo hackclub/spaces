@@ -1,6 +1,6 @@
 import pg from './db.js';
 import { hackatimeMachineFor } from './sandboxes.js';
-import { spaceConfigs } from './spaces.js';
+import { spaceConfigs } from '../modules/spaces/catalog.js';
 
 const HACKATIME_URL = process.env.HACKATIME_URL || 'https://hackatime.hackclub.com';
 const PAGE_SIZE = 5000;

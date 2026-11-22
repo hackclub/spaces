@@ -158,7 +158,7 @@ export const ensureHackatime = async (sandbox, apiKey, machine = "") => {
 
 const INSTALL_CODE_SERVER = "command -v code-server >/dev/null 2>&1 || curl -fsSL https://code-server.dev/install.sh | sh";
 
-const WELCOME_FILE = new URL("../../in-space.md", import.meta.url);
+const WELCOME_FILE = new URL("../../space-images/code-server/in-space.md", import.meta.url);
 
 export const writeWelcomeFile = async (sandbox, workspacePath, fileName) => {
   try {

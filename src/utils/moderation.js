@@ -1,7 +1,7 @@
 import path from 'path';
 import pg from './db.js';
 import { findSandbox, SANDBOX_ROOT } from './sandboxes.js';
-import { startSpaceApp, removeSpaceCredentials } from './spaces.js';
+import { startSpaceApp, removeSpaceCredentials } from '../modules/spaces/lifecycle.service.js';
 import { newSpaceSecret, spaceEnterUrl } from './space-tickets.js';
 import { recordRunStop } from './space-runs.js';
 import { BadRequest, Forbidden, NotFound, PayloadTooLarge, ServiceUnavailable } from '../lib/errors.js';

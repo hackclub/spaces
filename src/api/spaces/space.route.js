@@ -1,15 +1,7 @@
 import express from "express";
-import {
-  createContainer,
-  startContainer,
-  stopContainer,
-  getContainerStatus,
-  getUserSpaces,
-  deleteSpace,
-  availableSpaceTypes,
-  spaceConfigs,
-  spaceOpenLink
-} from "../../utils/spaces.js";
+import { createContainer, startContainer, stopContainer, deleteSpace } from "../../modules/spaces/lifecycle.service.js";
+import { getContainerStatus, getUserSpaces, spaceOpenLink } from "../../modules/spaces/spaces.service.js";
+import { availableSpaceTypes, spaceConfigs } from "../../modules/spaces/catalog.js";
 import { readyTemplateTypes, templateVersions } from "../../utils/templates.js";
 import pg from "../../utils/db.js";
 import { containerOpsLimiter } from "../../middlewares/rate-limit.middleware.js";

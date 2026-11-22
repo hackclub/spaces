@@ -1,0 +1,38 @@
+import codeServer from "./types/code-server.js";
+import blender from "./types/blender.js";
+import kicad from "./types/kicad.js";
+import godot from "./types/godot.js";
+import freecad from "./types/freecad.js";
+import love2d from "./types/love2d.js";
+import renpy from "./types/renpy.js";
+
+export { WAKATIME_CLI_VERSION } from "./types/shared.js";
+
+export const spaceConfigs = {
+  "code-server": codeServer,
+  blender,
+  kicad,
+  godot,
+  freecad,
+  love2d,
+  renpy
+};
+
+export const configFor = (type) => spaceConfigs[(type || "").toLowerCase()];
+
+export const hasBetaAccess = (user) => Boolean(user?.beta_access || user?.is_superadmin);
+
+export const availableSpaceTypes = (user, readyTypes = new Set(), versions = new Map()) => Object.entries(spaceConfigs)
+  .filter(([, config]) => !config.beta || hasBetaAccess(user))
+  .map(([value, config]) => ({
+    value,
+    label: config.title,
+    description: config.summary,
+    details: config.about ?? config.description,
+    kind: config.kind,
+    category: config.category ?? "Other",
+    beta: Boolean(config.beta),
+    tracksHackatime: config.kind === "editor" || Boolean(config.hackatime),
+    ready: readyTypes.has(value),
+    version: config.versions?.[0]?.current ?? versions.get(value) ?? null
+  }));
