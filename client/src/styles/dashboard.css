@@ -1180,11 +1180,24 @@
     padding: 18px;
   }
 }
-.search-bar{
+.search-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 24px;
   align-items: center;
+}
+
+@media (max-width: 640px) {
+  .search-bar .search-input {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .search-bar .filter-select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }
 
 .search-input {
@@ -1298,11 +1311,13 @@
 .left-actions,
 .right-actions{
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 .actions-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
   margin-bottom: 32px;
   justify-content: space-between;
