@@ -2,7 +2,7 @@ import express from 'express';
 import pg from '../../utils/db.js';
 import { requirePermission, requireSuperadmin, requireRoleGranting } from '../../middlewares/admin.middleware.js';
 import { getUserRoles, canManageUser, STAFF_ONLY_MESSAGE, STAFF_PERMISSION_KEYS, isStaffRole } from '../../utils/permissions.js';
-import { deleteSpace, stopContainer, spaceConfigs } from '../../utils/spaces.js';
+import { adminDeleteSpace, adminStopSpace, spaceConfigs } from '../../utils/spaces.js';
 import { listTemplates, rebuildTemplates, listSpaceTypes } from '../../utils/templates.js';
 import { getHackatimeReport, hackatimeReportTypes, hackatimeConfigured, startHetznerImport, continueHetznerImport, hetznerImportProgress, retryFailedHetznerImports, recalculateSpacesActivity, restartHetznerImport } from '../../utils/hackatime.js';
 import { getSandboxStats } from '../../utils/sandboxes.js';
@@ -400,7 +400,7 @@ router.post('/users/:userId/stop-spaces', requirePermission('users.stop_spaces')
   const stopped = [];
   for (const space of running) {
     try {
-      await stopContainer(space.id, null, { isAdmin: true, reason: 'admin' });
+      await adminStopSpace(space.id, { reason: 'admin' });
       stopped.push(space.id);
     } catch (error) {
       console.error(`Error stopping space ${space.id}:`, error);
@@ -434,7 +434,7 @@ router.post('/users/:userId/delete', requirePermission('users.delete'), async (r
 
   for (const space of userSpaces) {
     try {
-      await deleteSpace(space.id, null, { isAdmin: true });
+      await adminDeleteSpace(space.id);
     } catch (error) {
       console.error(`Error deleting space ${space.id}:`, error);
     }
@@ -543,7 +543,7 @@ router.post('/spaces/:spaceId/delete', requirePermission('spaces.delete'), async
     details: { name: space.name, type: space.type, sandbox: space.container_id }
   });
 
-  await deleteSpace(space.id, null, { isAdmin: true });
+  await adminDeleteSpace(space.id);
 
   res.status(200).json({
     success: true,

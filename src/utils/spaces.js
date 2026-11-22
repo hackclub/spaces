@@ -1,5 +1,5 @@
 import pg from "./db.js";
-import { getUser, ensureHackclubVerified } from "./user.js";
+import { ensureHackclubVerified } from "./user.js";
 import { getUserPrimaryMembership } from "./clubs.js";
 import { recordRunStart, recordRunStop } from "./space-runs.js";
 import { findTemplate } from "./templates.js";
@@ -684,7 +684,32 @@ const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) => pg.tr
   return reservedId;
 });
 
-export const createContainer = async (type, authorization, name, repo = null) => {
+const requireSpaceId = (spaceId) => {
+  if (!spaceId) {
+    throw new BadRequest("Space ID is required");
+  }
+};
+
+const findOwnedSpace = (actor, spaceId) => pg('spaces')
+  .where('id', spaceId)
+  .where('user_id', actor.id)
+  .first();
+
+const lifecycleStep = async (failure, task) => {
+  try {
+    return await task();
+  } catch (err) {
+    console.error("Sandbox error:", err);
+
+    if (err instanceof HttpError) {
+      throw err;
+    }
+
+    throw new Error(failure, { cause: err });
+  }
+};
+
+export const createContainer = async (actor, type, name, repo = null) => {
   if (process.env.SPACES_CREATION_PAUSED === 'true') {
     throw new ServiceUnavailable("Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.");
   }
@@ -693,14 +718,7 @@ export const createContainer = async (type, authorization, name, repo = null) =>
     throw new BadRequest("Missing space type");
   }
 
-  if (!authorization) {
-    throw new BadRequest("Missing authorization token");
-  }
-
-  const user = await getUser(authorization);
-  if (!user) {
-    throw new BadRequest("Invalid authorization token");
-  }
+  const user = { ...actor };
 
   if (!(await hasPermission(user, 'spaces.skip_verification'))) {
     const membership = await getUserPrimaryMembership(user.id);
@@ -794,7 +812,7 @@ export const createContainer = async (type, authorization, name, repo = null) =>
 
     await recordRunStart({ id: newSpace.id, user_id: user.id, type: newSpace.type });
 
-    const result = {
+    return {
       message: "Space created successfully",
       spaceId: newSpace.id,
       containerId: newSpace.container_id,
@@ -804,9 +822,6 @@ export const createContainer = async (type, authorization, name, repo = null) =>
       port: newSpace.port,
       accessUrl: newSpace.access_url
     };
-
-
-    return result;
   } catch (err) {
     console.error("Sandbox error:", err);
 
@@ -828,27 +843,14 @@ export const createContainer = async (type, authorization, name, repo = null) =>
   }
 };
 
-export const startContainer = async (spaceId, authorization) => {
-  if (!spaceId) {
-    throw new BadRequest("Space ID is required");
-  }
+export const startContainer = async (actor, spaceId) => {
+  requireSpaceId(spaceId);
 
-  if (!authorization) {
-    throw new BadRequest("Missing authorization token");
-  }
-
-  const user = await getUser(authorization);
-  if (!user) {
-    throw new BadRequest("Invalid authorization token");
-  }
-
+  const user = { ...actor };
   let reserved = false;
 
   try {
-    const space = await pg('spaces')
-      .where('id', spaceId)
-      .where('user_id', user.id)
-      .first();
+    const space = await findOwnedSpace(user, spaceId);
 
     if (!space) {
       throw new NotFound("Space not found or not owned by user");
@@ -889,7 +891,7 @@ export const startContainer = async (spaceId, authorization) => {
     }
 
     await pg('spaces')
-      .where('id', spaceId)
+      .where('id', space.id)
       .update({
         running: true,
         reserved_at: null,
@@ -923,81 +925,48 @@ export const startContainer = async (spaceId, authorization) => {
   }
 };
 
-export const stopContainer = async (spaceId, authorization, { isAdmin = false, reason = 'user' } = {}) => {
-  if (!spaceId) {
-    throw new BadRequest("Space ID is required");
+const stopSpace = (findSpace, reason) => lifecycleStep("Failed to stop space", async () => {
+  const space = await findSpace();
+
+  if (!space) {
+    throw new NotFound("Space not found or not owned by user");
   }
 
-  let spaceQuery = pg('spaces').where('id', spaceId);
-
-  if (!isAdmin) {
-    if (!authorization) {
-      throw new BadRequest("Missing authorization token");
-    }
-
-    const user = await getUser(authorization);
-    if (!user) {
-      throw new BadRequest("Invalid authorization token");
-    }
-
-    spaceQuery = spaceQuery.where('user_id', user.id);
+  const sandbox = await findSandbox(space.container_id);
+  if (sandbox) {
+    await sandbox.stop();
   }
 
-  try {
-    const space = await spaceQuery.first();
+  await pg('spaces')
+    .where('id', space.id)
+    .update({
+      running: false
+    });
 
-    if (!space) {
-      throw new NotFound("Space not found or not owned by user");
-    }
+  await recordRunStop(space.id, reason);
 
-    const sandbox = await findSandbox(space.container_id);
-    if (sandbox) {
-      await sandbox.stop();
-    }
+  return {
+    message: "Space stopped successfully",
+    spaceId: space.id,
+    containerId: space.container_id,
+  };
+});
 
-    await pg('spaces')
-      .where('id', spaceId)
-      .update({
-        running: false
-      });
-
-    await recordRunStop(space.id, reason);
-
-    return {
-      message: "Space stopped successfully",
-      spaceId: space.id,
-      containerId: space.container_id,
-    };
-  } catch (err) {
-    console.error("Sandbox error:", err);
-
-    if (err instanceof NotFound) {
-      throw err;
-    }
-
-    throw new Error("Failed to stop space", { cause: err });
-  }
+export const stopContainer = async (actor, spaceId) => {
+  requireSpaceId(spaceId);
+  return stopSpace(() => findOwnedSpace(actor, spaceId), 'user');
 };
 
-export const getContainerStatus = async (spaceId, authorization) => {
-  if (!spaceId) {
-    throw new BadRequest("Space ID is required");
-  }
+export const adminStopSpace = async (spaceId, { reason = 'admin' } = {}) => {
+  requireSpaceId(spaceId);
+  return stopSpace(() => pg('spaces').where('id', spaceId).first(), reason);
+};
 
-  if (!authorization) {
-    throw new BadRequest("Missing authorization token");
-  }
+export const getContainerStatus = async (actor, spaceId) => {
+  requireSpaceId(spaceId);
 
-  const user = await getUser(authorization);
-  if (!user) {
-    throw new BadRequest("Invalid authorization token");
-  }
-
-  try {
-    const space = await pg('spaces')
-      .where('id', spaceId)
-      .where('user_id', user.id)
-      .first();
+  return lifecycleStep("Failed to get space status", async () => {
+    const space = await findOwnedSpace(actor, spaceId);
 
     if (!space) {
       throw new NotFound("Space not found or not owned by user");
@@ -1019,34 +988,17 @@ export const getContainerStatus = async (spaceId, authorization) => {
       startedAt: space.started_at,
       finishedAt: null,
     };
-  } catch (err) {
-    console.error("Sandbox error:", err);
-
-    if (err instanceof NotFound) {
-      throw err;
-    }
-
-    throw new Error("Failed to get space status", { cause: err });
-  }
+  });
 };
 
-export const getUserSpaces = async (authorization) => {
-  if (!authorization) {
-    throw new BadRequest("Missing authorization token");
-  }
-
-  const user = await getUser(authorization);
-  if (!user) {
-    throw new BadRequest("Invalid authorization token");
-  }
-
+export const getUserSpaces = async (actor) => {
   try {
     const spaces = await pg('spaces')
-      .where('user_id', user.id)
+      .where('user_id', actor.id)
       .where('creating', false)
       .select(['id', 'container_id', 'type', 'description', 'image', 'port', 'access_url', 'ticket_login', 'created_at', 'running', 'is_favorite', 'last_opened_at', 'name', 'workspace_dir', 'locked_at', 'locked_reason']);
 
-    const spacesWithStatus = spaces.map(({ workspace_dir, locked_at, locked_reason, ticket_login, ...space }) => {
+    return spaces.map(({ workspace_dir, locked_at, locked_reason, ticket_login, ...space }) => {
       if (locked_at) {
         return {
           ...space,
@@ -1067,8 +1019,6 @@ export const getUserSpaces = async (authorization) => {
         status: space.running ? 'running' : 'stopped'
       };
     });
-
-    return spacesWithStatus;
   } catch (err) {
     console.error("Database error:", err);
     throw new Error("Failed to get user spaces", { cause: err });
@@ -1092,62 +1042,52 @@ export const getSpacesByUserId = async (userId) => {
   }
 };
 
-export const deleteSpace = async (spaceId, authorization, { isAdmin = false } = {}) => {
-  if (!spaceId) {
-    throw new BadRequest("Space ID is required");
+const removeSpace = async (space) => {
+  const sandbox = await findSandbox(space.container_id);
+  if (sandbox) {
+    await sandbox.delete();
   }
 
-  if (!isAdmin) {
-    if (!authorization) {
-      throw new BadRequest("Missing authorization token");
-    }
+  await recordRunStop(space.id, 'deleted');
 
-    const user = await getUser(authorization);
-    if (!user) {
-      throw new BadRequest("Invalid authorization token");
-    }
-  }
+  await pg('spaces')
+    .where('id', space.id)
+    .delete();
 
-  try {
-    let spaceQuery = pg('spaces').where('id', spaceId);
+  return {
+    message: "Space deleted successfully",
+    spaceId: space.id,
+  };
+};
 
-    if (!isAdmin) {
-      const user = await getUser(authorization);
-      spaceQuery = spaceQuery.where('user_id', user.id);
-    }
+export const deleteSpace = async (actor, spaceId) => {
+  requireSpaceId(spaceId);
 
-    const space = await spaceQuery.first();
+  return lifecycleStep("Failed to delete space", async () => {
+    const space = await findOwnedSpace(actor, spaceId);
 
     if (!space) {
-      throw new NotFound(isAdmin ? "Space not found" : "Space not found or not owned by user");
+      throw new NotFound("Space not found or not owned by user");
     }
 
-    if (space.locked_at && !isAdmin) {
+    if (space.locked_at) {
       throw lockedError(space, "deleted");
     }
 
-    const sandbox = await findSandbox(space.container_id);
-    if (sandbox) {
-      await sandbox.delete();
+    return removeSpace(space);
+  });
+};
+
+export const adminDeleteSpace = async (spaceId) => {
+  requireSpaceId(spaceId);
+
+  return lifecycleStep("Failed to delete space", async () => {
+    const space = await pg('spaces').where('id', spaceId).first();
+
+    if (!space) {
+      throw new NotFound("Space not found");
     }
 
-    await recordRunStop(space.id, 'deleted');
-
-    await pg('spaces')
-      .where('id', spaceId)
-      .delete();
-
-    return {
-      message: "Space deleted successfully",
-      spaceId: space.id,
-    };
-  } catch (err) {
-    console.error("Error deleting space:", err);
-
-    if (err instanceof HttpError) {
-      throw err;
-    }
-
-    throw new Error("Failed to delete space", { cause: err });
-  }
-}
+    return removeSpace(space);
+  });
+};

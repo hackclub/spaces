@@ -22,19 +22,19 @@ router.use(requireAuth);
 
 router.post("/create", containerOpsLimiter, async (req, res) => {
   const { type, name, homeDir, repo } = req.body;
-  res.json(await createContainer(type, req.authToken, name ?? homeDir, repo));
+  res.json(await createContainer(req.user, type, name ?? homeDir, repo));
 });
 
 router.post("/start/:spaceId", containerOpsLimiter, async (req, res) => {
-  res.json(await startContainer(req.params.spaceId, req.authToken));
+  res.json(await startContainer(req.user, req.params.spaceId));
 });
 
 router.post("/stop/:spaceId", containerOpsLimiter, async (req, res) => {
-  res.json(await stopContainer(req.params.spaceId, req.authToken));
+  res.json(await stopContainer(req.user, req.params.spaceId));
 });
 
 router.get("/status/:spaceId", containerOpsLimiter, async (req, res) => {
-  res.json(await getContainerStatus(req.params.spaceId, req.authToken));
+  res.json(await getContainerStatus(req.user, req.params.spaceId));
 });
 
 router.get("/types", async (req, res) => {
@@ -47,7 +47,7 @@ router.get("/types", async (req, res) => {
 });
 
 router.get("/list", async (req, res) => {
-  const spaces = await getUserSpaces(req.authToken);
+  const spaces = await getUserSpaces(req.user);
   res.json({
     message: "Spaces retrieved successfully",
     spaces
@@ -55,7 +55,7 @@ router.get("/list", async (req, res) => {
 });
 
 router.delete("/delete/:spaceId", containerOpsLimiter, async (req, res) => {
-  res.json(await deleteSpace(req.params.spaceId, req.authToken));
+  res.json(await deleteSpace(req.user, req.params.spaceId));
 });
 
 router.post("/:spaceId/favorite", async (req, res) => {
