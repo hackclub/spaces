@@ -18,7 +18,8 @@ class UserData {
         vscode_extensions: string,
         github_username: string | null,
         github_available: boolean,
-        github_linked: boolean
+        github_linked: boolean,
+        github_reconnect: boolean
     }>()
 
     async refresh() {

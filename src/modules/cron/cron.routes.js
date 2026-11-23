@@ -6,6 +6,7 @@ import { stopExpiredSpaces } from "../spaces/auto-stop.service.js";
 import { deleteExpiredSessions } from "../sessions/sessions.repo.js";
 import { rebuildTemplates } from "../spaces/templates.service.js";
 import { spaceConfigs } from "../spaces/catalog.js";
+import { refreshSpacesGithub } from "../spaces/space-github.service.js";
 import { syncSpacesActivity, typeDeletedSpacesActivity } from "../hackatime/activity.service.js";
 
 const router = express.Router();
@@ -39,6 +40,11 @@ router.get("/hackatime", requireCronSecret, async (req, res) => {
   const summary = await syncSpacesActivity({ lookbackMs: lookbackHours * 60 * 60 * 1000 });
   const deletedSpaceTypes = await typeDeletedSpacesActivity({ budgetMs: 30 * 1000, limit: 200 });
   res.status(200).json({ success: true, lookbackHours, ...summary, deletedSpaceTypes });
+});
+
+router.get("/github", requireCronSecret, async (req, res) => {
+  const summary = await refreshSpacesGithub();
+  res.status(200).json({ success: summary.failed === 0, ...summary });
 });
 
 export default router;

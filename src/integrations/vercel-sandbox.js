@@ -172,25 +172,42 @@ export const writeWelcomeFile = async (sandbox, workspacePath, fileName) => {
   }
 };
 
-const cloneRepo = async (sandbox, { repoUrl, workspacePath }) => {
+const cloneAttempt = (sandbox, { repoUrl, workspacePath, token = null }) => run(sandbox, 'git clone --quiet -- "$REPO" "$WORKSPACE"', {
+  env: {
+    REPO: repoUrl,
+    WORKSPACE: workspacePath,
+    GIT_TERMINAL_PROMPT: "0",
+    ...(token ? {
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader",
+      GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`
+    } : {})
+  },
+  timeoutMs: 5 * MINUTE
+});
+
+const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null }) => {
   try {
-    await run(sandbox, 'git clone --quiet -- "$REPO" "$WORKSPACE"', {
-      env: { REPO: repoUrl, WORKSPACE: workspacePath, GIT_TERMINAL_PROMPT: "0" },
-      timeoutMs: 5 * MINUTE
-    });
+    await cloneAttempt(sandbox, { repoUrl, workspacePath });
+    return;
+  } catch (err) {
+    if (!token) {
+      console.error(`Failed to clone ${repoUrl}:`, err.message);
+      throw new BadRequest("Couldn't copy that repo. Check the link. For a private repo, connect GitHub in Settings and give the Spaces app access to it.", { cause: err });
+    }
+  }
+  try {
+    await cloneAttempt(sandbox, { repoUrl, workspacePath, token });
   } catch (err) {
     console.error(`Failed to clone ${repoUrl}:`, err.message);
-    throw new BadRequest("Couldn't copy that repo. Check the link. For a private repo, connect GitHub in Settings first.", { cause: err });
+    throw new BadRequest("Couldn't copy that repo. Check the link, and for a private repo make sure the Spaces app can reach it in your GitHub settings.", { cause: err });
   }
 };
 
-export const setupCodeServer = async (sandbox, { workspacePath, hackatimeApiKey, hackatimeMachine = "", repoUrl = null, github = null }) => {
+export const setupCodeServer = async (sandbox, { workspacePath, hackatimeApiKey, hackatimeMachine = "", repoUrl = null, cloneToken = null }) => {
   await run(sandbox, INSTALL_CODE_SERVER, { sudo: true });
-  if (github) {
-    await signInGithub(sandbox, github);
-  }
   if (repoUrl) {
-    await cloneRepo(sandbox, { repoUrl, workspacePath });
+    await cloneRepo(sandbox, { repoUrl, workspacePath, token: cloneToken });
   } else {
     await run(sandbox, 'mkdir -p "$WORKSPACE"', { env: { WORKSPACE: workspacePath } });
     await writeWelcomeFile(sandbox, workspacePath, "README.md");

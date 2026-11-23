@@ -28,6 +28,8 @@
   let githubRepos = [];
   let githubReposFor = "";
   let githubReposLoading = false;
+  let githubSignIn = false;
+  let githubSignInChosen = false;
   let error = "";
   let loading = false;
   let createDone = false;
@@ -68,6 +70,8 @@
 
   $: createEstimate = kindOf(spaceTypes, newSpaceType) === "web" ? 5 : !isGuiType(spaceTypes, newSpaceType) ? 15 : isReadyType(spaceTypes, newSpaceType) ? 10 : 60;
   $: selectedType = spaceTypes.find((type) => type.value === newSpaceType) || spaceTypes[0];
+  $: showGithubSignIn = Boolean(selectedType?.github && userData.user?.github_linked);
+  $: if (!githubSignInChosen) githubSignIn = kindOf(spaceTypes, newSpaceType) === "editor" && Boolean(newSpaceRepo.trim());
 
   function repoNameFrom(value) {
     const match = value.trim().match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?[A-Za-z0-9-]+\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?$/);
@@ -127,6 +131,9 @@
     if (kindOf(spaceTypes, newSpaceType) === "editor") {
       if (newSpaceRepo.trim()) body.repo = newSpaceRepo.trim();
     }
+    if (selectedType?.github) {
+      body.github = showGithubSignIn && githubSignIn;
+    }
 
     loading = true;
 
@@ -138,6 +145,7 @@
       newSpaceName = "";
       newSpaceRepo = "";
       nameFromRepo = "";
+      githubSignInChosen = false;
       await loadSpaces();
     } catch (err) {
       error = errorMessage(err, ERROR_MESSAGES.CREATE_FAILED);
@@ -235,12 +243,26 @@
             />
             <p class="form-hint" id="spaceRepoHint">
               {#if userData.user.github_linked}
-                Pick one of your repos, private ones too, or paste a link to any public repo. Your space can push to GitHub as you.
+                Pick a repo you gave the Spaces app on GitHub, private ones too, or paste a link to any public repo.
+              {:else if userData.user.github_reconnect && userData.user.github_available}
+                Public repos only. <button type="button" class="link-button" on:click={() => dispatch("settings")}>Reconnect GitHub in Settings</button> to use private repos and push your work.
               {:else if userData.user.github_available}
                 Public repos only. <button type="button" class="link-button" on:click={() => dispatch("settings")}>Connect GitHub in Settings</button> to use private repos and push your work.
               {:else}
                 Public repos only. It's copied into your space so you can keep working on it.
               {/if}
+            </p>
+          </div>
+        {/if}
+
+        {#if showGithubSignIn}
+          <div class="form-group">
+            <label class="github-sign-in">
+              <input type="checkbox" bind:checked={githubSignIn} on:change={() => (githubSignInChosen = true)} disabled={loading} aria-describedby="githubSignInHint" />
+              <span>Sign this space in to GitHub</span>
+            </label>
+            <p class="form-hint" id="githubSignInHint">
+              Lets git and gh in this space push as @{userData.user.github_username} to the repos you gave the Spaces app. Anything you run in the space can use that access, so leave it off for code you don't trust.
             </p>
           </div>
         {/if}
@@ -268,3 +290,27 @@
   </div>
 {/if}
 </dialog>
+
+<style>
+  .github-sign-in {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: bold;
+    color: var(--black);
+    cursor: pointer;
+  }
+
+  .github-sign-in input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--ui-accent);
+    cursor: pointer;
+  }
+
+  .github-sign-in input:disabled {
+    cursor: not-allowed;
+  }
+</style>

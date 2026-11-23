@@ -38,3 +38,29 @@ export const listUserSpaceRows = (userId) => pg('spaces')
 export const listSpacesByUserId = (userId) => pg('spaces')
   .where('user_id', userId)
   .select(['id', 'container_id', 'type', 'description', 'image', 'port', 'access_url', 'created_at', 'updated_at']);
+
+export const setSpaceGithubExpiry = (spaceId, expiresAt) => pg('spaces')
+  .where('id', spaceId)
+  .update({ github_token_expires_at: expiresAt });
+
+const signedInSpaces = () => pg('spaces')
+  .where('running', true)
+  .whereNotNull('github_token_expires_at');
+
+export const listSignedInSpaces = (userId) => signedInSpaces()
+  .where('user_id', userId)
+  .select(['id', 'container_id', 'type', 'github_token_expires_at']);
+
+export const listResignableSpaces = (userId) => signedInSpaces()
+  .where({ user_id: userId, github_sign_in: true })
+  .whereNull('locked_at')
+  .select(['id', 'container_id', 'type', 'github_token_expires_at']);
+
+export const listUsersWithExpiringGithub = async (before) => {
+  const rows = await signedInSpaces()
+    .where('github_sign_in', true)
+    .whereNull('locked_at')
+    .where('github_token_expires_at', '<', before)
+    .distinct('user_id');
+  return rows.map((row) => row.user_id);
+};

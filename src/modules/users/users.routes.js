@@ -2,7 +2,8 @@ import express from 'express';
 import { validateUsername, validateExtensionList } from '../../lib/validation.js';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { resolveAccess, isStaffPermissionList, grantableRoles } from '../roles/permissions.service.js';
-import { githubOAuthConfigured } from '../../integrations/github.js';
+import { githubAppConfigured } from '../../integrations/github.js';
+import { githubStatus } from '../oauth/github.service.js';
 import { hackatimeOAuthConfigured, revokeHackatimeToken, decryptToken } from '../../integrations/hackatime.js';
 import { BadRequest, Conflict } from '../../lib/errors.js';
 import { countUserSpaces, markHackatimePromptAnswered, findOtherUserByUsername, updateUser, findUserById } from './users.repo.js';
@@ -15,6 +16,7 @@ router.get("/me", requireAuth, async (req, res) => {
   const permissions = [...access.permissions];
   const hackatimeAvailable = hackatimeOAuthConfigured();
   const hackatimeLinked = Boolean(user.hackatime_linked_at);
+  const github = githubStatus(user);
 
   return res.status(200).json({
     success: true,
@@ -35,8 +37,9 @@ router.get("/me", requireAuth, async (req, res) => {
       hackclub_verification_status: user.hackclub_verification_status,
       vscode_extensions: user.vscode_extensions,
       github_username: user.github_linked_at ? user.github_username : null,
-      github_available: githubOAuthConfigured(),
-      github_linked: Boolean(user.github_linked_at)
+      github_available: githubAppConfigured(),
+      github_linked: github === 'connected',
+      github_reconnect: github === 'reconnect'
     }
   })
 })

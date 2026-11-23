@@ -18,11 +18,56 @@
     failed: "Something went wrong connecting GitHub. Please try again.",
   };
 
+  const GITHUB_MESSAGES = {
+    linked: "GitHub connected. Spaces you create with \"Sign this space in to GitHub\" turned on can clone and push to the repositories you chose.",
+    installed: "Repository access updated on GitHub.",
+    requested: "GitHub sent your request to the organization's owners. Their repositories show up here once they approve it.",
+  };
+
+  const PREVIEW_COUNT = 5;
+
   const errorCode = params.get("github_error");
-  let githubMessage = params.get("github") === "linked" ? "GitHub connected. VS Code, Godot and Ren'Py spaces you create or start from now on are signed in." : "";
+  let githubMessage = GITHUB_MESSAGES[params.get("github")] || "";
   let githubError = errorCode ? GITHUB_ERRORS[errorCode] || GITHUB_ERRORS.failed : "";
   let githubLoading = false;
+  let access = null;
+  let accessLoading = false;
+  let accessFor = "";
+
   $: isGithubLinked = !!user.github_linked;
+  $: needsReconnect = !isGithubLinked && !!user.github_reconnect;
+  $: if (isGithubLinked && accessFor !== user.github_username) loadAccess(user.github_username);
+  $: if (!isGithubLinked) {
+    access = null;
+    accessFor = "";
+  }
+
+  async function loadAccess(login) {
+    accessFor = login;
+    accessLoading = true;
+    try {
+      const data = await oauthApi.githubAccess();
+      access = data.data || null;
+    } catch (err) {
+      console.error(err);
+      access = null;
+    }
+    accessLoading = false;
+  }
+
+  const repoCount = (installation) => installation.repository_count ?? installation.repositories.length;
+
+  const installationLabel = (installation) => {
+    if (installation.all_repositories) return "All repositories";
+    const count = repoCount(installation);
+    return count === 1 ? "1 repository" : `${count} repositories`;
+  };
+
+  const repoPreview = (installation) => {
+    const shown = installation.repositories.slice(0, PREVIEW_COUNT).map((name) => name.split("/").slice(1).join("/") || name);
+    const more = repoCount(installation) - shown.length;
+    return more > 0 ? `${shown.join(", ")} and ${more} more` : shown.join(", ");
+  };
 
   async function connectGithub() {
     githubError = "";
@@ -47,7 +92,9 @@
     githubMessage = "";
     const disconnected = await confirmAction({
       title: "Disconnect GitHub?",
-      message: `Your spaces lose access to your repos right away, so they can't clone or push as @${user.github_username} anymore. You can connect it again any time.`,
+      message: user.github_username
+        ? `Your spaces lose access to your repos right away, so they can't clone or push as @${user.github_username} anymore. The Spaces app stays installed on GitHub until you uninstall it there. You can connect again any time.`
+        : "Your spaces lose access to your repos right away. You can connect again any time.",
       confirmLabel: "Disconnect GitHub",
       busyLabel: "Disconnecting…",
       action: oauthApi.unlinkGithub,
@@ -66,13 +113,19 @@
     <div class="row-text">
       <div class="row-title">
         GitHub
-        {#if isGithubLinked}<span class="badge status-verified">Connected</span>{/if}
+        {#if isGithubLinked}
+          <span class="badge status-verified">Connected</span>
+        {:else if needsReconnect}
+          <span class="badge status-pending">Needs reconnecting</span>
+        {/if}
       </div>
       <p class="row-detail">
         {#if isGithubLinked}
-          Signed in as <strong>@{user.github_username}</strong>. Your VS Code, Godot and Ren'Py spaces can clone and push to your repos, private ones too.
+          Signed in as <strong>@{user.github_username}</strong>. Spaces you create with "Sign this space in to GitHub" turned on can clone and push to the repositories below.
+        {:else if needsReconnect}
+          Your GitHub connection expired or was revoked. Reconnect it so your spaces can use your repositories again.
         {:else if user.github_available}
-          Connect it so your VS Code, Godot and Ren'Py spaces can clone and push to your repos, private ones too.
+          Connect it, then choose which repositories your VS Code, Godot and Ren'Py spaces can clone and push to, private ones too.
         {:else}
           Connecting GitHub isn't available yet.
         {/if}
@@ -80,7 +133,12 @@
     </div>
   </div>
   <div class="row-actions">
-    {#if isGithubLinked}
+    {#if needsReconnect && user.github_available}
+      <button class={primary ? "btn btn-primary" : "btn btn-secondary"} on:click={connectGithub} disabled={githubLoading}>
+        {githubLoading ? "Redirecting…" : "Reconnect GitHub"}
+      </button>
+    {/if}
+    {#if isGithubLinked || needsReconnect}
       <button class="btn btn-quiet-danger" on:click={disconnectGithub} disabled={githubLoading}>Disconnect</button>
     {:else if user.github_available}
       <button class={primary ? "btn btn-primary" : "btn btn-secondary"} on:click={connectGithub} disabled={githubLoading}>
@@ -88,6 +146,130 @@
       </button>
     {/if}
   </div>
+
+  {#if isGithubLinked}
+    <div class="github-access row-full" aria-live="polite">
+      <h3 class="access-title">Repositories the Spaces app can reach</h3>
+      {#if accessLoading && !access}
+        <p class="access-note">Checking GitHub…</p>
+      {:else if !access || !access.installations}
+        <p class="access-note">Couldn't check which repositories the Spaces app can reach. Try again later.</p>
+      {:else if !access.installations.length}
+        <p class="access-note">The Spaces app isn't installed on any of your repositories yet.</p>
+        <a class="btn btn-secondary access-action" href={access.install_url}>Choose repositories on GitHub</a>
+      {:else}
+        <ul class="access-list">
+          {#each access.installations as installation (installation.id)}
+            <li class="access-item">
+              <div class="access-text">
+                <span class="access-head">
+                  <span class="access-account">@{installation.account}</span>
+                  <span class="access-scope">{installationLabel(installation)}</span>
+                </span>
+                {#if !installation.all_repositories && installation.repositories.length}
+                  <span class="access-repos">{repoPreview(installation)}</span>
+                {/if}
+              </div>
+              {#if installation.manage_url}
+                <a class="access-link" href={installation.manage_url}>Change on GitHub</a>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+        <a class="access-link" href={access.install_url}>Add another account or organization</a>
+      {/if}
+      <p class="access-note">Spaces can't push changes to files in <code>.github/workflows</code>, because the Spaces app doesn't ask for permission to edit GitHub Actions workflows.</p>
+    </div>
+  {/if}
+
   {#if githubMessage}<p class="notice notice-success row-full" role="status">{githubMessage}</p>{/if}
   {#if githubError}<p class="notice notice-error row-full" role="alert">{githubError}</p>{/if}
 </div>
+
+<style>
+  .github-access {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--ui-border-soft);
+    border-radius: 8px;
+    background: var(--ui-surface-alt);
+  }
+
+  .access-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .access-note {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ui-text-secondary);
+  }
+
+  .access-note code {
+    font-size: 13px;
+  }
+
+  .access-list {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .access-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 4px 16px;
+  }
+
+  .access-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 14px;
+  }
+
+  .access-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+  }
+
+  .access-account {
+    font-weight: 700;
+    color: var(--ui-text);
+  }
+
+  .access-scope {
+    color: var(--ui-text-secondary);
+  }
+
+  .access-repos {
+    color: var(--ui-text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .access-link {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ui-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .access-action {
+    text-decoration: none;
+  }
+</style>

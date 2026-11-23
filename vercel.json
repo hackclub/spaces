@@ -18,7 +18,8 @@
   "crons": [
     { "path": "/api/v1/cron/auto-stop", "schedule": "*/5 * * * *" },
     { "path": "/api/v1/cron/templates", "schedule": "0 4 * * *" },
-    { "path": "/api/v1/cron/hackatime", "schedule": "20 * * * *" }
+    { "path": "/api/v1/cron/hackatime", "schedule": "20 * * * *" },
+    { "path": "/api/v1/cron/github", "schedule": "*/30 * * * *" }
   ],
   "redirects": [
     { "source": "/godot", "destination": "https://spaces.hackclub.com/", "permanent": false },

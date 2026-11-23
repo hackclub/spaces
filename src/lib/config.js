@@ -41,8 +41,9 @@ export const config = {
   github: {
     get url() { return env('GITHUB_URL') || 'https://github.com'; },
     get apiUrl() { return env('GITHUB_API_URL') || 'https://api.github.com'; },
-    get clientId() { return env('GITHUB_CLIENT_ID'); },
-    get clientSecret() { return env('GITHUB_CLIENT_SECRET'); },
+    get clientId() { return env('GITHUB_APP_CLIENT_ID'); },
+    get clientSecret() { return env('GITHUB_APP_CLIENT_SECRET'); },
+    get appSlug() { return env('GITHUB_APP_SLUG'); },
     get redirectUri() { return env('GITHUB_REDIRECT_URI'); },
     get tokenKey() { return env('GITHUB_TOKEN_KEY'); }
   },

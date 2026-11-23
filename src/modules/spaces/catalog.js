@@ -20,6 +20,12 @@ export const spaceConfigs = {
 
 export const configFor = (type) => spaceConfigs[(type || "").toLowerCase()];
 
+export const githubTarget = (config) => {
+  if (config?.kind === "editor") return { desktop: false };
+  if (config?.kind === "gui" && config.github) return { desktop: true };
+  return null;
+};
+
 export const hasBetaAccess = (user) => Boolean(user?.beta_access || user?.is_superadmin);
 
 export const availableSpaceTypes = (user, readyTypes = new Set(), versions = new Map()) => Object.entries(spaceConfigs)
@@ -33,6 +39,7 @@ export const availableSpaceTypes = (user, readyTypes = new Set(), versions = new
     category: config.category ?? "Other",
     beta: Boolean(config.beta),
     tracksHackatime: config.kind === "editor" || Boolean(config.hackatime),
+    github: Boolean(githubTarget(config)),
     ready: readyTypes.has(value),
     version: config.versions?.[0]?.current ?? versions.get(value) ?? null
   }));

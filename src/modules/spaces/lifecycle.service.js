@@ -5,7 +5,6 @@ import { recordRunStart, recordRunStop } from "./space-runs.repo.js";
 import { findTemplate } from "./templates.service.js";
 import { hasPermission } from "../roles/permissions.service.js";
 import { currentHackatimeKey } from "../oauth/hackatime.service.js";
-import { currentGithubLogin } from "../oauth/github.service.js";
 import { newSpaceSecret } from "../../lib/space-tickets.js";
 import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailable } from "../../lib/errors.js";
 import crypto from "crypto";
@@ -27,11 +26,10 @@ import {
   ensureHackatime,
   writeHackatimeConfig,
   hackatimeMachineFor,
-  signInGithub,
-  signOutGithub,
   clearHackatimeKey
 } from "../../integrations/vercel-sandbox.js";
-import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes, WAKATIME_CLI_VERSION } from "./catalog.js";
+import { spaceConfigs, configFor, githubTarget, hasBetaAccess, availableSpaceTypes, WAKATIME_CLI_VERSION } from "./catalog.js";
+import { githubLoginFor, syncSpaceGithub, signSpaceOut } from "./space-github.service.js";
 import { DEFAULT_WORKSPACE_DIR, PROJECTS_DIR, sanitizeSpaceName, parseGithubRepo, toSandboxPath } from "./workspace.js";
 import { lockedError, requireSpaceId, findOwnedSpace } from "./spaces.service.js";
 import { findSpaceById } from "./spaces.repo.js";
@@ -47,28 +45,10 @@ export const startSpaceApp = (sandbox, space, password) => {
   return startCodeServer(sandbox, { password, workspacePath: toSandboxPath(space.workspace_dir) });
 };
 
-const githubTarget = (config) => {
-  if (config?.kind === "editor") return { desktop: false };
-  if (config?.kind === "gui" && config.github) return { desktop: true };
-  return null;
-};
-
-const syncSpaceGithub = async (sandbox, user, config) => {
-  const target = githubTarget(config);
-  if (!target) return;
-  const github = await currentGithubLogin(user);
-  if (github) {
-    await signInGithub(sandbox, github, target);
-  } else {
-    await signOutGithub(sandbox, target);
-  }
-};
-
 export const removeSpaceCredentials = async (sandbox, space) => {
   const config = configFor(space.type);
-  const target = githubTarget(config);
   const [signedOut, keyCleared] = await Promise.all([
-    target ? signOutGithub(sandbox, target) : true,
+    signSpaceOut(sandbox, space),
     clearHackatimeKey(sandbox, { desktop: config?.kind === "gui" })
   ]);
   return signedOut && keyCleared;
@@ -175,7 +155,7 @@ const lifecycleStep = async (failure, task) => {
   }
 };
 
-export const createContainer = async (actor, type, name, repo = null) => {
+export const createContainer = async (actor, type, name, repo = null, { github: wantsGithub } = {}) => {
   if (appConfig.spacesCreationPaused) {
     throw new ServiceUnavailable("Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.");
   }
@@ -209,6 +189,7 @@ export const createContainer = async (actor, type, name, repo = null) => {
   const isEditor = config.kind === "editor";
   const secret = newSpaceSecret();
   const githubRepo = isEditor ? parseGithubRepo(repo) : null;
+  const githubSignIn = Boolean(githubTarget(config)) && (typeof wantsGithub === "boolean" ? wantsGithub : Boolean(githubRepo));
   const spaceName = isGui ? null : sanitizeSpaceName(name) || sanitizeSpaceName(githubRepo?.name);
   if (!isGui && !spaceName) {
     throw new BadRequest("Give your space a name, using letters, numbers, dashes, underscores or dots.");
@@ -227,7 +208,8 @@ export const createContainer = async (actor, type, name, repo = null) => {
       port: isGui ? GUI_PORT : CODE_SERVER_PORT,
       workspace_dir: workspaceDir,
       password: secret,
-      ticket_login: true
+      ticket_login: true,
+      github_sign_in: githubSignIn
     }
   });
 
@@ -251,7 +233,7 @@ export const createContainer = async (actor, type, name, repo = null) => {
         hackatimeApiKey: user.hackatime_api_key,
         hackatimeMachine: hackatimeMachineFor(reservedId),
         repoUrl: githubRepo?.url,
-        github: await currentGithubLogin(user)
+        cloneToken: githubRepo ? (await githubLoginFor(user))?.token : null
       });
     }
 
@@ -259,9 +241,7 @@ export const createContainer = async (actor, type, name, repo = null) => {
     if (isEditor) {
       await installUserExtensions(sandbox, user.vscode_extensions);
     }
-    if (isGui && config.github) {
-      await syncSpaceGithub(sandbox, user, config);
-    }
+    await syncSpaceGithub(sandbox, { id: reservedId, type: typeLower, github_sign_in: githubSignIn }, user);
 
     const [newSpace] = await pg('spaces')
       .where('id', reservedId)
@@ -351,7 +331,7 @@ export const startContainer = async (actor, spaceId) => {
     if (config?.kind === "editor" && user.hackatime_api_key) {
       await ensureHackatime(sandbox, user.hackatime_api_key, hackatimeMachineFor(space.id));
     }
-    await syncSpaceGithub(sandbox, user, config);
+    await syncSpaceGithub(sandbox, space, user);
     if (config?.kind === "editor") {
       await installUserExtensions(sandbox, user.vscode_extensions);
     }
