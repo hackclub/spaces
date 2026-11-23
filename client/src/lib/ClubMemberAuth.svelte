@@ -93,15 +93,8 @@
     loading = true;
 
     try {
-      const data = await clubMemberSignup({ email, username, password, verificationCode: parseInt(verificationCode) });
-      dispatch('authenticated', {
-        username: data.data.username,
-        email: data.data.email,
-        is_admin: data.data.is_admin,
-        hackatime_api_key: data.data.hackatime_api_key,
-        hackclub_id: data.data.hackclub_id,
-        hackclub_verification_status: data.data.hackclub_verification_status
-      });
+      await clubMemberSignup({ email, username, password, verificationCode: parseInt(verificationCode) });
+      dispatch('authenticated');
     } catch (err) {
       error = errorMessage(err, 'Signup failed');
     } finally {
@@ -114,15 +107,8 @@
     loading = true;
 
     try {
-      const data = await clubMemberLogin({ email, password });
-      dispatch('authenticated', {
-        username: data.data.username,
-        email: data.data.email,
-        is_admin: data.data.is_admin,
-        hackatime_api_key: data.data.hackatime_api_key,
-        hackclub_id: data.data.hackclub_id,
-        hackclub_verification_status: data.data.hackclub_verification_status
-      });
+      await clubMemberLogin({ email, password });
+      dispatch('authenticated');
     } catch (err) {
       error = errorMessage(err, 'Login failed');
     } finally {

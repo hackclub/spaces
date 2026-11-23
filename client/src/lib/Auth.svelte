@@ -26,33 +26,7 @@
   const RESEND_COOLDOWN_SECONDS = 30;
 
   onMount(() => {
-    const hash = window.location.hash.startsWith('#') 
-      ? window.location.hash.slice(1) 
-      : window.location.hash;
-    const hashParams = new URLSearchParams(hash);
     const queryParams = new URLSearchParams(window.location.search);
-    
-    if (hashParams.get('oauth_success') === 'true') {
-      const userData = hashParams.get('user_data');
-      if (userData) {
-        try {
-          const parsed = JSON.parse(decodeURIComponent(userData));
-          dispatch('authenticated', {
-            authorization: parsed.authorization,
-            username: parsed.username,
-            email: parsed.email,
-            is_admin: parsed.is_admin,
-            hackatime_api_key: parsed.hackatime_api_key,
-            hackclub_id: parsed.hackclub_id,
-            hackclub_verification_status: parsed.hackclub_verification_status
-          });
-          window.history.replaceState({}, '', window.location.pathname);
-        } catch (e) {
-          console.error('Failed to parse OAuth user data:', e);
-        }
-      }
-    }
-    
     const oauthError = queryParams.get('error');
     if (oauthError) {
       const errorMessages = {
@@ -139,13 +113,8 @@
     loading = true;
 
     try {
-      const data = await login({ email, verificationCode: parseInt(verificationCode) });
-      dispatch('authenticated', {
-        username: data.data.username,
-        email: data.data.email,
-        is_admin: data.data.is_admin,
-        hackatime_api_key: data.data.hackatime_api_key
-      });
+      await login({ email, verificationCode: parseInt(verificationCode) });
+      dispatch('authenticated');
     } catch (err) {
       if (err.status === 404) {
         needsAccount = true;
@@ -163,13 +132,8 @@
     loading = true;
 
     try {
-      const data = await signup({ email, username, verificationCode: parseInt(verificationCode) });
-      dispatch('authenticated', {
-        username: data.data.username,
-        email: data.data.email,
-        is_admin: data.data.is_admin,
-        hackatime_api_key: data.data.hackatime_api_key
-      });
+      await signup({ email, username, verificationCode: parseInt(verificationCode) });
+      dispatch('authenticated');
     } catch (err) {
       error = errorMessage(err, 'Signup failed');
     } finally {
