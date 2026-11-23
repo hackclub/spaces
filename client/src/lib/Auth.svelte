@@ -13,6 +13,7 @@
   let username = '';
   let verificationCode = '';
   let error = '';
+  let oauthError = '';
   let loading = false;
   let needsAccount = false;
   let resending = false;
@@ -24,8 +25,8 @@
 
   onMount(() => {
     const queryParams = new URLSearchParams(window.location.search);
-    const oauthError = queryParams.get('error');
-    if (oauthError) {
+    const oauthErrorCode = queryParams.get('error');
+    if (oauthErrorCode) {
       const errorMessages = {
         'oauth_denied': 'Authorization was denied. Please try again.',
         'oauth_invalid_state': 'Invalid session. Please try again.',
@@ -36,7 +37,7 @@
         'oauth_callback_failed': 'Something went wrong. Please try again.',
         'oauth_rate_limited': 'Too many sign-in attempts from your network. Please try again in a few minutes.'
       };
-      error = errorMessages[oauthError] || 'OAuth error. Please try again.';
+      oauthError = errorMessages[oauthErrorCode] || 'OAuth error. Please try again.';
       window.history.replaceState({}, '', window.location.pathname);
     }
   });
@@ -154,6 +155,20 @@
       </div>
 
       {#if step === 'email'}
+        {#if oauthError}
+          <div class="error-message">{oauthError}</div>
+        {/if}
+
+        <button class="hackclub-button" type="button" on:click={loginWithHackClub}>
+          <span class="hackclub-icon" aria-hidden="true">{@html FlagIcon}</span>
+          Continue with Hack Club
+        </button>
+        <p class="method-hint">Recommended. You need a verified Hack Club account to create spaces.</p>
+
+        <div class="divider">
+          <span>or</span>
+        </div>
+
         <form on:submit|preventDefault={sendVerificationCode}>
           <div class="form-group">
             <label class="form-label" for="email">
@@ -174,29 +189,14 @@
             <div class="error-message">{error}</div>
           {/if}
 
-          <button class="primary-button" type="submit" disabled={loading || !email}>
+          <button class="secondary-button email-button" type="submit" disabled={loading || !email}>
             {loading ? 'Sending code...' : 'Continue with email'}
           </button>
-
-          <div class="divider">
-            <span>or</span>
-          </div>
-
-          <button class="hackclub-button" type="button" on:click={loginWithHackClub}>
-            <img src="https://assets.hackclub.com/icon-rounded.svg" alt="" class="hackclub-icon" />
-            Continue with Hack Club
-          </button>
-
-          <button class="hackclub-button club-member-button" type="button" on:click={() => dispatch('clubmember')}>
-            <svg class="hackclub-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-              <circle cx="9" cy="7" r="4"/>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-            </svg>
-            Log in as Club Member
-          </button>
         </form>
+
+        <div class="auth-mode-switch">
+          Club member? <button type="button" class="auth-mode-link" on:click={() => dispatch('clubmember')}>Use club member sign-in</button>
+        </div>
       {:else}
         <div class="verification-notice">
           {#if needsAccount}
