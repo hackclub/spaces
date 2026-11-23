@@ -4,7 +4,6 @@
     import Auth from "./lib/Auth.svelte";
     import ClubMemberAuth from "./lib/ClubMemberAuth.svelte";
     import Dashboard from "./lib/dashboard/Dashboard.svelte";
-    import AdminPanel from "./lib/admin/AdminPanel.svelte";
     import Settings from "./lib/settings/Settings.svelte";
     import Clubs from "./lib/clubs/Clubs.svelte";
     import { onUnauthorized } from "./lib/api/client.js";
@@ -16,6 +15,8 @@
     import ConfirmDialog from "./lib/components/ConfirmDialog.svelte";
 
     import { userData } from "./stores/user.svelte";
+
+    const loadAdminPanel = () => import("./lib/admin/AdminPanel.svelte");
 
     let ready = false;
     let isAuthenticated = false;
@@ -83,9 +84,11 @@
                     >Dashboard</button
                 >
             </div>
-            {#key userData.user}
-                <AdminPanel url={$url} {navigate} />
-            {/key}
+            {#await loadAdminPanel() then { default: AdminPanel }}
+                {#key userData.user}
+                    <svelte:component this={AdminPanel} url={$url} {navigate} />
+                {/key}
+            {/await}
         {:else if page === "settings"}
             <div class="nav-header">
                 <button on:click={() => navigate("/")}
