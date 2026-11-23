@@ -51,23 +51,23 @@
     white-space: normal;
     pointer-events: none;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-    clip-path: inset(50%);
-    opacity: 0;
-    transition: opacity 0.12s ease-in-out;
+    display: none;
+    opacity: 1;
+    transition: opacity 0.12s ease-in-out 0.15s;
   }
 
   .tooltip-anchor:hover > .tooltip,
   .tooltip-anchor:focus-within > .tooltip,
   .tooltip.open {
-    clip-path: none;
-    opacity: 1;
-    transition-delay: 0.15s;
+    display: block;
+
+    @starting-style {
+      opacity: 0;
+    }
   }
 
   .tooltip-anchor.dismissed > .tooltip {
-    clip-path: inset(50%);
-    opacity: 0;
-    transition-delay: 0s;
+    display: none;
   }
 
   .placement-bottom {

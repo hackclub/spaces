@@ -175,7 +175,8 @@
           >
         {/if}
       </button>
-      <Tooltip text={STATUS_LABELS[status]} align="end" open={keyboardFocus}>
+      <span class="visually-hidden">{STATUS_LABELS[status]}</span>
+      <Tooltip text={STATUS_LABELS[status]} align="end" open={keyboardFocus} labelled>
         <span class="status-dot status-{status}" aria-hidden="true">
           {#if status === 'locked'}
             <svg
@@ -211,9 +212,10 @@
     {#if space.last_opened_at}
       <span>
         Opened
-        <Tooltip text={formatFullDate(space.last_opened_at)} align="start">
+        <Tooltip text={formatFullDate(space.last_opened_at)} align="start" labelled>
           <time datetime={space.last_opened_at}>{timeAgo(space.last_opened_at, now)}</time>
         </Tooltip>
+        <span class="visually-hidden">({formatFullDate(space.last_opened_at)})</span>
       </span>
     {:else}
       <span>Never opened</span>
