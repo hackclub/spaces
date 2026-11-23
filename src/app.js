@@ -16,6 +16,7 @@ import { config } from './lib/config.js';
 import { pingDatabase } from './lib/db.js';
 
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
 
 app.use(requestId);
 
@@ -34,7 +35,15 @@ app.use(cors({
 }));
 
 app.use((req, res, next) => {
-	res.set('Cache-Control', 'no-store');
+	res.set({
+		'Cache-Control': 'no-store',
+		'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+		'Cross-Origin-Resource-Policy': 'same-site',
+		'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+		'Referrer-Policy': 'no-referrer',
+		'X-Content-Type-Options': 'nosniff',
+		'X-Frame-Options': 'DENY'
+	});
 	next();
 });
 
