@@ -8,6 +8,7 @@ import { z, email, username, newPassword, password, verificationCode } from '../
 import { createSession, setSessionCookie } from '../sessions/sessions.service.js';
 import { Forbidden, NotFound, ServiceUnavailable, Unauthorized } from '../../lib/errors.js';
 import { findUserByEmail } from '../users/users.repo.js';
+import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
 
@@ -45,7 +46,7 @@ router.post('/club-member/signup', accountIpLimiter, authLimiter, validate({ bod
         await linkUserToClub(newUser.id, club.id, role, 'member_lookup');
       }
     } catch (clubError) {
-      console.error('Error linking user to club:', clubError);
+      logger.error('Error linking user to club', { err: clubError });
     }
   }
 

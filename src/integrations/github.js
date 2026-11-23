@@ -1,6 +1,7 @@
 import { config } from '../lib/config.js';
 import { createTokenCrypto } from '../lib/crypto.js';
 import { httpRequest } from '../lib/http-client.js';
+import { logger } from '../lib/logger.js';
 
 const githubUrl = (path) => new URL(path, config.github.url).toString();
 const apiUrl = (path) => `${config.github.apiUrl}${path}`;
@@ -145,10 +146,10 @@ const deleteAuthorization = async (kind, accessToken) => {
       body: JSON.stringify({ access_token: accessToken })
     });
     if (!response.ok && response.status !== 404) {
-      console.error(`GitHub answered ${response.status} when revoking access`);
+      logger.error('GitHub refused to revoke access', { status: response.status });
     }
   } catch (err) {
-    console.error('Failed to revoke GitHub access:', err.message);
+    logger.error('Failed to revoke GitHub access', { err });
   }
 };
 

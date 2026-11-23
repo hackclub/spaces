@@ -8,6 +8,7 @@ import { getRequestToken } from './auth.middleware.js';
 import { createSession, deleteSession, setSessionCookie } from '../sessions/sessions.service.js';
 import { NotFound } from '../../lib/errors.js';
 import { findUserByEmail } from '../users/users.repo.js';
+import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
 
@@ -70,7 +71,7 @@ router.post('/signout', async (req, res) => {
       await deleteSession(authorization);
     }
   } catch (error) {
-    console.error('Error in /signout route:', error);
+    logger.error('Error in /signout route', { err: error });
   }
 
   res.clearCookie('auth_token');

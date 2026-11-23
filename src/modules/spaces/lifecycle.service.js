@@ -32,6 +32,7 @@ import { GUI_HOME_DIR, PROJECTS_DIR, editorWorkspaceDir, sanitizeSpaceName, pars
 import { lockedError, requireSpaceId, findOwnedSpace } from "./spaces.service.js";
 import { findSpaceById } from "./spaces.repo.js";
 import { RESERVATION_MS, lockUserSpaces, isBusy, busyError, claimSpace, releaseSpace } from "./transitions.js";
+import { logger } from '../../lib/logger.js';
 
 export const startSpaceApp = (sandbox, space, password) => {
   const config = configFor(space.type);
@@ -59,7 +60,7 @@ const writeSpaceHackatime = (sandbox, config, apiKey, spaceId) =>
 const createGuiSandbox = async (sandboxName, type, config) => {
   const options = { port: GUI_PORT, vcpus: config.vcpus ?? GUI_VCPUS };
   const template = await findTemplate(type, config).catch((err) => {
-    console.error(`Failed to look up the ${type} template:`, err.message);
+    logger.error(`Failed to look up the ${type} template`, { err });
     return null;
   });
 
@@ -67,7 +68,7 @@ const createGuiSandbox = async (sandboxName, type, config) => {
     try {
       return await createSandbox(sandboxName, { ...options, snapshotId: template.snapshot_id });
     } catch (err) {
-      console.error(`Failed to create ${sandboxName} from the ${type} template, falling back:`, err.message);
+      logger.error(`Failed to create ${sandboxName} from the ${type} template, falling back`, { err });
       const leftover = await findSandbox(sandboxName).catch(() => null);
       await leftover?.delete().catch(() => {});
     }
@@ -94,7 +95,7 @@ const removeStalePlaceholders = async (user) => {
     if (!name) continue;
     const leftover = await findSandbox(name).catch(() => null);
     await leftover?.delete().catch((err) => {
-      console.error(`Failed to clean up stale sandbox ${name}:`, err.message);
+      logger.error(`Failed to clean up stale sandbox ${name}`, { err });
     });
   }
 };
@@ -138,7 +139,7 @@ const lifecycleStep = async (failure, task) => {
   try {
     return await task();
   } catch (err) {
-    console.error("Sandbox error:", err);
+    logger.error("Sandbox error", { err });
 
     if (err instanceof HttpError) {
       throw err;
@@ -260,16 +261,16 @@ export const createSpace = async (actor, type, name, repo = null, { github: want
       accessUrl: newSpace.access_url
     };
   } catch (err) {
-    console.error("Sandbox error:", err);
+    logger.error("Sandbox error", { err });
 
     if (sandbox) {
       await sandbox.delete().catch((deleteErr) => {
-        console.error(`Failed to clean up sandbox ${sandboxName}:`, deleteErr.message);
+        logger.error(`Failed to clean up sandbox ${sandboxName}`, { err: deleteErr });
       });
     }
 
     await pg('spaces').where({ id: reservedId, creating: true }).del().catch((deleteErr) => {
-      console.error(`Failed to remove the placeholder for ${sandboxName}:`, deleteErr.message);
+      logger.error(`Failed to remove the placeholder for ${sandboxName}`, { err: deleteErr });
     });
 
     if (err instanceof HttpError) {
@@ -349,7 +350,7 @@ export const startSpace = async (actor, spaceId) => {
       sandboxName: space.sandbox_name,
     };
   } catch (err) {
-    console.error("Sandbox error:", err);
+    logger.error("Sandbox error", { err });
 
     if (reserved) {
       await releaseSpace(spaceId).catch(() => {});

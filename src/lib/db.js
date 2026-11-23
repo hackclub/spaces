@@ -1,5 +1,8 @@
 import knex from 'knex';
 import { config } from './config.js';
+import { logger } from './logger.js';
+
+const knexLog = (level) => (message) => logger[level]('Database client', { detail: message instanceof Error ? message.message : String(message) });
 
 const pg = knex({
   client: 'pg',
@@ -10,6 +13,12 @@ const pg = knex({
   pool: { min: 0, max: config.pgPoolMax, idleTimeoutMillis: 10000 },
   acquireConnectionTimeout: 10000,
   searchPath: ['knex', 'public'],
+  log: {
+    warn: knexLog('warn'),
+    error: knexLog('error'),
+    deprecate: knexLog('warn'),
+    debug: knexLog('debug')
+  }
 });
 
 export const pingDatabase = (timeoutMs) => {

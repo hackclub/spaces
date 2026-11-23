@@ -1,5 +1,6 @@
 import { config } from '../lib/config.js';
 import { httpRequest } from '../lib/http-client.js';
+import { logger } from '../lib/logger.js';
 
 const CLUBS_API_BASE = 'https://clubapi.hackclub.com';
 
@@ -75,7 +76,7 @@ export async function checkLeaderStatus(email) {
 
     return { isLeader: false, clubName: null };
   } catch (error) {
-    console.error('Error checking leader status:', error);
+    logger.error('Error checking leader status', { err: error });
     return { isLeader: false, clubName: null, failed: true };
   }
 }
@@ -97,7 +98,7 @@ export async function checkMemberStatus(email) {
 
     return { isMember: true, clubName: result.club_name };
   } catch (error) {
-    console.error('Error checking member status:', error);
+    logger.error('Error checking member status', { err: error });
     return { isMember: false, clubName: null, failed: true };
   }
 }
@@ -141,7 +142,7 @@ export async function getClubShips(clubName) {
 
     return ships;
   } catch (error) {
-    console.error('Error fetching club ships:', error);
+    logger.error('Error fetching club ships', { err: error });
     return cached?.data ?? null;
   }
 }
@@ -166,7 +167,7 @@ export async function getClubInfo(clubName) {
 
     return info;
   } catch (error) {
-    console.error('Error fetching club info:', error);
+    logger.error('Error fetching club info', { err: error });
     return cached?.data || null;
   }
 }
@@ -180,7 +181,7 @@ export async function getClubLevel(clubName) {
     const result = await callClubsAPI('/level', { club_name: clubName }, false);
     return result?.level || null;
   } catch (error) {
-    console.error('Error fetching club level:', error);
+    logger.error('Error fetching club level', { err: error });
     return null;
   }
 }
@@ -194,7 +195,7 @@ export async function getClubStatus(clubName) {
     const result = await callClubsAPI('/status', { club_name: clubName }, false);
     return result?.status || null;
   } catch (error) {
-    console.error('Error fetching club status:', error);
+    logger.error('Error fetching club status', { err: error });
     return null;
   }
 }

@@ -13,6 +13,7 @@ export {
   getClubLevel,
   getClubStatus
 } from '../../integrations/clubs-api.js';
+import { logger } from '../../lib/logger.js';
 
 const LEADER_RECHECK_MS = 10 * 60 * 1000;
 
@@ -46,7 +47,7 @@ export async function getOrCreateClubByName(clubName) {
 
     return newClub;
   } catch (error) {
-    console.error('Error creating club:', error);
+    logger.error('Error creating club', { err: error });
     const [newClub] = await pg('clubs')
       .insert({
         club_name: clubName,

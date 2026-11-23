@@ -13,6 +13,7 @@ import {
   clearDeliveries,
   deleteCodesBefore
 } from './verification.repo.js';
+import { logger } from '../../lib/logger.js';
 
 const AIRTABLE_TABLE = 'Spaces Emails';
 const CODE_TTL_MS = 5 * 60 * 1000;
@@ -36,7 +37,7 @@ const forgetDeliveries = async (codes) => {
     await clearDeliveries(codes.map((code) => code.id));
     return codes.length;
   } catch (error) {
-    console.error('Failed to delete verification emails from Airtable:', error.message);
+    logger.error('Failed to delete verification emails from Airtable', { err: error });
     return 0;
   }
 };

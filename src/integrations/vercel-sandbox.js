@@ -6,6 +6,7 @@ import { Sandbox, Snapshot } from "@vercel/sandbox";
 import { createSpaceTicket } from "../lib/space-tickets.js";
 import { BadRequest } from "../lib/errors.js";
 import { config } from "../lib/config.js";
+import { logger } from '../lib/logger.js';
 
 export const CODE_SERVER_PORT = 8080;
 export const SANDBOX_IMAGE = "vercel/sandbox/universal";
@@ -124,7 +125,7 @@ export const installUserExtensions = async (sandbox, extensions) => {
       detached: true
     });
   } catch (err) {
-    console.error("Failed to start installing extensions:", err.message);
+    logger.error("Failed to start installing extensions", { err });
   }
 };
 
@@ -134,7 +135,7 @@ const installExtension = async (sandbox, extension) => {
   try {
     await run(sandbox, 'code-server --install-extension "$EXTENSION" --force', { env: { EXTENSION: extension } });
   } catch (err) {
-    console.error(`Failed to install extension ${extension}:`, err.message);
+    logger.error(`Failed to install extension ${extension}`, { err });
   }
 };
 
@@ -156,7 +157,7 @@ export const ensureHackatime = async (sandbox, apiKey, machine = "") => {
       { env: { MACHINE: machine, KEY: key, URL: HACKATIME_API_URL } }
     );
   } catch (err) {
-    console.error("Failed to set up Hackatime:", err.message);
+    logger.error("Failed to set up Hackatime", { err });
   }
 };
 
@@ -171,7 +172,7 @@ export const writeWelcomeFile = async (sandbox, workspacePath, fileName) => {
       env: { WORKSPACE: workspacePath, FILE: fileName, CONTENT: content }
     });
   } catch (err) {
-    console.error(`Failed to write ${fileName}:`, err.message);
+    logger.error(`Failed to write ${fileName}`, { err });
   }
 };
 
@@ -195,14 +196,14 @@ const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null }) => {
     return;
   } catch (err) {
     if (!token) {
-      console.error(`Failed to clone ${repoUrl}:`, err.message);
+      logger.error(`Failed to clone ${repoUrl}`, { err });
       throw new BadRequest("Couldn't copy that repo. Check the link. For a private repo, connect GitHub in Settings and give the Spaces app access to it.", { cause: err });
     }
   }
   try {
     await cloneAttempt(sandbox, { repoUrl, workspacePath, token });
   } catch (err) {
-    console.error(`Failed to clone ${repoUrl}:`, err.message);
+    logger.error(`Failed to clone ${repoUrl}`, { err });
     throw new BadRequest("Couldn't copy that repo. Check the link, and for a private repo make sure the Spaces app can reach it in your GitHub settings.", { cause: err });
   }
 };
@@ -259,7 +260,7 @@ export const signInGithub = async (sandbox, { token, login, id, name }, { deskto
     });
     return true;
   } catch (err) {
-    console.error("Failed to sign the space in to GitHub:", err.message.split("\n")[0]);
+    logger.error("Failed to sign the space in to GitHub", { error: err.message.split("\n")[0] });
     return false;
   }
 };
@@ -269,7 +270,7 @@ export const signOutGithub = async (sandbox, { desktop = false } = {}) => {
     await run(sandbox, desktop ? inDesktopApp(SIGN_OUT_GITHUB) : SIGN_OUT_GITHUB, { sudo: desktop });
     return true;
   } catch (err) {
-    console.error("Failed to sign the space out of GitHub:", err.message.split("\n")[0]);
+    logger.error("Failed to sign the space out of GitHub", { error: err.message.split("\n")[0] });
     return false;
   }
 };
@@ -385,7 +386,7 @@ export const writeHackatimeConfig = async (sandbox, apiKey, machine = "", { inHo
       env: { FILE: inHome ? HOME_WAKATIME_CONFIG : `${GUI_CONFIG_PATH}/.wakatime.cfg`, URL: HACKATIME_API_URL, KEY: key, MACHINE: machine }
     });
   } catch (err) {
-    console.error("Failed to set up Hackatime:", err.message);
+    logger.error("Failed to set up Hackatime", { err });
   }
 };
 
@@ -399,7 +400,7 @@ export const clearHackatimeKey = async (sandbox, { desktop = false } = {}) => {
     );
     return true;
   } catch (err) {
-    console.error("Failed to remove the Hackatime key from the space:", err.message.split("\n")[0]);
+    logger.error("Failed to remove the Hackatime key from the space", { error: err.message.split("\n")[0] });
     return false;
   }
 };
@@ -495,7 +496,7 @@ const installDesktopApp = async (sandbox) => {
     await installRuntime(sandbox, { dir: DESKTOP_APP_DIR, sources: DESKTOP_APP_SOURCES });
   } catch (err) {
     if (!(await installedApp(sandbox, DESKTOP_APP_DIR))) throw err;
-    console.error("Failed to update the desktop login, using the installed one:", err.message);
+    logger.error("Failed to update the desktop login, using the installed one", { err });
   }
 };
 
@@ -510,7 +511,7 @@ const installLoveApp = async (sandbox, wakatimeVersion) => {
     });
   } catch (err) {
     if (!(await installedApp(sandbox, LOVE_APP_DIR))) throw err;
-    console.error("Failed to update the LÖVE editor, using the installed one:", err.message);
+    logger.error("Failed to update the LÖVE editor, using the installed one", { err });
   }
 };
 
@@ -556,7 +557,7 @@ const imageVersion = async (sandbox, image) => {
       || labels.build_version?.match(/version:-\s*(\S+)/)?.[1];
     return version ? String(version).slice(0, 100) : null;
   } catch (err) {
-    console.error(`Failed to read the version of ${image}:`, err.message);
+    logger.error(`Failed to read the version of ${image}`, { err });
     return null;
   }
 };
@@ -581,7 +582,7 @@ export const buildTemplateSnapshot = async (type, { image, build, vcpus }) => {
     return { snapshotId: snapshot.snapshotId, sizeBytes: snapshot.sizeBytes, version };
   } finally {
     await sandbox.delete().catch((err) => {
-      console.error(`Failed to clean up template sandbox for ${type}:`, err.message);
+      logger.error(`Failed to clean up template sandbox for ${type}`, { err });
     });
   }
 };

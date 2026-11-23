@@ -9,6 +9,7 @@ import {
   saveGithubLink,
   updateGithubUsername
 } from './oauth.repo.js';
+import { logger } from '../../lib/logger.js';
 
 export { clearGithubLink };
 
@@ -64,7 +65,7 @@ export const currentGithubLogin = async (user, { minValidityMs = GITHUB_API_MARG
     try {
       ({ link, refreshed } = await refreshLink(user.id, minValidityMs));
     } catch (err) {
-      console.error(`Failed to refresh the GitHub token of user ${user.id}:`, err.message);
+      logger.error(`Failed to refresh the GitHub token of user ${user.id}`, { err });
       link = lastsFor(user, 0) ? user : null;
     }
   }
@@ -94,7 +95,7 @@ export const currentGithubLogin = async (user, { minValidityMs = GITHUB_API_MARG
       await githubAccessLost(user.id, github);
       return null;
     }
-    console.error(`Failed to check the GitHub connection of user ${user.id}:`, err.message);
+    logger.error(`Failed to check the GitHub connection of user ${user.id}`, { err });
     return github;
   }
 };

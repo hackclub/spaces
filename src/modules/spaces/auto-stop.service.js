@@ -3,6 +3,9 @@ import { findSandbox } from "../../integrations/vercel-sandbox.js";
 import { recordRunStop } from "./space-runs.repo.js";
 import { claimSpace, releaseSpace } from "./transitions.js";
 import { Conflict } from "../../lib/errors.js";
+import { logger } from '../../lib/logger.js';
+
+const log = logger.child({ job: 'auto-stop' });
 
 const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
 
@@ -47,10 +50,10 @@ export const stopExpiredSpaces = async () => {
 
         if (wasRunning) {
           summary.stopped++;
-          console.log(`[Auto-stop] Stopped space ${space.id} (sandbox ${space.sandbox_name}) - runtime exceeded 3 hours`);
+          log.info('Stopped space after 3 hours', { spaceId: space.id, sandbox: space.sandbox_name });
         } else {
           summary.reconciled++;
-          console.log(`[Auto-stop] Space ${space.id} was already stopped, updated database status`);
+          log.info('Space was already stopped, marked it stopped', { spaceId: space.id });
         }
 
         await recordRunStop(space.id, wasRunning ? 'auto-stop' : 'timed-out', { timedOut: !wasRunning });
@@ -60,11 +63,11 @@ export const stopExpiredSpaces = async () => {
           continue;
         }
         summary.failed++;
-        console.error(`[Auto-stop] Failed to stop space ${space.id}:`, err.message);
+        log.error('Failed to stop space', { spaceId: space.id, err });
       }
     }
   } catch (err) {
-    console.error('[Auto-stop] Error in stopExpiredSpaces:', err);
+    log.error('Failed to stop expired spaces', { err });
   }
 
   return summary;
@@ -73,7 +76,7 @@ export const stopExpiredSpaces = async () => {
 export const startAutoStopJob = () => {
   const INTERVAL_MS = 5 * 60 * 1000;
 
-  console.log('[Auto-stop] Starting auto-stop job - checking every 5 minutes for spaces running > 3 hours');
+  log.info('Checking every 5 minutes for spaces running over 3 hours');
 
   stopExpiredSpaces();
 

@@ -1,4 +1,5 @@
 import pg from '../../lib/db.js';
+import { logger } from '../../lib/logger.js';
 
 export const applyRoleInvites = async (userId) => {
   try {
@@ -17,6 +18,6 @@ export const applyRoleInvites = async (userId) => {
       await trx('role_invites').whereIn('id', invites.map((invite) => invite.id)).delete();
     });
   } catch (err) {
-    console.error('Failed to apply roles waiting for this email:', err.message);
+    logger.error('Failed to apply roles waiting for this email', { err });
   }
 };

@@ -14,6 +14,7 @@ import {
 import { BadRequest, ServiceUnavailable } from '../../lib/errors.js';
 import { findHackatimeToken, saveHackatimeLink, clearHackatimeLink } from './oauth.repo.js';
 import { createOAuthFlow } from './oauth-flow.js';
+import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
 
@@ -51,7 +52,7 @@ router.get('/callback', async (req, res) => {
     const tokenResponse = await requestAccessToken({ code, codeVerifier: stateRow.code_verifier });
 
     if (!tokenResponse.ok) {
-      console.error('Hackatime token exchange failed:', tokenResponse.status);
+      logger.error('Hackatime token exchange failed', { status: tokenResponse.status });
       return finish(res, { hackatime_error: 'token_failed' });
     }
 
@@ -63,7 +64,7 @@ router.get('/callback', async (req, res) => {
     try {
       [apiKey, profile] = await Promise.all([fetchHackatimeKey(accessToken), fetchHackatimeProfile(accessToken)]);
     } catch (err) {
-      console.error('Reading the new Hackatime connection failed:', err.message);
+      logger.error('Reading the new Hackatime connection failed', { err });
       await revokeHackatimeToken(accessToken);
       return finish(res, { hackatime_error: 'key_failed' });
     }
@@ -79,7 +80,7 @@ router.get('/callback', async (req, res) => {
 
     finish(res, { hackatime: 'linked' });
   } catch (error) {
-    console.error('Hackatime callback error:', error);
+    logger.error('Hackatime callback error', { err: error });
     finish(res, { hackatime_error: 'failed' });
   }
 });

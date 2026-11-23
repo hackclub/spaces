@@ -1,6 +1,7 @@
 import pg from '../../lib/db.js';
 import { buildTemplateSnapshot, deleteSnapshot } from '../../integrations/vercel-sandbox.js';
 import { httpRequest } from '../../lib/http-client.js';
+import { logger } from '../../lib/logger.js';
 
 const TEMPLATE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -39,7 +40,7 @@ export const latestGithubRelease = async (repo) => {
     releaseCache.set(repo, { version, until: Date.now() + RELEASE_CACHE_MS });
     return version;
   } catch (err) {
-    console.error(`Failed to look up the latest ${repo} release:`, err.message);
+    logger.error(`Failed to look up the latest ${repo} release`, { err });
     releaseCache.set(repo, { version: cached?.version ?? null, until: Date.now() + RELEASE_RETRY_MS });
     return cached?.version ?? null;
   }
@@ -128,7 +129,7 @@ export const buildTemplate = async (type, config) => {
 
   if (previous && previous.snapshot_id !== snapshotId) {
     await deleteSnapshot(previous.snapshot_id).catch((err) => {
-      console.error(`Failed to delete the old ${type} template ${previous.snapshot_id}:`, err.message);
+      logger.error(`Failed to delete the old ${type} template ${previous.snapshot_id}`, { err });
     });
   }
 
@@ -141,7 +142,7 @@ const removeUnusedTemplates = async (configs, templates) => {
       await deleteSnapshot(template.snapshot_id);
       await pg('space_templates').where('type', template.type).delete();
     } catch (err) {
-      console.error(`Failed to remove the unused ${template.type} template:`, err.message);
+      logger.error(`Failed to remove the unused ${template.type} template`, { err });
     }
   }
 };

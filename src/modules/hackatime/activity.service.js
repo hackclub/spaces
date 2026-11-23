@@ -2,6 +2,7 @@ import pg from '../../lib/db.js';
 import { hackatimeMachineFor } from '../../integrations/vercel-sandbox.js';
 import { adminGet, fetchHeartbeats, fetchCurrentUserId, hackatimeAdminConfigured, readHackatimeKey } from '../../integrations/hackatime.js';
 import { spaceConfigs } from '../spaces/catalog.js';
+import { logger } from '../../lib/logger.js';
 
 const GAP_SECONDS = 120;
 const HOUR_MS = 60 * 60 * 1000;
@@ -111,7 +112,7 @@ export const recalculateSpacesActivity = async ({ afterId = 0, budgetMs = SYNC_B
       await syncSpace(space, new Date(space.first_hour).getTime());
     } catch (err) {
       failed += 1;
-      console.error(`Failed to recalculate Hackatime time for space ${space.id}:`, err.message);
+      logger.error(`Failed to recalculate Hackatime time for space ${space.id}`, { err });
     }
     lastId = space.id;
   }
@@ -166,7 +167,7 @@ export const typeDeletedSpacesActivity = async ({ budgetMs = SYNC_BUDGET_MS, lim
       summary.typed += 1;
     } catch (err) {
       summary.failed += 1;
-      console.error(`Failed to work out the space type of ${row.machine}:`, err.message);
+      logger.error(`Failed to work out the space type of ${row.machine}`, { err });
     }
   }
   return summary;
@@ -201,7 +202,7 @@ export const syncSpacesActivity = async ({ lookbackMs = 3 * HOUR_MS, budgetMs = 
       else summary.hours += hours;
     } catch (err) {
       summary.failed += 1;
-      console.error(`Failed to sync Hackatime time for space ${space.id}:`, err.message);
+      logger.error(`Failed to sync Hackatime time for space ${space.id}`, { err });
     }
   }
   return summary;

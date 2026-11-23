@@ -8,6 +8,7 @@ import {
   findSessionUser,
   deleteSessionByToken
 } from './sessions.repo.js';
+import { logger } from '../../lib/logger.js';
 
 export { hashToken, findSessionUser };
 
@@ -17,7 +18,7 @@ const recordLogin = async (userId, method) => {
   try {
     await insertLogin(userId, method);
   } catch (err) {
-    console.error(`Failed to record login of user ${userId}:`, err);
+    logger.error(`Failed to record login of user ${userId}`, { err });
   }
 };
 

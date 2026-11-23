@@ -1,4 +1,5 @@
 import pg from '../db.js';
+import { logger } from '../logger.js';
 
 const CLEANUP_INTERVAL_MS = 10 * 60 * 1000;
 
@@ -11,7 +12,7 @@ const cleanupExpired = async () => {
   try {
     await pg('rate_limits').where('reset_at', '<', pg.fn.now()).delete();
   } catch (error) {
-    console.error('Failed to clean up expired rate limits:', error);
+    logger.error('Failed to clean up expired rate limits', { err: error });
   }
 };
 

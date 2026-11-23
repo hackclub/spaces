@@ -17,6 +17,7 @@ import { findGithubLink, saveGithubLink } from './oauth.repo.js';
 import { createOAuthFlow } from './oauth-flow.js';
 import { clearGithubLink, currentGithubLogin, githubAccessLost, githubTokenFields } from './github.service.js';
 import { githubLoginFor, signOutRunningSpaces } from '../spaces/space-github.service.js';
+import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
 
@@ -52,7 +53,7 @@ const withGithub = async (user, empty, task) => {
     if (err.status === 401) {
       await githubAccessLost(user.id, github);
     } else {
-      console.error(`Reading GitHub for user ${user.id} failed:`, err.message);
+      logger.error(`Reading GitHub for user ${user.id} failed`, { err });
     }
     return empty;
   }
@@ -82,11 +83,11 @@ router.get('/callback', async (req, res) => {
 
     const { tokens, status, error } = await exchangeGithubCode({ code, codeVerifier: stateRow.code_verifier });
     if (!tokens) {
-      console.error('GitHub token exchange failed:', status, error);
+      logger.error('GitHub token exchange failed', { status, error });
       return finish(res, { github_error: 'token_failed' });
     }
     if (!tokens.refreshToken || !tokens.expiresAt) {
-      console.error('GitHub returned a user token that never expires. Turn on "Expire user authorization tokens" in the GitHub App settings.');
+      logger.error('GitHub returned a user token that never expires. Turn on "Expire user authorization tokens" in the GitHub App settings.');
       await revokeGithubToken(tokens.accessToken);
       return finish(res, { github_error: 'failed' });
     }
@@ -95,7 +96,7 @@ router.get('/callback', async (req, res) => {
     try {
       account = await fetchGithubAccount(tokens.accessToken);
     } catch (err) {
-      console.error('Reading the new GitHub connection failed:', err.message);
+      logger.error('Reading the new GitHub connection failed', { err });
       await revokeGithubToken(tokens.accessToken);
       return finish(res, { github_error: 'account_failed' });
     }
@@ -110,7 +111,7 @@ router.get('/callback', async (req, res) => {
     await revokePreviousLink(previous, account);
 
     const installations = await fetchGithubInstallations(tokens.accessToken).catch((err) => {
-      console.error('Listing the GitHub App installations failed:', err.message);
+      logger.error('Listing the GitHub App installations failed', { err });
       return null;
     });
     if (installations && installations.length === 0) {
@@ -119,7 +120,7 @@ router.get('/callback', async (req, res) => {
 
     finish(res, { github: 'linked' });
   } catch (error) {
-    console.error('GitHub callback error:', error);
+    logger.error('GitHub callback error', { err: error });
     finish(res, { github_error: 'failed' });
   }
 });

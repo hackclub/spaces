@@ -10,9 +10,10 @@ import { apiLimiter } from './lib/http/rate-limit.js';
 import { Forbidden } from './lib/errors.js';
 import { config, checkConfig } from './lib/config.js';
 import { pingDatabase } from './lib/db.js';
+import { logger } from './lib/logger.js';
 
 for (const warning of checkConfig()) {
-	console.warn(`Config: ${warning}`);
+	logger.warn(`Config: ${warning}`);
 }
 
 app.set('trust proxy', 1);
@@ -76,7 +77,7 @@ app.get('/api/v1/health', async (req, res) => {
 		await pingDatabase(2000);
 		res.status(200).json({ status: 'up', service: 'api', database: 'up' });
 	} catch (error) {
-		console.error('Health check failed:', error.message);
+		logger.error('Health check failed', { err: error });
 		res.status(503).json({ status: 'down', service: 'api', database: 'down' });
 	}
 });

@@ -1,6 +1,7 @@
 import { config } from '../lib/config.js';
 import { createTokenCrypto } from '../lib/crypto.js';
 import { httpRequest, fetchJson } from '../lib/http-client.js';
+import { logger } from '../lib/logger.js';
 
 const HACKATIME_URL = config.hackatime.url;
 const HEARTBEAT_PAGE_SIZE = 5000;
@@ -82,7 +83,7 @@ export const revokeHackatimeToken = async (accessToken) => {
       })
     });
   } catch (err) {
-    console.error('Failed to revoke Hackatime token:', err.message);
+    logger.error('Failed to revoke Hackatime token', { err });
   }
 };
 

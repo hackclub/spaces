@@ -3,6 +3,7 @@ import { spaceEnterUrl } from "../../lib/space-tickets.js";
 import { BadRequest, Conflict, Forbidden, NotFound } from "../../lib/errors.js";
 import { spaceNameFor } from "./workspace.js";
 import { findOwnedSpace as findOwnedSpaceRow, findOpenableSpace, touchLastOpened, listUserSpaceRows } from "./spaces.repo.js";
+import { logger } from '../../lib/logger.js';
 
 export const lockedError = (space, action = "used") => new Forbidden(
   `This space was locked by Hack Club moderators and can't be ${action}${space.locked_reason ? `. Reason: ${space.locked_reason}` : "."}`,
@@ -75,7 +76,7 @@ export const getSpaceStatus = async (actor, spaceId) => {
       startedAt: space.started_at,
     };
   } catch (err) {
-    console.error("Sandbox error:", err);
+    logger.error("Sandbox error", { err });
 
     if (err instanceof NotFound) {
       throw err;
@@ -111,7 +112,7 @@ export const getUserSpaces = async (actor) => {
       };
     });
   } catch (err) {
-    console.error("Database error:", err);
+    logger.error("Database error", { err });
     throw new Error("Failed to get user spaces", { cause: err });
   }
 };

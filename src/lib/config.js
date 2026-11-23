@@ -2,6 +2,7 @@ const env = (name) => process.env[name];
 
 export const config = {
   get nodeEnv() { return env('NODE_ENV'); },
+  get logLevel() { return env('LOG_LEVEL') || 'info'; },
   get isProduction() { return env('NODE_ENV') === 'production'; },
   get port() { return env('PORT') || 3000; },
   get frontendUrl() { return env('FRONTEND_URL'); },

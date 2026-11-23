@@ -3,6 +3,7 @@ import { currentGithubLogin, githubStatus, GITHUB_SPACE_MARGIN_MS } from "../oau
 import { findUserById } from "../users/users.repo.js";
 import { configFor, githubTarget } from "./catalog.js";
 import { setSpaceGithubExpiry, listSignedInSpaces, listResignableSpaces, listUsersWithExpiringGithub } from "./spaces.repo.js";
+import { logger } from '../../lib/logger.js';
 
 const targetFor = (space) => githubTarget(configFor(space.type));
 
@@ -36,7 +37,7 @@ const forEachRunning = async (spaces, task) => {
       }
     } catch (err) {
       summary.failed++;
-      console.error(`Failed to update the GitHub sign-in of space ${space.id}:`, err.message);
+      logger.error(`Failed to update the GitHub sign-in of space ${space.id}`, { err });
     }
   }
   return summary;
@@ -91,7 +92,7 @@ export const refreshSpacesGithub = async ({ withinMs = GITHUB_SPACE_MARGIN_MS } 
       summary.failed += result.failed;
     } catch (err) {
       summary.failed++;
-      console.error(`Failed to refresh GitHub in the spaces of user ${userId}:`, err.message);
+      logger.error(`Failed to refresh GitHub in the spaces of user ${userId}`, { err });
     }
   }
 

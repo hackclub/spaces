@@ -8,6 +8,7 @@ import { authorizeUrl, requestAccessToken, requestIdentity, checkVerification } 
 import { updateVerificationStatus } from '../users/users.repo.js';
 import { createOAuthFlow } from './oauth-flow.js';
 import { resolveHackclubUser } from './hackclub.service.js';
+import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
 
@@ -17,7 +18,7 @@ router.get('/hackclub/login', oauthLoginLimiter, async (req, res) => {
   try {
     res.redirect(await flow.start(res, { authorizeUrl, mode: 'login' }));
   } catch (error) {
-    console.error('Error initiating OAuth login:', error);
+    logger.error('Error initiating OAuth login', { err: error });
     res.redirect('/?error=oauth_init_failed');
   }
 });
@@ -39,7 +40,7 @@ router.get(['/hackclub/callback', '/callback'], async (req, res) => {
     const { code, state, error: oauthError } = req.query;
 
     if (oauthError) {
-      console.error('OAuth provider returned an error response');
+      logger.error('OAuth provider returned an error response');
       return res.redirect('/?error=oauth_denied');
     }
 
@@ -56,7 +57,7 @@ router.get(['/hackclub/callback', '/callback'], async (req, res) => {
 
     if (!tokenResponse.ok) {
       const errorText = await tokenResponse.text();
-      console.error('Token exchange failed:', tokenResponse.status, errorText);
+      logger.error('Hack Club token exchange failed', { status: tokenResponse.status, body: errorText.slice(0, 200) });
       return res.redirect('/?error=oauth_token_failed');
     }
 
@@ -70,7 +71,7 @@ router.get(['/hackclub/callback', '/callback'], async (req, res) => {
     const meResponse = await requestIdentity(accessToken);
 
     if (!meResponse.ok) {
-      console.error('Failed to fetch user info, status:', meResponse.status);
+      logger.error('Failed to fetch Hack Club user info', { status: meResponse.status });
       return res.redirect('/?error=oauth_user_fetch_failed');
     }
 
@@ -106,7 +107,7 @@ router.get(['/hackclub/callback', '/callback'], async (req, res) => {
     res.redirect("/#oauth_success=true");
 
   } catch (error) {
-    console.error('OAuth callback error:', error);
+    logger.error('OAuth callback error', { err: error });
     res.redirect('/?error=oauth_callback_failed');
   }
 });

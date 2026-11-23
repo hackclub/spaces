@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { HttpError, NotFound } from '../errors.js';
 import { config } from '../config.js';
+import { logger, runWithRequestId } from '../logger.js';
 
 const GENERIC_MESSAGE = 'Something went wrong. Please try again.';
 
@@ -39,7 +40,7 @@ function errorBody(err, id) {
 function requestId(req, res, next) {
   req.id = crypto.randomUUID();
   res.set('X-Request-Id', req.id);
-  next();
+  runWithRequestId(req.id, next);
 }
 
 function notFound(req, res, next) {
@@ -51,7 +52,7 @@ function errorHandler(err, req, res, next) {
   const status = errorStatus(err) ?? (res.statusCode >= 400 ? res.statusCode : 500);
 
   if (!isExposed(err)) {
-    console.error(`Request ${id} failed (${req.method} ${req.originalUrl.split('?')[0]}):`, err);
+    logger.error('Request failed', { requestId: id, method: req.method, path: req.originalUrl.split('?')[0], status, err });
   }
 
   if (res.headersSent) return next(err);

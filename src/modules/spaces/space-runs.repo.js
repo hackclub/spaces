@@ -1,4 +1,5 @@
 import pg from '../../lib/db.js';
+import { logger } from '../../lib/logger.js';
 
 export const recordRunStop = async (spaceId, reason, { timedOut = false } = {}) => {
   try {
@@ -10,7 +11,7 @@ export const recordRunStop = async (spaceId, reason, { timedOut = false } = {}) 
         stop_reason: reason
       });
   } catch (err) {
-    console.error(`Failed to record stop of space ${spaceId}:`, err);
+    logger.error(`Failed to record stop of space ${spaceId}`, { err });
   }
 };
 
@@ -24,7 +25,7 @@ export const recordRunStart = async (space) => {
       started_at: new Date()
     });
   } catch (err) {
-    console.error(`Failed to record start of space ${space.id}:`, err);
+    logger.error(`Failed to record start of space ${space.id}`, { err });
   }
 };
 

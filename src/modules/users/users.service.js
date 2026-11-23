@@ -1,5 +1,6 @@
 import { checkVerification, isVerifiedStatus } from '../../integrations/hackclub-auth.js';
 import { insertUser, updateVerificationStatus } from './users.repo.js';
+import { logger } from '../../lib/logger.js';
 
 export { isVerifiedStatus };
 
@@ -21,7 +22,7 @@ export const ensureHackclubVerified = async (user) => {
     await updateVerificationStatus(user.id, status);
     return status;
   } catch (error) {
-    console.error('Error checking Hack Club verification:', error.message);
+    logger.error('Error checking Hack Club verification', { err: error });
     return current || 'unknown';
   }
 };

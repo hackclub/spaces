@@ -40,6 +40,7 @@ import {
   listUserSpaceSummaries,
   deleteUser
 } from './admin.repo.js';
+import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
 
@@ -384,7 +385,7 @@ router.post('/users/:userId/stop-spaces', requirePermission('users.stop_spaces')
       await adminStopSpace(space.id, { reason: 'admin' });
       stopped.push(space.id);
     } catch (error) {
-      console.error(`Error stopping space ${space.id}:`, error);
+      logger.error(`Error stopping space ${space.id}`, { err: error });
     }
   }
 
@@ -413,7 +414,7 @@ route(['delete', '/users/:userId'], ['post', '/users/:userId/delete'])(requirePe
     try {
       await adminDeleteSpace(space.id);
     } catch (error) {
-      console.error(`Error deleting space ${space.id}:`, error);
+      logger.error(`Error deleting space ${space.id}`, { err: error });
       failed.push(space.id);
     }
   }

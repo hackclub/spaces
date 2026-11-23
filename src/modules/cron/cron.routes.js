@@ -10,6 +10,7 @@ import { rebuildTemplates } from "../spaces/templates.service.js";
 import { spaceConfigs } from "../spaces/catalog.js";
 import { refreshSpacesGithub } from "../spaces/space-github.service.js";
 import { syncSpacesActivity, typeDeletedSpacesActivity } from "../hackatime/activity.service.js";
+import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
 
@@ -33,7 +34,7 @@ router.get("/auto-stop", requireCronSecret, async (req, res) => {
 router.get("/templates", requireCronSecret, async (req, res) => {
   const templates = await rebuildTemplates(spaceConfigs);
   for (const template of templates.filter((result) => !result.ok)) {
-    console.error(`Failed to rebuild the ${template.type} template:`, template.error);
+    logger.error(`Failed to rebuild the ${template.type} template`, { err: template.error });
   }
   const ok = templates.every((result) => result.ok);
   res.status(ok ? 200 : 502).json({ success: ok, data: { templates } });

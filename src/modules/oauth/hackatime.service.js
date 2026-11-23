@@ -1,5 +1,6 @@
 import { decryptToken, fetchHackatimeKey, readHackatimeKey, sealHackatimeKey } from '../../integrations/hackatime.js';
 import { updateHackatimeKey, dropHackatimeToken } from './oauth.repo.js';
+import { logger } from '../../lib/logger.js';
 
 export const currentHackatimeKey = async (user) => {
   const storedKey = readHackatimeKey(user?.hackatime_api_key);
@@ -16,7 +17,7 @@ export const currentHackatimeKey = async (user) => {
     if (err.status === 401) {
       await dropHackatimeToken(user.id);
     } else {
-      console.error(`Failed to refresh the Hackatime key of user ${user.id}:`, err.message);
+      logger.error(`Failed to refresh the Hackatime key of user ${user.id}`, { err });
     }
     return storedKey;
   }
