@@ -1,13 +1,3 @@
-.dashboard {
-  padding: 24px 32px 32px;
-  background: var(--snow);
-}
-
-.dashboard-content {
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
 .view-switcher {
   display: flex;
   gap: 4px;
@@ -839,10 +829,6 @@
 }
 
 @media (max-width: 768px) {
-  .dashboard {
-    padding: 16px;
-  }
-
   .spaces-grid {
     grid-template-columns: 1fr;
   }

@@ -31,6 +31,8 @@
   --radius-full: 999px;
 
   --control-height: 40px;
+  --page-width: 1200px;
+  --page-gutter: 32px;
   --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.16);
   --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.3);
 }
@@ -315,4 +317,10 @@
     #0f0a15;
   --sunset-glow: linear-gradient(180deg, #fff1e6 0%, #ffe6d8 55%, #fddbd6 100%);
   --dark-gradient: linear-gradient(135deg, #0a0f1a 0%, #0f1a2a 25%, #1a2a3a 50%, #0f1a2a 75%, #0a0f1a 100%);
+}
+
+@media (max-width: 768px) {
+  :root {
+    --page-gutter: 16px;
+  }
 }

@@ -272,55 +272,53 @@
   }
 </script>
 
-<div class="dashboard">
-  <div class="dashboard-content">
-    <h1 class="visually-hidden">Your spaces</h1>
+<div class="page">
+  <h1 class="visually-hidden">Your spaces</h1>
 
-    <DashboardToolbar
-      bind:viewMode
-      bind:searchQuery
-      bind:filterType
-      bind:filterStatus
-      types={spaceTypeOptions}
-      on:create={() => (showCreateForm = true)}
-      on:refresh={loadSpaces}
-    />
+  <DashboardToolbar
+    bind:viewMode
+    bind:searchQuery
+    bind:filterType
+    bind:filterStatus
+    types={spaceTypeOptions}
+    on:create={() => (showCreateForm = true)}
+    on:refresh={loadSpaces}
+  />
 
-    <CreateSpaceDialog
-      bind:open={showCreateForm}
-      bind:stoppingId={stoppingForCreate}
-      {spaceTypes}
-      {spaces}
-      {loadSpaces}
-      stopSpace={stopForCreate}
-      on:settings
-    />
+  <CreateSpaceDialog
+    bind:open={showCreateForm}
+    bind:stoppingId={stoppingForCreate}
+    {spaceTypes}
+    {spaces}
+    {loadSpaces}
+    stopSpace={stopForCreate}
+    on:settings
+  />
 
-    <SpaceList
-      {spaces}
-      {spaceTypes}
-      {viewMode}
-      {actionLoading}
-      {actionError}
-      {startDone}
-      {deletingId}
-      stoppingId={stoppingForCreate}
-      {nameEditor}
-      {searchQuery}
-      {filterType}
-      {filterStatus}
-      on:open={(e) => handleOpen(e.detail)}
-      on:start={(e) => startSpace(e.detail.id)}
-      on:stop={(e) => stopSpace(e.detail.id)}
-      on:restart={(e) => restartSpace(e.detail.id)}
-      on:refresh={(e) => refreshStatus(e.detail.id)}
-      on:delete={(e) => askDelete(e.detail)}
-      on:favorite={(e) => toggleFavorite(e.detail.id)}
-      on:renamestart={(e) => openNameEditor(e.detail)}
-      on:renamecancel={closeNameEditor}
-      on:rename={(e) => submitRename(e.detail.space.id, e.detail.name)}
-    />
-  </div>
+  <SpaceList
+    {spaces}
+    {spaceTypes}
+    {viewMode}
+    {actionLoading}
+    {actionError}
+    {startDone}
+    {deletingId}
+    stoppingId={stoppingForCreate}
+    {nameEditor}
+    {searchQuery}
+    {filterType}
+    {filterStatus}
+    on:open={(e) => handleOpen(e.detail)}
+    on:start={(e) => startSpace(e.detail.id)}
+    on:stop={(e) => stopSpace(e.detail.id)}
+    on:restart={(e) => restartSpace(e.detail.id)}
+    on:refresh={(e) => refreshStatus(e.detail.id)}
+    on:delete={(e) => askDelete(e.detail)}
+    on:favorite={(e) => toggleFavorite(e.detail.id)}
+    on:renamestart={(e) => openNameEditor(e.detail)}
+    on:renamecancel={closeNameEditor}
+    on:rename={(e) => submitRename(e.detail.space.id, e.detail.name)}
+  />
 </div>
 
 <HackatimeSwitchPrompt bind:space={switchPromptSpace} on:continue={(e) => openSpace(e.detail)} />

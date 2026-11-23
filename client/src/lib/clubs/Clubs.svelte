@@ -98,8 +98,10 @@
   }
 </script>
 
-<div class="clubs-container">
-  <h2>My Club</h2>
+<div class="page page-narrow">
+  <header class="page-head">
+    <h1 class="page-title">My Club</h1>
+  </header>
 
   {#if loading}
     <div class="loading">Loading club information...</div>
@@ -139,17 +141,6 @@
 </div>
 
 <style>
-  .clubs-container {
-    max-width: 900px;
-    margin: 0 auto;
-    padding: 20px;
-  }
-
-  h2 {
-    margin-bottom: 20px;
-    color: var(--ui-text);
-  }
-
   .loading {
     text-align: center;
     padding: 40px;

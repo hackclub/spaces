@@ -178,6 +178,33 @@
     outline-offset: 2px;
   }
 
+  .page {
+    width: 100%;
+    max-width: calc(var(--page-width) + 2 * var(--page-gutter));
+    margin: 0 auto;
+    padding: var(--space-8) var(--page-gutter) 48px;
+  }
+
+  .page-narrow {
+    --page-width: 1040px;
+  }
+
+  .page-head {
+    margin-bottom: var(--space-6);
+  }
+
+  .page-title {
+    margin: 0;
+    font-size: var(--font-size-4xl);
+  }
+
+  .page-intro {
+    margin: 6px 0 0;
+    max-width: 65ch;
+    font-size: var(--font-size-base);
+    color: var(--ui-text-secondary);
+  }
+
   .dialog {
     --dialog-width: 520px;
     --dialog-padding: 24px;

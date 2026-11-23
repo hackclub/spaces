@@ -16,10 +16,10 @@
   }
 </script>
 
-<div class="settings-page">
+<div class="page page-narrow settings-page">
   <header class="page-head">
-    <h1>Settings</h1>
-    <p>Your connections, account, and what goes into your VS Code spaces.</p>
+    <h1 class="page-title">Settings</h1>
+    <p class="page-intro">Your connections, account, and what goes into your VS Code spaces.</p>
   </header>
 
   <ConnectionsSection {user} {refreshUser} />
@@ -30,32 +30,3 @@
   <ThemeSection />
 </div>
 
-<style>
-  .settings-page {
-    max-width: 1040px;
-    margin: 0 auto;
-    padding: 32px 24px 48px;
-    color: var(--ui-text);
-  }
-
-  .page-head {
-    margin-bottom: 8px;
-  }
-
-  .page-head h1 {
-    margin: 0;
-    font-size: var(--font-size-4xl);
-  }
-
-  .page-head p {
-    margin: 6px 0 0;
-    font-size: var(--font-size-base);
-    color: var(--ui-text-secondary);
-  }
-
-  @media (max-width: 560px) {
-    .settings-page {
-      padding: 24px 16px 40px;
-    }
-  }
-</style>

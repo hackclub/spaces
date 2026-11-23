@@ -235,8 +235,10 @@
   }
 </script>
 
-<div class="admin-panel">
-  <h1>Admin Panel</h1>
+<div class="page admin-panel">
+  <header class="page-head">
+    <h1 class="page-title">Admin Panel</h1>
+  </header>
 
   {#if me?.viewing_as}
     <div class="view-as-banner" role="status">
@@ -329,16 +331,6 @@
 {/if}
 
 <style>
-  .admin-panel {
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
-  }
-
-  h1 {
-    margin-bottom: 30px;
-  }
-
   .tabs {
     display: flex;
     gap: 10px;
@@ -364,14 +356,6 @@
   }
 
   @media (max-width: 600px) {
-    .admin-panel {
-      padding: 16px;
-    }
-
-    h1 {
-      margin-bottom: 16px;
-    }
-
     .tabs {
       gap: 0;
       margin: 0 -16px 20px;
