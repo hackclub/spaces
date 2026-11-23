@@ -14,17 +14,17 @@ export const findOpenableSpace = (userId, spaceId) => pg('spaces')
 
 export const touchLastOpened = (spaceId) => pg('spaces').where('id', spaceId).update({ last_opened_at: new Date() });
 
-export const setFavorite = async (spaceId, isFavorite) => {
+export const toggleOwnedFavorite = async (userId, spaceId) => {
   const [updated] = await pg('spaces')
-    .where({ id: spaceId })
-    .update({ is_favorite: isFavorite })
+    .where({ id: spaceId, user_id: userId, locked_at: null })
+    .update({ is_favorite: pg.raw('not is_favorite') })
     .returning(['id', 'is_favorite']);
   return updated;
 };
 
 export const renameOwnedSpace = async (userId, spaceId, name) => {
   const [updated] = await pg('spaces')
-    .where({ id: spaceId, user_id: userId })
+    .where({ id: spaceId, user_id: userId, locked_at: null })
     .update({ name })
     .returning(['id', 'name']);
   return updated;

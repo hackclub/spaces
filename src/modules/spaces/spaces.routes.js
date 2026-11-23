@@ -1,9 +1,9 @@
 import express from "express";
 import { createContainer, startContainer, stopContainer, deleteSpace } from "./lifecycle.service.js";
-import { getContainerStatus, getUserSpaces, spaceOpenLink } from "./spaces.service.js";
+import { getContainerStatus, getUserSpaces, spaceOpenLink, lockedError } from "./spaces.service.js";
 import { availableSpaceTypes, spaceConfigs } from "./catalog.js";
 import { readyTemplateTypes, templateVersions } from "./templates.service.js";
-import { findOwnedSpace, setFavorite, renameOwnedSpace } from "./spaces.repo.js";
+import { findOwnedSpace, toggleOwnedFavorite, renameOwnedSpace } from "./spaces.repo.js";
 import { containerOpsLimiter } from "../../lib/http/rate-limit.js";
 import { requireAuth } from "../auth/auth.middleware.js";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors.js";
@@ -50,14 +50,17 @@ router.delete("/delete/:spaceId", containerOpsLimiter, async (req, res) => {
   res.json(await deleteSpace(req.user, req.params.spaceId));
 });
 
+const unchangedSpaceError = async (userId, spaceId, action) => {
+  const space = await findOwnedSpace(userId, spaceId);
+  return space?.locked_at ? lockedError(space, action) : new NotFound("Space not found");
+};
+
 router.post("/:spaceId/favorite", async (req, res) => {
   const { spaceId } = req.params;
   const { user } = req;
 
-  const space = await findOwnedSpace(user.id, spaceId);
-  if (!space) throw new NotFound("Space not found");
-
-  const updated = await setFavorite(spaceId, !space.is_favorite);
+  const updated = await toggleOwnedFavorite(user.id, spaceId);
+  if (!updated) throw await unchangedSpaceError(user.id, spaceId, "changed");
 
   res.json({ success: true, is_favorite: updated.is_favorite });
 });
@@ -85,7 +88,7 @@ router.post("/:spaceId/rename", async (req, res) => {
   }
 
   const updated = await renameOwnedSpace(user.id, spaceId, name);
-  if (!updated) throw new NotFound("Space not found");
+  if (!updated) throw await unchangedSpaceError(user.id, spaceId, "renamed");
 
   res.json({ success: true, name: updated.name });
 });
