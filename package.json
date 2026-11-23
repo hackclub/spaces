@@ -23,7 +23,8 @@
     "db:migrate": "npm run db:migrate -w @hackclub/spaces-api",
     "db:rollback": "npm run db:rollback -w @hackclub/spaces-api",
     "db:make": "npm run db:make -w @hackclub/spaces-api --",
-    "db:seed": "npm run db:seed -w @hackclub/spaces-api"
+    "db:seed": "npm run db:seed -w @hackclub/spaces-api",
+    "prepare": "simple-git-hooks"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -34,10 +35,22 @@
     "eslint-plugin-n": "18.5.0",
     "eslint-plugin-svelte": "3.24.1",
     "globals": "17.14.0",
+    "lint-staged": "17.6.0",
     "prettier": "3.9.10",
     "prettier-plugin-svelte": "4.1.1",
+    "simple-git-hooks": "2.14.0",
     "svelte-check": "4.7.8",
     "typescript": "6.0.3"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npx lint-staged"
+  },
+  "lint-staged": {
+    "*.{js,mjs,svelte}": [
+      "eslint --fix --no-warn-ignored",
+      "prettier --write --ignore-unknown"
+    ],
+    "*.{json,md,yml,yaml,css,html}": "prettier --write --ignore-unknown"
   },
   "overrides": {
     "qs": "^6.16.1",

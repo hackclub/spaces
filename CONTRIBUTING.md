@@ -41,6 +41,8 @@ npm run lint       # npm run lint:fix fixes what it can
 npm run typecheck  # tsc for the API, svelte-check for the website
 ```
 
+`npm install` also sets up a pre-commit hook that runs ESLint and Prettier on the files you commit, so it stays fast; type checks and tests run in CI.
+
 The code is JavaScript with JSDoc types, checked with `checkJs` (not strict yet). Add a JSDoc type where the checker can't work one out.
 
 Source files have no comments: name things so they don't need one. The commit that first formatted the codebase is listed in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` so `git blame` skips it, as GitHub does.
