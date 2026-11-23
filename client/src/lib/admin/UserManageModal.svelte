@@ -118,113 +118,121 @@
     <span class="badge">{user.spaceCount} space{user.spaceCount === 1 ? '' : 's'}{user.runningCount ? `, ${user.runningCount} running` : ''}</span>
   </div>
 
+
   {#if !canManage}
     <p class="note">Only superadmins can manage people with roles.</p>
   {:else}
-    {#if can('users.limits')}
-      <section>
-        <h3>Limits</h3>
-        <div class="row bottom">
-          <label class="limit">
-            Spaces they can have
-            <input type="number" min="0" max="100" bind:value={maxSpaces} />
-          </label>
-          <label class="limit">
-            Running at once
-            <input type="number" min="0" max="10" bind:value={maxRunning} />
-          </label>
-          <button class="btn" disabled={busy !== '' || (maxSpaces === user.max_spaces && maxRunning === user.max_running)} on:click={() => act('limits', 'update', { max_spaces: Number(maxSpaces), max_running: Number(maxRunning) })}>
-            {busy === 'limits' ? 'Saving...' : 'Save'}
-          </button>
+    <div class="settings">
+      {#if can('users.limits')}
+        <div class="setting">
+          <div class="setting-text">
+            <span class="setting-name">Limits</span>
+          </div>
+          <div class="limits">
+            <label class="limit">
+              Spaces
+              <input type="number" min="0" max="100" bind:value={maxSpaces} />
+            </label>
+            <label class="limit">
+              Running at once
+              <input type="number" min="0" max="10" bind:value={maxRunning} />
+            </label>
+            <button class="btn small" disabled={busy !== '' || (maxSpaces === user.max_spaces && maxRunning === user.max_running)} on:click={() => act('limits', 'update', { max_spaces: Number(maxSpaces), max_running: Number(maxRunning) })}>
+              {busy === 'limits' ? 'Saving...' : 'Save'}
+            </button>
+          </div>
         </div>
-      </section>
-    {/if}
+      {/if}
 
-    {#if me?.is_superadmin || canGiveRoles}
-      <section>
-        <h3>Roles</h3>
-        <div class="row">
-          <span class="role-names">{(user.roles ?? []).map((role) => role.name).join(', ') || 'No roles'}</span>
+      {#if me?.is_superadmin || canGiveRoles}
+        <div class="setting">
+          <div class="setting-text">
+            <span class="setting-name">Roles</span>
+            <span class="setting-desc">{(user.roles ?? []).map((role) => role.name).join(', ') || 'No roles'}</span>
+          </div>
           <button class="link" on:click={() => dispatch('openroles')}>Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}</button>
         </div>
-      </section>
-    {/if}
+      {/if}
 
-    {#if me?.is_superadmin}
-      <section>
-        <h3>Superadmin</h3>
-        {#if isSelf}
-          <p class="note">You can't change your own superadmin.</p>
-        {:else if user.is_superadmin}
-          <p class="note">Superadmins have every permission and manage roles. Their roles above still apply if superadmin is removed.</p>
-          <button class="btn" disabled={busy !== ''} on:click={() => act('superadmin', 'superadmin', { is_superadmin: false }, PROMPTS.removeSuperadmin())}>Remove superadmin</button>
-        {:else}
-          <button class="btn" disabled={busy !== ''} on:click={() => act('superadmin', 'superadmin', { is_superadmin: true }, PROMPTS.makeSuperadmin())}>Make superadmin</button>
-        {/if}
-      </section>
-    {/if}
+      {#if me?.is_superadmin}
+        <div class="setting">
+          <div class="setting-text">
+            <span class="setting-name" id="superadmin-label">Superadmin</span>
+            <span class="setting-desc">
+              {isSelf ? "You can't change your own superadmin." : 'Every permission, including managing roles. Their roles still apply if this is turned off.'}
+            </span>
+          </div>
+          <button
+            class="switch"
+            role="switch"
+            aria-checked={Boolean(user.is_superadmin)}
+            aria-labelledby="superadmin-label"
+            disabled={busy !== '' || isSelf}
+            on:click={() => act('superadmin', 'superadmin', { is_superadmin: !user.is_superadmin }, user.is_superadmin ? PROMPTS.removeSuperadmin() : PROMPTS.makeSuperadmin())}
+          ></button>
+        </div>
+      {/if}
 
-    {#if can('beta.manage')}
-      <section>
-        <h3>Beta</h3>
-        <p class="note">
-          {user.is_superadmin
-            ? 'Superadmins always see beta space types.'
-            : user.beta_access
-              ? 'They can see and create beta space types. Removing access keeps their existing beta spaces working.'
-              : "They can't see beta space types."}
-        </p>
-        {#if !user.is_superadmin}
-          <button class="btn" disabled={busy !== ''} on:click={() => act('beta', 'beta', { beta_access: !user.beta_access })}>
-            {busy === 'beta' ? 'Saving...' : user.beta_access ? 'Remove beta access' : 'Give beta access'}
-          </button>
-        {/if}
-      </section>
-    {/if}
+      {#if can('beta.manage')}
+        <div class="setting">
+          <div class="setting-text">
+            <span class="setting-name" id="beta-label">Beta space types</span>
+            <span class="setting-desc">
+              {user.is_superadmin
+                ? 'Superadmins always see them.'
+                : user.beta_access
+                  ? 'Turning this off keeps their existing beta spaces working.'
+                  : 'Lets them see and create beta space types.'}
+            </span>
+          </div>
+          <button
+            class="switch"
+            role="switch"
+            aria-checked={Boolean(user.beta_access || user.is_superadmin)}
+            aria-labelledby="beta-label"
+            disabled={busy !== '' || user.is_superadmin}
+            on:click={() => act('beta', 'beta', { beta_access: !user.beta_access })}
+          ></button>
+        </div>
+      {/if}
+    </div>
 
     {#if hasActions}
-      <section>
-        <h3>Actions</h3>
-        <div class="row">
-          {#if can('spaces.view') && user.spaceCount > 0}
-            <button class="btn" on:click={() => dispatch('showspaces', user)}>Show their spaces</button>
-          {/if}
-          {#if can('users.sign_out')}
-            <button class="btn" disabled={busy !== ''} on:click={() => act('signout', 'sign-out', {}, PROMPTS.signOut())}>
-              {busy === 'signout' ? 'Signing out...' : 'Sign out everywhere'}
-            </button>
-          {/if}
-          {#if can('users.stop_spaces') && user.runningCount > 0}
-            <button class="btn" disabled={busy !== ''} on:click={() => act('stop', 'stop-spaces', {}, PROMPTS.stop())}>
-              {busy === 'stop' ? 'Stopping...' : 'Stop running spaces'}
-            </button>
-          {/if}
-        </div>
-      </section>
+      <div class="row actions">
+        {#if can('spaces.view') && user.spaceCount > 0}
+          <button class="btn small" on:click={() => dispatch('showspaces', user)}>Show their spaces</button>
+        {/if}
+        {#if can('users.sign_out')}
+          <button class="btn small" disabled={busy !== ''} on:click={() => act('signout', 'sign-out', {}, PROMPTS.signOut())}>
+            {busy === 'signout' ? 'Signing out...' : 'Sign out everywhere'}
+          </button>
+        {/if}
+        {#if can('users.stop_spaces') && user.runningCount > 0}
+          <button class="btn small" disabled={busy !== ''} on:click={() => act('stop', 'stop-spaces', {}, PROMPTS.stop())}>
+            {busy === 'stop' ? 'Stopping...' : 'Stop running spaces'}
+          </button>
+        {/if}
+      </div>
     {/if}
 
+    {#if message}<p class="result">{message}</p>{/if}
+    {#if error}<p class="result error">{error}</p>{/if}
+
     {#if can('users.delete') && !isSelf && !user.is_superadmin}
-      <section class="danger">
-        <h3>Delete</h3>
-        <p class="note">Deletes the account and all {user.spaceCount} of their spaces, including their files. This can't be undone.</p>
+      <div class="danger">
+        <span class="setting-text">
+          <span class="setting-name">Delete account</span>
+          <span class="setting-desc">With {user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`} and files. Can't be undone.</span>
+        </span>
         <button class="delete-btn" disabled={busy !== ''} on:click={() => act('delete', 'delete', {}, PROMPTS.remove())}>
           {busy === 'delete' ? 'Deleting...' : 'Delete user'}
         </button>
-      </section>
+      </div>
     {/if}
   {/if}
-
-  {#if message}<p class="result">{message}</p>{/if}
-  {#if error}<p class="result error">{error}</p>{/if}
 </Modal>
 
 <style>
-  h3 {
-    margin: 0 0 8px 0;
-    font-size: 14px;
-    color: var(--ui-text-muted);
-  }
-
   .btn,
   .delete-btn {
     display: inline-flex;
@@ -252,7 +260,9 @@
   }
 
   .btn:focus-visible,
-  .delete-btn:focus-visible {
+  .delete-btn:focus-visible,
+  .switch:focus-visible,
+  .link:focus-visible {
     outline: 2px solid var(--blue);
     outline-offset: 2px;
   }
@@ -261,6 +271,33 @@
   .delete-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+  }
+
+  .btn {
+    background: transparent;
+    border-color: var(--ui-border);
+    color: var(--ui-text);
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--ui-hover);
+  }
+
+  .btn.small {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+
+  .delete-btn {
+    flex-shrink: 0;
+    background: var(--btn-red);
+    border-color: transparent;
+    color: var(--on-red);
+  }
+
+  .delete-btn:hover:not(:disabled) {
+    background: var(--btn-red-hover);
   }
 
   .badges {
@@ -282,8 +319,101 @@
     color: #fff;
   }
 
-  section {
-    margin-top: 18px;
+  .settings {
+    margin-top: 12px;
+    border-top: 1px solid var(--ui-border-soft);
+  }
+
+  .setting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--ui-border-soft);
+  }
+
+  .setting-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+
+  .setting-name {
+    font-size: 14px;
+    font-weight: bold;
+  }
+
+  .setting-desc {
+    font-size: 13px;
+    color: var(--ui-text-muted);
+  }
+
+  .limits {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .limit {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--ui-text-secondary);
+  }
+
+  input[type="number"] {
+    width: 64px;
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border: 1px solid var(--ui-border);
+    border-radius: 8px;
+    font-size: 14px;
+  }
+
+  .switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 44px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 13px;
+    background: var(--ui-border);
+    cursor: pointer;
+    transition: background 0.15s ease-in-out;
+  }
+
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: transform 0.15s ease-in-out;
+  }
+
+  .switch[aria-checked="true"] {
+    background: var(--ui-accent);
+  }
+
+  .switch[aria-checked="true"]::after {
+    transform: translateX(18px);
+  }
+
+  .switch:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   .row {
@@ -293,49 +423,12 @@
     align-items: center;
   }
 
-  .row.bottom {
-    align-items: flex-end;
-  }
-
-  .limit {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 13px;
-  }
-
-  input[type="number"] {
-    width: 70px;
-    padding: 6px;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
-  }
-
-  .btn {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .btn:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  .delete-btn {
-    background: var(--btn-red);
-    border-color: transparent;
-    color: var(--on-red);
-  }
-
-  .delete-btn:hover:not(:disabled) {
-    background: var(--btn-red-hover);
-  }
-
-  .role-names {
-    font-size: 14px;
+  .actions {
+    margin-top: 14px;
   }
 
   .link {
+    flex-shrink: 0;
     min-height: 32px;
     padding: 0 8px;
     border: none;
@@ -352,29 +445,40 @@
     background: var(--ui-hover);
   }
 
-  .link:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
   .danger {
-    border-top: 1px solid var(--ui-border-soft);
-    padding-top: 14px;
+    position: sticky;
+    bottom: -20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin: 16px 0 -20px;
+    padding: 14px 0 20px;
+    border-top: 1px solid var(--ui-border);
+    background: var(--ui-surface);
   }
 
   .note {
     font-size: 13px;
     color: var(--ui-text-muted);
-    margin: 0 0 8px 0;
+    margin: 12px 0 0 0;
   }
 
   .result {
-    margin: 16px 0 0 0;
+    margin: 12px 0 0 0;
     font-size: 13px;
     color: var(--ui-success);
   }
 
   .result.error {
     color: var(--ui-danger);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .switch,
+    .switch::after {
+      transition: none;
+    }
   }
 </style>
