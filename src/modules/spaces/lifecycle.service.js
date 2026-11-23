@@ -184,6 +184,7 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
   const githubRepo = isEditor ? parseGithubRepo(repo) : null;
   const githubSignIn = Boolean(githubTarget(config)) && (typeof wantsGithub === "boolean" ? wantsGithub : Boolean(githubRepo));
   const spaceName = isGui ? null : sanitizeSpaceName(name) || sanitizeSpaceName(githubRepo?.name);
+  const displayName = isGui && typeof name === "string" ? name.trim().replace(/\s+/g, " ").slice(0, 64) : "";
   if (!isGui && !spaceName) {
     throw new BadRequest("Give your space a name, using letters, numbers, dashes, underscores or dots.");
   }
@@ -195,7 +196,7 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
     placeholder: {
       container_id: sandboxName,
       type: typeLower,
-      name: spaceName ?? config.label,
+      name: spaceName ?? (displayName || config.label),
       description: config.description,
       workspace_dir: workspaceDir,
       password: sealSpaceSecret(secret),

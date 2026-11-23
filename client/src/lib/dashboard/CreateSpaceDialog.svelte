@@ -25,6 +25,7 @@
   let newSpaceName = "";
   let newSpaceRepo = "";
   let nameFromRepo = "";
+  let nameFromType = "";
   let githubRepos = [];
   let githubReposFor = "";
   let githubReposLoading = false;
@@ -71,6 +72,24 @@
   $: selectedType = spaceTypes.find((type) => type.value === newSpaceType) || spaceTypes[0];
   $: showGithubSignIn = Boolean(selectedType?.github && userData.user?.github_linked);
   $: if (!githubSignInChosen) githubSignIn = kindOf(spaceTypes, newSpaceType) === "editor" && Boolean(newSpaceRepo.trim());
+
+  function defaultGuiName(type) {
+    const label = spaceTypes.find((spaceType) => spaceType.value === type)?.label || type;
+    const taken = new Set(spaces.map((space) => space.name));
+    if (!taken.has(label)) return label;
+    let number = 2;
+    while (taken.has(`${label} ${number}`)) number++;
+    return `${label} ${number}`;
+  }
+
+  $: if (open) applyTypeName(newSpaceType);
+
+  function applyTypeName(type) {
+    const untouched = !newSpaceName.trim() || newSpaceName === nameFromType;
+    if (!untouched) return;
+    nameFromType = isGuiType(spaceTypes, type) ? defaultGuiName(type) : "";
+    newSpaceName = nameFromType;
+  }
 
   function repoNameFrom(value) {
     const match = value.trim().match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?[A-Za-z0-9-]+\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?$/);
@@ -120,13 +139,11 @@
     runningConflict = [];
 
     const body = { type: newSpaceType };
-    if (!isGuiType(spaceTypes, newSpaceType)) {
-      if (!newSpaceName.trim()) {
-        error = "Give your space a name.";
-        return;
-      }
-      body.name = newSpaceName.trim();
+    if (!newSpaceName.trim()) {
+      error = "Give your space a name.";
+      return;
     }
+    body.name = newSpaceName.trim();
     if (kindOf(spaceTypes, newSpaceType) === "editor") {
       if (newSpaceRepo.trim()) body.repo = newSpaceRepo.trim();
     }
@@ -145,6 +162,7 @@
       newSpaceRepo = "";
       nameFromRepo = "";
       githubSignInChosen = false;
+      nameFromType = "";
       await loadSpaces();
     } catch (err) {
       error = errorMessage(err, ERROR_MESSAGES.CREATE_FAILED);
@@ -209,23 +227,23 @@
           <p class="type-summary-note">Time you spend in this space is tracked on Hackatime.</p>
         {/if}
 
-        {#if !isGuiType(spaceTypes, newSpaceType)}
-          <div class="form-group">
-            <label class="form-label" for="spaceName">Name <span class="required-mark" aria-hidden="true">*</span></label>
-            <input
-              class="form-input"
-              id="spaceName"
-              type="text"
-              maxlength="64"
-              required
-              disabled={loading}
-              bind:value={newSpaceName}
-              placeholder="my-project"
-              aria-describedby="spaceNameHint"
-            />
-            <p class="form-hint" id="spaceNameHint">Letters, numbers, dashes, underscores and dots.</p>
-          </div>
-        {/if}
+        <div class="form-group">
+          <label class="form-label" for="spaceName">Name <span class="required-mark" aria-hidden="true">*</span></label>
+          <input
+            class="form-input"
+            id="spaceName"
+            type="text"
+            maxlength="64"
+            required
+            disabled={loading}
+            bind:value={newSpaceName}
+            placeholder={isGuiType(spaceTypes, newSpaceType) ? selectedType.label : "my-project"}
+            aria-describedby="spaceNameHint"
+          />
+          <p class="form-hint" id="spaceNameHint">
+            {isGuiType(spaceTypes, newSpaceType) ? "Shown on your dashboard. You can change it later." : "Letters, numbers, dashes, underscores and dots."}
+          </p>
+        </div>
 
         {#if kindOf(spaceTypes, newSpaceType) === "editor"}
           <div class="form-group">
