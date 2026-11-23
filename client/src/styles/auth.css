@@ -258,8 +258,6 @@
     padding: 0 16px;
     color: var(--ui-text-muted);
     font-size: var(--font-size-md);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
   }
 
   .hackclub-icon {

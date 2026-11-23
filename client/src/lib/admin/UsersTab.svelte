@@ -81,8 +81,8 @@
           <th>Hack Club</th>
           <th>Club</th>
           <th>Spaces</th>
-          <th>Last Active</th>
-          <th>Max Spaces</th>
+          <th>Last active</th>
+          <th>Max spaces</th>
           <th>Roles</th>
           <th></th>
         </tr>

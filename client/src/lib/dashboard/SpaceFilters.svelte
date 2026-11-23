@@ -14,14 +14,14 @@
 />
 
 <select class="filter-select" aria-label="Type" bind:value={filterType}>
-  <option value="all">All Types</option>
+  <option value="all">All types</option>
   {#each types as type (type.value)}
     <option value={type.value}>{type.label}</option>
   {/each}
 </select>
 
 <select class="filter-select" aria-label="Status" bind:value={filterStatus}>
-  <option value="all">All Status</option>
+  <option value="all">Any status</option>
   <option value="running">Running</option>
   <option value="stopped">Stopped</option>
 </select>

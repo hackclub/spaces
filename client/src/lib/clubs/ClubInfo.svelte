@@ -21,7 +21,7 @@
   <div class="club-header">
     <h3>{club.displayName || club.name}</h3>
     <span class="role-badge {getRoleBadgeClass(club.role)}">
-      {club.role}
+      {club.role === "leader" ? "Leader" : "Member"}
     </span>
   </div>
 
@@ -50,20 +50,20 @@
       {/if}
       {#if club.metadata.attendees}
         <div class="detail-row">
-          <span class="label">Est. Attendees:</span>
+          <span class="label">Expected attendees:</span>
           <span class="value">{club.metadata.attendees}</span>
         </div>
       {/if}
       {#if club.metadata.meetingDays}
         <div class="detail-row">
-          <span class="label">Meeting Days:</span>
+          <span class="label">Meeting days:</span>
           <span class="value">{club.metadata.meetingDays}</span>
         </div>
       {/if}
     {/if}
 
     <div class="detail-row">
-      <span class="label">Last Verified:</span>
+      <span class="label">Last verified:</span>
       <span class="value">{formatDate(club.lastVerifiedAt)}</span>
     </div>
   </div>
@@ -114,7 +114,6 @@
     border-radius: 20px;
     font-size: var(--font-size-xs);
     font-weight: 600;
-    text-transform: uppercase;
   }
 
   .role-leader {

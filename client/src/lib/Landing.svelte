@@ -28,12 +28,12 @@
   const features = [
     {
       paths: ['M16.73 4.527a1 1 0 0 1 .77.973v8h4a1 1 0 0 1 .894 1.447l-6 12A1 1 0 0 1 14.5 26.5v-8h-4a1 1 0 0 1-.894-1.447l6-12a1 1 0 0 1 1.124-.526zM12.118 16.5H15.5a1 1 0 0 1 1 1v4.764l3.382-6.764H16.5a1 1 0 0 1-1-1V9.736L12.118 16.5zM26.852 21.726c-.26.408-.444.76-.553 1.09a2.21 2.21 0 0 0-.11.51 1.839 1.839 0 0 0 0 .348c.015.167.052.336.11.513.11.328.293.68.553 1.087.03.046.058.092.09.138.214.327-.202.744-.527.53a15.526 15.526 0 0 0-.138-.09c-.407-.262-.758-.447-1.085-.556a2.205 2.205 0 0 0-.509-.11 1.818 1.818 0 0 0-.346 0 2.205 2.205 0 0 0-.509.11c-.327.11-.678.294-1.085.555a7.978 7.978 0 0 0-.137.09c-.326.215-.74-.202-.526-.529l.09-.138c.255-.403.438-.75.546-1.076.058-.174.095-.34.11-.506a1.956 1.956 0 0 0 0-.367 2.253 2.253 0 0 0-.116-.506c-.11-.323-.297-.669-.558-1.07l-.09-.136c-.219-.325.191-.747.52-.535.046.03.092.06.138.088.415.26.771.443 1.103.55.177.057.347.092.516.105.11.01.217.01.326 0a2.23 2.23 0 0 0 .515-.11c.331-.11.686-.298 1.097-.562l.138-.09c.325-.215.741.202.526.53l-.052.078-.037.06zM9.852 6.726c-.26.408-.444.76-.553 1.09a2.21 2.21 0 0 0-.11.51 1.839 1.839 0 0 0 0 .348c.015.167.052.336.11.513.11.328.293.68.553 1.087.03.046.058.092.09.138.214.327-.202.744-.527.53a15.526 15.526 0 0 0-.138-.09c-.407-.262-.758-.447-1.085-.556a2.205 2.205 0 0 0-.509-.11 1.818 1.818 0 0 0-.346 0 2.205 2.205 0 0 0-.509.11c-.327.11-.678.294-1.085.555a7.978 7.978 0 0 0-.137.09c-.326.215-.74-.202-.526-.529l.09-.138c.255-.403.438-.75.546-1.076.058-.174.095-.34.11-.506a1.956 1.956 0 0 0 0-.367 2.253 2.253 0 0 0-.116-.506c-.11-.323-.297-.669-.558-1.07l-.09-.136c-.219-.325.191-.747.52-.535.046.03.092.06.138.088.415.26.771.443 1.103.55.177.057.347.092.516.105.11.01.217.01.326 0a2.23 2.23 0 0 0 .515-.11c.331-.11.686-.298 1.097-.562l.138-.09c.325-.215.741.202.526.53l-.052.078-.037.06z'],
-      title: 'Instant Access',
+      title: 'Instant access',
       description: 'Launch your development environment from any device.'
     },
     {
       paths: ['M19.196 6.238C18.44 6.041 17.479 5.999 16 6c-1.479-.001-2.44.041-3.195.238-.606.15-.826.343-.976.551-.208.291-.451.872-.613 2.111-.119.895-.178 1.972-.202 3.315C12.316 12.052 13.951 12 16 12s3.684.052 4.986.215c-.024-1.343-.083-2.42-.201-3.315-.162-1.239-.406-1.82-.614-2.111-.15-.208-.37-.401-.976-.551zm3.797 6.403C22.894 4.897 21.803 4 16.001 4s-6.893.897-6.992 8.641c-2.604.885-3.008 2.911-3.008 7.359 0 7 1 8 10 8s10-1 10-8c0-4.448-.404-6.474-3.008-7.359zm-5.992 8.092a2 2 0 1 0-2 0V22a1 1 0 0 0 2 0v-1.267z'],
-      title: 'Your Own Space',
+      title: 'Your own space',
       description: 'Each space is isolated, and the files you save stay in it between sessions.'
     },
     {
@@ -66,7 +66,7 @@
       </p>
       <div class="hero-actions">
         <button class="btn btn-primary btn-hero" on:click={handleGetStarted}>
-          Get Started
+          Get started
         </button>
         <a href="https://hackclub.com" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-hero">
           What is Hack Club?
@@ -160,7 +160,7 @@
       <h2 class="cta-title">Ready to start building?</h2>
       <p class="cta-subtitle">Join thousands of teen hackers creating amazing projects.</p>
       <button class="btn btn-primary btn-hero large" on:click={handleGetStarted}>
-        Launch Your Space
+        Launch your space
       </button>
     </div>
   </section>
@@ -173,7 +173,7 @@
       <p class="footer-links">
         <a href="https://github.com/hackclub/spaces" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://hackclub.com/slack" target="_blank" rel="noopener noreferrer">Slack</a>
-        <a href="https://hackclub.com/clubs" target="_blank" rel="noopener noreferrer">Start a Club</a>
+        <a href="https://hackclub.com/clubs" target="_blank" rel="noopener noreferrer">Start a club</a>
       </p>
       <p>Build 2026-10-25</p>
     </div>

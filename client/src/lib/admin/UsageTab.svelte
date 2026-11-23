@@ -54,13 +54,13 @@
         <tr>
           <th>Username</th>
           <th>Email</th>
-          <th>Running Time</th>
-          <th>Per Day</th>
+          <th>Running time</th>
+          <th>Per day</th>
           <th>Starts</th>
-          <th>Longest Run</th>
-          <th>Days Active</th>
+          <th>Longest run</th>
+          <th>Days active</th>
           <th>Now</th>
-          <th>Last Started</th>
+          <th>Last started</th>
         </tr>
       </thead>
       <tbody>

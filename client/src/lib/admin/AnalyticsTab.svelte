@@ -50,19 +50,19 @@
 {:else}
   <div class="analytics">
     <div class="stat-card">
-      <h3>Total Users</h3>
+      <h3>Total users</h3>
       <p class="stat">{analytics.totalUsers}</p>
     </div>
     <div class="stat-card">
-      <h3>Total Spaces</h3>
+      <h3>Total spaces</h3>
       <p class="stat">{analytics.totalSpaces}</p>
     </div>
     <div class="stat-card">
-      <h3>Active Spaces</h3>
+      <h3>Active spaces</h3>
       <p class="stat">{analytics.activeSpaces}</p>
     </div>
     <div class="stat-card">
-      <h3>Inactive &gt; {analytics.inactiveDays ?? 90}d</h3>
+      <h3>Inactive for {analytics.inactiveDays ?? 90} days</h3>
       <p class="stat">{analytics.inactiveSpaces ?? 0}</p>
     </div>
   </div>
@@ -85,22 +85,22 @@
   </p>
   <div class="analytics growth-cards">
     <div class="stat-card">
-      <h3>Logged In, Last 7 Days</h3>
+      <h3>Signed in, last 7 days</h3>
       <p class="stat">{stats.totals.loggedInWeek ?? '—'}</p>
       <p class="stat-sub">different people</p>
     </div>
     <div class="stat-card">
-      <h3>Used a Space, Last 7 Days</h3>
+      <h3>Used a space, last 7 days</h3>
       <p class="stat">{stats.totals.activeWeek ?? '—'}</p>
       <p class="stat-sub">different people</p>
     </div>
     <div class="stat-card">
-      <h3>New Users</h3>
+      <h3>New users</h3>
       <p class="stat">{sumOf(statRows, 'newUsers')}</p>
       <p class="stat-sub">in this period</p>
     </div>
     <div class="stat-card">
-      <h3>New Spaces</h3>
+      <h3>New spaces</h3>
       <p class="stat">{sumOf(statRows, 'newSpaces')}</p>
       <p class="stat-sub">{stats.spaceTypes.map(t => `${t.count} ${t.type}`).join(', ') || 'in this period'}</p>
     </div>
@@ -122,13 +122,13 @@
         <thead>
           <tr>
             <th>Day</th>
-            <th>New Users</th>
-            <th>Total Users</th>
-            <th>Logged In</th>
+            <th>New users</th>
+            <th>Total users</th>
+            <th>Signed in</th>
             <th>Logins</th>
-            <th>Used a Space</th>
-            <th>New Spaces</th>
-            <th>Total Spaces</th>
+            <th>Used a space</th>
+            <th>New spaces</th>
+            <th>Total spaces</th>
             <th>Starts</th>
             <th>Hours</th>
           </tr>
@@ -170,12 +170,12 @@
       <p class="stat-sub">{sandboxStats.running} running now</p>
     </div>
     <div class="stat-card">
-      <h3>Snapshot Storage</h3>
+      <h3>Snapshot storage</h3>
       <p class="stat">{formatBytes(sandboxStats.snapshotBytes)}</p>
       <p class="stat-sub">{sandboxStats.snapshots} snapshot(s)</p>
     </div>
     <div class="stat-card">
-      <h3>Average per Snapshot</h3>
+      <h3>Average per snapshot</h3>
       <p class="stat">{formatBytes(sandboxStats.snapshots ? sandboxStats.snapshotBytes / sandboxStats.snapshots : 0)}</p>
       <p class="stat-sub">saved when a space stops</p>
     </div>

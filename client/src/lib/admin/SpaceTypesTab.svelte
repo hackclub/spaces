@@ -123,7 +123,7 @@
                     <li>
                       <span class="version-name">{version.name}</span>
                       <span class="version-value" class:muted={!version.current}>{versionText(item, version)}</span>
-                      <a href={version.latestUrl} target="_blank" rel="noopener noreferrer">latest ↗</a>
+                      <a href={version.latestUrl} target="_blank" rel="noopener noreferrer" class="latest-link">Latest <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></svg></a>
                       {#if version.note}<span class="sub">{version.note}</span>{/if}
                     </li>
                   {/each}
@@ -254,6 +254,9 @@
   }
 
   .versions a {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
     color: var(--ui-accent);
     font-size: var(--font-size-sm);
     white-space: nowrap;

@@ -100,7 +100,7 @@
 
 <div class="page page-narrow">
   <header class="page-head">
-    <h1 class="page-title">My Club</h1>
+    <h1 class="page-title">My club</h1>
   </header>
 
   {#if loading}
@@ -114,7 +114,7 @@
         class:active={activeTab === "info"}
         on:click={() => (activeTab = "info")}
       >
-        Club Info
+        Club info
       </button>
       <button
         class="tab-btn"

@@ -56,11 +56,11 @@
   function describe(entry) {
     const d = entry.details || {};
     switch (entry.action) {
-      case 'user.limits': return Object.entries(d).map(([field, change]) => `${field === 'max_running' ? 'running at once' : 'max spaces'} ${change.from} → ${change.to}`).join(', ');
-      case 'user.roles': return d.from ? `${roleText(d.from)} → ${roleText(d.to)}` : joined([...(d.added ?? []).map((name) => `+${name}`), ...(d.removed ?? []).map((name) => `−${name}`)].join(', '), d.waiting_for_login && 'when they first log in');
+      case 'user.limits': return Object.entries(d).map(([field, change]) => `${field === 'max_running' ? 'running at once' : 'max spaces'} from ${change.from} to ${change.to}`).join(', ');
+      case 'user.roles': return d.from ? `from ${roleText(d.from)} to ${roleText(d.to)}` : joined([...(d.added ?? []).map((name) => `+${name}`), ...(d.removed ?? []).map((name) => `−${name}`)].join(', '), d.waiting_for_login && 'when they first log in');
       case 'user.superadmin': return d.to ? 'made superadmin' : 'superadmin removed';
       case 'role.create': return `${d.name}: ${plural((d.permissions ?? []).length, 'permission')}`;
-      case 'role.update': return joined([d.renamed_from ? `${d.renamed_from} → ${d.name}` : d.name, ...(d.added ?? []).map((key) => `+${key}`), ...(d.removed ?? []).map((key) => `−${key}`)].join(', '), d.grants && 'changed which roles it can give');
+      case 'role.update': return joined([d.renamed_from ? `renamed from ${d.renamed_from} to ${d.name}` : d.name, ...(d.added ?? []).map((key) => `+${key}`), ...(d.removed ?? []).map((key) => `−${key}`)].join(', '), d.grants && 'changed which roles it can give');
       case 'role.delete': return d.name;
       case 'user.beta': return d.to ? 'given' : 'removed';
       case 'user.sign_out': return plural(d.sessions ?? 0, 'device');

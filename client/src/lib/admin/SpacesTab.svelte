@@ -153,7 +153,7 @@
 <div class="spaces-controls">
   {#if can('spaces.delete') && selectedSpaces.size > 0 && !bulk?.running}
     <button on:click={deleteSelectedSpaces} class="btn btn-danger">
-      Delete Selected ({selectedSpaces.size})
+      Delete selected ({selectedSpaces.size})
     </button>
   {/if}
   <div class="bulk-status" role="status">
@@ -165,7 +165,7 @@
     {:else if bulkSummary}
       <span class="bulk-result" class:error={bulk.failed.length > 0}>
         {bulkSummary}
-        <button class="btn btn-icon btn-sm dismiss-btn" aria-label="Dismiss" on:click={() => (bulk = null)}>×</button>
+        <button class="btn btn-icon btn-sm dismiss-btn" aria-label="Dismiss" on:click={() => (bulk = null)}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg></button>
       </span>
     {/if}
   </div>
@@ -184,7 +184,7 @@
           <th>Owner</th>
           <th>Email</th>
           <th>Status</th>
-          <th>Last Opened</th>
+          <th>Last opened</th>
           <th>Created</th>
           <th>Sandbox</th>
           {#if canModerate || can('spaces.delete')}<th>Actions</th>{/if}

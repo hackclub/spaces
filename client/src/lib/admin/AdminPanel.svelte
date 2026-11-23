@@ -237,7 +237,7 @@
 
 <div class="page admin-panel">
   <header class="page-head">
-    <h1 class="page-title">Admin Panel</h1>
+    <h1 class="page-title">Admin panel</h1>
   </header>
 
   {#if me?.viewing_as}

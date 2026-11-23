@@ -37,7 +37,7 @@
 
   $: links = [
     { page: "home", href: "/", label: "Spaces" },
-    { page: "club", href: "/club", label: "My Club" },
+    { page: "club", href: "/club", label: "My club" },
     { page: "settings", href: "/settings", label: "Settings" },
     isAdmin && { page: "admin", href: "/admin", label: "Admin" },
   ].filter(Boolean);
