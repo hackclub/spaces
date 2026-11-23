@@ -4,6 +4,7 @@
   import ProgressNotice from "../components/ProgressNotice.svelte";
   import SpaceRenameForm from "./SpaceRenameForm.svelte";
   import SpaceMenu from "./SpaceMenu.svelte";
+  import Tooltip from "../components/Tooltip.svelte";
   import { isGuiType, kindOf, startSeconds, typeLabel } from "./spaceTypes.js";
 
   export let space;
@@ -18,6 +19,8 @@
   export let editor = null;
 
   const dispatch = createEventDispatcher();
+
+  let keyboardFocus = false;
 
   const STATUS_LABELS = {
     running: "Running",
@@ -76,21 +79,32 @@
   $: status = statusOf(space, loading, deleting, stoppingId);
 </script>
 
-<div class="space-card" class:list-mode={listMode}>
+<div
+  class="space-card"
+  class:list-mode={listMode}
+  on:focusin={(e) => (keyboardFocus = e.target.matches(":focus-visible"))}
+  on:focusout={() => (keyboardFocus = false)}
+>
   <div class="space-header" class:renaming={editor}>
     <div class="space-identity">
       {#if logoFor(space.type)}
-        <img class="space-logo" src={logoFor(space.type).src} alt={label} title={label} width="32" height="32" />
+        <Tooltip text={label} align="start" labelled>
+          <img class="space-logo" src={logoFor(space.type).src} alt={label} width="32" height="32" />
+        </Tooltip>
       {:else}
-        <span class="space-logo space-logo-fallback" title={label}>{(label || "?").slice(0, 1)}</span>
+        <Tooltip text={label} align="start">
+          <span class="space-logo space-logo-fallback" aria-hidden="true">{(label || "?").slice(0, 1)}</span>
+        </Tooltip>
       {/if}
       {#if editor}
         <SpaceRenameForm initial={space.name || ""} saving={editor.saving} on:submit={(e) => dispatch("rename", e.detail)} on:cancel={() => dispatch("renamecancel")} />
       {:else}
         <h4 class="space-name" title={space.name || label}>{space.name || label}</h4>
-        <button type="button" class="icon-btn rename-btn" title="Rename" aria-label={`Rename ${space.name || label}`} on:click={() => dispatch("renamestart")}>
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
-        </button>
+        <Tooltip text="Rename" labelled>
+          <button type="button" class="icon-btn rename-btn" aria-label={`Rename ${space.name || label}`} on:click={() => dispatch("renamestart")}>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
+          </button>
+        </Tooltip>
       {/if}
     </div>
     <div class="space-header-right">
@@ -136,14 +150,13 @@
           >
         {/if}
       </button>
-      <span class="status">
+      <Tooltip text={STATUS_LABELS[status]} align="end" open={keyboardFocus}>
         <span class="status-dot status-{status}" aria-hidden="true">
           {#if status === "locked"}
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
           {/if}
         </span>
-        <span class="status-label">{STATUS_LABELS[status]}</span>
-      </span>
+      </Tooltip>
     </div>
   </div>
 
@@ -160,7 +173,12 @@
 
   <p class="space-meta">
     {#if space.last_opened_at}
-      <span>Opened <time datetime={space.last_opened_at} title={fullDate(space.last_opened_at)}>{timeAgo(space.last_opened_at, now)}</time></span>
+      <span>
+        Opened
+        <Tooltip text={fullDate(space.last_opened_at)} align="start">
+          <time datetime={space.last_opened_at}>{timeAgo(space.last_opened_at, now)}</time>
+        </Tooltip>
+      </span>
     {:else}
       <span>Never opened</span>
     {/if}
@@ -216,9 +234,11 @@
         {/if}
       </div>
       <div class="tool-actions">
-        <button type="button" class="icon-btn tool" on:click={() => dispatch("refresh")} title="Refresh status" aria-label="Refresh status">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
-        </button>
+        <Tooltip text="Refresh status" labelled>
+          <button type="button" class="icon-btn tool" on:click={() => dispatch("refresh")} aria-label="Refresh status">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
+          </button>
+        </Tooltip>
         <SpaceMenu {space} label={space.name || label} on:delete />
       </div>
     {/if}

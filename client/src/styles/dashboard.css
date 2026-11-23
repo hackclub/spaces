@@ -833,36 +833,6 @@
   text-transform: capitalize;
 }
 
-.status {
-  position: relative;
-  display: inline-flex;
-  border-radius: 50%;
-}
-
-.status-label {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 5;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: var(--ui-text);
-  color: var(--ui-panel);
-  font-size: 13px;
-  font-weight: bold;
-  white-space: nowrap;
-  pointer-events: none;
-  clip-path: inset(50%);
-  opacity: 0;
-  transition: opacity 0.12s ease-in-out;
-}
-
-.status:hover .status-label,
-.space-card:has(:focus-visible) .status-label {
-  clip-path: none;
-  opacity: 1;
-}
-
 .status-dot {
   --status: var(--muted);
   position: relative;
