@@ -178,15 +178,6 @@
   .search-input {
     flex: 1;
     min-width: 200px;
-    padding: 8px;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
-  }
-
-  .sort-select {
-    padding: 8px;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
   }
 
   .stat-sub {

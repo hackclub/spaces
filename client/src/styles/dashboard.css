@@ -62,21 +62,6 @@
 
 .form-input {
   width: 100%;
-  padding: 14px 16px;
-  border: 2px solid var(--smoke);
-  border-radius: 8px;
-  background: var(--white);
-  color: var(--black);
-  font-size: var(--font-size-lg);
-  font-family: Phantom Sans, sans-serif;
-  box-sizing: border-box;
-  transition: border-color 0.125s ease-in-out, box-shadow 0.125s ease-in-out;
-}
-
-.form-input:focus {
-  outline: none;
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(51, 142, 218, 0.1);
 }
 
 .password-info {
@@ -159,10 +144,6 @@
   flex-direction: column;
   gap: 12px;
   margin-bottom: 16px;
-}
-
-.type-search {
-  padding: 10px 16px;
 }
 
 .type-chips {
@@ -870,39 +851,6 @@
 .search-input {
   flex: 1 1 240px;
   min-width: 200px;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 2px solid var(--ui-border);
-  border-radius: 10px;
-  background: var(--white);
-  color: var(--black);
-  font-size: var(--font-size-base);
-  font-family: Phantom Sans, sans-serif;
-  transition: border-color 0.15s ease-in-out;
-}
-
-.search-input:focus {
-  outline: none;
-  border-color: var(--blue);
-}
-
-.filter-select {
-  min-height: 40px;
-  padding: 0 12px;
-  background: var(--white);
-  border: 2px solid var(--ui-border);
-  border-radius: 10px;
-  color: var(--ui-text);
-  font-size: var(--font-size-base);
-  font-family: Phantom Sans, sans-serif;
-  cursor: pointer;
-  transition: border-color 0.15s ease-in-out;
-}
-
-.filter-select:hover,
-.filter-select:focus {
-  outline: none;
-  border-color: var(--blue);
 }
 
 .space-header-right {

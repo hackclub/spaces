@@ -168,25 +168,9 @@
 
   .form-input {
     width: 100%;
-    padding: 14px 16px;
-    border: 2px solid var(--smoke);
-    border-radius: 8px;
-    background: var(--white);
-    color: var(--black);
+    min-height: 48px;
+    padding: 0 16px;
     font-size: var(--font-size-lg);
-    font-family: Phantom Sans, sans-serif;
-    box-sizing: border-box;
-    transition: border-color 0.125s ease-in-out, box-shadow 0.125s ease-in-out;
-  }
-
-  .form-input:focus {
-    outline: none;
-    border-color: var(--blue);
-    box-shadow: 0 0 0 3px rgba(51, 142, 218, 0.1);
-  }
-
-  .form-input::placeholder {
-    color: var(--muted);
   }
 
   .primary-button,

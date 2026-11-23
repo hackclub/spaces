@@ -425,12 +425,7 @@
   }
 
   input[type="text"] {
-    padding: 8px;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
-    font-size: var(--font-size-md);
     width: 100%;
-    box-sizing: border-box;
   }
 
   .search {

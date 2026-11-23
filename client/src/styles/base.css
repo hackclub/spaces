@@ -77,10 +77,43 @@
     font-family: 'Phantom Sans', sans-serif;
   }
 
-  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea) {
+    min-height: var(--control-height);
+    padding: 0 12px;
+    border: 2px solid var(--ui-border);
+    border-radius: var(--radius-lg);
     background-color: var(--ui-surface);
     color: var(--ui-text);
-    border-color: var(--ui-border);
+    font-size: var(--font-size-base);
+    transition: border-color 0.15s ease-in-out;
+  }
+
+  :where(textarea) {
+    padding: 8px 12px;
+  }
+
+  :where(select) {
+    cursor: pointer;
+  }
+
+  :where(input, select, textarea):hover:not(:disabled, :focus) {
+    border-color: var(--ui-text-muted);
+  }
+
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):focus {
+    border-color: var(--blue);
+    outline: 3px solid color-mix(in srgb, var(--blue) 25%, transparent);
+    outline-offset: 0;
+  }
+
+  :where(input, textarea)::placeholder {
+    color: var(--ui-text-muted);
+    opacity: 1;
+  }
+
+  :where(input, select, textarea):disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   .visually-hidden {

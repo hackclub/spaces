@@ -293,12 +293,4 @@
   .loading-note {
     color: var(--ui-text-muted);
   }
-
-  .sort-select {
-    padding: 8px 12px;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
-    font-size: var(--font-size-md);
-    cursor: pointer;
-  }
 </style>

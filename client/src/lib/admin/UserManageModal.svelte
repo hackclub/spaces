@@ -306,13 +306,7 @@
   }
 
   input[type="number"] {
-    width: 64px;
-    min-height: 36px;
-    box-sizing: border-box;
-    padding: 6px 8px;
-    border: 1px solid var(--ui-border);
-    border-radius: 8px;
-    font-size: var(--font-size-md);
+    width: 72px;
   }
 
   .switch {

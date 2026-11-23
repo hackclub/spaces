@@ -168,19 +168,6 @@
   input[type="email"] {
     flex: 1 1 220px;
     min-width: 0;
-    padding: 8px;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
-    font-size: var(--font-size-md);
-  }
-
-  select {
-    padding: 8px;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
-    font-size: var(--font-size-md);
-    background: var(--ui-surface);
-    color: var(--ui-text);
   }
 
   .people {

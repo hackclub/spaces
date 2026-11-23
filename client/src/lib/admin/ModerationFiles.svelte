@@ -150,9 +150,6 @@
   input[type="text"] {
     flex: 1;
     min-width: 200px;
-    padding: 6px 8px;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
   }
 
   .path-row {

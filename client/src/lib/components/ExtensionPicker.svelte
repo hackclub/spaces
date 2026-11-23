@@ -212,24 +212,6 @@
 
   .search input {
     width: 100%;
-    box-sizing: border-box;
-    min-height: 40px;
-    padding: 8px 12px;
-    border: 1px solid var(--ui-border);
-    border-radius: 6px;
-    font-size: var(--font-size-base);
-    background: var(--ui-surface);
-    color: var(--ui-text);
-  }
-
-  .search input:focus {
-    outline: none;
-    border-color: var(--blue);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 25%, transparent);
-  }
-
-  .search input::placeholder {
-    color: var(--ui-text-muted);
   }
 
   .results {
