@@ -124,7 +124,7 @@
 
   .role-member {
     background: rgba(90, 95, 255, 0.15);
-    color: var(--blue);
+    color: var(--ui-accent);
   }
 
   .club-details {

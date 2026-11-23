@@ -71,7 +71,7 @@
   align-items: center;
   justify-content: center;
   color: var(--ui-accent);
-  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  background: color-mix(in srgb, var(--ui-accent) 14%, transparent);
 }
 
 .settings-page .row-icon-github {

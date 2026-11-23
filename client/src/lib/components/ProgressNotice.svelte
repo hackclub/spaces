@@ -69,7 +69,7 @@
 
   .progress-fill {
     height: 100%;
-    background: var(--blue);
+    background: var(--ui-accent);
     border-radius: 4px;
     transition: width 0.25s linear;
   }

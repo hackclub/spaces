@@ -74,7 +74,7 @@
 
   .hint a {
     margin-left: 4px;
-    color: var(--blue);
+    color: var(--ui-accent);
     white-space: nowrap;
   }
 

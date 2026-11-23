@@ -49,6 +49,7 @@
   --ui-text: var(--black);
   --ui-text-muted: var(--muted);
   --ui-accent: var(--blue);
+  --ui-focus: var(--ui-accent);
   --ui-chart: var(--blue);
   --ui-success: color-mix(in srgb, var(--green) 70%, var(--black));
   --ui-warning: color-mix(in srgb, var(--orange) 75%, var(--black));
@@ -225,7 +226,7 @@
   --yellow: #e9a826;
   --green: #2a9d7f;
   --cyan: #2f8fb5;
-  --blue: #c2416f;
+  --blue: #36689e;
   --purple: #8a3fa8;
   --muted: #9a7069;
   --darker: #24121a;

@@ -56,7 +56,7 @@
   }
 
   a {
-    color: var(--blue);
+    color: var(--ui-accent);
     text-decoration: none;
     transition: color 0.125s ease-in-out;
   }
@@ -101,8 +101,8 @@
   }
 
   :where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):focus {
-    border-color: var(--blue);
-    outline: 3px solid color-mix(in srgb, var(--blue) 25%, transparent);
+    border-color: var(--ui-accent);
+    outline: 3px solid color-mix(in srgb, var(--ui-accent) 25%, transparent);
     outline-offset: 0;
   }
 

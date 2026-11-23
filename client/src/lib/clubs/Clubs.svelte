@@ -177,7 +177,7 @@
   }
 
   .tab-btn:focus-visible {
-    outline: 2px solid var(--blue);
+    outline: 2px solid var(--ui-focus);
     outline-offset: 2px;
   }
 

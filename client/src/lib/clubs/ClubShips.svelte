@@ -126,8 +126,8 @@
     flex-shrink: 0;
     padding: 2px 8px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--blue) 14%, transparent);
-    color: var(--blue);
+    background: color-mix(in srgb, var(--ui-accent) 14%, transparent);
+    color: var(--ui-accent);
     font-size: var(--font-size-xs);
     font-weight: 600;
   }
@@ -142,7 +142,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    color: var(--blue);
+    color: var(--ui-accent);
     text-decoration: none;
     font-size: var(--font-size-md);
   }

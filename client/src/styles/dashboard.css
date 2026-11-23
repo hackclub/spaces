@@ -27,7 +27,7 @@
 }
 
 .view-tab:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
@@ -168,7 +168,7 @@
 }
 
 .type-chip:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
@@ -208,7 +208,7 @@
 }
 
 .type-option:hover {
-  border-color: var(--blue);
+  border-color: var(--ui-accent);
 }
 
 .type-option.selected {
@@ -217,7 +217,7 @@
 }
 
 .type-option:has(input:focus-visible) {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
@@ -524,13 +524,13 @@
 }
 
 .space-name-button:hover {
-  color: var(--blue);
+  color: var(--ui-accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .space-name-button:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--ui-focus);
   outline-offset: -2px;
 }
 
@@ -550,7 +550,7 @@
   flex: 1;
   min-width: 0;
   padding: 4px 10px;
-  border: 2px solid var(--blue);
+  border: 2px solid var(--ui-accent);
   border-radius: 8px;
   background: var(--white);
   color: var(--black);
@@ -561,7 +561,7 @@
 
 .space-rename-input:focus {
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 25%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 25%, transparent);
 }
 
 .rename-notes {
@@ -762,7 +762,7 @@
 }
 
 .space-menu-item:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--ui-focus);
   outline-offset: -2px;
 }
 
