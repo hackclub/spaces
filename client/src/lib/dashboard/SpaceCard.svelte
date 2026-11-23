@@ -77,6 +77,7 @@
 
   $: label = typeLabel(spaceTypes, space.type);
   $: status = statusOf(space, loading, deleting, stoppingId);
+  $: canOpen = status === "running" && Boolean(space.access_url) && !space.needs_restart;
 </script>
 
 <div
@@ -99,7 +100,13 @@
       {#if editor}
         <SpaceRenameForm initial={space.name || ""} saving={editor.saving} on:submit={(e) => dispatch("rename", e.detail)} on:cancel={() => dispatch("renamecancel")} />
       {:else}
-        <h4 class="space-name" title={space.name || label}>{space.name || label}</h4>
+        <h4 class="space-name" title={space.name || label}>
+          {#if canOpen}
+            <button type="button" class="space-name-button" aria-label={`Open ${space.name || label}`} on:click={() => dispatch("open")}>{space.name || label}</button>
+          {:else}
+            {space.name || label}
+          {/if}
+        </h4>
         <Tooltip text="Rename" labelled>
           <button type="button" class="icon-btn rename-btn" aria-label={`Rename ${space.name || label}`} on:click={() => dispatch("renamestart")}>
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>

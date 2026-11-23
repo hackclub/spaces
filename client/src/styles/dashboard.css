@@ -669,12 +669,6 @@
   padding: 16px;
   border-radius: 12px;
   border: 2px solid var(--smoke);
-  transition: border-color 0.125s ease-in-out, box-shadow 0.125s ease-in-out;
-}
-
-.space-card:hover {
-  border-color: var(--blue);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.125);
 }
 
 .space-header {
@@ -721,6 +715,32 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.space-name-button {
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.space-name-button:hover {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.space-name-button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
 }
 
 .icon-btn {
@@ -1243,10 +1263,6 @@
 
 .space-card.list-mode + .space-card.list-mode {
   border-top: 1px solid var(--ui-border-soft);
-}
-
-.space-card.list-mode:hover {
-  box-shadow: none;
 }
 
 .space-card.list-mode .space-header {
