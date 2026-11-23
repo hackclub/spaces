@@ -13,8 +13,8 @@ const router = express.Router();
 router.use(requireAuth);
 
 router.post("/create", containerOpsLimiter, async (req, res) => {
-  const { type, name, homeDir, repo, github } = req.body;
-  res.json(await createContainer(req.user, type, name ?? homeDir, repo, { github }));
+  const { type, name, repo, github } = req.body;
+  res.json(await createContainer(req.user, type, name, repo, { github }));
 });
 
 router.post("/start/:spaceId", containerOpsLimiter, async (req, res) => {

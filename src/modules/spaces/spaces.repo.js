@@ -33,11 +33,7 @@ export const renameOwnedSpace = async (userId, spaceId, name) => {
 export const listUserSpaceRows = (userId) => pg('spaces')
   .where('user_id', userId)
   .where('creating', false)
-  .select(['id', 'container_id', 'type', 'description', 'image', 'port', 'access_url', 'ticket_login', 'created_at', 'running', 'is_favorite', 'last_opened_at', 'name', 'workspace_dir', 'locked_at', 'locked_reason']);
-
-export const listSpacesByUserId = (userId) => pg('spaces')
-  .where('user_id', userId)
-  .select(['id', 'container_id', 'type', 'description', 'image', 'port', 'access_url', 'created_at', 'updated_at']);
+  .select(['id', 'container_id', 'type', 'description', 'access_url', 'ticket_login', 'created_at', 'running', 'is_favorite', 'last_opened_at', 'name', 'workspace_dir', 'locked_at', 'locked_reason']);
 
 export const setSpaceGithubExpiry = (spaceId, expiresAt) => pg('spaces')
   .where('id', spaceId)

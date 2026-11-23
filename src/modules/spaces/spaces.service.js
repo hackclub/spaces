@@ -2,7 +2,7 @@ import { findSandbox } from "../../integrations/vercel-sandbox.js";
 import { spaceEnterUrl } from "../../lib/space-tickets.js";
 import { BadRequest, Conflict, Forbidden, NotFound } from "../../lib/errors.js";
 import { spaceNameFor } from "./workspace.js";
-import { findOwnedSpace as findOwnedSpaceRow, findOpenableSpace, touchLastOpened, listUserSpaceRows, listSpacesByUserId } from "./spaces.repo.js";
+import { findOwnedSpace as findOwnedSpaceRow, findOpenableSpace, touchLastOpened, listUserSpaceRows } from "./spaces.repo.js";
 
 export const lockedError = (space, action = "used") => new Forbidden(
   `This space was paused by Hack Club moderators and can't be ${action}${space.locked_reason ? `. Reason: ${space.locked_reason}` : "."}`,
@@ -73,7 +73,6 @@ export const getContainerStatus = async (actor, spaceId) => {
       status: sandbox.status,
       running: sandbox.status === "running",
       startedAt: space.started_at,
-      finishedAt: null,
     };
   } catch (err) {
     console.error("Sandbox error:", err);
@@ -114,18 +113,5 @@ export const getUserSpaces = async (actor) => {
   } catch (err) {
     console.error("Database error:", err);
     throw new Error("Failed to get user spaces", { cause: err });
-  }
-};
-
-export const getSpacesByUserId = async (userId) => {
-  if (!userId) {
-    throw new BadRequest("User ID is required");
-  }
-
-  try {
-    return await listSpacesByUserId(userId);
-  } catch (err) {
-    console.error("Database error:", err);
-    throw new Error("Failed to get spaces for user", { cause: err });
   }
 };

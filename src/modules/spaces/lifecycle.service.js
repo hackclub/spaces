@@ -10,10 +10,8 @@ import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailabl
 import crypto from "crypto";
 import { config as appConfig } from "../../lib/config.js";
 import {
-  CODE_SERVER_PORT,
   GUI_PORT,
   GUI_VCPUS,
-  SANDBOX_IMAGE,
   sandboxNameFor,
   createSandbox,
   findSandbox,
@@ -30,7 +28,7 @@ import {
 } from "../../integrations/vercel-sandbox.js";
 import { spaceConfigs, configFor, githubTarget, hasBetaAccess, availableSpaceTypes, WAKATIME_CLI_VERSION } from "./catalog.js";
 import { githubLoginFor, syncSpaceGithub, signSpaceOut } from "./space-github.service.js";
-import { DEFAULT_WORKSPACE_DIR, PROJECTS_DIR, sanitizeSpaceName, parseGithubRepo, toSandboxPath } from "./workspace.js";
+import { GUI_HOME_DIR, PROJECTS_DIR, editorWorkspaceDir, sanitizeSpaceName, parseGithubRepo, toSandboxPath } from "./workspace.js";
 import { lockedError, requireSpaceId, findOwnedSpace } from "./spaces.service.js";
 import { findSpaceById } from "./spaces.repo.js";
 
@@ -194,7 +192,7 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
   if (!isGui && !spaceName) {
     throw new BadRequest("Give your space a name, using letters, numbers, dashes, underscores or dots.");
   }
-  const workspaceDir = isEditor ? `/config/${spaceName}` : isGui ? DEFAULT_WORKSPACE_DIR : PROJECTS_DIR;
+  const workspaceDir = isEditor ? editorWorkspaceDir(spaceName) : isGui ? GUI_HOME_DIR : PROJECTS_DIR;
   const sandboxName = sandboxNameFor(crypto.randomUUID());
 
   await removeStalePlaceholders(user);
@@ -204,8 +202,6 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
       type: typeLower,
       name: spaceName ?? config.label,
       description: config.description,
-      image: isGui ? config.image : SANDBOX_IMAGE,
-      port: isGui ? GUI_PORT : CODE_SERVER_PORT,
       workspace_dir: workspaceDir,
       password: secret,
       ticket_login: true,
@@ -229,7 +225,7 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
     }
     if (isEditor) {
       await setupCodeServer(sandbox, {
-        workspacePath: toSandboxPath(workspaceDir),
+        workspacePath: workspaceDir,
         hackatimeApiKey: user.hackatime_api_key,
         hackatimeMachine: hackatimeMachineFor(reservedId),
         repoUrl: githubRepo?.url,
@@ -254,7 +250,7 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
         started_at: new Date(),
         last_opened_at: new Date()
       })
-      .returning(['id', 'container_id', 'type', 'description', 'image', 'port', 'access_url', 'running']);
+      .returning(['id', 'container_id', 'type', 'description', 'access_url']);
 
     await recordRunStart({ id: newSpace.id, user_id: user.id, type: newSpace.type });
 
@@ -264,8 +260,6 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
       containerId: newSpace.container_id,
       type: newSpace.type,
       description: newSpace.description,
-      image: newSpace.image,
-      port: newSpace.port,
       accessUrl: newSpace.access_url
     };
   } catch (err) {

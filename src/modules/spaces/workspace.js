@@ -2,27 +2,13 @@ import path from "path";
 import { SANDBOX_ROOT } from "../../integrations/vercel-sandbox.js";
 import { BadRequest } from "../../lib/errors.js";
 
-export const DEFAULT_WORKSPACE_DIR = "/config/workspace";
-export const PROJECTS_DIR = "/config/projects";
+const LEGACY_ROOT = "/config";
+const DEFAULT_WORKSPACE_PATH = `${SANDBOX_ROOT}/workspace`;
 
-const sanitizeWorkspaceDir = (homeDir) => {
-  if (!homeDir || typeof homeDir !== "string" || !homeDir.trim()) {
-    return DEFAULT_WORKSPACE_DIR;
-  }
+export const GUI_HOME_DIR = `${SANDBOX_ROOT}/config`;
+export const PROJECTS_DIR = `${SANDBOX_ROOT}/projects`;
 
-  let dir = homeDir.trim().replace(/[^a-zA-Z0-9/_.\-]/g, "");
-  if (!dir.startsWith("/")) {
-    dir = `/config/${dir}`;
-  }
-
-  dir = path.posix.normalize(dir);
-
-  if (dir !== "/config" && !dir.startsWith("/config/")) {
-    return DEFAULT_WORKSPACE_DIR;
-  }
-
-  return dir;
-};
+export const editorWorkspaceDir = (spaceName) => `${SANDBOX_ROOT}/${spaceName}`;
 
 export const sanitizeSpaceName = (name) => {
   const cleaned = (typeof name === "string" ? name : "")
@@ -45,6 +31,27 @@ export const parseGithubRepo = (value) => {
   return { owner: match[1], name: match[2], url: `https://github.com/${match[1]}/${match[2]}.git` };
 };
 
-export const spaceNameFor = (workspaceDir) => path.posix.basename(sanitizeWorkspaceDir(workspaceDir));
+export const toSandboxPath = (workspaceDir) => {
+  if (typeof workspaceDir !== "string" || !workspaceDir.trim()) {
+    return DEFAULT_WORKSPACE_PATH;
+  }
 
-export const toSandboxPath = (workspaceDir) => `${SANDBOX_ROOT}${sanitizeWorkspaceDir(workspaceDir).slice("/config".length)}`;
+  let dir = workspaceDir.trim().replace(/[^a-zA-Z0-9/_.\-]/g, "");
+  if (!dir.startsWith("/")) {
+    dir = `${LEGACY_ROOT}/${dir}`;
+  }
+
+  dir = path.posix.normalize(dir);
+
+  if (dir === LEGACY_ROOT || dir.startsWith(`${LEGACY_ROOT}/`)) {
+    dir = `${SANDBOX_ROOT}${dir.slice(LEGACY_ROOT.length)}`;
+  }
+
+  if (dir !== SANDBOX_ROOT && !dir.startsWith(`${SANDBOX_ROOT}/`)) {
+    return DEFAULT_WORKSPACE_PATH;
+  }
+
+  return dir;
+};
+
+export const spaceNameFor = (workspaceDir) => path.posix.basename(toSandboxPath(workspaceDir));
