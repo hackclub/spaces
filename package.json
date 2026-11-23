@@ -12,7 +12,7 @@
     "serve:client": "cd client && npm run dev",
     "dev": "npm run migrate && concurrently \"npm run serve:server\" \"npm run serve:client\"",
     "migrate": "node --env-file-if-exists=.env node_modules/knex/bin/cli.js migrate:latest",
-    "create-fake-user": "node --env-file-if-exists=.env create_user_dev.js"
+    "db:seed": "node --env-file-if-exists=.env node_modules/knex/bin/cli.js seed:run"
   },
   "author": "Charmunk",
   "license": "MIT",

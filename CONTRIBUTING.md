@@ -4,16 +4,18 @@ Thanks for helping with Spaces. Everyone here follows the [code of conduct](CODE
 
 ## Running it locally
 
-You need Node.js 24 (`nvm use` reads `.nvmrc`), a PostgreSQL database, and a separate Vercel project to create sandboxes in (every space you start locally is a real sandbox).
+You need Node.js 24 (`nvm use` reads `.nvmrc`), PostgreSQL, and a separate Vercel project to create sandboxes in (every space you start locally is a real sandbox). `docker compose up -d` starts a local PostgreSQL that matches the connection URL in `.env.example`.
 
 ```bash
 cp .env.example .env  # then fill it in
 npm install
 npm run client-install
 npm run migrate
+npm run db:seed       # sample users, spaces and roles
 npm run dev           # API on http://localhost:3000, website on http://localhost:5173
-npm run create-fake-user
 ```
+
+`npm run db:seed` prints a login cookie for each sample user. It only runs against a database on localhost, 127.0.0.1 or ::1, and never with `NODE_ENV=production`. The sample spaces have no sandbox behind them, so they can't be started.
 
 `npm run serve:server` and `npm run serve:client` run the API and the website on their own.
 
@@ -27,7 +29,7 @@ Also make sure the website still builds: `npm run build` in `client/`.
 
 ## Commit messages
 
-One line, in the imperative, saying what the change does: `Stop spaces after 3 hours without a heartbeat`, not `fixed stuff` or `update lifecycle.service.js`. No body.
+One line, in the imperative, saying what the change does: `Stop running spaces after 3 hours`, not `fixed stuff` or `update lifecycle.service.js`. No body.
 
 ## Pull requests
 
