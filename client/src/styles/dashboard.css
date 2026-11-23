@@ -629,14 +629,14 @@
 .spaces-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-  gap: 24px;
+  gap: 16px;
   align-items: start;
 }
 
 .space-card {
   min-width: 0;
   background: var(--white);
-  padding: 24px;
+  padding: 16px;
   border-radius: 12px;
   border: 2px solid var(--smoke);
   transition: border-color 0.125s ease-in-out, box-shadow 0.125s ease-in-out;
@@ -652,20 +652,20 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
 }
 
 .space-identity {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex: 1;
   min-width: 0;
 }
 
 .space-logo {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   object-fit: contain;
 }
@@ -783,7 +783,7 @@
 }
 
 .space-card .space-meta {
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 
 .space-meta time {
@@ -1062,11 +1062,6 @@
 
   .spaces-grid {
     grid-template-columns: 1fr;
-  }
-
-  .space-card,
-  .space-card.list-mode {
-    padding: 18px;
   }
 }
 

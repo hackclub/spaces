@@ -79,7 +79,7 @@
   <div class="space-header" class:renaming={editor}>
     <div class="space-identity">
       {#if logoFor(space.type)}
-        <img class="space-logo" src={logoFor(space.type).src} alt={label} title={label} width="36" height="36" />
+        <img class="space-logo" src={logoFor(space.type).src} alt={label} title={label} width="32" height="32" />
       {:else}
         <span class="space-logo space-logo-fallback" title={label}>{(label || "?").slice(0, 1)}</span>
       {/if}
