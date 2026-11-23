@@ -216,6 +216,14 @@
     if (can('stats.view')) loadAnalytics();
   }
 
+  function reveal(node, active) {
+    const show = (value) => {
+      if (value) node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    show(active);
+    return { update: show };
+  }
+
   async function viewAs(role) {
     await userData.viewAs([role.id]);
     navigate('/admin');
@@ -242,7 +250,7 @@
 
   <div class="tabs">
     {#each TABS as tab}
-      <button class:active={activeTab === tab} on:click={() => navigate(tabPath(tab))}>{TAB_LABELS[tab]}</button>
+      <button class:active={activeTab === tab} aria-current={activeTab === tab ? 'page' : undefined} use:reveal={activeTab === tab} on:click={() => navigate(tabPath(tab))}>{TAB_LABELS[tab]}</button>
     {/each}
   </div>
 
@@ -335,15 +343,44 @@
     gap: 10px;
     margin-bottom: 20px;
     border-bottom: 2px solid var(--ui-border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .tabs button {
+    flex-shrink: 0;
     padding: 10px 20px;
     background: none;
     border: none;
     cursor: pointer;
     font-size: 16px;
+    white-space: nowrap;
     border-bottom: 3px solid transparent;
+  }
+
+  @media (max-width: 600px) {
+    .admin-panel {
+      padding: 16px;
+    }
+
+    h1 {
+      margin-bottom: 16px;
+    }
+
+    .tabs {
+      gap: 0;
+      margin: 0 -16px 20px;
+      padding: 0 8px;
+    }
+
+    .tabs button {
+      padding: 10px 12px;
+      font-size: 15px;
+    }
   }
 
   .tabs button.active {
