@@ -24,7 +24,9 @@
     'space.read': 'Opened file',
     'space.download': 'Downloaded file',
     'space.full_access': 'Opened space (full access)',
-    'space.release': 'Stopped space after moderation'
+    'space.release': 'Stopped space after moderation',
+    'hackatime.import': 'Imported old server Hackatime time',
+    'rebuild_templates': 'Rebuilt space type templates'
   };
 
   let entries = [];
@@ -40,21 +42,44 @@
 
   const roleText = (roles) => (roles?.is_superadmin ? 'superadmin' : roles?.is_admin ? 'admin' : 'user');
 
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  const spaceName = (d) => [d.type, d.name].filter(Boolean).join(' · ');
+  const joined = (...parts) => parts.filter(Boolean).join(', ');
+
+  function fallback(d) {
+    return Object.entries(d)
+      .filter(([, value]) => value !== null && value !== undefined && typeof value !== 'object')
+      .map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value === true ? 'yes' : value === false ? 'no' : value}`)
+      .join(', ');
+  }
+
   function describe(entry) {
     const d = entry.details || {};
     switch (entry.action) {
       case 'user.limits': return Object.entries(d).map(([field, change]) => `${field === 'max_running' ? 'running at once' : 'max spaces'} ${change.from} → ${change.to}`).join(', ');
-      case 'user.roles': return d.from ? `${roleText(d.from)} → ${roleText(d.to)}` : [...(d.added ?? []).map((name) => `+${name}`), ...(d.removed ?? []).map((name) => `−${name}`)].join(', ');
+      case 'user.roles': return d.from ? `${roleText(d.from)} → ${roleText(d.to)}` : joined([...(d.added ?? []).map((name) => `+${name}`), ...(d.removed ?? []).map((name) => `−${name}`)].join(', '), d.waiting_for_login && 'when they first log in');
       case 'user.superadmin': return d.to ? 'made superadmin' : 'superadmin removed';
-      case 'role.create': return `${d.name}: ${(d.permissions ?? []).length} permission${d.permissions?.length === 1 ? '' : 's'}`;
-      case 'role.update': return [d.renamed_from ? `${d.renamed_from} → ${d.name}` : d.name, ...(d.added ?? []).map((key) => `+${key}`), ...(d.removed ?? []).map((key) => `−${key}`)].join(', ');
+      case 'role.create': return `${d.name}: ${plural((d.permissions ?? []).length, 'permission')}`;
+      case 'role.update': return joined([d.renamed_from ? `${d.renamed_from} → ${d.name}` : d.name, ...(d.added ?? []).map((key) => `+${key}`), ...(d.removed ?? []).map((key) => `−${key}`)].join(', '), d.grants && 'changed which roles it can give');
       case 'role.delete': return d.name;
       case 'user.beta': return d.to ? 'given' : 'removed';
-      case 'user.sign_out': return `${d.sessions} device${d.sessions === 1 ? '' : 's'}`;
+      case 'user.sign_out': return plural(d.sessions ?? 0, 'device');
       case 'user.stop_spaces': return d.spaces?.length ? d.spaces.map((id) => `#${id}`).join(', ') : 'none running';
-      case 'user.delete': return `${d.username ?? ''}, ${d.spaces?.length ?? 0} space${d.spaces?.length === 1 ? '' : 's'}`;
-      case 'space.delete': return [d.type, d.name].filter(Boolean).join(' · ');
-      default: return d.path ?? (Object.keys(d).length ? JSON.stringify(d) : '');
+      case 'user.delete': return joined(d.username, plural(d.spaces?.length ?? 0, 'space'));
+      case 'space.delete': return spaceName(d);
+      case 'space.lock': return joined(spaceName(d), d.was_running && 'was running');
+      case 'space.unlock': return joined(spaceName(d), d.locked_reason && `had been locked for: ${d.locked_reason}`);
+      case 'space.full_access': return joined(spaceName(d), d.was_running && 'was running', d.locked && 'locked');
+      case 'space.hackatime_exclude':
+      case 'space.hackatime_include': return spaceName(d);
+      case 'space.browse':
+      case 'space.read':
+      case 'space.download': return d.path ?? '';
+      case 'space.release':
+      case 'hackatime.recalculate': return '';
+      case 'hackatime.import': return `${d.users ?? 0} ${d.users === 1 ? 'person' : 'people'} to import`;
+      case 'rebuild_templates': return (d.templates ?? []).map((template) => (template.ok ? template.type : `${template.type} failed: ${template.error}`)).join(', ');
+      default: return fallback(d);
     }
   }
 
@@ -101,7 +126,7 @@
     {/each}
   </select>
 </div>
-<p class="stat-sub">Everything admins and superadmins do. Only superadmins can see this.</p>
+<p class="stat-sub">Changes made in this panel, and every space and file opened while moderating. Superadmins and roles with “Read the admin log” can see it.</p>
 
 {#if error}
   <p class="stat-sub">{error}</p>
@@ -127,7 +152,7 @@
             <td>{entry.actor_email ?? '—'}</td>
             <td>{label(entry.action)}</td>
             <td>{target(entry)}</td>
-            <td class="details">{describe(entry)}</td>
+            <td class="details">{describe(entry) || '—'}</td>
             <td>{entry.reason ?? '—'}</td>
           </tr>
         {:else}
