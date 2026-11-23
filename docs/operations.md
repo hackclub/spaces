@@ -1,0 +1,31 @@
+# Operations
+
+## Deploys and migrations
+
+Production builds on Vercel run `knex migrate:latest` (the `app` service's `buildCommand` in `vercel.json`) before the new code is promoted. Preview builds don't migrate.
+
+That means the code that's already live runs on the new schema: for a few minutes during every deploy, and for good if the build fails or the deploy is rolled back. Vercel's rollback only rolls back code, never the schema. So **every migration must work with the code that's live when it runs.**
+
+### Expand, then contract
+
+Change the schema in two steps, in two separate deploys.
+
+1. **Expand**, in the same deploy as the code change. Only add things the live code can ignore:
+   - new tables;
+   - new columns that are nullable or have a default;
+   - new indexes;
+   - triggers that keep an old column and its replacement in sync.
+2. **Contract**, in a later deploy, once no live code uses the old shape:
+   - dropping a table or column;
+   - renaming anything;
+   - adding `NOT NULL` without a default, tightening a constraint or changing a type.
+
+Write the contract migration along with the code change, but put it in `migrations/next-deploy/`. Knex doesn't read subfolders, so it doesn't run. Once the deploy with the code change is live and you won't roll back past it, move the file into `migrations/` unchanged, and deploy that on its own.
+
+A rename is an expand and a contract: add the new column, keep both in sync with a trigger, switch the code to the new one, then drop the old one from `next-deploy/`. `20261124_add_sandbox_name_and_run_secret.js` and `next-deploy/20261202_drop_container_id_password_image_and_port.js` are an example.
+
+### Other rules
+
+- Keep migrations fast. They run inside the build, while live traffic uses the same tables. Backfill large tables in batches, or from a job after the deploy.
+- Every migration has a `down` that works. Check it locally: `npm run migrate`, then `node --env-file=.env node_modules/knex/bin/cli.js migrate:down`, then `npm run migrate` again. Never run `down` against production.
+- Put sample data in `seeds/`, not in migrations. A migration only inserts rows the app can't work without.

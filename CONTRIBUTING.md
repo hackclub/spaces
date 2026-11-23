@@ -27,6 +27,10 @@ npm test
 
 Also make sure the website still builds: `npm run build` in `client/`.
 
+## Migrations
+
+Production migrates while the old code is still live, so every migration has to work with that code: add first, and drop or rename only in a later deploy. The rules are in [docs/operations.md](docs/operations.md#deploys-and-migrations).
+
 ## Commit messages
 
 One line, in the imperative, saying what the change does: `Stop running spaces after 3 hours`, not `fixed stuff` or `update lifecycle.service.js`. No body.
