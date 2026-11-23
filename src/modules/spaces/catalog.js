@@ -6,8 +6,6 @@ import freecad from "./types/freecad.js";
 import love2d from "./types/love2d.js";
 import renpy from "./types/renpy.js";
 
-export { WAKATIME_CLI_VERSION } from "./types/shared.js";
-
 export const spaceConfigs = {
   "code-server": codeServer,
   blender,

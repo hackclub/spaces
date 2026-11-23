@@ -7,6 +7,7 @@ import { createSpaceTicket } from "../lib/space-tickets.js";
 import { BadRequest } from "../lib/errors.js";
 import { config } from "../lib/config.js";
 import { logger } from '../lib/logger.js';
+import { CODE_SERVER, TERMINAL_WAKATIME, WAKATIME_CLI } from "./sandbox-tools.js";
 
 export const CODE_SERVER_PORT = 8080;
 export const SANDBOX_IMAGE = "vercel/sandbox/universal";
@@ -146,11 +147,14 @@ export const ensureHackatime = async (sandbox, apiKey, machine = "") => {
   }
 
   try {
-    await run(
-      sandbox,
-      'command -v terminal-wakatime >/dev/null 2>&1 || curl -fsSL https://hack.club/setup/install.sh | bash -s -- "$HACKATIME_API_KEY" --yes',
-      { env: { HACKATIME_API_KEY: key } }
-    );
+    await run(sandbox, INSTALL_TERMINAL_WAKATIME, {
+      env: {
+        TERMINAL_WAKATIME_VERSION: TERMINAL_WAKATIME.version,
+        TERMINAL_WAKATIME_SHA256: TERMINAL_WAKATIME.sha256,
+        WAKATIME_CLI_VERSION: WAKATIME_CLI.version,
+        WAKATIME_CLI_SHA256: WAKATIME_CLI.sha256
+      }
+    });
     await run(
       sandbox,
       `FILE="$HOME/.wakatime.cfg"; [ -f "$FILE" ] || printf "[settings]\\napi_url = %s\\n" "$URL" > "$FILE"; ${SET_HACKATIME_KEY}; ${TAG_HACKATIME_HOSTNAME}; chmod 600 "$FILE"`,
@@ -161,7 +165,14 @@ export const ensureHackatime = async (sandbox, apiKey, machine = "") => {
   }
 };
 
-const INSTALL_CODE_SERVER = "command -v code-server >/dev/null 2>&1 || curl -fsSL https://code-server.dev/install.sh | sh";
+const INSTALL_CODE_SERVER = fs.readFileSync(new URL("../../space-images/code-server/install-code-server.sh", import.meta.url), "utf8");
+
+const INSTALL_TERMINAL_WAKATIME = fs.readFileSync(new URL("../../space-images/code-server/install-terminal-wakatime.sh", import.meta.url), "utf8");
+
+const installCodeServer = (sandbox) => run(sandbox, INSTALL_CODE_SERVER, {
+  sudo: true,
+  env: { CODE_SERVER_VERSION: CODE_SERVER.version, CODE_SERVER_SHA256: CODE_SERVER.sha256 }
+});
 
 const WELCOME_FILE = new URL("../../space-images/code-server/in-space.md", import.meta.url);
 
@@ -209,7 +220,7 @@ const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null }) => {
 };
 
 export const setupCodeServer = async (sandbox, { workspacePath, hackatimeApiKey, hackatimeMachine = "", repoUrl = null, cloneToken = null }) => {
-  await run(sandbox, INSTALL_CODE_SERVER, { sudo: true });
+  await installCodeServer(sandbox);
   if (repoUrl) {
     await cloneRepo(sandbox, { repoUrl, workspacePath, token: cloneToken });
   } else {
@@ -307,7 +318,7 @@ const startSpaceLogin = async (sandbox, { port, targetPort, secret, upstreamBasi
 };
 
 export const startCodeServer = async (sandbox, { password, workspacePath }) => {
-  await Promise.all([run(sandbox, INSTALL_CODE_SERVER, { sudo: true }), installDesktopApp(sandbox)]);
+  await Promise.all([installCodeServer(sandbox), installDesktopApp(sandbox)]);
   await run(sandbox, 'mkdir -p "$WORKSPACE"', { env: { WORKSPACE: workspacePath } });
   await run(sandbox, "pkill -f '[/]usr/lib/code-server/' || true");
 
@@ -466,6 +477,7 @@ const FINISH_RUNTIME = [
 const ADD_WAKATIME_CLI = [
   'tmp="$DIR.new/.wakatime" && mkdir -p "$tmp"',
   'curl -fsSL --retry 3 --retry-all-errors -o "$tmp/wakatime.zip" "https://github.com/wakatime/wakatime-cli/releases/download/$WAKATIME_VERSION/wakatime-cli-linux-amd64.zip"',
+  'echo "$WAKATIME_SHA256  $tmp/wakatime.zip" | sha256sum -c --quiet -',
   '{ unzip -q -o "$tmp/wakatime.zip" -d "$tmp" 2>/dev/null || python3 -m zipfile -e "$tmp/wakatime.zip" "$tmp"; }',
   'mv "$tmp/wakatime-cli-linux-amd64" "$DIR.new/wakatime-cli" && rm -rf "$tmp"',
   'chmod 755 "$DIR.new/wakatime-cli"'
@@ -500,14 +512,14 @@ const installDesktopApp = async (sandbox) => {
   }
 };
 
-const installLoveApp = async (sandbox, wakatimeVersion) => {
+const installLoveApp = async (sandbox) => {
   try {
     await installRuntime(sandbox, {
       dir: LOVE_APP_DIR,
       sources: LOVE_APP_SOURCES,
       steps: ADD_WAKATIME_CLI,
-      env: { WAKATIME_VERSION: wakatimeVersion },
-      versionSuffix: `+wakatime-${wakatimeVersion}`
+      env: { WAKATIME_VERSION: WAKATIME_CLI.version, WAKATIME_SHA256: WAKATIME_CLI.sha256 },
+      versionSuffix: `+wakatime-${WAKATIME_CLI.version}`
     });
   } catch (err) {
     if (!(await installedApp(sandbox, LOVE_APP_DIR))) throw err;
@@ -515,8 +527,8 @@ const installLoveApp = async (sandbox, wakatimeVersion) => {
   }
 };
 
-export const startLoveApp = async (sandbox, { password, dataPath, firstProjectName, wakatimeVersion }) => {
-  await installLoveApp(sandbox, wakatimeVersion);
+export const startLoveApp = async (sandbox, { password, dataPath, firstProjectName }) => {
+  await installLoveApp(sandbox);
   await run(sandbox, 'mkdir -p "$DATA"', { env: { DATA: dataPath } });
   await run(sandbox, "pkill -f '[/]opt/spaces-love/app/server.mjs' || true");
 

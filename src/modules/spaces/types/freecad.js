@@ -1,9 +1,10 @@
+import { IMAGES } from "../../../integrations/sandbox-tools.js";
 import { linuxserverVersions } from "./shared.js";
 
 export default {
   kind: "gui",
   category: "CAD design",
-  image: "linuxserver/freecad",
+  image: IMAGES.freecad,
   versions: linuxserverVersions("FreeCAD", "docker-freecad"),
   label: "FreeCAD",
   title: "FreeCAD",

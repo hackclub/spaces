@@ -1,5 +1,5 @@
 import { renderImageFile } from "../images.js";
-import { WAKATIME_CLI_VERSION, SELKIES_IMAGE, OPENBOX_MENU, wakatimeCliVersion, selkiesBaseVersion, selkiesDesktopEnv, openboxResetFiles } from "./shared.js";
+import { WAKATIME_CLI_VERSION, WAKATIME_CLI_SHA256, SELKIES_IMAGE, OPENBOX_MENU, wakatimeCliVersion, selkiesBaseVersion, selkiesDesktopEnv, openboxResetFiles } from "./shared.js";
 
 const RENPY_VERSION = "8.6.1";
 const RENPY_SHA256 = "4d76d88f690ff7d600218dad3941dfddb88e2104e107367a0600a17364335509";
@@ -27,9 +27,9 @@ export default {
     selkiesBaseVersion()
   ],
   build: {
-    tag: `spaces-renpy:${RENPY_VERSION}-4`,
+    tag: `spaces-renpy:${RENPY_VERSION}-5`,
     dockerfile: renderImageFile(new URL("../../../../space-images/renpy/Dockerfile", import.meta.url), {
-      values: { RENPY_VERSION, RENPY_SHA256, VSCODIUM_VERSION, VSCODIUM_SHA256, WAKATIME_CLI_VERSION },
+      values: { BASE_IMAGE: SELKIES_IMAGE, RENPY_VERSION, RENPY_SHA256, VSCODIUM_VERSION, VSCODIUM_SHA256, WAKATIME_CLI_VERSION, WAKATIME_CLI_SHA256 },
       files: {
         run: new URL("../../../../space-images/renpy/run.sh", import.meta.url),
         editor: new URL("../../../../space-images/renpy/codium.edit.py", import.meta.url),

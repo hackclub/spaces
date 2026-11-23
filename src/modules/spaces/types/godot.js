@@ -1,7 +1,8 @@
 import { renderImageFile } from "../images.js";
-import { WAKATIME_CLI_VERSION, SELKIES_IMAGE, OPENBOX_MENU, wakatimeCliVersion, selkiesBaseVersion, selkiesDesktopEnv, openboxResetFiles } from "./shared.js";
+import { WAKATIME_CLI_VERSION, WAKATIME_CLI_SHA256, SELKIES_IMAGE, OPENBOX_MENU, wakatimeCliVersion, selkiesBaseVersion, selkiesDesktopEnv, openboxResetFiles } from "./shared.js";
 
 const GODOT_VERSION = "4.7.2";
+const GODOT_SHA512 = "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65";
 const GODOT_WAKATIME_VERSION = "2.0.1";
 const GODOT_WAKATIME_COMMIT = "87bfaba53afd6a3c05765a4d6ceb04e204e9be4d";
 
@@ -24,9 +25,9 @@ export default {
     selkiesBaseVersion()
   ],
   build: {
-    tag: "spaces-godot:4.7.2-9",
+    tag: "spaces-godot:4.7.2-10",
     dockerfile: renderImageFile(new URL("../../../../space-images/godot/Dockerfile", import.meta.url), {
-      values: { GODOT_VERSION, WAKATIME_CLI_VERSION, GODOT_WAKATIME_COMMIT },
+      values: { BASE_IMAGE: SELKIES_IMAGE, GODOT_VERSION, GODOT_SHA512, WAKATIME_CLI_VERSION, WAKATIME_CLI_SHA256, GODOT_WAKATIME_COMMIT },
       files: {
         run: new URL("../../../../space-images/godot/run.sh", import.meta.url),
         moveUploads: new URL("../../../../space-images/godot/move-uploads.sh", import.meta.url),

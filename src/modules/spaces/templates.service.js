@@ -1,6 +1,5 @@
 import pg from '../../lib/db.js';
 import { buildTemplateSnapshot, deleteSnapshot } from '../../integrations/vercel-sandbox.js';
-import { httpRequest } from '../../lib/http-client.js';
 import { logger } from '../../lib/logger.js';
 
 const TEMPLATE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -24,46 +23,13 @@ export const readyTemplateTypes = async (configs) => {
   return new Set(templates.filter((template) => configs[template.type] && isCurrent(template, configs[template.type])).map((template) => template.type));
 };
 
-const RELEASE_CACHE_MS = 60 * 60 * 1000;
-const RELEASE_RETRY_MS = 5 * 60 * 1000;
-const releaseCache = new Map();
-
-export const latestGithubRelease = async (repo) => {
-  const cached = releaseCache.get(repo);
-  if (cached && Date.now() < cached.until) return cached.version;
-
-  try {
-    const response = await httpRequest(`https://github.com/${repo}/releases/latest`, { redirect: 'manual', timeoutMs: 5000 });
-    const tag = response.headers.get('location')?.match(/\/releases\/tag\/([^/?#]+)$/)?.[1];
-    if (!tag) throw new Error(`no release tag in the answer (${response.status})`);
-    const version = decodeURIComponent(tag).replace(/^v/, '');
-    releaseCache.set(repo, { version, until: Date.now() + RELEASE_CACHE_MS });
-    return version;
-  } catch (err) {
-    logger.error(`Failed to look up the latest ${repo} release`, { err });
-    releaseCache.set(repo, { version: cached?.version ?? null, until: Date.now() + RELEASE_RETRY_MS });
-    return cached?.version ?? null;
-  }
-};
-
-const releaseVersions = async (configs) => {
-  const entries = await Promise.all(Object.entries(configs)
-    .map(([type, config]) => [type, config.versions?.[0]?.githubRelease])
-    .filter(([, repo]) => repo)
-    .map(async ([type, repo]) => [type, await latestGithubRelease(repo)]));
-  return entries.filter(([, version]) => version);
-};
-
 export const appVersion = (version) => (version ? String(version).replace(/-ls\d+$/, '') : null);
 
 export const templateVersions = async (configs) => {
-  const [templates, releases] = await Promise.all([pg('space_templates'), releaseVersions(configs)]);
-  return new Map([
-    ...templates
-      .filter((template) => configs[template.type] && isCurrent(template, configs[template.type]) && template.version)
-      .map((template) => [template.type, appVersion(template.version)]),
-    ...releases
-  ]);
+  const templates = await pg('space_templates');
+  return new Map(templates
+    .filter((template) => configs[template.type] && isCurrent(template, configs[template.type]) && template.version)
+    .map((template) => [template.type, appVersion(template.version)]));
 };
 
 export const listTemplates = async (configs) => {
@@ -81,9 +47,8 @@ export const listTemplates = async (configs) => {
 };
 
 export const listSpaceTypes = async (configs) => {
-  const [templates, releases] = await Promise.all([pg('space_templates'), releaseVersions(configs)]);
+  const templates = await pg('space_templates');
   const byType = Object.fromEntries(templates.map((template) => [template.type, template]));
-  const releaseByType = new Map(releases);
 
   return Object.entries(configs).map(([type, config]) => {
     const template = byType[type];
@@ -99,7 +64,6 @@ export const listSpaceTypes = async (configs) => {
       versions: (config.versions ?? []).map((version) => ({
         name: version.name,
         current: version.current
-          ?? (version.githubRelease ? releaseByType.get(type) ?? null : null)
           ?? (version.fromTemplate && current ? template.version : null),
         note: version.note ?? null,
         fromTemplate: Boolean(version.fromTemplate),

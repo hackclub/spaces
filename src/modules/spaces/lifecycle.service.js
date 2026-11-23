@@ -26,7 +26,7 @@ import {
   hackatimeMachineFor,
   clearHackatimeKey
 } from "../../integrations/vercel-sandbox.js";
-import { spaceConfigs, configFor, githubTarget, hasBetaAccess, availableSpaceTypes, WAKATIME_CLI_VERSION } from "./catalog.js";
+import { spaceConfigs, configFor, githubTarget, hasBetaAccess, availableSpaceTypes } from "./catalog.js";
 import { githubLoginFor, syncSpaceGithub, signSpaceOut } from "./space-github.service.js";
 import { GUI_HOME_DIR, PROJECTS_DIR, editorWorkspaceDir, sanitizeSpaceName, parseGithubRepo, toSandboxPath } from "./workspace.js";
 import { lockedError, requireSpaceId, findOwnedSpace } from "./spaces.service.js";
@@ -40,7 +40,7 @@ export const startSpaceApp = (sandbox, space, password) => {
     return startGuiApp(sandbox, { image: config.image, password, build: config.build, env: config.env, resetFiles: config.resetFiles });
   }
   if (config?.kind === "web") {
-    return startLoveApp(sandbox, { password, dataPath: toSandboxPath(space.workspace_dir), firstProjectName: space.name, wakatimeVersion: WAKATIME_CLI_VERSION });
+    return startLoveApp(sandbox, { password, dataPath: toSandboxPath(space.workspace_dir), firstProjectName: space.name });
   }
   return startCodeServer(sandbox, { password, workspacePath: toSandboxPath(space.workspace_dir) });
 };

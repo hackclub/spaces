@@ -1,6 +1,10 @@
-export const WAKATIME_CLI_VERSION = "v2.28.4";
+import { IMAGES, WAKATIME_CLI } from "../../../integrations/sandbox-tools.js";
 
-export const SELKIES_IMAGE = "ghcr.io/linuxserver/baseimage-selkies:debiantrixie";
+export const WAKATIME_CLI_VERSION = WAKATIME_CLI.version;
+
+export const WAKATIME_CLI_SHA256 = WAKATIME_CLI.sha256;
+
+export const SELKIES_IMAGE = IMAGES.selkies;
 
 export const OPENBOX_MENU = new URL("../../../../space-images/shared/openbox-menu.xml", import.meta.url);
 
@@ -13,7 +17,7 @@ export const wakatimeCliVersion = () => (
 );
 
 export const selkiesBaseVersion = () => (
-  { name: "Desktop base", current: "baseimage-selkies:debiantrixie", latestUrl: "https://github.com/linuxserver/docker-baseimage-selkies/releases" }
+  { name: "Desktop base", current: SELKIES_IMAGE.split("/").pop().replace(/@sha256:(.{12}).*/, "@$1"), latestUrl: "https://github.com/linuxserver/docker-baseimage-selkies/releases" }
 );
 
 export const selkiesDesktopEnv = () => ({

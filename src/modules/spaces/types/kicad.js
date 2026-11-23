@@ -1,9 +1,10 @@
+import { IMAGES } from "../../../integrations/sandbox-tools.js";
 import { linuxserverVersions } from "./shared.js";
 
 export default {
   kind: "gui",
   category: "PCB design",
-  image: "linuxserver/kicad",
+  image: IMAGES.kicad,
   versions: linuxserverVersions("KiCad", "docker-kicad"),
   label: "KiCad",
   title: "KiCad",
