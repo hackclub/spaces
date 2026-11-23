@@ -179,6 +179,13 @@ const lifecycleStep = async (failure, task) => {
   }
 };
 
+/**
+ * @param {any} actor
+ * @param {string} type
+ * @param {string} name
+ * @param {string | null} [repo]
+ * @param {{ github?: boolean }} [options]
+ */
 export const createSpace = async (actor, type, name, repo = null, { github: wantsGithub } = {}) => {
   if (appConfig.spacesCreationPaused) {
     throw new ServiceUnavailable(

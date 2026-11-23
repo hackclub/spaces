@@ -24,6 +24,7 @@ async function callClubsAPI(path, params = {}, requireAuth = true) {
     }
   });
 
+  /** @type {Record<string, string>} */
   const headers = {};
   if (requireAuth) {
     if (!config.clubsApi.apiKey) {

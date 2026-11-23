@@ -89,10 +89,10 @@ read('/analytics')(requirePermission('stats.view'), async (req, res) => {
   res.status(200).json({
     success: true,
     data: {
-      totalUsers: parseInt(userCount.count),
-      totalSpaces: parseInt(spaceCount.count),
-      activeSpaces: parseInt(activeSpaces.count),
-      inactiveSpaces: parseInt(inactiveSpaces.count),
+      totalUsers: Number(userCount.count),
+      totalSpaces: Number(spaceCount.count),
+      activeSpaces: Number(activeSpaces.count),
+      inactiveSpaces: Number(inactiveSpaces.count),
       inactiveDays: INACTIVE_DAYS,
     },
   });

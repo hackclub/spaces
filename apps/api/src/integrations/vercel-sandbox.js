@@ -90,6 +90,11 @@ export const findSandbox = async (name) => {
   }
 };
 
+/**
+ * @param {any} sandbox
+ * @param {string} script
+ * @param {{ env?: Record<string, string>, sudo?: boolean, timeoutMs?: number }} [options]
+ */
 const run = async (sandbox, script, { env, sudo = false, timeoutMs = 5 * MINUTE } = {}) => {
   const result = await sandbox.runCommand({ cmd: 'bash', args: ['-lc', script], env, sudo, timeoutMs });
 

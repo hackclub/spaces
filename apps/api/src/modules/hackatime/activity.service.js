@@ -158,6 +158,7 @@ export const recalculateSpacesActivity = async ({ afterId = 0, budgetMs = SYNC_B
   return { afterId: lastId, remaining: spaces.filter((space) => space.id > lastId).length, failed };
 };
 
+/** @type {[string, RegExp][]} */
 const TYPE_SIGNS = [
   ['love2d', /cupid|hackclub-spaces/i],
   ['godot', /godot/i],

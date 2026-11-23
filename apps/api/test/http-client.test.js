@@ -23,7 +23,7 @@ before(async () => {
     res.end(JSON.stringify({ ok: true }));
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  baseUrl = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
 });
 
 after(() => new Promise((resolve) => server.close(resolve)));
@@ -48,5 +48,5 @@ test('a 503 is returned as is without retries', async () => {
 
 test('fetchJson returns the body and throws with the status on errors', async () => {
   assert.deepEqual(await fetchJson(`${baseUrl}/`), { ok: true });
-  await assert.rejects(fetchJson(`${baseUrl}/missing`), (error) => error.status === 404);
+  await assert.rejects(fetchJson(`${baseUrl}/missing`), (/** @type {any} */ error) => error.status === 404);
 });

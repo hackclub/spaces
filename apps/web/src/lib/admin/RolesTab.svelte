@@ -131,6 +131,7 @@
     message = '';
     error = '';
     const role = selected;
+    /** @type {any} */
     let result;
     const deleted = await confirmAction({
       icon: 'trash',

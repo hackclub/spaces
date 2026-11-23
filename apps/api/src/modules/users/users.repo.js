@@ -52,6 +52,7 @@ export const markHackatimePromptAnswered = (userId) =>
     .whereNull('hackatime_prompt_answered_at')
     .update({ hackatime_prompt_answered_at: new Date() });
 
+/** @returns {Promise<{ spaces: number, running: number }>} */
 export const countUserSpaces = (userId) =>
   pg('spaces')
     .where('user_id', userId)

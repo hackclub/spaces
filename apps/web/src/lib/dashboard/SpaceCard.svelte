@@ -73,7 +73,7 @@
 <div
   class="space-card"
   class:list-mode={listMode}
-  onfocusin={(e) => (keyboardFocus = e.target.matches(':focus-visible'))}
+  onfocusin={(e) => (keyboardFocus = e.target instanceof Element && e.target.matches(':focus-visible'))}
   onfocusout={() => (keyboardFocus = false)}
 >
   <div class="space-header" class:renaming={editor}>

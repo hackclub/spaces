@@ -1,4 +1,6 @@
+/** @type {Intl.DateTimeFormatOptions} */
 const DATE = { month: 'short', day: 'numeric', year: 'numeric' };
+/** @type {Intl.DateTimeFormatOptions} */
 const TIME = { hour: 'numeric', minute: '2-digit' };
 
 const plural = (count, unit) => `${count} ${unit}${count === 1 ? '' : 's'} ago`;
@@ -8,7 +10,7 @@ export function timeAgo(value, now = Date.now()) {
   if (!value) return '';
   const then = new Date(value);
   const at = new Date(now);
-  const minutes = Math.floor((at - then) / 60000);
+  const minutes = Math.floor((at.getTime() - then.getTime()) / 60000);
   if (minutes < 1) return 'just now';
   if (minutes < 60) return plural(minutes, 'minute');
   const hours = Math.floor(minutes / 60);

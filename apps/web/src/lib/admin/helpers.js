@@ -1,3 +1,4 @@
+/** @type {number} */
 export const PAGE_SIZE = 100;
 export const VERIFIED_STATUSES = ['verified', 'verified_eligible', 'verified_but_over_18'];
 

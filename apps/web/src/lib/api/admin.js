@@ -51,6 +51,7 @@ export const manageUser = (userId, action, body) => {
 
 export const listAllRoles = () => get('/roles');
 
+/** @type {[RegExp, (match: RegExpMatchArray, body: any) => string[]][]} */
 const ROLE_ACTIONS = [
   [/^$/, () => ['GET', '/roles']],
   [/^\/create$/, () => ['POST', '/roles']],

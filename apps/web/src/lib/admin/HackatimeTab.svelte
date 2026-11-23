@@ -72,7 +72,9 @@
   }
 
   $effect.pre(() => {
-    (days, type, load());
+    days;
+    type;
+    load();
   });
   let typeOptions = $derived((report?.byType ?? []).map((item) => ({ value: item.type, label: item.label })));
   let maxTypeSeconds = $derived(Math.max(1, ...(report?.byType ?? []).map((item) => item.seconds)));

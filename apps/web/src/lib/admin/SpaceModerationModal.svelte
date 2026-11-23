@@ -42,6 +42,7 @@
   async function confirmModeration(name, path, body, prompt) {
     message = '';
     error = '';
+    /** @type {any} */
     let data;
     const done = await confirmAction({
       ...prompt,

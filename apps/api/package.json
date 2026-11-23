@@ -11,6 +11,7 @@
     "dev": "node --watch --env-file-if-exists=../../.env src/index.js",
     "start": "node --env-file-if-exists=../../.env src/index.js",
     "test": "node --test",
+    "typecheck": "tsc -p jsconfig.json",
     "db:migrate": "node --env-file-if-exists=../../.env ../../node_modules/knex/bin/cli.js migrate:latest",
     "db:rollback": "node --env-file-if-exists=../../.env ../../node_modules/knex/bin/cli.js migrate:rollback",
     "db:make": "node scripts/make-migration.js",

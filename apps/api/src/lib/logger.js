@@ -11,8 +11,10 @@ export const runWithRequestId = (requestId, task) => requestContext.run({ reques
 
 const clip = (text) => (text.length > MAX_STRING ? `${text.slice(0, MAX_STRING)}…` : text);
 
-const serializeError = (err) => {
-  if (!(err instanceof Error)) return typeof err === 'string' ? clip(err) : err;
+const serializeError = (value) => {
+  if (!(value instanceof Error)) return typeof value === 'string' ? clip(value) : value;
+  /** @type {Error & { code?: unknown, status?: number, statusCode?: number }} */
+  const err = value;
   return {
     name: err.name,
     message: clip(String(err.message)),

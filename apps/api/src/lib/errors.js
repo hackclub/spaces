@@ -1,4 +1,9 @@
 export class HttpError extends Error {
+  /**
+   * @param {number} status
+   * @param {string} message
+   * @param {{ code?: string | null, data?: any, cause?: unknown }} [options]
+   */
   constructor(status, message, { code = null, data = null, cause } = {}) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = this.constructor.name;

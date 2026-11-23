@@ -72,9 +72,10 @@ export const exchangeGithubCode = ({ code, codeVerifier }) =>
 export const refreshGithubTokens = async (refreshToken) => {
   const result = await requestTokens({ grant_type: 'refresh_token', refresh_token: refreshToken });
   if (result.tokens || result.error === 'bad_refresh_token') return result;
-  const error = new Error(`GitHub refused to refresh the token (${result.status} ${result.error || 'no error code'})`);
-  error.status = result.status;
-  throw error;
+  throw Object.assign(
+    new Error(`GitHub refused to refresh the token (${result.status} ${result.error || 'no error code'})`),
+    { status: result.status },
+  );
 };
 
 const githubApi = async (path, accessToken, timeoutMs = 10000) => {
@@ -88,9 +89,7 @@ const githubApi = async (path, accessToken, timeoutMs = 10000) => {
     timeoutMs,
   });
   if (!response.ok) {
-    const error = new Error(`GitHub answered ${response.status}`);
-    error.status = response.status;
-    throw error;
+    throw Object.assign(new Error(`GitHub answered ${response.status}`), { status: response.status });
   }
   return response.json();
 };

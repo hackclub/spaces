@@ -20,6 +20,7 @@ import { getMe } from '../lib/api/users.js';
  * @property {boolean} github_available
  * @property {boolean} github_linked
  * @property {boolean} github_reconnect
+ * @property {{ id: number, name: string }[]} [grantable_roles]
  */
 
 class UserData {

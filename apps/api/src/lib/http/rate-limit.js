@@ -24,6 +24,9 @@ export const anonymousKey = (req) => {
   return ipKey(req);
 };
 
+/**
+ * @param {{ name: string, windowMs: number, max: number, message?: string, key?: (req: any) => string, handler?: (req: any, res: any, next: any) => void } & Record<string, any>} options
+ */
 const limiter = ({ name, windowMs, max, message, key = ipKey, handler, ...options }) =>
   rateLimit({
     windowMs,

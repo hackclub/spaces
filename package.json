@@ -19,6 +19,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
     "db:migrate": "npm run db:migrate -w @hackclub/spaces-api",
     "db:rollback": "npm run db:rollback -w @hackclub/spaces-api",
     "db:make": "npm run db:make -w @hackclub/spaces-api --",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@types/node": "24.19.2",
     "concurrently": "^10.0.6",
     "eslint": "10.14.0",
     "eslint-config-prettier": "10.1.8",
@@ -33,7 +35,9 @@
     "eslint-plugin-svelte": "3.24.1",
     "globals": "17.14.0",
     "prettier": "3.9.10",
-    "prettier-plugin-svelte": "4.1.1"
+    "prettier-plugin-svelte": "4.1.1",
+    "svelte-check": "4.7.8",
+    "typescript": "6.0.3"
   },
   "overrides": {
     "qs": "^6.16.1",

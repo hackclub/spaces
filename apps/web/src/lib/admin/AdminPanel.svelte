@@ -121,10 +121,10 @@
       if (spaceSort !== 'newest') params.set('sort', spaceSort);
     }
     if (tab === 'analytics' && statsDays !== 30) {
-      params.set('days', statsDays);
+      params.set('days', String(statsDays));
     }
     if (tab === 'usage' && usageDays !== 7) {
-      params.set('days', usageDays);
+      params.set('days', String(usageDays));
     }
     const query = params.toString();
     return `/admin${tab === TABS[0] ? '' : `/${tab}`}${query ? `?${query}` : ''}`;
@@ -168,24 +168,31 @@
     applyUrl(url);
   });
   $effect.pre(() => {
-    (activeTab,
-      userSearch,
-      userFilter,
-      userSort,
-      spaceSearch,
-      spaceType,
-      spaceStatus,
-      spaceSort,
-      usageDays,
-      statsDays,
-      syncUrl());
+    activeTab;
+    userSearch;
+    userFilter;
+    userSort;
+    spaceSearch;
+    spaceType;
+    spaceStatus;
+    spaceSort;
+    usageDays;
+    statsDays;
+    syncUrl();
   });
 
   $effect.pre(() => {
-    (userSearch, userFilter, userSort, (userLimit = PAGE_SIZE));
+    userSearch;
+    userFilter;
+    userSort;
+    userLimit = PAGE_SIZE;
   });
   $effect.pre(() => {
-    (spaceSearch, spaceType, spaceStatus, spaceSort, (spaceLimit = PAGE_SIZE));
+    spaceSearch;
+    spaceType;
+    spaceStatus;
+    spaceSort;
+    spaceLimit = PAGE_SIZE;
   });
 
   onMount(() => {

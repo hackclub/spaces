@@ -29,7 +29,7 @@ export const seed = async (knex) => {
     if (existing) continue;
 
     await knex('spaces').insert(
-      spaces.map(({ locked, ...space }) => ({
+      spaces.map(({ locked = false, ...space }) => ({
         ...space,
         user_id: user.id,
         ticket_login: true,

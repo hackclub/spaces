@@ -25,7 +25,12 @@ export function apiUrl(path) {
   return `${API_BASE}${path}`;
 }
 
+/**
+ * @param {string} path
+ * @param {{ method?: string, body?: unknown }} [options]
+ */
 export async function send(path, { method = 'GET', body } = {}) {
+  /** @type {RequestInit} */
   const options = { method };
   if (body !== undefined) {
     options.headers = { 'Content-Type': 'application/json' };

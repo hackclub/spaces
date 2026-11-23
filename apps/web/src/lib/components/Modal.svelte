@@ -1,6 +1,18 @@
 <script>
   import { onMount, tick } from 'svelte';
 
+  /**
+   * @type {{
+   *   label?: string,
+   *   size?: string,
+   *   busy?: boolean,
+   *   initialFocus?: HTMLElement | null,
+   *   title?: import('svelte').Snippet,
+   *   sub?: import('svelte').Snippet,
+   *   children?: import('svelte').Snippet,
+   *   onclose?: () => void,
+   * }}
+   */
   let { label = '', size = 'md', busy = false, initialFocus = null, title, sub, children, onclose } = $props();
   const uid = $props.id();
   const titleId = `modal-title-${uid}`;

@@ -12,6 +12,14 @@ const hostOf = (url) => {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** @typedef {RequestInit & { timeoutMs?: number, retries?: number }} RequestOptions */
+/** @typedef {Omit<Response, 'json'> & { json(): Promise<any> }} JsonResponse */
+
+/**
+ * @param {string | URL} url
+ * @param {RequestOptions} [options]
+ * @returns {Promise<JsonResponse>}
+ */
 export const httpRequest = async (url, { timeoutMs = DEFAULT_TIMEOUT_MS, retries = 0, ...init } = {}) => {
   for (let attempt = 0; ; attempt++) {
     const retry = attempt < retries;
@@ -37,12 +45,15 @@ export const httpRequest = async (url, { timeoutMs = DEFAULT_TIMEOUT_MS, retries
   }
 };
 
+/**
+ * @param {string | URL} url
+ * @param {RequestOptions} [options]
+ * @returns {Promise<any>}
+ */
 export const fetchJson = async (url, options) => {
   const response = await httpRequest(url, options);
   if (!response.ok) {
-    const error = new Error(`${hostOf(url)} answered ${response.status}`);
-    error.status = response.status;
-    throw error;
+    throw Object.assign(new Error(`${hostOf(url)} answered ${response.status}`), { status: response.status });
   }
   return response.json();
 };
