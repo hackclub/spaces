@@ -3,6 +3,7 @@
   import { confirmAction } from "../confirm.js";
   import { errorMessage } from "../api/client.js";
   import * as clubsApi from "../api/clubs.js";
+  import { userData } from "../../stores/user.svelte";
   import ClubLinkPrompt from "./ClubLinkPrompt.svelte";
   import ClubInfo from "./ClubInfo.svelte";
   import ClubShips from "./ClubShips.svelte";
@@ -64,11 +65,18 @@
       message = "Club connected.";
       await loadClubData();
     } catch (err) {
-      error = errorMessage(err, "Couldn't connect your club.");
+      error = linkError(err);
       console.error(err);
     } finally {
       linkLoading = false;
     }
+  }
+
+  function linkError(err) {
+    const email = userData.user?.email;
+    if (err?.status === 404) return `${email} isn't on any club's leader or member list. Ask your club leader to add it, or change your email to the one your club has.`;
+    if (err?.status === 403) return "Club leaders need a Hack Club account. Connect it in Settings, then connect your club again.";
+    return errorMessage(err, "Couldn't connect your club.");
   }
 
   async function disconnectClub() {
@@ -96,7 +104,7 @@
   {#if loading}
     <div class="loading">Loading club information...</div>
   {:else if !clubData}
-    <ClubLinkPrompt {error} {message} loading={linkLoading} on:connect={connectClub} />
+    <ClubLinkPrompt {error} {message} email={userData.user?.email} loading={linkLoading} on:connect={connectClub} />
   {:else}
     <div class="club-tabs">
       <button

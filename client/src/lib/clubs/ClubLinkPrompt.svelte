@@ -4,6 +4,7 @@
   export let error = "";
   export let message = "";
   export let loading = false;
+  export let email = "";
 
   const dispatch = createEventDispatcher();
 </script>
@@ -13,7 +14,7 @@
     <div class="no-club-text">
       <h3>No club connected</h3>
       <p>Connect your club to see its details and ships here. Club members can also create spaces without a verified Hack Club account.</p>
-      <p class="hint">We find your club from the email you signed in with, as a leader or a member.</p>
+      <p class="hint">We'll look for <strong>{email}</strong> on club leader and member lists. <a href="/settings">Change email</a></p>
     </div>
     <button class="btn-primary" on:click={() => dispatch("connect")} disabled={loading}>
       {loading ? "Connecting…" : "Connect club"}
@@ -63,6 +64,18 @@
   .no-club .hint {
     margin-top: 4px;
     font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  .hint strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .hint a {
+    margin-left: 4px;
+    color: var(--blue);
+    white-space: nowrap;
   }
 
   @media (max-width: 560px) {
