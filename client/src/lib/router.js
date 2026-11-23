@@ -5,6 +5,7 @@ const ROUTES = [
   { path: "/signin", page: "signin", access: "guest" },
   { path: "/signin/club", page: "club-signin", access: "guest" },
   { path: "/settings", page: "settings", access: "user" },
+  { path: "/club", page: "club", access: "user" },
   { path: "/admin", page: "admin", access: "user", nested: true },
 ];
 

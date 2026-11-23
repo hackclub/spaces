@@ -20,7 +20,6 @@
     let ready = false;
     let isAuthenticated = false;
     let spaces = [];
-    let showClubs = false;
     let hackatimePromptClosed = false;
 
     $: signedIn = isAuthenticated && Boolean(userData.user);
@@ -32,8 +31,6 @@
         else if (signedIn && route.access === "guest") navigate("/", { replace: true });
         else if (signedIn && page === "admin" && !userData.user.is_admin) navigate("/", { replace: true });
     }
-
-    $: if (page !== "home") showClubs = false;
 
     onMount(() =>
         onUnauthorized(() => {
@@ -89,9 +86,9 @@
                 >
             </div>
             <Settings />
-        {:else if page === "home" && showClubs}
+        {:else if page === "club"}
             <div class="nav-header">
-                <button on:click={() => (showClubs = false)}
+                <button on:click={() => navigate("/")}
                     >Dashboard</button
                 >
             </div>
@@ -103,7 +100,7 @@
                 isAdmin={userData.user.is_admin}
                 on:signout={handleSignOut}
                 on:settings={() => navigate("/settings")}
-                on:clubs={() => (showClubs = true)}
+                on:clubs={() => navigate("/club")}
                 on:admin={() => navigate("/admin")}
             />
         {/if}
