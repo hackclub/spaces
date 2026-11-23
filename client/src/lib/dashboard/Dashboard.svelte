@@ -125,8 +125,27 @@
     else window.location.href = data.url;
   }
 
+  const SWITCH_ASKED_KEY = "hackatime-switch-asked";
+  let switchAsked = false;
+
+  function askedForSwitch() {
+    try {
+      return switchAsked || sessionStorage.getItem(SWITCH_ASKED_KEY) === "1";
+    } catch {
+      return switchAsked;
+    }
+  }
+
+  function rememberSwitchAsked() {
+    switchAsked = true;
+    try {
+      sessionStorage.setItem(SWITCH_ASKED_KEY, "1");
+    } catch {}
+  }
+
   function handleOpen(space) {
-    if (userData.user?.hackatime_needs_switch) {
+    if (userData.user?.hackatime_needs_switch && !askedForSwitch()) {
+      rememberSwitchAsked();
       switchPromptSpace = space;
       return;
     }
