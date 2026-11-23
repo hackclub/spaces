@@ -23,6 +23,11 @@
   let switchPromptSpace = null;
   let deletingId = null;
   let nameEditor = { spaceId: null, error: "", saving: false };
+  let searchQuery = "";
+  let filterType = "all";
+  let filterStatus = "all";
+
+  $: spaceTypeValues = [...new Set(spaces.map((s) => s.type).filter(Boolean))].sort();
 
   const holdFinishedBar = () => new Promise((resolve) => setTimeout(resolve, 800));
 
@@ -243,7 +248,17 @@
 
 <div class="dashboard">
   <div class="dashboard-content">
-    <DashboardToolbar bind:viewMode on:create={() => (showCreateForm = true)} on:refresh={loadSpaces} />
+    <h1 class="visually-hidden">Your spaces</h1>
+
+    <DashboardToolbar
+      bind:viewMode
+      bind:searchQuery
+      bind:filterType
+      bind:filterStatus
+      types={spaceTypeValues}
+      on:create={() => (showCreateForm = true)}
+      on:refresh={loadSpaces}
+    />
 
     <CreateSpaceDialog
       bind:open={showCreateForm}
@@ -265,6 +280,9 @@
       {deletingId}
       stoppingId={stoppingForCreate}
       {nameEditor}
+      {searchQuery}
+      {filterType}
+      {filterStatus}
       on:open={(e) => handleOpen(e.detail)}
       on:start={(e) => startSpace(e.detail.id)}
       on:stop={(e) => stopSpace(e.detail.id)}

@@ -1,7 +1,6 @@
 <script>
   import { createEventDispatcher, onDestroy } from "svelte";
   import SpaceCard from "./SpaceCard.svelte";
-  import SpaceFilters from "./SpaceFilters.svelte";
 
   export let spaces = [];
   export let spaceTypes = [];
@@ -12,12 +11,11 @@
   export let deletingId = null;
   export let stoppingId = null;
   export let nameEditor = { spaceId: null };
+  export let searchQuery = "";
+  export let filterType = "all";
+  export let filterStatus = "all";
 
   const dispatch = createEventDispatcher();
-
-  let searchQuery = "";
-  let filterType = "all";
-  let filterStatus = "all";
 
   let now = Date.now();
   const clock = setInterval(() => (now = Date.now()), 60 * 1000);
@@ -27,10 +25,6 @@
     if (a.is_favorite === b.is_favorite) return 0;
     return a.is_favorite ? -1 : 1;
   });
-
-  $: uniqueTypes = [
-    ...new Set(spaces.map((s) => s.type).filter(Boolean)),
-  ].sort();
 
   $: filteredSpaces = sortedSpaces.filter((space) => {
     const q = searchQuery.trim().toLowerCase();
@@ -54,10 +48,6 @@
 </script>
 
 <div class="spaces-list">
-  <h1 class="section-title">Your Spaces</h1>
-
-  <SpaceFilters types={uniqueTypes} bind:searchQuery bind:filterType bind:filterStatus />
-
   {#if spaces.length === 0}
     <div class="empty-state">
       <p>No spaces yet. Create your first space to get started!</p>
