@@ -498,8 +498,28 @@
   color: var(--slate);
 }
 
+.create-footer {
+  position: sticky;
+  bottom: -16px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin: 24px -32px -32px;
+  padding: 16px 32px 32px;
+  border-top: 1px solid var(--ui-border-soft);
+  background: var(--white);
+}
+
+.create-footer .error-message,
+.create-footer .running-conflict {
+  margin: 0;
+}
+
 .type-create {
-  width: 100%;
+  align-self: flex-end;
+  min-width: 240px;
 }
 
 .visually-hidden {
@@ -540,6 +560,16 @@
 
   .create-form {
     padding: 20px;
+  }
+
+  .create-footer {
+    bottom: -8px;
+    margin: 20px -20px -20px;
+    padding: 12px 20px 20px;
+  }
+
+  .type-create {
+    align-self: stretch;
   }
 
   .type-option {

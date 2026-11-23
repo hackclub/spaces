@@ -265,25 +265,27 @@
             </p>
           </div>
         {/if}
-
-        {#if runningConflict.length}
-          <RunningConflict spaces={runningConflict} title={error} busy={loading} {stoppingId} on:stop={(e) => stopAndCreate(e.detail)} />
-        {:else if error}
-          <div class="error-message">{error}</div>
-        {/if}
-
-        <button class="btn-primary type-create" on:click={createSpace} disabled={loading}>
-          {loading ? "Creating..." : `Create ${selectedType.label} space`}
-        </button>
-
-        {#if loading}
-          <ProgressNotice
-            expectedSeconds={createSeconds(spaceTypes, newSpaceType)}
-            steps={createSteps(spaceTypes, newSpaceType)}
-            done={createDone}
-          />
-        {/if}
       </div>
+    </div>
+
+    <div class="create-footer">
+      {#if runningConflict.length}
+        <RunningConflict spaces={runningConflict} title={error} busy={loading} {stoppingId} on:stop={(e) => stopAndCreate(e.detail)} />
+      {:else if error}
+        <div class="error-message">{error}</div>
+      {/if}
+
+      {#if loading}
+        <ProgressNotice
+          expectedSeconds={createSeconds(spaceTypes, newSpaceType)}
+          steps={createSteps(spaceTypes, newSpaceType)}
+          done={createDone}
+        />
+      {/if}
+
+      <button class="btn-primary type-create" on:click={createSpace} disabled={loading}>
+        {loading ? "Creating..." : `Create ${selectedType.label} space`}
+      </button>
     </div>
   </div>
 {/if}
