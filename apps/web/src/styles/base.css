@@ -186,7 +186,8 @@
   background: transparent !important;
 }
 
-[data-theme='lgbtq'] .space-card {
+[data-theme='lgbtq'] .space-card:not(.list-mode),
+[data-theme='lgbtq'] .spaces-grid.list-view {
   background: rgba(15, 10, 21, 0.7) !important;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
