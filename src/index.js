@@ -6,9 +6,8 @@ import { startAutoStopJob } from './modules/spaces/auto-stop.service.js';
 const port = config.port;
 
 async function main() {
-	await pg.migrate.latest({
-		directory: "./migrations"
-	})
+	await pg.raw('select 1');
+	console.log('Connected to PostgreSQL');
 
 	app.listen(port, () => {
 		console.log(`Server is up at port http://localhost:${port}`);

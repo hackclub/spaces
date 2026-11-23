@@ -7,6 +7,4 @@ const pg = knex({
   searchPath: ['knex', 'public'],
 });
 
-console.log("Connected to PostgreSQL database");
-
 export default pg;

@@ -10,7 +10,7 @@
     "start": "node src/index.js",
     "serve:server": "nodemon src/index.js",
     "serve:client": "cd client && npm run dev",
-    "dev": "concurrently \"npm run serve:server\" \"npm run serve:client\"",
+    "dev": "npm run migrate && concurrently \"npm run serve:server\" \"npm run serve:client\"",
     "migrate": "knex migrate:latest",
     "create-fake-user": "node create_user_dev.js"
   },
