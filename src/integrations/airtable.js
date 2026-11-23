@@ -7,77 +7,15 @@ const airtable = new Airtable({
 
 const base = airtable.base(config.airtable.baseId);
 
-export const getAllRecords = async (tableName) => {
-  try {
-    const records = await base(tableName).select().all();
-    return records.map(record => ({
-      id: record.id,
-      fields: record.fields,
-      createdTime: record._rawJson.createdTime
-    }));
-  } catch (error) {
-    console.error(`Error fetching records from ${tableName}:`, error);
-    throw error;
-  }
-};
+const DELETE_BATCH_SIZE = 10;
 
 export const createRecord = async (tableName, fields) => {
-  try {
-    const record = await base(tableName).create(fields);
-    return {
-      id: record.id,
-      fields: record.fields,
-      createdTime: record._rawJson.createdTime
-    };
-  } catch (error) {
-    console.error(`Error creating record in ${tableName}:`, error);
-    throw error;
-  }
+  const record = await base(tableName).create(fields);
+  return { id: record.id };
 };
 
-export const updateRecord = async (tableName, recordId, fields) => {
-  try {
-    const record = await base(tableName).update(recordId, fields);
-    return {
-      id: record.id,
-      fields: record.fields,
-      createdTime: record._rawJson.createdTime
-    };
-  } catch (error) {
-    console.error(`Error updating record in ${tableName}:`, error);
-    throw error;
+export const deleteRecords = async (tableName, recordIds) => {
+  for (let start = 0; start < recordIds.length; start += DELETE_BATCH_SIZE) {
+    await base(tableName).destroy(recordIds.slice(start, start + DELETE_BATCH_SIZE));
   }
 };
-
-export const deleteRecord = async (tableName, recordId) => {
-  try {
-    const deletedRecord = await base(tableName).destroy(recordId);
-    return { id: deletedRecord.id, deleted: true };
-  } catch (error) {
-    console.error(`Error deleting record from ${tableName}:`, error);
-    throw error;
-  }
-};
-
-export const findRecords = async (tableName, filterFormula = '', sort = []) => {
-  try {
-    const records = await base(tableName).select({
-      filterByFormula: filterFormula,
-      sort: sort
-    }).all();
-    
-    return records.map(record => ({
-      id: record.id,
-      fields: record.fields,
-      createdTime: record._rawJson.createdTime
-    }));
-  } catch (error) {
-    console.error(`Error finding records in ${tableName}:`, error);
-    throw error;
-  }
-};
-
-export const findRecord = (tableName, recordId) => base(tableName).find(recordId);
-
-export { base };
-export default airtable;

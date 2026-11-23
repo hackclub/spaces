@@ -1,14 +1,45 @@
 import crypto from 'crypto';
-import { createRecord, findRecord } from '../../integrations/airtable.js';
+import { createRecord, deleteRecords } from '../../integrations/airtable.js';
+import { config } from '../../lib/config.js';
+import { safeEqual } from '../../lib/crypto.js';
 import { TooManyRequests } from '../../lib/errors.js';
-import { recentCodeSends, insertCode, latestCode, countCodeAttempt, markCodeUsed } from './verification.repo.js';
+import {
+  recentCodeSends,
+  insertCode,
+  latestCode,
+  countCodeAttempt,
+  markCodeUsed,
+  listFinishedDeliveries,
+  clearDeliveries,
+  deleteCodesBefore
+} from './verification.repo.js';
 
+const AIRTABLE_TABLE = 'Spaces Emails';
 const CODE_TTL_MS = 5 * 60 * 1000;
+const CODE_RETENTION_MS = 24 * 60 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const SEND_COOLDOWN_MS = 60 * 1000;
 const MAX_SENDS_PER_HOUR = 5;
+const PURGE_BATCH = 100;
 
 const normalizeCodeEmail = (email) => String(email || '').trim().toLowerCase();
+
+const hashCode = (email, code) => crypto
+  .createHmac('sha256', config.verificationCodePepper || 'spaces-verification-code')
+  .update(`${email}:${code}`)
+  .digest('hex');
+
+const forgetDeliveries = async (codes) => {
+  if (!codes.length) return 0;
+  try {
+    await deleteRecords(AIRTABLE_TABLE, codes.map((code) => code.airtable_record_id));
+    await clearDeliveries(codes.map((code) => code.id));
+    return codes.length;
+  } catch (error) {
+    console.error('Failed to delete verification emails from Airtable:', error.message);
+    return 0;
+  }
+};
 
 export const sendEmail = async (email) => {
   const normalized = normalizeCodeEmail(email);
@@ -21,13 +52,14 @@ export const sendEmail = async (email) => {
   }
 
   const code = crypto.randomInt(100000, 1000000);
-  const record = await createRecord('Spaces Emails', {
+  const record = await createRecord(AIRTABLE_TABLE, {
     email: normalized,
     code
   });
 
   await insertCode({
     email: normalized,
+    code_hash: hashCode(normalized, code),
     airtable_record_id: record.id
   });
 
@@ -42,7 +74,7 @@ export const verifyCode = async (email, codeToCheck) => {
 
   const latest = await latestCode(normalized);
 
-  if (!latest || latest.used_at || Date.now() - new Date(latest.created_at).getTime() > CODE_TTL_MS) {
+  if (!latest?.code_hash || latest.used_at || Date.now() - new Date(latest.created_at).getTime() > CODE_TTL_MS) {
     return null;
   }
 
@@ -50,8 +82,7 @@ export const verifyCode = async (email, codeToCheck) => {
     return null;
   }
 
-  const record = await findRecord('Spaces Emails', latest.airtable_record_id);
-  if (String(record.fields.code) !== String(codeToCheck)) {
+  if (!safeEqual(latest.code_hash, hashCode(normalized, String(codeToCheck)))) {
     return null;
   }
 
@@ -60,7 +91,17 @@ export const verifyCode = async (email, codeToCheck) => {
 
 export const consumeCode = async (codeId) => {
   if (!codeId) return false;
-  return markCodeUsed(codeId);
+  const used = await markCodeUsed(codeId);
+  if (!used) return false;
+  if (used.airtable_record_id) {
+    await forgetDeliveries([used]);
+  }
+  return true;
 };
 
-export const checkEmail = async (email, codeToCheck) => consumeCode(await verifyCode(email, codeToCheck));
+export const purgeVerificationCodes = async () => {
+  const finished = await listFinishedDeliveries(new Date(Date.now() - CODE_TTL_MS), PURGE_BATCH);
+  const emailsDeleted = await forgetDeliveries(finished);
+  const codesDeleted = await deleteCodesBefore(new Date(Date.now() - CODE_RETENTION_MS));
+  return { emailsDeleted, codesDeleted };
+};

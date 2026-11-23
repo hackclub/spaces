@@ -13,6 +13,7 @@ export const config = {
   get cronSecret() { return env('CRON_SECRET'); },
   get spacesCreationPaused() { return env('SPACES_CREATION_PAUSED') === 'true'; },
   get sandboxVcpus() { return Number.parseInt(env('SANDBOX_VCPUS'), 10) || 2; },
+  get verificationCodePepper() { return env('VERIFICATION_CODE_PEPPER'); },
 
   airtable: {
     get apiKey() { return env('AIRTABLE_API_KEY'); },

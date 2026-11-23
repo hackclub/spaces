@@ -28,6 +28,22 @@ export const markCodeUsed = async (codeId) => {
     .where('id', codeId)
     .whereNull('used_at')
     .update({ used_at: new Date() })
-    .returning(['id']);
-  return Boolean(used);
+    .returning(['id', 'airtable_record_id']);
+  return used ?? null;
 };
+
+export const listFinishedDeliveries = (expiredBefore, limit) => pg('verification_codes')
+  .whereNotNull('airtable_record_id')
+  .where((query) => query.whereNotNull('used_at').orWhere('created_at', '<', expiredBefore))
+  .orderBy('id')
+  .limit(limit)
+  .select('id', 'airtable_record_id');
+
+export const clearDeliveries = (codeIds) => pg('verification_codes')
+  .whereIn('id', codeIds)
+  .update({ airtable_record_id: null });
+
+export const deleteCodesBefore = (cutoff) => pg('verification_codes')
+  .whereNull('airtable_record_id')
+  .where('created_at', '<', cutoff)
+  .delete();

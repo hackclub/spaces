@@ -4,6 +4,7 @@ import { config } from "../../lib/config.js";
 import { safeEqual } from "../../lib/crypto.js";
 import { stopExpiredSpaces } from "../spaces/auto-stop.service.js";
 import { deleteExpiredSessions } from "../sessions/sessions.repo.js";
+import { purgeVerificationCodes } from "../auth/verification.service.js";
 import { rebuildTemplates } from "../spaces/templates.service.js";
 import { spaceConfigs } from "../spaces/catalog.js";
 import { refreshSpacesGithub } from "../spaces/space-github.service.js";
@@ -24,7 +25,8 @@ const requireCronSecret = (req, res, next) => {
 router.get("/auto-stop", requireCronSecret, async (req, res) => {
   const summary = await stopExpiredSpaces();
   const expiredSessions = await deleteExpiredSessions();
-  res.status(200).json({ success: true, data: { ...summary, expiredSessions } });
+  const verificationCodes = await purgeVerificationCodes();
+  res.status(200).json({ success: true, data: { ...summary, expiredSessions, verificationCodes } });
 });
 
 router.get("/templates", requireCronSecret, async (req, res) => {
