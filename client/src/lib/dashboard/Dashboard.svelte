@@ -27,7 +27,9 @@
   let filterType = "all";
   let filterStatus = "all";
 
-  $: spaceTypeValues = [...new Set(spaces.map((s) => s.type).filter(Boolean))].sort();
+  $: spaceTypeOptions = [...new Set(spaces.map((s) => s.type).filter(Boolean))]
+    .map((value) => ({ value, label: typeLabel(spaceTypes, value) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 
   const holdFinishedBar = () => new Promise((resolve) => setTimeout(resolve, 800));
 
@@ -37,7 +39,7 @@
   });
 
   let spaceTypes = [
-    { value: "code-server", label: "VS Code Server", description: "Web-based code editor", kind: "editor", category: "Code", tracksHackatime: true },
+    { value: "code-server", label: "VS Code", description: "Web-based code editor", kind: "editor", category: "Code", tracksHackatime: true },
     { value: "blender", label: "Blender", description: "3D modeling and animation", kind: "gui", category: "CAD design" },
     { value: "kicad", label: "KiCad", description: "PCB design software", kind: "gui", category: "PCB design" },
     { value: "freecad", label: "FreeCAD", description: "CAD software", kind: "gui", category: "CAD design" },
@@ -255,7 +257,7 @@
       bind:searchQuery
       bind:filterType
       bind:filterStatus
-      types={spaceTypeValues}
+      types={spaceTypeOptions}
       on:create={() => (showCreateForm = true)}
       on:refresh={loadSpaces}
     />

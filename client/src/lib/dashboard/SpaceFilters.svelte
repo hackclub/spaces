@@ -15,8 +15,8 @@
 
 <select class="filter-select" aria-label="Type" bind:value={filterType}>
   <option value="all">All Types</option>
-  {#each types as t}
-    <option value={t}>{t}</option>
+  {#each types as type (type.value)}
+    <option value={type.value}>{type.label}</option>
   {/each}
 </select>
 

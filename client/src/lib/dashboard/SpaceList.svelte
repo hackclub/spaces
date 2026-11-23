@@ -1,6 +1,7 @@
 <script>
   import { createEventDispatcher, onDestroy } from "svelte";
   import SpaceCard from "./SpaceCard.svelte";
+  import { typeLabel } from "./spaceTypes.js";
 
   export let spaces = [];
   export let spaceTypes = [];
@@ -33,7 +34,7 @@
     const matchesSearch =
       !q ||
       space.name?.toLowerCase().includes(q) ||
-      space.type?.toLowerCase().includes(q) ||
+      typeLabel(spaceTypes, space.type)?.toLowerCase().includes(q) ||
       statusText.includes(q);
 
     const matchesType =
