@@ -37,6 +37,7 @@
     }
   }
 
+  let bulk = null;
   let copiedId = null;
   let copiedTimer;
 
@@ -60,37 +61,36 @@
     const running = chosen.filter(space => space.running).length;
     const owners = new Set(chosen.map(space => space.email)).size;
 
-    await confirmAction({
+    const confirmed = await confirmAction({
       icon: 'trash',
       title: `Delete ${plural(ids.length, 'space')}?`,
       subtitle: owners > 1 ? `Owned by ${owners} people` : chosen[0] ? `Owned by ${chosen[0].username}` : '',
       message: `This deletes ${ids.length === 1 ? 'the space' : 'these spaces'} and all the files in ${ids.length === 1 ? 'it' : 'them'}. Owners aren't told, and deleted spaces can't be recovered.`,
       warning: !running ? '' : ids.length === 1 ? "It's running right now and will be shut down." : running === ids.length ? 'All of them are running and will be shut down.' : `${running} of them ${running === 1 ? 'is' : 'are'} running and will be shut down.`,
-      confirmLabel: `Delete ${plural(ids.length, 'space')}`,
-      busyLabel: 'Deleting…',
-      action: async () => {
-        const failed = [];
-        const deleted = [];
-        let reason = '';
-        for (const spaceId of ids) {
-          try {
-            await adminApi.deleteSpace(spaceId);
-            deleted.push(spaceId);
-          } catch (err) {
-            failed.push(spaceId);
-            reason ||= err.message;
-          }
-        }
-        dispatch('deleted', deleted);
-        selectedSpaces = new Set(failed);
-        if (failed.length) {
-          const done = deleted.length ? `Deleted ${deleted.length} of ${ids.length}. ` : '';
-          const list = failed.map(id => `#${id}`).join(', ');
-          throw new Error(`${done}Couldn't delete ${list}: ${reason} ${failed.length === 1 ? "It's" : "They're"} still selected.`);
-        }
-      }
+      confirmLabel: `Delete ${plural(ids.length, 'space')}`
     });
+    if (!confirmed) return;
+
+    bulk = { total: ids.length, done: 0, deleted: [], failed: [], reason: '', running: true };
+    for (const spaceId of ids) {
+      try {
+        await adminApi.deleteSpace(spaceId);
+        bulk.deleted = [...bulk.deleted, spaceId];
+      } catch (err) {
+        bulk.failed = [...bulk.failed, spaceId];
+        bulk.reason ||= err.message;
+      }
+      bulk.done += 1;
+    }
+    bulk.running = false;
+    dispatch('deleted', bulk.deleted);
+    selectedSpaces = new Set(bulk.failed);
   }
+
+  $: bulkSummary = !bulk || bulk.running ? '' : [
+    bulk.deleted.length ? `Deleted ${plural(bulk.deleted.length, 'space')}.` : '',
+    bulk.failed.length ? `Couldn't delete ${bulk.failed.map(id => `#${id}`).join(', ')}: ${bulk.reason} ${bulk.failed.length === 1 ? "It's" : "They're"} still selected.` : ''
+  ].filter(Boolean).join(' ');
 
   $: spaceTypes = [...new Set(spaces.map(space => space.type).filter(Boolean))].sort();
 
@@ -151,11 +151,24 @@
   <span class="result-count">{filteredSpaces.length} of {spaces.length}</span>
 </div>
 <div class="spaces-controls">
-  {#if can('spaces.delete') && selectedSpaces.size > 0}
+  {#if can('spaces.delete') && selectedSpaces.size > 0 && !bulk?.running}
     <button on:click={deleteSelectedSpaces} class="delete-selected-btn">
       Delete Selected ({selectedSpaces.size})
     </button>
   {/if}
+  <div class="bulk-status" role="status">
+    {#if bulk?.running}
+      <span class="bulk-progress">
+        <span class="spinner" aria-hidden="true"></span>
+        Deleting {Math.min(bulk.done + 1, bulk.total)} of {bulk.total}…
+      </span>
+    {:else if bulkSummary}
+      <span class="bulk-result" class:error={bulk.failed.length > 0}>
+        {bulkSummary}
+        <button class="dismiss-btn" aria-label="Dismiss" on:click={() => (bulk = null)}>×</button>
+      </span>
+    {/if}
+  </div>
 </div>
 {#if loadingSpaces}
   <p class="loading-note">Loading spaces...</p>
@@ -164,7 +177,7 @@
     <table>
       <thead>
         <tr>
-          {#if can('spaces.delete')}<th><input type="checkbox" checked={allSelected} on:change={toggleSelectAll} /></th>{/if}
+          {#if can('spaces.delete')}<th><input type="checkbox" aria-label="Select all shown spaces" checked={allSelected} disabled={bulk?.running} on:change={toggleSelectAll} /></th>{/if}
           <th>ID</th>
           <th>Name</th>
           <th>Type</th>
@@ -180,7 +193,7 @@
       <tbody>
         {#each shownSpaces as space (space.id)}
           <tr>
-            {#if can('spaces.delete')}<td><input type="checkbox" checked={selectedSpaces.has(space.id)} on:change={() => toggleSpaceSelection(space.id)} /></td>{/if}
+            {#if can('spaces.delete')}<td><input type="checkbox" aria-label="Select space #{space.id}" checked={selectedSpaces.has(space.id)} disabled={bulk?.running} on:change={() => toggleSpaceSelection(space.id)} /></td>{/if}
             <td>{space.id}</td>
             <td>{space.name ?? '—'}</td>
             <td class="nowrap">{space.type}</td>
@@ -214,7 +227,7 @@
                   <button class="manage-btn" on:click={() => dispatch('moderate', space)}>Moderate</button>
                 {/if}
                 {#if can('spaces.delete')}
-                  <button on:click={() => deleteSpace(space)} class="delete-btn">Delete</button>
+                  <button on:click={() => deleteSpace(space)} class="delete-btn" disabled={bulk?.running}>Delete</button>
                 {/if}
               </td>
             {/if}
@@ -446,5 +459,70 @@
     padding: 0 12px;
     font-size: 14px;
     border-radius: 8px;
+  }
+
+  .bulk-status:empty {
+    display: none;
+  }
+
+  .bulk-progress,
+  .bulk-result {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .bulk-result {
+    padding: 6px 6px 6px 12px;
+    border-left: 3px solid var(--ui-success);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--ui-success) 10%, transparent);
+  }
+
+  .bulk-result.error {
+    border-left-color: var(--ui-danger);
+    background: color-mix(in srgb, var(--red) 10%, transparent);
+  }
+
+  .dismiss-btn {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ui-text-muted);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .dismiss-btn:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+  }
+
+  .dismiss-btn:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: bulk-spin 0.8s linear infinite;
+  }
+
+  @keyframes bulk-spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 </style>
