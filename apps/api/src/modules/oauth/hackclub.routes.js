@@ -4,7 +4,12 @@ import { createSession, setSessionCookie } from '../sessions/sessions.service.js
 import { oauthLoginLimiter } from '../../lib/http/rate-limit.js';
 import { normalizeEmail } from '../../lib/validation.js';
 import { BadGateway, BadRequest } from '../../lib/errors.js';
-import { authorizeUrl, requestAccessToken, requestIdentity, checkVerification } from '../../integrations/hackclub-auth.js';
+import {
+  authorizeUrl,
+  requestAccessToken,
+  requestIdentity,
+  checkVerification,
+} from '../../integrations/hackclub-auth.js';
 import { updateVerificationStatus } from '../users/users.repo.js';
 import { createOAuthFlow } from './oauth-flow.js';
 import { resolveHackclubUser } from './hackclub.service.js';
@@ -93,7 +98,7 @@ router.get(['/hackclub/callback', '/callback'], async (req, res) => {
       email,
       firstName,
       verificationStatus,
-      loadSessionUser: () => getRequestUser(req)
+      loadSessionUser: () => getRequestUser(req),
     });
 
     if (result.error) {
@@ -104,8 +109,7 @@ router.get(['/hackclub/callback', '/callback'], async (req, res) => {
       setSessionCookie(res, await createSession(result.user.id, 'hackclub', req), { sameSite: 'lax' });
     }
 
-    res.redirect("/#oauth_success=true");
-
+    res.redirect('/#oauth_success=true');
   } catch (error) {
     logger.error('OAuth callback error', { err: error });
     res.redirect('/?error=oauth_callback_failed');
@@ -121,8 +125,8 @@ router.get(['/hackclub/status', '/status'], requireAuth, async (req, res) => {
       hackclub_linked: !!user.hackclub_id,
       hackclub_id: user.hackclub_id,
       hackclub_verification_status: user.hackclub_verification_status,
-      hackclub_linked_at: user.hackclub_linked_at
-    }
+      hackclub_linked_at: user.hackclub_linked_at,
+    },
   });
 });
 
@@ -141,8 +145,8 @@ router.post(['/hackclub/refresh-verification', '/refresh-verification'], require
   res.json({
     success: true,
     data: {
-      verification_status: status
-    }
+      verification_status: status,
+    },
   });
 });
 

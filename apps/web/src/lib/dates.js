@@ -17,7 +17,11 @@ export function timeAgo(value, now = Date.now()) {
   if (days <= 1) return 'yesterday';
   if (days < 7) return `${days} days ago`;
   if (days < 14) return 'last week';
-  const months = (at.getFullYear() - then.getFullYear()) * 12 + at.getMonth() - then.getMonth() - (at.getDate() < then.getDate() ? 1 : 0);
+  const months =
+    (at.getFullYear() - then.getFullYear()) * 12 +
+    at.getMonth() -
+    then.getMonth() -
+    (at.getDate() < then.getDate() ? 1 : 0);
   if (months < 1) return plural(Math.min(Math.floor(days / 7), 4), 'week');
   if (months === 1) return 'last month';
   if (months < 12) return `${months} months ago`;
@@ -27,8 +31,17 @@ export function timeAgo(value, now = Date.now()) {
 
 export const formatDate = (value, empty = '—') => (value ? new Date(value).toLocaleDateString(undefined, DATE) : empty);
 
-export const formatDateTime = (value, empty = '—') => (value ? new Date(value).toLocaleString(undefined, { ...DATE, ...TIME }) : empty);
+export const formatDateTime = (value, empty = '—') =>
+  value ? new Date(value).toLocaleString(undefined, { ...DATE, ...TIME }) : empty;
 
-export const formatFullDate = (value) => new Date(value).toLocaleString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', ...TIME });
+export const formatFullDate = (value) =>
+  new Date(value).toLocaleString(undefined, {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    ...TIME,
+  });
 
-export const formatShortDay = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+export const formatShortDay = (day) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });

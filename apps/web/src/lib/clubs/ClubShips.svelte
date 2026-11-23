@@ -1,23 +1,23 @@
 <script>
-  let { ships = [], loading = false, error = "" } = $props();
+  let { ships = [], loading = false, error = '' } = $props();
 
   function projectName(ship) {
     try {
       if (ship.codeUrl) {
         const url = new URL(ship.codeUrl);
-        const parts = url.pathname.split("/").filter(Boolean);
-        const cut = parts.indexOf("-");
-        const name = url.hostname === "github.com" ? parts[1] : (cut > 0 ? parts[cut - 1] : parts[parts.length - 1]);
-        if (name) return name.replace(/\.git$/, "");
+        const parts = url.pathname.split('/').filter(Boolean);
+        const cut = parts.indexOf('-');
+        const name = url.hostname === 'github.com' ? parts[1] : cut > 0 ? parts[cut - 1] : parts[parts.length - 1];
+        if (name) return name.replace(/\.git$/, '');
       }
       if (ship.playUrl) {
         const url = new URL(ship.playUrl);
-        const parts = url.pathname.split("/").filter(Boolean);
-        if (url.hostname.endsWith(".github.io") && parts[0]) return parts[0];
-        return url.hostname.replace(/^www\./, "");
+        const parts = url.pathname.split('/').filter(Boolean);
+        if (url.hostname.endsWith('.github.io') && parts[0]) return parts[0];
+        return url.hostname.replace(/^www\./, '');
       }
     } catch {}
-    return "Untitled project";
+    return 'Untitled project';
   }
 </script>
 
@@ -42,25 +42,41 @@
           </div>
           <div class="ship-links">
             {#if ship.codeUrl}
-              <a
-                href={ship.codeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="ship-link"
-              >
+              <a href={ship.codeUrl} target="_blank" rel="noopener noreferrer" class="ship-link">
                 View code
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></svg>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  ><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path
+                    d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"
+                  /></svg
+                >
               </a>
             {/if}
             {#if ship.playUrl}
-              <a
-                href={ship.playUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="ship-link"
-              >
+              <a href={ship.playUrl} target="_blank" rel="noopener noreferrer" class="ship-link">
                 Try it
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></svg>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  ><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path
+                    d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"
+                  /></svg
+                >
               </a>
             {/if}
           </div>

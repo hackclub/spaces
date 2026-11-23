@@ -24,8 +24,8 @@ router.get('/sessions', requireAuth, async (req, res) => {
       method: session.method,
       created_at: session.created_at,
       expires_at: session.expires_at,
-      current: session.token_hash === currentHash
-    }))
+      current: session.token_hash === currentHash,
+    })),
   });
 });
 

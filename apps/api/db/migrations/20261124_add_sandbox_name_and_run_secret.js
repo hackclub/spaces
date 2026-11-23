@@ -10,7 +10,9 @@ export async function up(knex) {
       if (!hasRunSecret) table.string('run_secret');
     });
   }
-  await knex.raw('update spaces set sandbox_name = coalesce(sandbox_name, container_id), run_secret = coalesce(run_secret, password)');
+  await knex.raw(
+    'update spaces set sandbox_name = coalesce(sandbox_name, container_id), run_secret = coalesce(run_secret, password)',
+  );
 
   await knex.raw(`
     create or replace function ${SYNC_FUNCTION}() returns trigger as $$
@@ -37,7 +39,9 @@ export async function up(knex) {
     $$ language plpgsql
   `);
   await knex.raw(`drop trigger if exists ${SYNC_TRIGGER} on spaces`);
-  await knex.raw(`create trigger ${SYNC_TRIGGER} before insert or update on spaces for each row execute function ${SYNC_FUNCTION}()`);
+  await knex.raw(
+    `create trigger ${SYNC_TRIGGER} before insert or update on spaces for each row execute function ${SYNC_FUNCTION}()`,
+  );
 }
 
 export async function down(knex) {

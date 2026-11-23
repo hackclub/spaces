@@ -9,7 +9,7 @@
     userSort = $bindable('newest'),
     userLimit = $bindable(PAGE_SIZE),
     onshowspaces,
-    onmanage
+    onmanage,
   } = $props();
 
   function hackClubLabel(user) {
@@ -23,15 +23,23 @@
     return names.length ? names.join(', ') : '—';
   }
 
-  let roleOptions = $derived([...new Map(users.flatMap((user) => user.roles ?? []).map((role) => [role.id, role])).values()].sort((a, b) => a.name.localeCompare(b.name)));
-  let userFilterFn = $derived(userFilter.startsWith('role:')
-    ? (user) => (user.roles ?? []).some((role) => String(role.id) === userFilter.slice(5))
-    : userFilters[userFilter] ?? userFilters.all);
+  let roleOptions = $derived(
+    [...new Map(users.flatMap((user) => user.roles ?? []).map((role) => [role.id, role])).values()].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    ),
+  );
+  let userFilterFn = $derived(
+    userFilter.startsWith('role:')
+      ? (user) => (user.roles ?? []).some((role) => String(role.id) === userFilter.slice(5))
+      : (userFilters[userFilter] ?? userFilters.all),
+  );
 
-  let filteredUsers = $derived(users
-    .filter(userFilterFn)
-    .filter(user => matches(userSearch, [user.id, user.email, user.username]))
-    .sort(userSorts[userSort]));
+  let filteredUsers = $derived(
+    users
+      .filter(userFilterFn)
+      .filter((user) => matches(userSearch, [user.id, user.email, user.username]))
+      .sort(userSorts[userSort]),
+  );
   let shownUsers = $derived(filteredUsers.slice(0, userLimit));
 </script>
 
@@ -146,7 +154,8 @@
     margin-top: 10px;
   }
 
-  th, td {
+  th,
+  td {
     padding: 10px;
     text-align: left;
     border-bottom: 1px solid var(--ui-border);
@@ -178,5 +187,4 @@
     flex: 1;
     min-width: 220px;
   }
-
 </style>

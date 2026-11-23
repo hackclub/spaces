@@ -44,5 +44,7 @@ export async function down(knex) {
     end;
     $$ language plpgsql
   `);
-  await knex.raw(`create trigger ${SYNC_TRIGGER} before insert or update on spaces for each row execute function ${SYNC_FUNCTION}()`);
+  await knex.raw(
+    `create trigger ${SYNC_TRIGGER} before insert or update on spaces for each row execute function ${SYNC_FUNCTION}()`,
+  );
 }

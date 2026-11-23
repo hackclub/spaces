@@ -49,9 +49,33 @@
       <div class="head">
         <span class="icon" aria-hidden="true">
           {#if request.icon === 'trash'}
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /></svg>
+            <svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              ><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path
+                d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
+              /><path d="M10 11v6M14 11v6" /></svg
+            >
           {:else}
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>
+            <svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              ><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path
+                d="M12 9v4"
+              /><path d="M12 17h.01" /></svg
+            >
           {/if}
         </span>
         <div class="titles">
@@ -63,9 +87,12 @@
       {#if request.warning}<p class="warn">{request.warning}</p>{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="dialog-actions">
-        <button type="button" class="btn btn-secondary" bind:this={cancelButton} onclick={cancel} disabled={busy}>Cancel</button>
+        <button type="button" class="btn btn-secondary" bind:this={cancelButton} onclick={cancel} disabled={busy}
+          >Cancel</button
+        >
         <button type="button" class="btn btn-danger" onclick={confirm} disabled={busy}>
-          {#if busy}<span class="spinner" aria-hidden="true"></span>{request.busyLabel || request.confirmLabel}{:else}{request.confirmLabel}{/if}
+          {#if busy}<span class="spinner" aria-hidden="true"></span>{request.busyLabel ||
+              request.confirmLabel}{:else}{request.confirmLabel}{/if}
         </button>
       </div>
     </Modal>

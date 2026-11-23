@@ -6,14 +6,14 @@ import {
   findUserByHackclubId,
   findOtherUserByHackclubId,
   findOtherUserByEmail,
-  updateUser
+  updateUser,
 } from '../users/users.repo.js';
 import { createUser } from '../users/users.service.js';
 
 const linkFields = (hackclubId, verificationStatus) => ({
   hackclub_id: hackclubId,
   hackclub_verification_status: verificationStatus,
-  hackclub_linked_at: new Date()
+  hackclub_linked_at: new Date(),
 });
 
 const linkUser = async (user, { hackclubId, email, verificationStatus }) => {
@@ -43,7 +43,10 @@ const linkToSignedInUser = async ({ stateRow, hackclubId, email, verificationSta
     return { error: 'oauth_hackclub_already_linked' };
   }
 
-  return { user: await linkUser(currentUser, { hackclubId, email, verificationStatus }), hasSession: Boolean(sessionUser) };
+  return {
+    user: await linkUser(currentUser, { hackclubId, email, verificationStatus }),
+    hasSession: Boolean(sessionUser),
+  };
 };
 
 const signInOrSignUp = async ({ hackclubId, email, firstName, verificationStatus }) => {
@@ -72,6 +75,7 @@ const signInOrSignUp = async ({ hackclubId, email, firstName, verificationStatus
   return { user: newUser, hasSession: false };
 };
 
-export const resolveHackclubUser = ({ stateRow, hackclubId, email, firstName, verificationStatus, loadSessionUser }) => (stateRow.mode === 'link'
-  ? linkToSignedInUser({ stateRow, hackclubId, email, verificationStatus, loadSessionUser })
-  : signInOrSignUp({ hackclubId, email, firstName, verificationStatus }));
+export const resolveHackclubUser = ({ stateRow, hackclubId, email, firstName, verificationStatus, loadSessionUser }) =>
+  stateRow.mode === 'link'
+    ? linkToSignedInUser({ stateRow, hackclubId, email, verificationStatus, loadSessionUser })
+    : signInOrSignUp({ hackclubId, email, firstName, verificationStatus });

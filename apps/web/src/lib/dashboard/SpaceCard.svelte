@@ -1,11 +1,11 @@
 <script>
-  import { logoFor } from "../spaceTypeIcons.js";
-  import ProgressNotice from "../components/ProgressNotice.svelte";
-  import SpaceRenameForm from "./SpaceRenameForm.svelte";
-  import SpaceMenu from "./SpaceMenu.svelte";
-  import Tooltip from "../components/Tooltip.svelte";
-  import { formatFullDate, timeAgo } from "../dates.js";
-  import { isGuiType, kindOf, startSeconds, typeLabel } from "./spaceTypes.js";
+  import { logoFor } from '../spaceTypeIcons.js';
+  import ProgressNotice from '../components/ProgressNotice.svelte';
+  import SpaceRenameForm from './SpaceRenameForm.svelte';
+  import SpaceMenu from './SpaceMenu.svelte';
+  import Tooltip from '../components/Tooltip.svelte';
+  import { formatFullDate, timeAgo } from '../dates.js';
+  import { isGuiType, kindOf, startSeconds, typeLabel } from './spaceTypes.js';
 
   let {
     space,
@@ -13,7 +13,7 @@
     now = Date.now(),
     listMode = false,
     loading = null,
-    error = "",
+    error = '',
     started = false,
     deleting = false,
     stoppingId = null,
@@ -27,7 +27,7 @@
     onrefresh,
     ondelete,
     onstop,
-    onrestart
+    onrestart,
   } = $props();
 
   let keyboardFocus = $state(false);
@@ -38,42 +38,42 @@
   function confirmAction() {
     const action = confirming;
     confirming = null;
-    (action === "restart" ? onrestart : onstop)?.();
+    (action === 'restart' ? onrestart : onstop)?.();
   }
 
   const STATUS_LABELS = {
-    running: "Running",
-    starting: "Starting",
-    stopping: "Stopping",
-    stopped: "Stopped",
-    deleting: "Deleting",
-    locked: "Locked",
-    unknown: "Status unknown",
+    running: 'Running',
+    starting: 'Starting',
+    stopping: 'Stopping',
+    stopped: 'Stopped',
+    deleting: 'Deleting',
+    locked: 'Locked',
+    unknown: 'Status unknown',
   };
 
   function statusOf(space, loading, deleting, stoppingId) {
-    if (space.locked || space.status?.toLowerCase() === "locked") return "locked";
-    if (deleting) return "deleting";
-    if (loading === "starting") return "starting";
-    if (loading === "stopping" || stoppingId === space.id) return "stopping";
+    if (space.locked || space.status?.toLowerCase() === 'locked') return 'locked';
+    if (deleting) return 'deleting';
+    if (loading === 'starting') return 'starting';
+    if (loading === 'stopping' || stoppingId === space.id) return 'stopping';
     const status = space.status?.toLowerCase();
-    if (space.running || status === "running") return "running";
-    if (status === "stopped") return "stopped";
-    return "unknown";
+    if (space.running || status === 'running') return 'running';
+    if (status === 'stopped') return 'stopped';
+    return 'unknown';
   }
 
   let label = $derived(typeLabel(spaceTypes, space.type));
   let status = $derived(statusOf(space, loading, deleting, stoppingId));
   $effect.pre(() => {
-    if (status !== "running") confirming = null;
+    if (status !== 'running') confirming = null;
   });
-  let canOpen = $derived(status === "running" && Boolean(space.access_url) && !space.needs_restart);
+  let canOpen = $derived(status === 'running' && Boolean(space.access_url) && !space.needs_restart);
 </script>
 
 <div
   class="space-card"
   class:list-mode={listMode}
-  onfocusin={(e) => (keyboardFocus = e.target.matches(":focus-visible"))}
+  onfocusin={(e) => (keyboardFocus = e.target.matches(':focus-visible'))}
   onfocusout={() => (keyboardFocus = false)}
 >
   <div class="space-header" class:renaming={editor}>
@@ -84,22 +84,50 @@
         </Tooltip>
       {:else}
         <Tooltip text={label} align="start">
-          <span class="space-logo space-logo-fallback" aria-hidden="true">{(label || "?").slice(0, 1)}</span>
+          <span class="space-logo space-logo-fallback" aria-hidden="true">{(label || '?').slice(0, 1)}</span>
         </Tooltip>
       {/if}
       {#if editor}
-        <SpaceRenameForm initial={space.name || ""} saving={editor.saving} onsubmit={(detail) => onrename?.(detail)} oncancel={() => onrenamecancel?.()} />
+        <SpaceRenameForm
+          initial={space.name || ''}
+          saving={editor.saving}
+          onsubmit={(detail) => onrename?.(detail)}
+          oncancel={() => onrenamecancel?.()}
+        />
       {:else}
         <h2 class="space-name" title={space.name || label}>
           {#if canOpen}
-            <button type="button" class="space-name-button" aria-label={`Open ${space.name || label}`} onclick={() => onopen?.()}>{space.name || label}</button>
+            <button
+              type="button"
+              class="space-name-button"
+              aria-label={`Open ${space.name || label}`}
+              onclick={() => onopen?.()}>{space.name || label}</button
+            >
           {:else}
             {space.name || label}
           {/if}
         </h2>
         <Tooltip text="Rename" labelled>
-          <button type="button" class="btn btn-icon btn-sm" aria-label={`Rename ${space.name || label}`} onclick={() => onrenamestart?.()}>
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
+          <button
+            type="button"
+            class="btn btn-icon btn-sm"
+            aria-label={`Rename ${space.name || label}`}
+            onclick={() => onrenamestart?.()}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="17"
+              height="17"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              ><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path
+                d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
+              /></svg
+            >
           </button>
         </Tooltip>
       {/if}
@@ -149,8 +177,18 @@
       </button>
       <Tooltip text={STATUS_LABELS[status]} align="end" open={keyboardFocus}>
         <span class="status-dot status-{status}" aria-hidden="true">
-          {#if status === "locked"}
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+          {#if status === 'locked'}
+            <svg
+              viewBox="0 0 24 24"
+              width="13"
+              height="13"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              ><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg
+            >
           {/if}
         </span>
       </Tooltip>
@@ -162,7 +200,8 @@
       {#if editor.error}<p class="rename-error">{editor.error}</p>{/if}
       {#if space.folder}
         <p class="rename-note">
-          This only changes the name on your dashboard. The folder in VS Code stays "{space.folder}", and Hackatime keeps tracking this project under that name.
+          This only changes the name on your dashboard. The folder in VS Code stays "{space.folder}", and Hackatime
+          keeps tracking this project under that name.
         </p>
       {/if}
     </div>
@@ -181,7 +220,7 @@
     {/if}
   </p>
 
-  {#if space.needs_restart && !space.locked && status === "running"}
+  {#if space.needs_restart && !space.locked && status === 'running'}
     <p class="restart-note">Restart this space once to open it with the new Spaces sign-in.</p>
   {/if}
 
@@ -191,10 +230,17 @@
     </div>
   {/if}
 
-  {#if loading === "starting"}
+  {#if loading === 'starting'}
     <ProgressNotice
       expectedSeconds={startSeconds(spaceTypes, space.type)}
-      steps={["Starting your machine...", isGuiType(spaceTypes, space.type) ? "Starting the desktop..." : kindOf(spaceTypes, space.type) === "web" ? "Starting the editor..." : "Starting VS Code..."]}
+      steps={[
+        'Starting your machine...',
+        isGuiType(spaceTypes, space.type)
+          ? 'Starting the desktop...'
+          : kindOf(spaceTypes, space.type) === 'web'
+            ? 'Starting the editor...'
+            : 'Starting VS Code...',
+      ]}
       done={started}
     />
   {/if}
@@ -206,11 +252,21 @@
         Contact Hack Club if you think this is a mistake.
       </p>
     {:else if confirming}
-      <div class="stop-confirm" role="group" aria-label={confirming === "restart" ? "Confirm restart" : "Confirm stop"}>
-        <p class="stop-confirm-text">{confirming === "restart" ? "Restart" : "Stop"} this space? Anything you haven't saved in it will be lost.</p>
+      <div class="stop-confirm" role="group" aria-label={confirming === 'restart' ? 'Confirm restart' : 'Confirm stop'}>
+        <p class="stop-confirm-text">
+          {confirming === 'restart' ? 'Restart' : 'Stop'} this space? Anything you haven't saved in it will be lost.
+        </p>
         <div class="stop-confirm-actions">
-          <button type="button" class="btn btn-danger action-btn" onclick={confirmAction}>{confirming === "restart" ? "Restart" : "Stop"}</button>
-          <button type="button" class="btn btn-secondary action-btn" use:focusOnMount onclick={() => (confirming = null)} onkeydown={(e) => e.key === "Escape" && (confirming = null)}>Cancel</button>
+          <button type="button" class="btn btn-danger action-btn" onclick={confirmAction}
+            >{confirming === 'restart' ? 'Restart' : 'Stop'}</button
+          >
+          <button
+            type="button"
+            class="btn btn-secondary action-btn"
+            use:focusOnMount
+            onclick={() => (confirming = null)}
+            onkeydown={(e) => e.key === 'Escape' && (confirming = null)}>Cancel</button
+          >
         </div>
       </div>
     {:else if loading}
@@ -220,25 +276,74 @@
       </button>
     {:else}
       <div class="primary-actions">
-        {#if space.running || space.status?.toLowerCase() === "running"}
+        {#if space.running || space.status?.toLowerCase() === 'running'}
           {#if space.needs_restart}
-            <button type="button" class="btn btn-accent action-btn" onclick={() => (confirming = "restart")}>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
+            <button type="button" class="btn btn-accent action-btn" onclick={() => (confirming = 'restart')}>
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg
+              >
               Restart
             </button>
           {:else if space.access_url}
             <button type="button" class="btn btn-accent action-btn" onclick={() => onopen?.()}>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></svg>
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                ><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path
+                  d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"
+                /></svg
+              >
               Open
             </button>
           {/if}
-          <button type="button" class="btn btn-secondary action-btn" onclick={() => (confirming = "stop")}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none" /></svg>
+          <button type="button" class="btn btn-secondary action-btn" onclick={() => (confirming = 'stop')}>
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              ><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none" /></svg
+            >
             Stop
           </button>
         {:else}
           <button type="button" class="btn btn-success action-btn" onclick={() => onstart?.()}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z" fill="currentColor" stroke="none" /></svg>
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              ><path
+                d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z"
+                fill="currentColor"
+                stroke="none"
+              /></svg
+            >
             Start
           </button>
         {/if}
@@ -246,10 +351,20 @@
       <div class="tool-actions">
         <Tooltip text="Refresh status" labelled>
           <button type="button" class="btn btn-icon" onclick={() => onrefresh?.()} aria-label="Refresh status">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg
+            >
           </button>
         </Tooltip>
-        <SpaceMenu {space} label={space.name || label} ondelete={ondelete} />
+        <SpaceMenu {space} label={space.name || label} {ondelete} />
       </div>
     {/if}
   </div>

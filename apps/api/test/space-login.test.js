@@ -40,24 +40,28 @@ describe('space tickets', () => {
   });
 });
 
-const freePort = () => new Promise((resolve, reject) => {
-  const server = net.createServer();
-  server.on('error', reject);
-  server.listen(0, '127.0.0.1', () => {
-    const { port } = server.address();
-    server.close(() => resolve(port));
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
   });
-});
 
-const request = (port, pathname, headers = {}) => new Promise((resolve, reject) => {
-  const req = http.get({ host: '127.0.0.1', port, path: pathname, headers }, (res) => {
-    let body = '';
-    res.setEncoding('utf8');
-    res.on('data', (chunk) => { body += chunk; });
-    res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+const request = (port, pathname, headers = {}) =>
+  new Promise((resolve, reject) => {
+    const req = http.get({ host: '127.0.0.1', port, path: pathname, headers }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        body += chunk;
+      });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    });
+    req.on('error', reject);
   });
-  req.on('error', reject);
-});
 
 const waitForHealth = async (port) => {
   for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -74,7 +78,7 @@ const startServer = async (script, env) => {
   const port = await freePort();
   const child = spawn(process.execPath, [path.join(apps, script)], {
     env: { ...process.env, ...env, PORT: String(port) },
-    stdio: 'ignore'
+    stdio: 'ignore',
   });
   await waitForHealth(port);
   return { port, child };
@@ -107,13 +111,13 @@ describe('in-space login servers', () => {
     desktop = await startServer('space-runtime/desktop/server.mjs', {
       SPACE_PASSWORD: secret,
       TARGET_PORT: String(upstreamPort),
-      UPSTREAM_BASIC_AUTH: '1'
+      UPSTREAM_BASIC_AUTH: '1',
     });
     love = await startServer('space-runtime/love/server.mjs', {
       SPACE_PASSWORD: secret,
       CUPID_DIR: path.join(apps, 'web/public/love'),
       DATA_DIR: dataDir,
-      WAKATIME_CLI: ''
+      WAKATIME_CLI: '',
     });
     children.push(desktop.child, love.child);
   });
@@ -156,6 +160,9 @@ describe('in-space login servers', () => {
     const ticket = createSpaceTicket(secret);
     assert.equal((await request(love.port, `/__spaces/enter?ticket=${ticket}`)).status, 302);
     assert.equal((await request(love.port, `/__spaces/enter?ticket=${ticket}`)).status, 403);
-    assert.equal((await request(desktop.port, `/__spaces/enter?ticket=${createSpaceTicket(newSpaceSecret())}`)).status, 403);
+    assert.equal(
+      (await request(desktop.port, `/__spaces/enter?ticket=${createSpaceTicket(newSpaceSecret())}`)).status,
+      403,
+    );
   });
 });

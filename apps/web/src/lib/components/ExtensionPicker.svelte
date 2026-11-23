@@ -1,6 +1,6 @@
 <script>
-  import { onMount, onDestroy } from "svelte";
-  import { getExtension, searchExtensions } from "../api/openVsx.js";
+  import { onMount, onDestroy } from 'svelte';
+  import { getExtension, searchExtensions } from '../api/openVsx.js';
 
   let { value = $bindable(null), max = 30 } = $props();
 
@@ -8,16 +8,23 @@
   const listId = `extension-results-${Math.random().toString(36).slice(2, 8)}`;
 
   let items = $state([]);
-  let query = $state("");
+  let query = $state('');
   let results = $state([]);
   let searching = $state(false);
-  let searchError = $state("");
+  let searchError = $state('');
   let open = $state(false);
   let active = $state(-1);
   let timer;
   let controller;
 
-  const parse = (text) => [...new Set((text || "").split(/\r?\n/).map((id) => id.trim()).filter(Boolean))];
+  const parse = (text) => [
+    ...new Set(
+      (text || '')
+        .split(/\r?\n/)
+        .map((id) => id.trim())
+        .filter(Boolean),
+    ),
+  ];
   const key = (id) => id.toLowerCase();
   const idOf = (extension) => `${extension.namespace}.${extension.name}`;
 
@@ -25,7 +32,7 @@
   let full = $derived(items.length >= max);
 
   function commit() {
-    value = items.length ? items.map((item) => item.id).join("\n") : null;
+    value = items.length ? items.map((item) => item.id).join('\n') : null;
   }
 
   async function describe(id) {
@@ -57,7 +64,7 @@
     clearTimeout(timer);
     controller?.abort();
     const text = query.trim();
-    searchError = "";
+    searchError = '';
     if (text.length < 2) {
       results = [];
       searching = false;
@@ -67,10 +74,12 @@
     timer = setTimeout(async () => {
       controller = new AbortController();
       try {
-        results = (await searchExtensions(text, controller.signal)).filter((extension) => !extension.deprecated && ID_PATTERN.test(idOf(extension)));
+        results = (await searchExtensions(text, controller.signal)).filter(
+          (extension) => !extension.deprecated && ID_PATTERN.test(idOf(extension)),
+        );
         active = results.length ? 0 : -1;
       } catch (err) {
-        if (err.name === "AbortError") return;
+        if (err.name === 'AbortError') return;
         results = [];
         searchError = "Couldn't reach Open VSX. Try again in a moment.";
       }
@@ -83,7 +92,7 @@
     if (added.has(key(id)) || full) return;
     items = [...items, { id, name: extension.displayName || extension.name, icon: extension.files?.icon || null }];
     commit();
-    query = "";
+    query = '';
     results = [];
     open = false;
     active = -1;
@@ -95,23 +104,27 @@
   }
 
   function onKeydown(event) {
-    if (event.key === "ArrowDown" && results.length) {
+    if (event.key === 'ArrowDown' && results.length) {
       event.preventDefault();
       open = true;
       active = (active + 1) % results.length;
-    } else if (event.key === "ArrowUp" && results.length) {
+    } else if (event.key === 'ArrowUp' && results.length) {
       event.preventDefault();
       active = (active - 1 + results.length) % results.length;
-    } else if (event.key === "Enter" && open && results[active]) {
+    } else if (event.key === 'Enter' && open && results[active]) {
       event.preventDefault();
       add(results[active]);
-    } else if (event.key === "Escape") {
+    } else if (event.key === 'Escape') {
       open = false;
     }
   }
 
   const downloads = (count) =>
-    count >= 1e6 ? `${(count / 1e6).toFixed(1).replace(/\.0$/, "")}M` : count >= 1e3 ? `${Math.round(count / 1e3)}K` : String(count || 0);
+    count >= 1e6
+      ? `${(count / 1e6).toFixed(1).replace(/\.0$/, '')}M`
+      : count >= 1e3
+        ? `${Math.round(count / 1e3)}K`
+        : String(count || 0);
 </script>
 
 <div class="picker">
@@ -122,13 +135,16 @@
       role="combobox"
       autocomplete="off"
       spellcheck="false"
-      placeholder={full ? `You've added the maximum of ${max}` : "Search Open VSX, like “prettier” or “python”"}
+      placeholder={full ? `You've added the maximum of ${max}` : 'Search Open VSX, like “prettier” or “python”'}
       disabled={full}
       aria-expanded={open && results.length > 0}
       aria-controls={listId}
       aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
       bind:value={query}
-      oninput={() => { open = true; search(); }}
+      oninput={() => {
+        open = true;
+        search();
+      }}
       onfocus={() => (open = true)}
       onblur={() => (open = false)}
       onkeydown={onKeydown}
@@ -140,7 +156,10 @@
         {:else if searchError}
           <li class="note">{searchError}</li>
         {:else if !results.length}
-          <li class="note">No extensions match “{query.trim()}” on Open VSX. A few Microsoft ones, like Pylance, C/C++ and Live Share, aren't on it.</li>
+          <li class="note">
+            No extensions match “{query.trim()}” on Open VSX. A few Microsoft ones, like Pylance, C/C++ and Live Share,
+            aren't on it.
+          </li>
         {:else}
           {#each results as extension, index (idOf(extension))}
             {@const isAdded = added.has(key(idOf(extension)))}
@@ -152,22 +171,24 @@
               class:active={index === active}
               class:added={isAdded}
               onmousedown={(event) => {
-    event.preventDefault();
-    add(extension);
-  }}
+                event.preventDefault();
+                add(extension);
+              }}
               onmousemove={() => (active = index)}
             >
               {#if extension.files?.icon}
                 <img src={extension.files.icon} alt="" loading="lazy" />
               {:else}
-                <span class="icon-fallback" aria-hidden="true">{(extension.displayName || extension.name).slice(0, 1)}</span>
+                <span class="icon-fallback" aria-hidden="true"
+                  >{(extension.displayName || extension.name).slice(0, 1)}</span
+                >
               {/if}
               <span class="result-text">
                 <span class="result-name">{extension.displayName || extension.name}</span>
                 <span class="result-meta">{idOf(extension)} · {downloads(extension.downloadCount)} installs</span>
                 {#if extension.description}<span class="result-description">{extension.description}</span>{/if}
               </span>
-              <span class="result-action">{isAdded ? "Added" : "Add"}</span>
+              <span class="result-action">{isAdded ? 'Added' : 'Add'}</span>
             </li>
           {/each}
         {/if}
@@ -180,7 +201,11 @@
   {#if items.length}
     <ul class="chips" aria-label="Extensions you've added">
       {#each items as item (key(item.id))}
-        <li class="chip" class:missing={item.missing} title={item.missing ? "Not on Open VSX, so spaces can't install it" : item.id}>
+        <li
+          class="chip"
+          class:missing={item.missing}
+          title={item.missing ? "Not on Open VSX, so spaces can't install it" : item.id}
+        >
           {#if item.icon}
             <img src={item.icon} alt="" loading="lazy" />
           {:else}
@@ -188,10 +213,24 @@
           {/if}
           <span class="chip-text">
             <span class="chip-name">{item.name || item.id}</span>
-            <span class="chip-id">{item.missing ? "Not on Open VSX" : item.id}</span>
+            <span class="chip-id">{item.missing ? 'Not on Open VSX' : item.id}</span>
           </span>
-          <button type="button" class="chip-remove" aria-label={`Remove ${item.name || item.id}`} onclick={() => remove(item.id)}>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          <button
+            type="button"
+            class="chip-remove"
+            aria-label={`Remove ${item.name || item.id}`}
+            onclick={() => remove(item.id)}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.25"
+              stroke-linecap="round"
+              aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg
+            >
           </button>
         </li>
       {/each}
@@ -233,7 +272,7 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   }
 
-  .results li[role="option"] {
+  .results li[role='option'] {
     display: flex;
     align-items: flex-start;
     gap: 10px;

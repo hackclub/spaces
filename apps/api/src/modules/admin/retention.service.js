@@ -5,7 +5,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const RETENTION_DAYS = {
   logins: 365,
   spaceRuns: 365,
-  adminActions: 730
+  adminActions: 730,
 };
 
 const before = (days) => new Date(Date.now() - days * DAY_MS);
@@ -18,6 +18,9 @@ export const pseudonymizeAuditTrail = async (user) => {
 
 export const applyRetention = async () => ({
   logins: await pg('logins').where('created_at', '<', before(RETENTION_DAYS.logins)).delete(),
-  spaceRuns: await pg('space_runs').whereNotNull('stopped_at').where('stopped_at', '<', before(RETENTION_DAYS.spaceRuns)).delete(),
-  adminActions: await pg('admin_actions').where('created_at', '<', before(RETENTION_DAYS.adminActions)).delete()
+  spaceRuns: await pg('space_runs')
+    .whereNotNull('stopped_at')
+    .where('stopped_at', '<', before(RETENTION_DAYS.spaceRuns))
+    .delete(),
+  adminActions: await pg('admin_actions').where('created_at', '<', before(RETENTION_DAYS.adminActions)).delete(),
 });

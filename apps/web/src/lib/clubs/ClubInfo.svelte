@@ -1,19 +1,18 @@
 <script>
-  import { formatDate } from "../dates.js";
+  import { formatDate } from '../dates.js';
 
   let { club, loading = false, busy = false, onrefresh, ondisconnect } = $props();
 
   function getRoleBadgeClass(role) {
-    return role === "leader" ? "role-leader" : "role-member";
+    return role === 'leader' ? 'role-leader' : 'role-member';
   }
-
 </script>
 
 <div class="club-info-card">
   <div class="club-header">
     <h2>{club.displayName || club.name}</h2>
     <span class="role-badge {getRoleBadgeClass(club.role)}">
-      {club.role === "leader" ? "Leader" : "Member"}
+      {club.role === 'leader' ? 'Leader' : 'Member'}
     </span>
   </div>
 
@@ -29,9 +28,7 @@
       {#if club.metadata.status}
         <div class="detail-row">
           <span class="label">Status:</span>
-          <span class="value status-badge"
-            >{club.metadata.status}</span
-          >
+          <span class="value status-badge">{club.metadata.status}</span>
         </div>
       {/if}
       {#if club.metadata.level}
@@ -56,25 +53,13 @@
 
     <div class="detail-row">
       <span class="label">Last verified:</span>
-      <span class="value">{formatDate(club.lastVerifiedAt, "Unknown")}</span>
+      <span class="value">{formatDate(club.lastVerifiedAt, 'Unknown')}</span>
     </div>
   </div>
 
   <div class="club-actions">
-    <button
-      class="btn btn-secondary"
-      onclick={() => onrefresh?.()}
-      disabled={loading}
-    >
-      Refresh
-    </button>
-    <button
-      class="btn btn-quiet-danger"
-      onclick={() => ondisconnect?.()}
-      disabled={busy}
-    >
-      Disconnect
-    </button>
+    <button class="btn btn-secondary" onclick={() => onrefresh?.()} disabled={loading}> Refresh </button>
+    <button class="btn btn-quiet-danger" onclick={() => ondisconnect?.()} disabled={busy}> Disconnect </button>
   </div>
 </div>
 

@@ -55,9 +55,11 @@
   const isEmail = (value) => value.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
   let givableIds = $derived(new Set(roles.map((role) => role.id)));
-  let holders = $derived(users
-    .filter((user) => user.email !== me?.email)
-    .flatMap((user) => (user.roles ?? []).filter((role) => givableIds.has(role.id)).map((role) => ({ user, role }))));
+  let holders = $derived(
+    users
+      .filter((user) => user.email !== me?.email)
+      .flatMap((user) => (user.roles ?? []).filter((role) => givableIds.has(role.id)).map((role) => ({ user, role }))),
+  );
 
   onMount(load);
 </script>
@@ -71,11 +73,17 @@
   {:else if !roles.length}
     <p class="note">There are no roles you can give right now.</p>
   {:else}
-    <p class="note">Works whether or not they've signed in to Spaces before. If nobody uses the email yet, they get the role the first time they sign in with it.</p>
-    <form class="row" onsubmit={(event) => {
-    event.preventDefault();
-    set(email.trim(), roleId, true, 'give');
-  }}>
+    <p class="note">
+      Works whether or not they've signed in to Spaces before. If nobody uses the email yet, they get the role the first
+      time they sign in with it.
+    </p>
+    <form
+      class="row"
+      onsubmit={(event) => {
+        event.preventDefault();
+        set(email.trim(), roleId, true, 'give');
+      }}
+    >
       <input type="email" bind:value={email} placeholder="their@email.com" aria-label="Email" autocomplete="off" />
       <select bind:value={roleId} aria-label="Role">
         {#each roles as role (role.id)}
@@ -99,7 +107,11 @@
                 {user.username}
                 <span class="meta">{role.name} · {user.email}</span>
               </span>
-              <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => set(user.email, role.id, false, `user-${user.id}-${role.id}`)}>
+              <button
+                class="btn btn-secondary btn-sm"
+                disabled={busy !== ''}
+                onclick={() => set(user.email, role.id, false, `user-${user.id}-${role.id}`)}
+              >
                 {busy === `user-${user.id}-${role.id}` ? 'Removing...' : 'Remove'}
               </button>
             </li>
@@ -110,11 +122,20 @@
       {/if}
     {:else}
       <h3>Take a role away</h3>
-      <form class="row" onsubmit={(event) => {
-    event.preventDefault();
-    set(removeEmail.trim(), removeRoleId, false, 'remove');
-  }}>
-        <input type="email" bind:value={removeEmail} placeholder="their@email.com" aria-label="Email to take a role from" autocomplete="off" />
+      <form
+        class="row"
+        onsubmit={(event) => {
+          event.preventDefault();
+          set(removeEmail.trim(), removeRoleId, false, 'remove');
+        }}
+      >
+        <input
+          type="email"
+          bind:value={removeEmail}
+          placeholder="their@email.com"
+          aria-label="Email to take a role from"
+          autocomplete="off"
+        />
         <select bind:value={removeRoleId} aria-label="Role to take away">
           {#each roles as role (role.id)}
             <option value={role.id}>{role.name}</option>
@@ -133,9 +154,17 @@
           <li>
             <span>
               {invite.email}
-              <span class="meta">{invite.role_name}{invite.granted_by ? ` · from ${invite.granted_by}` : ''} · {formatDate(invite.created_at)}</span>
+              <span class="meta"
+                >{invite.role_name}{invite.granted_by ? ` · from ${invite.granted_by}` : ''} · {formatDate(
+                  invite.created_at,
+                )}</span
+              >
             </span>
-            <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => set(invite.email, invite.role_id, false, `invite-${invite.id}`)}>
+            <button
+              class="btn btn-secondary btn-sm"
+              disabled={busy !== ''}
+              onclick={() => set(invite.email, invite.role_id, false, `invite-${invite.id}`)}
+            >
               {busy === `invite-${invite.id}` ? 'Removing...' : 'Remove'}
             </button>
           </li>
@@ -170,7 +199,7 @@
     margin-top: 12px;
   }
 
-  input[type="email"] {
+  input[type='email'] {
     flex: 1 1 220px;
     min-width: 0;
   }

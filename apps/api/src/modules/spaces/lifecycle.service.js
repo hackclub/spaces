@@ -1,14 +1,14 @@
-import pg from "../../lib/db.js";
-import { ensureHackclubVerified, isVerifiedStatus } from "../users/users.service.js";
-import { getUserPrimaryMembership } from "../clubs/clubs.service.js";
-import { recordRunStart, recordRunStop } from "./space-runs.repo.js";
-import { findTemplate } from "./templates.service.js";
-import { hasPermission } from "../roles/permissions.service.js";
-import { currentHackatimeKey } from "../oauth/hackatime.service.js";
-import { newSpaceSecret, sealSpaceSecret } from "../../lib/space-tickets.js";
-import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailable } from "../../lib/errors.js";
-import crypto from "crypto";
-import { config as appConfig } from "../../lib/config.js";
+import pg from '../../lib/db.js';
+import { ensureHackclubVerified, isVerifiedStatus } from '../users/users.service.js';
+import { getUserPrimaryMembership } from '../clubs/clubs.service.js';
+import { recordRunStart, recordRunStop } from './space-runs.repo.js';
+import { findTemplate } from './templates.service.js';
+import { hasPermission } from '../roles/permissions.service.js';
+import { currentHackatimeKey } from '../oauth/hackatime.service.js';
+import { newSpaceSecret, sealSpaceSecret } from '../../lib/space-tickets.js';
+import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailable } from '../../lib/errors.js';
+import crypto from 'crypto';
+import { config as appConfig } from '../../lib/config.js';
 import {
   GUI_PORT,
   GUI_VCPUS,
@@ -24,23 +24,40 @@ import {
   ensureHackatime,
   writeHackatimeConfig,
   hackatimeMachineFor,
-  clearHackatimeKey
-} from "../../integrations/vercel-sandbox.js";
-import { spaceConfigs, configFor, githubTarget, hasBetaAccess, availableSpaceTypes } from "./catalog.js";
-import { githubLoginFor, syncSpaceGithub, signSpaceOut } from "./space-github.service.js";
-import { GUI_HOME_DIR, PROJECTS_DIR, editorWorkspaceDir, sanitizeSpaceName, parseGithubRepo, toSandboxPath } from "./workspace.js";
-import { lockedError, requireSpaceId, findOwnedSpace } from "./spaces.service.js";
-import { findSpaceById } from "./spaces.repo.js";
-import { RESERVATION_MS, lockUserSpaces, isBusy, busyError, claimSpace, releaseSpace } from "./transitions.js";
+  clearHackatimeKey,
+} from '../../integrations/vercel-sandbox.js';
+import { spaceConfigs, configFor, githubTarget, hasBetaAccess, availableSpaceTypes } from './catalog.js';
+import { githubLoginFor, syncSpaceGithub, signSpaceOut } from './space-github.service.js';
+import {
+  GUI_HOME_DIR,
+  PROJECTS_DIR,
+  editorWorkspaceDir,
+  sanitizeSpaceName,
+  parseGithubRepo,
+  toSandboxPath,
+} from './workspace.js';
+import { lockedError, requireSpaceId, findOwnedSpace } from './spaces.service.js';
+import { findSpaceById } from './spaces.repo.js';
+import { RESERVATION_MS, lockUserSpaces, isBusy, busyError, claimSpace, releaseSpace } from './transitions.js';
 import { logger } from '../../lib/logger.js';
 
 export const startSpaceApp = (sandbox, space, password) => {
   const config = configFor(space.type);
-  if (config?.kind === "gui") {
-    return startGuiApp(sandbox, { image: config.image, password, build: config.build, env: config.env, resetFiles: config.resetFiles });
+  if (config?.kind === 'gui') {
+    return startGuiApp(sandbox, {
+      image: config.image,
+      password,
+      build: config.build,
+      env: config.env,
+      resetFiles: config.resetFiles,
+    });
   }
-  if (config?.kind === "web") {
-    return startLoveApp(sandbox, { password, dataPath: toSandboxPath(space.workspace_dir), firstProjectName: space.name });
+  if (config?.kind === 'web') {
+    return startLoveApp(sandbox, {
+      password,
+      dataPath: toSandboxPath(space.workspace_dir),
+      firstProjectName: space.name,
+    });
   }
   return startCodeServer(sandbox, { password, workspacePath: toSandboxPath(space.workspace_dir) });
 };
@@ -49,13 +66,13 @@ export const removeSpaceCredentials = async (sandbox, space) => {
   const config = configFor(space.type);
   const [signedOut, keyCleared] = await Promise.all([
     signSpaceOut(sandbox, space),
-    clearHackatimeKey(sandbox, { desktop: config?.kind === "gui" })
+    clearHackatimeKey(sandbox, { desktop: config?.kind === 'gui' }),
   ]);
   return signedOut && keyCleared;
 };
 
 const writeSpaceHackatime = (sandbox, config, apiKey, spaceId) =>
-  writeHackatimeConfig(sandbox, apiKey, hackatimeMachineFor(spaceId), { inHome: config.kind !== "gui" });
+  writeHackatimeConfig(sandbox, apiKey, hackatimeMachineFor(spaceId), { inHome: config.kind !== 'gui' });
 
 const createGuiSandbox = async (sandboxName, type, config) => {
   const options = { port: GUI_PORT, vcpus: config.vcpus ?? GUI_VCPUS };
@@ -77,12 +94,15 @@ const createGuiSandbox = async (sandboxName, type, config) => {
   return createSandbox(sandboxName, options);
 };
 
-const runningLimitError = (maxRunning) => new Conflict(maxRunning === 1
-  ? "You can only have one space running at a time. Please stop your other space first."
-  : maxRunning === 0
-    ? "You can't start spaces right now."
-    : `You can only have ${maxRunning} spaces running at a time. Please stop one first.`,
-  maxRunning > 0 ? { code: "running_limit", data: { reason: "running_limit" } } : undefined);
+const runningLimitError = (maxRunning) =>
+  new Conflict(
+    maxRunning === 1
+      ? 'You can only have one space running at a time. Please stop your other space first.'
+      : maxRunning === 0
+        ? "You can't start spaces right now."
+        : `You can only have ${maxRunning} spaces running at a time. Please stop one first.`,
+    maxRunning > 0 ? { code: 'running_limit', data: { reason: 'running_limit' } } : undefined,
+  );
 
 const removeStalePlaceholders = async (user) => {
   const stale = await pg('spaces')
@@ -100,46 +120,56 @@ const removeStalePlaceholders = async (user) => {
   }
 };
 
-const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) => pg.transaction(async (trx) => {
-  await lockUserSpaces(trx, user.id);
+const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) =>
+  pg.transaction(async (trx) => {
+    await lockUserSpaces(trx, user.id);
 
-  const spaces = await trx('spaces').where('user_id', user.id).select('id', 'running', 'reserved_at', 'creating', 'transition');
-  const active = spaces.filter((space) => space.id !== spaceId && (space.running || isBusy(space)));
+    const spaces = await trx('spaces')
+      .where('user_id', user.id)
+      .select('id', 'running', 'reserved_at', 'creating', 'transition');
+    const active = spaces.filter((space) => space.id !== spaceId && (space.running || isBusy(space)));
 
-  if (placeholder) {
-    const maxSpaces = user.max_spaces;
-    if (spaces.length >= maxSpaces) {
-      throw new Forbidden(`Maximum space limit reached (${maxSpaces} spaces)`, { code: "space_limit" });
+    if (placeholder) {
+      const maxSpaces = user.max_spaces;
+      if (spaces.length >= maxSpaces) {
+        throw new Forbidden(`Maximum space limit reached (${maxSpaces} spaces)`, { code: 'space_limit' });
+      }
     }
-  }
 
-  const maxRunning = user.max_running;
-  if (active.length >= maxRunning) {
-    throw runningLimitError(maxRunning);
-  }
-
-  let reservedId = spaceId;
-  if (placeholder) {
-    const [row] = await trx('spaces')
-      .insert({ ...placeholder, user_id: user.id, running: false, creating: true, reserved_at: new Date(), transition: 'creating' })
-      .returning(['id']);
-    reservedId = row.id;
-  } else {
-    const current = spaces.find((space) => space.id === spaceId);
-    if (current && isBusy(current)) {
-      throw busyError(current);
+    const maxRunning = user.max_running;
+    if (active.length >= maxRunning) {
+      throw runningLimitError(maxRunning);
     }
-    await trx('spaces').where('id', spaceId).update({ reserved_at: new Date(), transition: 'starting' });
-  }
 
-  return reservedId;
-});
+    let reservedId = spaceId;
+    if (placeholder) {
+      const [row] = await trx('spaces')
+        .insert({
+          ...placeholder,
+          user_id: user.id,
+          running: false,
+          creating: true,
+          reserved_at: new Date(),
+          transition: 'creating',
+        })
+        .returning(['id']);
+      reservedId = row.id;
+    } else {
+      const current = spaces.find((space) => space.id === spaceId);
+      if (current && isBusy(current)) {
+        throw busyError(current);
+      }
+      await trx('spaces').where('id', spaceId).update({ reserved_at: new Date(), transition: 'starting' });
+    }
+
+    return reservedId;
+  });
 
 const lifecycleStep = async (failure, task) => {
   try {
     return await task();
   } catch (err) {
-    logger.error("Sandbox error", { err });
+    logger.error('Sandbox error', { err });
 
     if (err instanceof HttpError) {
       throw err;
@@ -151,11 +181,13 @@ const lifecycleStep = async (failure, task) => {
 
 export const createSpace = async (actor, type, name, repo = null, { github: wantsGithub } = {}) => {
   if (appConfig.spacesCreationPaused) {
-    throw new ServiceUnavailable("Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.");
+    throw new ServiceUnavailable(
+      'Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.',
+    );
   }
 
   if (!type) {
-    throw new BadRequest("Missing space type");
+    throw new BadRequest('Missing space type');
   }
 
   const user = { ...actor };
@@ -165,7 +197,10 @@ export const createSpace = async (actor, type, name, repo = null, { github: want
     if (!membership) {
       const verificationStatus = await ensureHackclubVerified(user);
       if (!isVerifiedStatus(verificationStatus)) {
-        throw new Forbidden("You must be a verified Hack Club member or a club member to create a space. Please link your Hack Club account and complete verification, or link to a club.", { code: "verification_required" });
+        throw new Forbidden(
+          'You must be a verified Hack Club member or a club member to create a space. Please link your Hack Club account and complete verification, or link to a club.',
+          { code: 'verification_required' },
+        );
       }
     }
   }
@@ -174,20 +209,21 @@ export const createSpace = async (actor, type, name, repo = null, { github: want
 
   const config = spaceConfigs[typeLower];
   if (!config || (config.beta && !hasBetaAccess(user))) {
-    throw new BadRequest("Invalid space type", {
-      data: { validTypes: availableSpaceTypes(user).map((spaceType) => spaceType.value) }
+    throw new BadRequest('Invalid space type', {
+      data: { validTypes: availableSpaceTypes(user).map((spaceType) => spaceType.value) },
     });
   }
 
-  const isGui = config.kind === "gui";
-  const isEditor = config.kind === "editor";
+  const isGui = config.kind === 'gui';
+  const isEditor = config.kind === 'editor';
   const secret = newSpaceSecret();
   const githubRepo = isEditor ? parseGithubRepo(repo) : null;
-  const githubSignIn = Boolean(githubTarget(config)) && (typeof wantsGithub === "boolean" ? wantsGithub : Boolean(githubRepo));
+  const githubSignIn =
+    Boolean(githubTarget(config)) && (typeof wantsGithub === 'boolean' ? wantsGithub : Boolean(githubRepo));
   const spaceName = isGui ? null : sanitizeSpaceName(name) || sanitizeSpaceName(githubRepo?.name);
-  const displayName = isGui && typeof name === "string" ? name.trim().replace(/\s+/g, " ").slice(0, 64) : "";
+  const displayName = isGui && typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 64) : '';
   if (!isGui && !spaceName) {
-    throw new BadRequest("Give your space a name, using letters, numbers, dashes, underscores or dots.");
+    throw new BadRequest('Give your space a name, using letters, numbers, dashes, underscores or dots.');
   }
   const workspaceDir = isEditor ? editorWorkspaceDir(spaceName) : isGui ? GUI_HOME_DIR : PROJECTS_DIR;
   const sandboxName = sandboxNameFor(crypto.randomUUID());
@@ -202,16 +238,14 @@ export const createSpace = async (actor, type, name, repo = null, { github: want
       workspace_dir: workspaceDir,
       run_secret: sealSpaceSecret(secret),
       ticket_login: true,
-      github_sign_in: githubSignIn
-    }
+      github_sign_in: githubSignIn,
+    },
   });
 
   let sandbox = null;
 
   try {
-    sandbox = isGui
-      ? await createGuiSandbox(sandboxName, typeLower, config)
-      : await createSandbox(sandboxName);
+    sandbox = isGui ? await createGuiSandbox(sandboxName, typeLower, config) : await createSandbox(sandboxName);
 
     if (isGui) {
       await setupGuiApp(sandbox, { image: config.image, build: config.build });
@@ -226,11 +260,15 @@ export const createSpace = async (actor, type, name, repo = null, { github: want
         hackatimeApiKey: user.hackatime_api_key,
         hackatimeMachine: hackatimeMachineFor(reservedId),
         repoUrl: githubRepo?.url,
-        cloneToken: githubRepo ? (await githubLoginFor(user))?.token : null
+        cloneToken: githubRepo ? (await githubLoginFor(user))?.token : null,
       });
     }
 
-    const access_url = await startSpaceApp(sandbox, { type: typeLower, workspace_dir: workspaceDir, name: spaceName }, secret);
+    const access_url = await startSpaceApp(
+      sandbox,
+      { type: typeLower, workspace_dir: workspaceDir, name: spaceName },
+      secret,
+    );
     if (isEditor) {
       await installUserExtensions(sandbox, user.vscode_extensions);
     }
@@ -246,22 +284,22 @@ export const createSpace = async (actor, type, name, repo = null, { github: want
         transition: null,
         created_at: new Date(),
         started_at: new Date(),
-        last_opened_at: new Date()
+        last_opened_at: new Date(),
       })
       .returning(['id', 'sandbox_name', 'type', 'description', 'access_url']);
 
     await recordRunStart({ id: newSpace.id, user_id: user.id, type: newSpace.type });
 
     return {
-      message: "Space created successfully",
+      message: 'Space created successfully',
       spaceId: newSpace.id,
       sandboxName: newSpace.sandbox_name,
       type: newSpace.type,
       description: newSpace.description,
-      accessUrl: newSpace.access_url
+      accessUrl: newSpace.access_url,
     };
   } catch (err) {
-    logger.error("Sandbox error", { err });
+    logger.error('Sandbox error', { err });
 
     if (sandbox) {
       await sandbox.delete().catch((deleteErr) => {
@@ -269,15 +307,18 @@ export const createSpace = async (actor, type, name, repo = null, { github: want
       });
     }
 
-    await pg('spaces').where({ id: reservedId, creating: true }).del().catch((deleteErr) => {
-      logger.error(`Failed to remove the placeholder for ${sandboxName}`, { err: deleteErr });
-    });
+    await pg('spaces')
+      .where({ id: reservedId, creating: true })
+      .del()
+      .catch((deleteErr) => {
+        logger.error(`Failed to remove the placeholder for ${sandboxName}`, { err: deleteErr });
+      });
 
     if (err instanceof HttpError) {
       throw err;
     }
 
-    throw new Error("Failed to create space", { cause: err });
+    throw new Error('Failed to create space', { cause: err });
   }
 };
 
@@ -291,15 +332,15 @@ export const startSpace = async (actor, spaceId) => {
     const space = await findOwnedSpace(user, spaceId);
 
     if (!space) {
-      throw new NotFound("Space not found or not owned by user");
+      throw new NotFound('Space not found or not owned by user');
     }
 
     if (space.locked_at) {
-      throw lockedError(space, "started");
+      throw lockedError(space, 'started');
     }
 
     if (space.creating) {
-      throw new Conflict("This space is still being created.");
+      throw new Conflict('This space is still being created.');
     }
 
     await reserveSpaceSlot(user, { spaceId: space.id });
@@ -320,11 +361,11 @@ export const startSpace = async (actor, spaceId) => {
 
     const access_url = await startSpaceApp(sandbox, space, secret);
 
-    if (config?.kind === "editor" && user.hackatime_api_key) {
+    if (config?.kind === 'editor' && user.hackatime_api_key) {
       await ensureHackatime(sandbox, user.hackatime_api_key, hackatimeMachineFor(space.id));
     }
     await syncSpaceGithub(sandbox, space, user);
-    if (config?.kind === "editor") {
+    if (config?.kind === 'editor') {
       await installUserExtensions(sandbox, user.vscode_extensions);
     }
 
@@ -338,19 +379,19 @@ export const startSpace = async (actor, spaceId) => {
         last_opened_at: new Date(),
         access_url,
         run_secret: sealSpaceSecret(secret),
-        ticket_login: true
+        ticket_login: true,
       });
     reserved = false;
 
     await recordRunStart(space);
 
     return {
-      message: "Space started successfully",
+      message: 'Space started successfully',
       spaceId: space.id,
       sandboxName: space.sandbox_name,
     };
   } catch (err) {
-    logger.error("Sandbox error", { err });
+    logger.error('Sandbox error', { err });
 
     if (reserved) {
       await releaseSpace(spaceId).catch(() => {});
@@ -360,45 +401,44 @@ export const startSpace = async (actor, spaceId) => {
       throw err;
     }
 
-    throw new Error("Failed to start space", { cause: err });
+    throw new Error('Failed to start space', { cause: err });
   }
 };
 
-const shutDownSpace = (findSpace, reason) => lifecycleStep("Failed to stop space", async () => {
-  const found = await findSpace();
+const shutDownSpace = (findSpace, reason) =>
+  lifecycleStep('Failed to stop space', async () => {
+    const found = await findSpace();
 
-  if (!found) {
-    throw new NotFound("Space not found or not owned by user");
-  }
-
-  const space = await claimSpace(found, 'stopping');
-
-  try {
-    const sandbox = await findSandbox(space.sandbox_name);
-    if (sandbox) {
-      await sandbox.stop();
+    if (!found) {
+      throw new NotFound('Space not found or not owned by user');
     }
 
-    await pg('spaces')
-      .where('id', space.id)
-      .update({
+    const space = await claimSpace(found, 'stopping');
+
+    try {
+      const sandbox = await findSandbox(space.sandbox_name);
+      if (sandbox) {
+        await sandbox.stop();
+      }
+
+      await pg('spaces').where('id', space.id).update({
         running: false,
         reserved_at: null,
-        transition: null
+        transition: null,
       });
-  } catch (err) {
-    await releaseSpace(space.id).catch(() => {});
-    throw err;
-  }
+    } catch (err) {
+      await releaseSpace(space.id).catch(() => {});
+      throw err;
+    }
 
-  await recordRunStop(space.id, reason);
+    await recordRunStop(space.id, reason);
 
-  return {
-    message: "Space stopped successfully",
-    spaceId: space.id,
-    sandboxName: space.sandbox_name,
-  };
-});
+    return {
+      message: 'Space stopped successfully',
+      spaceId: space.id,
+      sandboxName: space.sandbox_name,
+    };
+  });
 
 export const stopSpace = async (actor, spaceId) => {
   requireSpaceId(spaceId);
@@ -421,16 +461,14 @@ const removeSpace = async (found) => {
 
     await recordRunStop(space.id, 'deleted');
 
-    await pg('spaces')
-      .where('id', space.id)
-      .delete();
+    await pg('spaces').where('id', space.id).delete();
   } catch (err) {
     await releaseSpace(space.id).catch(() => {});
     throw err;
   }
 
   return {
-    message: "Space deleted successfully",
+    message: 'Space deleted successfully',
     spaceId: space.id,
   };
 };
@@ -438,15 +476,15 @@ const removeSpace = async (found) => {
 export const deleteSpace = async (actor, spaceId) => {
   requireSpaceId(spaceId);
 
-  return lifecycleStep("Failed to delete space", async () => {
+  return lifecycleStep('Failed to delete space', async () => {
     const space = await findOwnedSpace(actor, spaceId);
 
     if (!space) {
-      throw new NotFound("Space not found or not owned by user");
+      throw new NotFound('Space not found or not owned by user');
     }
 
     if (space.locked_at) {
-      throw lockedError(space, "deleted");
+      throw lockedError(space, 'deleted');
     }
 
     return removeSpace(space);
@@ -456,11 +494,11 @@ export const deleteSpace = async (actor, spaceId) => {
 export const adminDeleteSpace = async (spaceId) => {
   requireSpaceId(spaceId);
 
-  return lifecycleStep("Failed to delete space", async () => {
+  return lifecycleStep('Failed to delete space', async () => {
     const space = await findSpaceById(spaceId);
 
     if (!space) {
-      throw new NotFound("Space not found");
+      throw new NotFound('Space not found');
     }
 
     return removeSpace(space);

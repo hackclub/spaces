@@ -21,8 +21,6 @@ export async function up(knex) {
 
 export async function down(knex) {
   if (!keys.configured()) return;
-  const rows = await knex('users')
-    .where('hackatime_api_key', 'like', 'v1.%')
-    .select('id', 'hackatime_api_key');
+  const rows = await knex('users').where('hackatime_api_key', 'like', 'v1.%').select('id', 'hackatime_api_key');
   await rewrite(knex, rows, keys.decrypt);
 }

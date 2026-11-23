@@ -1,16 +1,16 @@
 <script>
-  import { onDestroy, onMount, tick, untrack } from "svelte";
-  import { timeAgo } from "../dates.js";
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { timeAgo } from '../dates.js';
 
   let {
-    value = $bindable(""),
+    value = $bindable(''),
     repos = [],
     loading = false,
     disabled = false,
-    placeholder = "",
-    id = "spaceRepo",
-    describedby = "",
-    oninput
+    placeholder = '',
+    id = 'spaceRepo',
+    describedby = '',
+    oninput,
   } = $props();
   const listId = untrack(() => `${id}-options`);
 
@@ -18,10 +18,10 @@
   let active = $state(-1);
   let input = $state();
   let listEl = $state();
-  let listStyle = $state("");
+  let listStyle = $state('');
 
   const portal = (node) => {
-    (node.closest("dialog") || document.body).appendChild(node);
+    (node.closest('dialog') || document.body).appendChild(node);
     return { destroy: () => node.remove() };
   };
 
@@ -37,7 +37,7 @@
       `width: ${rect.width}px`,
       `max-height: ${maxHeight}px`,
       upward ? `bottom: ${window.innerHeight - rect.top + 6}px` : `top: ${rect.bottom + 6}px`,
-    ].join("; ");
+    ].join('; ');
   }
 
   const reposition = () => {
@@ -45,27 +45,31 @@
   };
 
   onMount(() => {
-    window.addEventListener("scroll", reposition, true);
-    window.addEventListener("resize", reposition);
+    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('resize', reposition);
     return () => {
-      window.removeEventListener("scroll", reposition, true);
-      window.removeEventListener("resize", reposition);
+      window.removeEventListener('scroll', reposition, true);
+      window.removeEventListener('resize', reposition);
     };
   });
 
-  const pushedAgo = (stamp) => (stamp ? `Pushed ${timeAgo(stamp)}` : "");
+  const pushedAgo = (stamp) => (stamp ? `Pushed ${timeAgo(stamp)}` : '');
 
   const searchText = (text) => {
-    const trimmed = (text || "").trim().toLowerCase();
+    const trimmed = (text || '').trim().toLowerCase();
     const fromLink = trimmed.match(/github\.com\/([^/\s]+\/[^/\s?#]+)/);
-    return (fromLink ? fromLink[1] : trimmed).replace(/\.git$/, "");
+    return (fromLink ? fromLink[1] : trimmed).replace(/\.git$/, '');
   };
 
   let query = $derived(searchText(value));
   let exact = $derived(repos.some((repo) => repo.name.toLowerCase() === query));
-  let matches = $derived(!query || exact
-    ? repos
-    : repos.filter((repo) => repo.name.toLowerCase().includes(query) || repo.description.toLowerCase().includes(query)));
+  let matches = $derived(
+    !query || exact
+      ? repos
+      : repos.filter(
+          (repo) => repo.name.toLowerCase().includes(query) || repo.description.toLowerCase().includes(query),
+        ),
+  );
   let hasList = $derived(repos.length > 0 || loading);
   let showList = $derived(open && hasList && !disabled);
   $effect.pre(() => {
@@ -92,24 +96,24 @@
   }
 
   function scrollActive() {
-    requestAnimationFrame(() => listEl?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }));
+    requestAnimationFrame(() => listEl?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }));
   }
 
   function onKeydown(event) {
-    if (event.key === "ArrowDown") {
+    if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (!open) openList();
       if (matches.length) active = (active + 1) % matches.length;
       scrollActive();
-    } else if (event.key === "ArrowUp") {
+    } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       if (!open) openList();
       if (matches.length) active = active <= 0 ? matches.length - 1 : active - 1;
       scrollActive();
-    } else if (event.key === "Enter" && showList && matches[active]) {
+    } else if (event.key === 'Enter' && showList && matches[active]) {
       event.preventDefault();
       choose(matches[active]);
-    } else if (event.key === "Escape" && open) {
+    } else if (event.key === 'Escape' && open) {
       event.preventDefault();
       close();
     }
@@ -142,10 +146,10 @@
     inputmode="url"
     autocomplete="off"
     spellcheck="false"
-    role={hasList ? "combobox" : undefined}
+    role={hasList ? 'combobox' : undefined}
     aria-expanded={hasList ? showList : undefined}
     aria-controls={hasList ? listId : undefined}
-    aria-autocomplete={hasList ? "list" : undefined}
+    aria-autocomplete={hasList ? 'list' : undefined}
     aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
     aria-describedby={describedby || undefined}
     {disabled}
@@ -163,19 +167,32 @@
       type="button"
       class="repo-toggle"
       tabindex="-1"
-      aria-label={showList ? "Hide your repos" : "Show your repos"}
+      aria-label={showList ? 'Hide your repos' : 'Show your repos'}
       {disabled}
       onmousedown={(event) => {
-    event.preventDefault();
-    toggle();
-  }}
+        event.preventDefault();
+        toggle();
+      }}
     >
-      <svg class:flipped={showList} viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4.427 7.427l3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z" /></svg>
+      <svg class:flipped={showList} viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"
+        ><path
+          d="M4.427 7.427l3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"
+        /></svg
+      >
     </button>
   {/if}
 
   {#if showList}
-    <ul class="repo-list" id={listId} role="listbox" aria-label="Your GitHub repos" style={listStyle} bind:this={listEl} use:portal onmousedown={(event) => event.preventDefault()}>
+    <ul
+      class="repo-list"
+      id={listId}
+      role="listbox"
+      aria-label="Your GitHub repos"
+      style={listStyle}
+      bind:this={listEl}
+      use:portal
+      onmousedown={(event) => event.preventDefault()}
+    >
       {#if loading && !repos.length}
         <li class="repo-note">Loading your repos…</li>
       {:else if !matches.length}
@@ -189,28 +206,50 @@
             role="option"
             aria-selected={index === active}
             onmousedown={(event) => {
-    event.preventDefault();
-    choose(repo);
-  }}
+              event.preventDefault();
+              choose(repo);
+            }}
             onmousemove={() => (active = index)}
           >
             <span class="repo-icon" aria-hidden="true">
               {#if repo.private}
-                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="M4 4a4 4 0 0 1 8 0v2h.25c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25v-5.5C2 6.784 2.784 6 3.75 6H4Zm8.25 3.5h-8.5a.25.25 0 0 0-.25.25v5.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25ZM10.5 6V4a2.5 2.5 0 1 0-5 0v2Z" /></svg>
+                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"
+                  ><path
+                    d="M4 4a4 4 0 0 1 8 0v2h.25c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25v-5.5C2 6.784 2.784 6 3.75 6H4Zm8.25 3.5h-8.5a.25.25 0 0 0-.25.25v5.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25ZM10.5 6V4a2.5 2.5 0 1 0-5 0v2Z"
+                  /></svg
+                >
               {:else}
-                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z" /></svg>
+                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"
+                  ><path
+                    d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"
+                  /></svg
+                >
               {/if}
             </span>
             <span class="repo-text">
               <span class="repo-name">
-                <span class="repo-owner">{repo.name.split("/")[0]}/</span><strong>{repo.name.split("/").slice(1).join("/")}</strong>
+                <span class="repo-owner">{repo.name.split('/')[0]}/</span><strong
+                  >{repo.name.split('/').slice(1).join('/')}</strong
+                >
                 {#if repo.private}<span class="repo-badge">Private</span>{/if}
               </span>
               {#if repo.description}<span class="repo-description">{repo.description}</span>{/if}
               {#if repo.pushed_at}<span class="repo-pushed">{pushedAgo(repo.pushed_at)}</span>{/if}
             </span>
             {#if repo.name.toLowerCase() === query}
-              <span class="repo-chosen" role="img" aria-label="Selected"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+              <span class="repo-chosen" role="img" aria-label="Selected"
+                ><svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg
+                ></span
+              >
             {/if}
           </li>
         {/each}

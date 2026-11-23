@@ -1,21 +1,21 @@
 <script>
-  import { errorMessage } from "../api/client.js";
-  import * as oauthApi from "../api/oauth.js";
+  import { errorMessage } from '../api/client.js';
+  import * as oauthApi from '../api/oauth.js';
 
   let { user, refreshUser } = $props();
 
-  const VERIFIED_STATUSES = ["verified", "verified_eligible", "verified_but_over_18"];
+  const VERIFIED_STATUSES = ['verified', 'verified_eligible', 'verified_but_over_18'];
 
-  let hackclubMessage = $state("");
-  let hackclubError = $state("");
+  let hackclubMessage = $state('');
+  let hackclubError = $state('');
   let hackclubLoading = $state(false);
 
   let isHackclubLinked = $derived(!!user.hackclub_id);
   let verificationStatus = $derived(user.hackclub_verification_status);
 
   async function linkHackClub() {
-    hackclubError = "";
-    hackclubMessage = "";
+    hackclubError = '';
+    hackclubMessage = '';
     hackclubLoading = true;
 
     try {
@@ -28,23 +28,27 @@
         hackclubLoading = false;
       }
     } catch (err) {
-      hackclubError = errorMessage(err, "Couldn't start connecting Hack Club.", "Couldn't start connecting Hack Club. Please try again.");
+      hackclubError = errorMessage(
+        err,
+        "Couldn't start connecting Hack Club.",
+        "Couldn't start connecting Hack Club. Please try again.",
+      );
       console.error(err);
       hackclubLoading = false;
     }
   }
 
   async function refreshVerification() {
-    hackclubMessage = "";
-    hackclubError = "";
+    hackclubMessage = '';
+    hackclubError = '';
     hackclubLoading = true;
 
     try {
       await oauthApi.refreshVerification();
-      hackclubMessage = "Verification status refreshed";
+      hackclubMessage = 'Verification status refreshed';
       await refreshUser();
     } catch (err) {
-      hackclubError = errorMessage(err, "Failed to refresh verification", "An error occurred. Please try again.");
+      hackclubError = errorMessage(err, 'Failed to refresh verification', 'An error occurred. Please try again.');
       console.error(err);
     } finally {
       hackclubLoading = false;
@@ -53,23 +57,23 @@
 
   function getVerificationStatusText(status) {
     const statusMap = {
-      verified: "Verified",
-      verified_eligible: "Verified (eligible for YSWS)",
-      verified_but_over_18: "Verified (over 18)",
-      pending: "Pending review",
-      needs_submission: "Needs submission",
-      rejected: "Rejected",
-      not_found: "Not found",
+      verified: 'Verified',
+      verified_eligible: 'Verified (eligible for YSWS)',
+      verified_but_over_18: 'Verified (over 18)',
+      pending: 'Pending review',
+      needs_submission: 'Needs submission',
+      rejected: 'Rejected',
+      not_found: 'Not found',
     };
-    return statusMap[status] || status || "Unknown";
+    return statusMap[status] || status || 'Unknown';
   }
 
   function getVerificationStatusClass(status) {
     if (VERIFIED_STATUSES.includes(status)) {
-      return "status-verified";
+      return 'status-verified';
     }
-    if (status === "pending") return "status-pending";
-    return "status-unverified";
+    if (status === 'pending') return 'status-pending';
+    return 'status-unverified';
   }
 </script>
 
@@ -80,7 +84,9 @@
       <div class="row-title">
         Hack Club
         {#if isHackclubLinked}
-          <span class="badge {getVerificationStatusClass(verificationStatus)}">{getVerificationStatusText(verificationStatus)}</span>
+          <span class="badge {getVerificationStatusClass(verificationStatus)}"
+            >{getVerificationStatusText(verificationStatus)}</span
+          >
         {/if}
       </div>
       <p class="row-detail">
@@ -95,19 +101,19 @@
   <div class="row-actions">
     {#if isHackclubLinked}
       <button class="btn btn-secondary" onclick={refreshVerification} disabled={hackclubLoading}>
-        {hackclubLoading ? "Refreshing…" : "Refresh status"}
+        {hackclubLoading ? 'Refreshing…' : 'Refresh status'}
       </button>
     {:else}
       <button class="btn btn-primary" onclick={linkHackClub} disabled={hackclubLoading}>
-        {hackclubLoading ? "Redirecting…" : "Connect Hack Club"}
+        {hackclubLoading ? 'Redirecting…' : 'Connect Hack Club'}
       </button>
     {/if}
   </div>
   {#if isHackclubLinked && !VERIFIED_STATUSES.includes(verificationStatus)}
     <p class="notice notice-warning row-full">
       Your Hack Club account isn't verified yet, so you can't create spaces. Finish verifying at
-      <a href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer">auth.hackclub.com</a>,
-      then refresh your status here.
+      <a href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer">auth.hackclub.com</a>, then refresh
+      your status here.
     </p>
   {/if}
   {#if hackclubMessage}<p class="notice notice-success row-full" role="status">{hackclubMessage}</p>{/if}

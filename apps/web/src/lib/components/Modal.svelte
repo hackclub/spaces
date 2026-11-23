@@ -5,16 +5,7 @@
 <script>
   import { onMount, tick } from 'svelte';
 
-  let {
-    label = '',
-    size = 'md',
-    busy = false,
-    initialFocus = null,
-    title,
-    sub,
-    children,
-    onclose
-  } = $props();
+  let { label = '', size = 'md', busy = false, initialFocus = null, title, sub, children, onclose } = $props();
   const titleId = `modal-title-${++count}`;
 
   let dialog = $state();
@@ -68,7 +59,9 @@
           {#if sub}<p class="dialog-sub">{@render sub?.()}</p>{/if}
         </div>
         <button type="button" class="btn btn-icon" onclick={close} disabled={busy} aria-label="Close">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"
+            ><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg
+          >
         </button>
       </div>
     {/if}

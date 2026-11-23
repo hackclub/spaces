@@ -61,11 +61,14 @@
       }
       if (data.data?.types) types = data.data.types;
       const failed = (data.data?.results || []).filter((result) => !result.ok);
-      message = ok && !failed.length
-        ? type ? `${types.find((item) => item.type === type)?.title ?? type} template rebuilt.` : 'All templates rebuilt.'
-        : failed.length
-          ? `Couldn't rebuild ${failed.map((result) => result.type).join(', ')}: ${failed[0].error}`
-          : data.message || 'Failed to rebuild';
+      message =
+        ok && !failed.length
+          ? type
+            ? `${types.find((item) => item.type === type)?.title ?? type} template rebuilt.`
+            : 'All templates rebuilt.'
+          : failed.length
+            ? `Couldn't rebuild ${failed.map((result) => result.type).join(', ')}: ${failed[0].error}`
+            : data.message || 'Failed to rebuild';
     } catch (err) {
       message = 'Failed to rebuild';
     } finally {
@@ -81,8 +84,9 @@
     <div>
       <h2>Space types</h2>
       <p class="note">
-        Desktop apps start from templates, so they skip installing and downloading the app. Templates rebuild by themselves once a week,
-        or within a day when a type's image changes. Rebuilding picks up the newest version of linuxserver images.
+        Desktop apps start from templates, so they skip installing and downloading the app. Templates rebuild by
+        themselves once a week, or within a day when a type's image changes. Rebuilding picks up the newest version of
+        linuxserver images.
       </p>
     </div>
     <button class="btn btn-secondary" onclick={() => rebuild()} disabled={rebuilding !== ''}>
@@ -122,7 +126,22 @@
                     <li>
                       <span class="version-name">{version.name}</span>
                       <span class="version-value" class:muted={!version.current}>{versionText(item, version)}</span>
-                      <a href={version.latestUrl} target="_blank" rel="noopener noreferrer" class="latest-link">Latest <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></svg></a>
+                      <a href={version.latestUrl} target="_blank" rel="noopener noreferrer" class="latest-link"
+                        >Latest <svg
+                          viewBox="0 0 24 24"
+                          width="13"
+                          height="13"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                          ><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path
+                            d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"
+                          /></svg
+                        ></a
+                      >
                       {#if version.note}<span class="sub">{version.note}</span>{/if}
                     </li>
                   {/each}
@@ -139,7 +158,11 @@
               </td>
               <td>
                 {#if item.template}
-                  <button class="btn btn-secondary btn-sm" onclick={() => rebuild(item.type)} disabled={rebuilding !== ''}>
+                  <button
+                    class="btn btn-secondary btn-sm"
+                    onclick={() => rebuild(item.type)}
+                    disabled={rebuilding !== ''}
+                  >
                     {rebuilding === item.type ? 'Rebuilding...' : 'Rebuild'}
                   </button>
                 {/if}

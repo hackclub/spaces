@@ -2,7 +2,8 @@ import { failure, request, send } from './client.js';
 
 const path = (spaceId, action) => `/admin/moderation/spaces/${spaceId}/${action}`;
 
-export const moderate = (spaceId, action, body = {}) => request(path(spaceId, action), { method: 'POST', body, fallback: 'Something went wrong.' });
+export const moderate = (spaceId, action, body = {}) =>
+  request(path(spaceId, action), { method: 'POST', body, fallback: 'Something went wrong.' });
 
 export const listFiles = (spaceId, dir) => moderate(spaceId, 'files', { path: dir });
 

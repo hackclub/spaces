@@ -19,7 +19,7 @@ const serializeError = (err) => {
     ...(err.code !== undefined ? { code: err.code } : {}),
     ...(err.status !== undefined || err.statusCode !== undefined ? { status: err.status ?? err.statusCode } : {}),
     ...(err.stack ? { stack: clip(err.stack) } : {}),
-    ...(err.cause !== undefined ? { cause: serializeError(err.cause) } : {})
+    ...(err.cause !== undefined ? { cause: serializeError(err.cause) } : {}),
   };
 };
 
@@ -30,18 +30,21 @@ const clean = (value, depth = 0) => {
   if (value instanceof Date) return value.toISOString();
   if (depth > 3) return '[object]';
   if (Array.isArray(value)) return value.slice(0, 50).map((item) => clean(item, depth + 1));
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [
-    key,
-    SECRET_KEY.test(key) ? '[redacted]' : clean(item, depth + 1)
-  ]));
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, SECRET_KEY.test(key) ? '[redacted]' : clean(item, depth + 1)]),
+  );
 };
 
 const threshold = () => LEVELS[config.logLevel] ?? LEVELS.info;
 
 const readable = (entry) => {
   const { time, level, msg, err, ...fields } = entry;
-  const extra = Object.entries(fields).map(([key, value]) => `${key}=${typeof value === 'string' ? value : JSON.stringify(value)}`);
-  const lines = [`${time.slice(11, 19)} ${level.toUpperCase().padEnd(5)} ${msg}${extra.length ? ` ${extra.join(' ')}` : ''}`];
+  const extra = Object.entries(fields).map(
+    ([key, value]) => `${key}=${typeof value === 'string' ? value : JSON.stringify(value)}`,
+  );
+  const lines = [
+    `${time.slice(11, 19)} ${level.toUpperCase().padEnd(5)} ${msg}${extra.length ? ` ${extra.join(' ')}` : ''}`,
+  ];
   if (err) lines.push(typeof err === 'object' ? err.stack || `${err.name}: ${err.message}` : String(err));
   return lines.join('\n');
 };
@@ -53,7 +56,7 @@ const write = (level, bindings, msg, fields = {}) => {
     level,
     msg,
     ...(requestContext.getStore()?.requestId ? { requestId: requestContext.getStore().requestId } : {}),
-    ...clean({ ...bindings, ...fields })
+    ...clean({ ...bindings, ...fields }),
   };
   const line = config.isProduction ? JSON.stringify(entry) : readable(entry);
   (LEVELS[level] >= LEVELS.warn ? process.stderr : process.stdout).write(`${line}\n`);
@@ -64,7 +67,7 @@ const createLogger = (bindings = {}) => ({
   info: (msg, fields) => write('info', bindings, msg, fields),
   warn: (msg, fields) => write('warn', bindings, msg, fields),
   error: (msg, fields) => write('error', bindings, msg, fields),
-  child: (more) => createLogger({ ...bindings, ...more })
+  child: (more) => createLogger({ ...bindings, ...more }),
 });
 
 export const logger = createLogger();

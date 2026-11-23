@@ -36,13 +36,14 @@
   </select>
   {#if usage && usage.days === usageDays}
     <span class="result-count">
-      {usage.users.length} {usage.users.length === 1 ? 'person' : 'people'}, {formatHours(usageTotal)} in total
+      {usage.users.length}
+      {usage.users.length === 1 ? 'person' : 'people'}, {formatHours(usageTotal)} in total
     </span>
   {/if}
 </div>
 <p class="stat-sub">
-  Time spaces were running, per person, including spaces running now. Rows are highlighted when someone averaged more than {HEAVY_HOURS_PER_DAY} hours a day.
-  Recording started on Nov 2, 2026, so longer periods fill in over time.
+  Time spaces were running, per person, including spaces running now. Rows are highlighted when someone averaged more
+  than {HEAVY_HOURS_PER_DAY} hours a day. Recording started on Nov 2, 2026, so longer periods fill in over time.
 </p>
 {#if loadingUsage && !(usage && usage.days === usageDays)}
   <p class="loading-note">Loading usage...</p>
@@ -108,7 +109,8 @@
     margin-top: 10px;
   }
 
-  th, td {
+  th,
+  td {
     padding: 10px;
     text-align: left;
     border-bottom: 1px solid var(--ui-border);
@@ -134,5 +136,4 @@
   .loading-note {
     color: var(--ui-text-muted);
   }
-
 </style>

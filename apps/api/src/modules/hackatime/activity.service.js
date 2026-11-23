@@ -1,6 +1,12 @@
 import pg from '../../lib/db.js';
 import { hackatimeMachineFor } from '../../integrations/vercel-sandbox.js';
-import { adminGet, fetchHeartbeats, fetchCurrentUserId, hackatimeAdminConfigured, readHackatimeKey } from '../../integrations/hackatime.js';
+import {
+  adminGet,
+  fetchHeartbeats,
+  fetchCurrentUserId,
+  hackatimeAdminConfigured,
+  readHackatimeKey,
+} from '../../integrations/hackatime.js';
 import { spaceConfigs } from '../spaces/catalog.js';
 import { logger } from '../../lib/logger.js';
 
@@ -16,7 +22,10 @@ const toSeconds = (time) => (time > 1e12 ? time / 1000 : time);
 const FALLBACK_TYPE = 'code-server';
 
 export const bucketize = (times) => {
-  const sorted = times.map(toSeconds).filter(Number.isFinite).sort((a, b) => a - b);
+  const sorted = times
+    .map(toSeconds)
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
   const buckets = new Map();
 
   sorted.forEach((time, index) => {
@@ -35,7 +44,16 @@ export const bucketize = (times) => {
   return buckets;
 };
 
-const saveBuckets = async ({ source, machine, hackatimeUserId, spaceId = null, userId = null, spaceType = null, buckets, fromHour = 0 }) => {
+const saveBuckets = async ({
+  source,
+  machine,
+  hackatimeUserId,
+  spaceId = null,
+  userId = null,
+  spaceType = null,
+  buckets,
+  fromHour = 0,
+}) => {
   const rows = [...buckets.entries()]
     .filter(([hour]) => hour >= fromHour)
     .map(([hour, bucket]) => ({
@@ -49,7 +67,7 @@ const saveBuckets = async ({ source, machine, hackatimeUserId, spaceId = null, u
       seconds: Math.round(bucket.seconds),
       heartbeats: bucket.heartbeats,
       first_at: new Date(bucket.first * 1000),
-      last_at: new Date(bucket.last * 1000)
+      last_at: new Date(bucket.last * 1000),
     }));
 
   if (rows.length === 0) return 0;
@@ -57,7 +75,16 @@ const saveBuckets = async ({ source, machine, hackatimeUserId, spaceId = null, u
   await pg('hackatime_activity')
     .insert(rows)
     .onConflict(['machine', 'hackatime_user_id', 'hour'])
-    .merge(['source', 'space_id', 'user_id', 'seconds', 'heartbeats', 'first_at', 'last_at', ...(spaceType ? ['space_type'] : [])]);
+    .merge([
+      'source',
+      'space_id',
+      'user_id',
+      'seconds',
+      'heartbeats',
+      'first_at',
+      'last_at',
+      ...(spaceType ? ['space_type'] : []),
+    ]);
 
   return rows.length;
 };
@@ -71,15 +98,26 @@ export const resolveHackatimeUserId = async (user) => {
 
   const id = await fetchCurrentUserId(key);
   if (!id) return null;
-  await pg('users').where('id', user.id).update({ hackatime_user_id: String(id) });
+  await pg('users')
+    .where('id', user.id)
+    .update({ hackatime_user_id: String(id) });
   return String(id);
 };
 
 const syncSpace = async (space, fromHour) => {
-  const hackatimeUserId = await resolveHackatimeUserId({ id: space.user_id, hackatime_api_key: space.hackatime_api_key, hackatime_user_id: space.hackatime_user_id });
+  const hackatimeUserId = await resolveHackatimeUserId({
+    id: space.user_id,
+    hackatime_api_key: space.hackatime_api_key,
+    hackatime_user_id: space.hackatime_user_id,
+  });
   if (!hackatimeUserId) return null;
   const machine = hackatimeMachineFor(space.id);
-  const heartbeats = await fetchHeartbeats({ hackatimeUserId, machine, start: fromHour - GAP_SECONDS * 1000, end: Date.now() });
+  const heartbeats = await fetchHeartbeats({
+    hackatimeUserId,
+    machine,
+    start: fromHour - GAP_SECONDS * 1000,
+    end: Date.now(),
+  });
   return saveBuckets({
     source: 'spaces',
     machine,
@@ -88,7 +126,7 @@ const syncSpace = async (space, fromHour) => {
     userId: space.user_id,
     spaceType: space.type ?? null,
     buckets: bucketize(heartbeats.map((heartbeat) => heartbeat.time)),
-    fromHour
+    fromHour,
   });
 };
 
@@ -125,7 +163,7 @@ const TYPE_SIGNS = [
   ['godot', /godot/i],
   ['blender', /blender/i],
   ['renpy', /vscodium|renpy/i],
-  ['code-server', /vs ?code|code-server|vscode/i]
+  ['code-server', /vs ?code|code-server|vscode/i],
 ];
 
 export const typeFromHeartbeats = (heartbeats) => {
@@ -157,7 +195,7 @@ export const typeDeletedSpacesActivity = async ({ budgetMs = SYNC_BUDGET_MS, lim
         user_id: row.hackatime_user_id,
         machine: row.machine,
         start_date: Math.floor(start / 1000),
-        limit: 100
+        limit: 100,
       });
       const spaceType = typeFromHeartbeats(data.heartbeats ?? []);
       await pg('hackatime_activity')
@@ -185,9 +223,9 @@ export const syncSpacesActivity = async ({ lookbackMs = 3 * HOUR_MS, budgetMs = 
     .pluck('space_id');
   const spaces = recentIds.length
     ? await pg('spaces')
-      .join('users', 'users.id', 'spaces.user_id')
-      .whereIn('spaces.id', recentIds)
-      .select('spaces.id', 'spaces.user_id', 'spaces.type', 'users.hackatime_api_key', 'users.hackatime_user_id')
+        .join('users', 'users.id', 'spaces.user_id')
+        .whereIn('spaces.id', recentIds)
+        .select('spaces.id', 'spaces.user_id', 'spaces.type', 'users.hackatime_api_key', 'users.hackatime_user_id')
     : [];
 
   const summary = { spaces: spaces.length, hours: 0, failed: 0, noKey: 0, unfinished: 0 };
@@ -229,16 +267,26 @@ export const hackatimeReportTypes = () => Object.keys(spaceConfigs);
 
 const summarizeTypes = async (since) => {
   const [activity, combined, spaceCounts] = await Promise.all([
-    pg.raw(`${ACTIVITY_SQL}
+    pg.raw(
+      `${ACTIVITY_SQL}
       select space_type, source, sum(seconds)::bigint as seconds, min(first_at) as first_at, max(last_at) as last_at
-      from activity group by 1, 2`, [since, null, null]),
-    pg.raw(`${ACTIVITY_SQL}
+      from activity group by 1, 2`,
+      [since, null, null],
+    ),
+    pg.raw(
+      `${ACTIVITY_SQL}
       select space_type,
         count(distinct coalesce(effective_user_id::text, 'h' || hackatime_user_id::text)) as people,
         count(distinct coalesce(effective_space_id::text, machine)) as spaces,
         count(distinct date_trunc('day', hour)) as active_days
-      from activity group by 1`, [since, null, null]),
-    pg('spaces').where({ creating: false, hackatime_excluded: false }).select('type').count('* as count').groupBy('type')
+      from activity group by 1`,
+      [since, null, null],
+    ),
+    pg('spaces')
+      .where({ creating: false, hackatime_excluded: false })
+      .select('type')
+      .count('* as count')
+      .groupBy('type'),
   ]);
 
   const byType = new Map();
@@ -256,7 +304,7 @@ const summarizeTypes = async (since) => {
         activeDays: 0,
         totalSpaces: 0,
         firstAt: null,
-        lastAt: null
+        lastAt: null,
       });
     }
     return byType.get(type);
@@ -292,31 +340,47 @@ export const getHackatimeReport = async ({ days = 30, type = null } = {}) => {
   const params = [since, type, type];
 
   const [totals, daily, users, spaces, tracked, byType, excluded] = await Promise.all([
-    pg.raw(`${ACTIVITY_SQL}
+    pg.raw(
+      `${ACTIVITY_SQL}
       select source, sum(seconds)::bigint as seconds, min(first_at) as first_at, max(last_at) as last_at
-      from activity group by source`, params),
-    pg.raw(`${ACTIVITY_SQL}
+      from activity group by source`,
+      params,
+    ),
+    pg.raw(
+      `${ACTIVITY_SQL}
       select to_char(date_trunc('day', hour), 'YYYY-MM-DD') as day, sum(seconds)::bigint as seconds
-      from activity group by 1 order by 1`, params),
-    pg.raw(`${ACTIVITY_SQL}
+      from activity group by 1 order by 1`,
+      params,
+    ),
+    pg.raw(
+      `${ACTIVITY_SQL}
       select activity.effective_user_id as user_id, activity.hackatime_user_id, u.username, u.email,
         sum(seconds)::bigint as seconds, min(first_at) as first_at, max(last_at) as last_at
       from activity left join users u on u.id = activity.effective_user_id
-      group by 1, 2, 3, 4 order by seconds desc`, params),
-    pg.raw(`${ACTIVITY_SQL}
+      group by 1, 2, 3, 4 order by seconds desc`,
+      params,
+    ),
+    pg.raw(
+      `${ACTIVITY_SQL}
       select activity.effective_space_id as space_id, activity.effective_user_id as user_id, activity.hackatime_user_id,
         activity.machine, activity.source, s.name, activity.space_type as type,
         sum(seconds)::bigint as seconds, min(first_at) as first_at, max(last_at) as last_at
       from activity left join spaces s on s.id = activity.effective_space_id
-      group by 1, 2, 3, 4, 5, 6, 7 order by seconds desc`, params),
+      group by 1, 2, 3, 4, 5, 6, 7 order by seconds desc`,
+      params,
+    ),
     pg('hackatime_activity').where('source', 'spaces').min('hour as since').first(),
     summarizeTypes(since),
-    pg('spaces').where('hackatime_excluded', true).count('* as count').first()
+    pg('spaces').where('hackatime_excluded', true).count('* as count').first(),
   ]);
 
   const dailyByDay = new Map(daily.rows.map((row) => [row.day, Number(row.seconds)]));
   const firstDay = daily.rows[0]?.day;
-  const start = days ? since : (firstDay ? new Date(`${firstDay}T00:00:00Z`) : new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS));
+  const start = days
+    ? since
+    : firstDay
+      ? new Date(`${firstDay}T00:00:00Z`)
+      : new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS);
   const series = [];
   for (let day = start.getTime(); day <= Date.now(); day += DAY_MS) {
     const key = new Date(day).toISOString().slice(0, 10);
@@ -336,7 +400,7 @@ export const getHackatimeReport = async ({ days = 30, type = null } = {}) => {
       source: row.source,
       seconds: Number(row.seconds),
       firstAt: row.first_at,
-      lastAt: row.last_at
+      lastAt: row.last_at,
     });
   }
 
@@ -363,8 +427,8 @@ export const getHackatimeReport = async ({ days = 30, type = null } = {}) => {
       seconds: Number(row.seconds),
       firstAt: row.first_at,
       lastAt: row.last_at,
-      spaces: spacesByUser.get(`${row.user_id ?? ''}|${row.hackatime_user_id}`) ?? []
+      spaces: spacesByUser.get(`${row.user_id ?? ''}|${row.hackatime_user_id}`) ?? [],
     })),
-    excludedSpaces: Number(excluded?.count ?? 0)
+    excludedSpaces: Number(excluded?.count ?? 0),
   };
 };

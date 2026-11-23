@@ -1,7 +1,5 @@
 ## What this changes
 
-
-
 ## Checklist
 
 - [ ] `npm test` passes and the website builds

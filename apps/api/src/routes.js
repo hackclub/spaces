@@ -1,4 +1,4 @@
-import express from "express";
+import express from 'express';
 import spaces from './modules/spaces/spaces.routes.js';
 import users from './modules/users/users.routes.js';
 import sessions from './modules/sessions/sessions.routes.js';

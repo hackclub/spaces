@@ -8,7 +8,7 @@ const RECHECK_MS = 60 * 60 * 1000;
 
 export const ensureHackclubVerified = async (user) => {
   if (!user) {
-    throw new Error("User is required");
+    throw new Error('User is required');
   }
 
   const current = user.hackclub_verification_status;
@@ -32,11 +32,13 @@ export const createUser = async ({ email, username, passwordHash = null, hackclu
     email,
     username,
     ...(passwordHash ? { password_hash: passwordHash } : {}),
-    ...(hackclub ? {
-      hackclub_id: hackclub.id,
-      hackclub_verification_status: hackclub.verificationStatus,
-      hackclub_linked_at: new Date()
-    } : {})
+    ...(hackclub
+      ? {
+          hackclub_id: hackclub.id,
+          hackclub_verification_status: hackclub.verificationStatus,
+          hackclub_linked_at: new Date(),
+        }
+      : {}),
   });
   return user;
 };

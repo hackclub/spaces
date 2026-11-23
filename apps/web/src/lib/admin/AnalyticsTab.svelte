@@ -10,7 +10,7 @@
     sandboxStats = null,
     loadingSandboxStats = true,
     stats = $bindable(null),
-    statsDays = $bindable(30)
+    statsDays = $bindable(30),
   } = $props();
 
   let loadingStats = $state(false);
@@ -49,145 +49,152 @@
 </script>
 
 {#if can('stats.view')}
-{#if loadingAnalytics}
-  <p class="loading-note">Loading stats...</p>
-{:else}
-  <h2 class="visually-hidden">Totals</h2>
-  <div class="analytics">
-    <div class="stat-card">
-      <h3>Total users</h3>
-      <p class="stat">{analytics.totalUsers}</p>
+  {#if loadingAnalytics}
+    <p class="loading-note">Loading stats...</p>
+  {:else}
+    <h2 class="visually-hidden">Totals</h2>
+    <div class="analytics">
+      <div class="stat-card">
+        <h3>Total users</h3>
+        <p class="stat">{analytics.totalUsers}</p>
+      </div>
+      <div class="stat-card">
+        <h3>Total spaces</h3>
+        <p class="stat">{analytics.totalSpaces}</p>
+      </div>
+      <div class="stat-card">
+        <h3>Active spaces</h3>
+        <p class="stat">{analytics.activeSpaces}</p>
+      </div>
+      <div class="stat-card">
+        <h3>Inactive for {analytics.inactiveDays ?? 90} days</h3>
+        <p class="stat">{analytics.inactiveSpaces ?? 0}</p>
+      </div>
     </div>
-    <div class="stat-card">
-      <h3>Total spaces</h3>
-      <p class="stat">{analytics.totalSpaces}</p>
-    </div>
-    <div class="stat-card">
-      <h3>Active spaces</h3>
-      <p class="stat">{analytics.activeSpaces}</p>
-    </div>
-    <div class="stat-card">
-      <h3>Inactive for {analytics.inactiveDays ?? 90} days</h3>
-      <p class="stat">{analytics.inactiveSpaces ?? 0}</p>
-    </div>
-  </div>
-{/if}
+  {/if}
 
-<h2 class="section-heading">Growth</h2>
-<div class="spaces-controls">
-  <select bind:value={statsDays} class="sort-select" aria-label="Period">
-    <option value={7}>Last 7 days</option>
-    <option value={30}>Last 30 days</option>
-    <option value={90}>Last 90 days</option>
-  </select>
-</div>
-{#if loadingStats && !(stats && stats.days === statsDays)}
-  <p class="loading-note">Loading growth stats...</p>
-{:else if stats}
-  <p class="stat-sub">
-    Sign-ups and logins are recorded from {formatDate(stats.recordedSince.users)}, and space use from {formatDate(stats.recordedSince.runs)}. Days before that are left empty.
-    Deleted users and spaces aren't counted. Days are in UTC.
-  </p>
-  <div class="analytics growth-cards">
-    <div class="stat-card">
-      <h3>Signed in, last 7 days</h3>
-      <p class="stat">{stats.totals.loggedInWeek ?? '—'}</p>
-      <p class="stat-sub">different people</p>
-    </div>
-    <div class="stat-card">
-      <h3>Used a space, last 7 days</h3>
-      <p class="stat">{stats.totals.activeWeek ?? '—'}</p>
-      <p class="stat-sub">different people</p>
-    </div>
-    <div class="stat-card">
-      <h3>New users</h3>
-      <p class="stat">{sumOf(statRows, 'newUsers')}</p>
-      <p class="stat-sub">in this period</p>
-    </div>
-    <div class="stat-card">
-      <h3>New spaces</h3>
-      <p class="stat">{sumOf(statRows, 'newSpaces')}</p>
-      <p class="stat-sub">{stats.spaceTypes.map(t => `${t.count} ${t.type}`).join(', ') || 'in this period'}</p>
-    </div>
+  <h2 class="section-heading">Growth</h2>
+  <div class="spaces-controls">
+    <select bind:value={statsDays} class="sort-select" aria-label="Period">
+      <option value={7}>Last 7 days</option>
+      <option value={30}>Last 30 days</option>
+      <option value={90}>Last 90 days</option>
+    </select>
   </div>
-  <div class="charts">
-    <StatChart title="New users per day" rows={statRows} key="newUsers" />
-    <StatChart title="Total users" rows={statRows} key="totalUsers" kind="line" />
-    <StatChart title="People who logged in per day" rows={statRows} key="loggedIn" detail={row => `${row.logins} login${row.logins === 1 ? '' : 's'}`} />
-    <StatChart title="People who used a space per day" rows={statRows} key="activePeople" />
-    <StatChart title="New spaces per day" rows={statRows} key="newSpaces" />
-    <StatChart title="Total spaces" rows={statRows} key="totalSpaces" kind="line" />
-    <StatChart title="Spaces started per day" rows={statRows} key="starts" />
-    <StatChart title="Hours of space use per day" rows={statRows} key="hours" format={formatHours} />
-  </div>
-  <details class="stats-table">
-    <summary>Show as a table</summary>
-    <div class="table-container">
-      <table>
-        <thead>
-          <tr>
-            <th>Day</th>
-            <th>New users</th>
-            <th>Total users</th>
-            <th>Signed in</th>
-            <th>Logins</th>
-            <th>Used a space</th>
-            <th>New spaces</th>
-            <th>Total spaces</th>
-            <th>Starts</th>
-            <th>Hours</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each [...statRows].reverse() as row (row.day)}
+  {#if loadingStats && !(stats && stats.days === statsDays)}
+    <p class="loading-note">Loading growth stats...</p>
+  {:else if stats}
+    <p class="stat-sub">
+      Sign-ups and logins are recorded from {formatDate(stats.recordedSince.users)}, and space use from {formatDate(
+        stats.recordedSince.runs,
+      )}. Days before that are left empty. Deleted users and spaces aren't counted. Days are in UTC.
+    </p>
+    <div class="analytics growth-cards">
+      <div class="stat-card">
+        <h3>Signed in, last 7 days</h3>
+        <p class="stat">{stats.totals.loggedInWeek ?? '—'}</p>
+        <p class="stat-sub">different people</p>
+      </div>
+      <div class="stat-card">
+        <h3>Used a space, last 7 days</h3>
+        <p class="stat">{stats.totals.activeWeek ?? '—'}</p>
+        <p class="stat-sub">different people</p>
+      </div>
+      <div class="stat-card">
+        <h3>New users</h3>
+        <p class="stat">{sumOf(statRows, 'newUsers')}</p>
+        <p class="stat-sub">in this period</p>
+      </div>
+      <div class="stat-card">
+        <h3>New spaces</h3>
+        <p class="stat">{sumOf(statRows, 'newSpaces')}</p>
+        <p class="stat-sub">{stats.spaceTypes.map((t) => `${t.count} ${t.type}`).join(', ') || 'in this period'}</p>
+      </div>
+    </div>
+    <div class="charts">
+      <StatChart title="New users per day" rows={statRows} key="newUsers" />
+      <StatChart title="Total users" rows={statRows} key="totalUsers" kind="line" />
+      <StatChart
+        title="People who logged in per day"
+        rows={statRows}
+        key="loggedIn"
+        detail={(row) => `${row.logins} login${row.logins === 1 ? '' : 's'}`}
+      />
+      <StatChart title="People who used a space per day" rows={statRows} key="activePeople" />
+      <StatChart title="New spaces per day" rows={statRows} key="newSpaces" />
+      <StatChart title="Total spaces" rows={statRows} key="totalSpaces" kind="line" />
+      <StatChart title="Spaces started per day" rows={statRows} key="starts" />
+      <StatChart title="Hours of space use per day" rows={statRows} key="hours" format={formatHours} />
+    </div>
+    <details class="stats-table">
+      <summary>Show as a table</summary>
+      <div class="table-container">
+        <table>
+          <thead>
             <tr>
-              <td>{row.day}</td>
-              <td>{row.newUsers ?? '—'}</td>
-              <td>{row.totalUsers ?? '—'}</td>
-              <td>{row.loggedIn ?? '—'}</td>
-              <td>{row.logins ?? '—'}</td>
-              <td>{row.activePeople ?? '—'}</td>
-              <td>{row.newSpaces}</td>
-              <td>{row.totalSpaces}</td>
-              <td>{row.starts ?? '—'}</td>
-              <td>{row.hours === null ? '—' : formatHours(row.hours)}</td>
+              <th>Day</th>
+              <th>New users</th>
+              <th>Total users</th>
+              <th>Signed in</th>
+              <th>Logins</th>
+              <th>Used a space</th>
+              <th>New spaces</th>
+              <th>Total spaces</th>
+              <th>Starts</th>
+              <th>Hours</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-  </details>
-{:else}
-  <p class="stat-sub">Couldn't load growth stats.</p>
-{/if}
-
+          </thead>
+          <tbody>
+            {#each [...statRows].reverse() as row (row.day)}
+              <tr>
+                <td>{row.day}</td>
+                <td>{row.newUsers ?? '—'}</td>
+                <td>{row.totalUsers ?? '—'}</td>
+                <td>{row.loggedIn ?? '—'}</td>
+                <td>{row.logins ?? '—'}</td>
+                <td>{row.activePeople ?? '—'}</td>
+                <td>{row.newSpaces}</td>
+                <td>{row.totalSpaces}</td>
+                <td>{row.starts ?? '—'}</td>
+                <td>{row.hours === null ? '—' : formatHours(row.hours)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  {:else}
+    <p class="stat-sub">Couldn't load growth stats.</p>
+  {/if}
 {/if}
 
 {#if can('sandbox.view')}
-<h2 class="section-heading">Sandboxes</h2>
-{#if loadingSandboxStats}
-  <p class="loading-note">Loading sandbox stats from Vercel...</p>
-{:else if sandboxStats}
-  <div class="analytics">
-    <div class="stat-card">
-      <h3>Sandboxes</h3>
-      <p class="stat">{sandboxStats.sandboxes}</p>
-      <p class="stat-sub">{sandboxStats.running} running now</p>
+  <h2 class="section-heading">Sandboxes</h2>
+  {#if loadingSandboxStats}
+    <p class="loading-note">Loading sandbox stats from Vercel...</p>
+  {:else if sandboxStats}
+    <div class="analytics">
+      <div class="stat-card">
+        <h3>Sandboxes</h3>
+        <p class="stat">{sandboxStats.sandboxes}</p>
+        <p class="stat-sub">{sandboxStats.running} running now</p>
+      </div>
+      <div class="stat-card">
+        <h3>Snapshot storage</h3>
+        <p class="stat">{formatBytes(sandboxStats.snapshotBytes)}</p>
+        <p class="stat-sub">{sandboxStats.snapshots} snapshot(s)</p>
+      </div>
+      <div class="stat-card">
+        <h3>Average per snapshot</h3>
+        <p class="stat">
+          {formatBytes(sandboxStats.snapshots ? sandboxStats.snapshotBytes / sandboxStats.snapshots : 0)}
+        </p>
+        <p class="stat-sub">saved when a space stops</p>
+      </div>
     </div>
-    <div class="stat-card">
-      <h3>Snapshot storage</h3>
-      <p class="stat">{formatBytes(sandboxStats.snapshotBytes)}</p>
-      <p class="stat-sub">{sandboxStats.snapshots} snapshot(s)</p>
-    </div>
-    <div class="stat-card">
-      <h3>Average per snapshot</h3>
-      <p class="stat">{formatBytes(sandboxStats.snapshots ? sandboxStats.snapshotBytes / sandboxStats.snapshots : 0)}</p>
-      <p class="stat-sub">saved when a space stops</p>
-    </div>
-  </div>
-{:else}
-  <p class="stat-sub">Couldn't load sandbox stats from Vercel.</p>
-{/if}
+  {:else}
+    <p class="stat-sub">Couldn't load sandbox stats from Vercel.</p>
+  {/if}
 {/if}
 
 <style>
@@ -276,7 +283,8 @@
     margin-top: 10px;
   }
 
-  th, td {
+  th,
+  td {
     padding: 10px;
     text-align: left;
     border-bottom: 1px solid var(--ui-border);

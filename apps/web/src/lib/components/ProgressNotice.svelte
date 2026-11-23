@@ -1,5 +1,5 @@
 <script>
-  import { onMount, onDestroy } from "svelte";
+  import { onMount, onDestroy } from 'svelte';
 
   let { expectedSeconds = 60, steps = [], done = false } = $props();
 
@@ -19,8 +19,14 @@
   let overdue = $derived(!done && elapsed > expectedSeconds);
   let percent = $derived(done ? 100 : Math.round(90 * (1 - (1 - progress) ** 2)));
   let stepIndex = $derived(Math.min(steps.length - 1, Math.floor(progress * steps.length)));
-  let label = $derived(done ? "Ready!" : steps[stepIndex] || "");
-  let note = $derived(done ? "" : overdue ? "Taking longer than usual, but it's still going." : `Usually takes about ${expectedSeconds} seconds.`);
+  let label = $derived(done ? 'Ready!' : steps[stepIndex] || '');
+  let note = $derived(
+    done
+      ? ''
+      : overdue
+        ? "Taking longer than usual, but it's still going."
+        : `Usually takes about ${expectedSeconds} seconds.`,
+  );
 </script>
 
 <div class="progress-notice" role="status" aria-live="polite">
@@ -31,7 +37,7 @@
     class="progress-track"
     class:overdue
     role="progressbar"
-    aria-label={label || "Progress"}
+    aria-label={label || 'Progress'}
     aria-valuemin="0"
     aria-valuemax="100"
     aria-valuenow={overdue ? undefined : percent}

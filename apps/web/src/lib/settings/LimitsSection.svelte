@@ -1,9 +1,9 @@
 <script>
-  import { onMount } from "svelte";
-  import * as usersApi from "../api/users.js";
+  import { onMount } from 'svelte';
+  import * as usersApi from '../api/users.js';
 
   let limits = $state(null);
-  let limitsError = $state("");
+  let limitsError = $state('');
 
   async function loadLimits() {
     try {
@@ -29,10 +29,7 @@
     {:else if !limits}
       <div class="row"><p class="row-detail row-full">Loading…</p></div>
     {:else}
-      {#each [
-        { label: "Spaces", used: limits.spaces, max: limits.max_spaces, full: "Delete a space to make a new one." },
-        { label: "Running at once", used: limits.running, max: limits.max_running, full: "Stop a running space to start another." },
-      ] as limit}
+      {#each [{ label: 'Spaces', used: limits.spaces, max: limits.max_spaces, full: 'Delete a space to make a new one.' }, { label: 'Running at once', used: limits.running, max: limits.max_running, full: 'Stop a running space to start another.' }] as limit}
         <div class="row row-stack">
           <div class="meter-head">
             <span class="row-label">{limit.label}</span>

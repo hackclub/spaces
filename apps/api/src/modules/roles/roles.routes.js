@@ -20,7 +20,7 @@ import {
   listRoleMembers,
   findUserRole,
   addUserRole,
-  removeUserRole
+  removeUserRole,
 } from './roles.repo.js';
 
 const router = express.Router();
@@ -46,9 +46,17 @@ const GRANTS_MESSAGE = 'Pick the roles this role can give from the list';
 
 const roleFields = z.object({
   name: z.string(NAME_MESSAGE).trim().min(1, NAME_MESSAGE).max(MAX_NAME_LENGTH, NAME_MESSAGE),
-  description: z.string().trim().max(MAX_DESCRIPTION_LENGTH, `Keep the description under ${MAX_DESCRIPTION_LENGTH} characters`).nullish().transform((value) => value || null),
+  description: z
+    .string()
+    .trim()
+    .max(MAX_DESCRIPTION_LENGTH, `Keep the description under ${MAX_DESCRIPTION_LENGTH} characters`)
+    .nullish()
+    .transform((value) => value || null),
   permissions: z.any().optional().transform(cleanPermissions),
-  grants: z.array(integerId(GRANTS_MESSAGE), GRANTS_MESSAGE).nullish().transform((value) => [...new Set(value || [])])
+  grants: z
+    .array(integerId(GRANTS_MESSAGE), GRANTS_MESSAGE)
+    .nullish()
+    .transform((value) => [...new Set(value || [])]),
 });
 
 const readFields = async (req, { roleId = null } = {}) => {
@@ -80,8 +88,16 @@ const readFields = async (req, { roleId = null } = {}) => {
   if (roleId !== null && (fields.permissions !== undefined || fields.grants !== undefined)) {
     const existing = await findRoleAccess(roleId);
     const givenBy = await findRoleGivingRole(roleId);
-    if (givenBy && isStaffRole({ permissions: fields.permissions ?? existing?.permissions, grants: fields.grants ?? existing?.grants })) {
-      throw new BadRequest(`${givenBy.name} can give this role, so it can't have staff permissions or give roles itself. Take it off ${givenBy.name} first.`);
+    if (
+      givenBy &&
+      isStaffRole({
+        permissions: fields.permissions ?? existing?.permissions,
+        grants: fields.grants ?? existing?.grants,
+      })
+    ) {
+      throw new BadRequest(
+        `${givenBy.name} can give this role, so it can't have staff permissions or give roles itself. Take it off ${givenBy.name} first.`,
+      );
     }
   }
 
@@ -95,38 +111,48 @@ const sendRoles = async (req, res) => {
 router.get('/', sendRoles);
 router.post('/', (req, res, next) => (Object.keys(req.body).length ? next() : sendRoles(req, res)));
 
-const createRole = [validate({ body: roleFields }), async (req, res) => {
-  const fields = await readFields(req);
+const createRole = [
+  validate({ body: roleFields }),
+  async (req, res) => {
+    const fields = await readFields(req);
 
-  const role = await insertRole(fields);
-  await logAdminAction(req.user, 'role.create', { details: { name: role.name, permissions: role.permissions, grants: role.grants } });
+    const role = await insertRole(fields);
+    await logAdminAction(req.user, 'role.create', {
+      details: { name: role.name, permissions: role.permissions, grants: role.grants },
+    });
 
-  res.status(201).json({ success: true, message: 'Role created', data: { ...role, memberCount: 0 } });
-}];
+    res.status(201).json({ success: true, message: 'Role created', data: { ...role, memberCount: 0 } });
+  },
+];
 
 router.post('/', createRole);
 router.post('/create', createRole);
 
-const updateRoleFields = [validate({ body: roleFields.partial() }), async (req, res) => {
-  const role = await findRole(req);
-  const fields = await readFields(req, { roleId: role.id });
+const updateRoleFields = [
+  validate({ body: roleFields.partial() }),
+  async (req, res) => {
+    const role = await findRole(req);
+    const fields = await readFields(req, { roleId: role.id });
 
-  const updated = await updateRole(role.id, fields);
+    const updated = await updateRole(role.id, fields);
 
-  const before = role.permissions || [];
-  const after = updated.permissions || [];
-  await logAdminAction(req.user, 'role.update', {
-    details: {
-      name: updated.name,
-      ...(role.name !== updated.name ? { renamed_from: role.name } : {}),
-      added: after.filter((key) => !before.includes(key)),
-      removed: before.filter((key) => !after.includes(key)),
-      ...((role.grants || []).join() !== (updated.grants || []).join() ? { grants: { from: role.grants, to: updated.grants } } : {})
-    }
-  });
+    const before = role.permissions || [];
+    const after = updated.permissions || [];
+    await logAdminAction(req.user, 'role.update', {
+      details: {
+        name: updated.name,
+        ...(role.name !== updated.name ? { renamed_from: role.name } : {}),
+        added: after.filter((key) => !before.includes(key)),
+        removed: before.filter((key) => !after.includes(key)),
+        ...((role.grants || []).join() !== (updated.grants || []).join()
+          ? { grants: { from: role.grants, to: updated.grants } }
+          : {}),
+      },
+    });
 
-  res.status(200).json({ success: true, message: 'Role saved', data: updated });
-}];
+    res.status(200).json({ success: true, message: 'Role saved', data: updated });
+  },
+];
 
 router.patch('/:roleId', updateRoleFields);
 router.post('/:roleId/update', updateRoleFields);
@@ -185,7 +211,7 @@ const changeMember = (adding) => async (req, res) => {
 
   await logAdminAction(req.user, 'user.roles', {
     targetUser: target,
-    details: adding ? { added: [role.name], removed: [] } : { added: [], removed: [role.name] }
+    details: adding ? { added: [role.name], removed: [] } : { added: [], removed: [role.name] },
   });
 
   res.status(200).json({ success: true, message: adding ? `${target.username} added` : `${target.username} removed` });

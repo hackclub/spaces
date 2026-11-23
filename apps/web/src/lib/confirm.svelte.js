@@ -1,7 +1,16 @@
 class ConfirmState {
   request = $state.raw(null);
 
-  ask({ title, subtitle = '', message = '', warning = '', confirmLabel = 'Confirm', busyLabel = '', icon = 'warning', action = null }) {
+  ask({
+    title,
+    subtitle = '',
+    message = '',
+    warning = '',
+    confirmLabel = 'Confirm',
+    busyLabel = '',
+    icon = 'warning',
+    action = null,
+  }) {
     return new Promise((resolve) => {
       this.request?.resolve(false);
       this.request = { title, subtitle, message, warning, confirmLabel, busyLabel, icon, action, resolve };

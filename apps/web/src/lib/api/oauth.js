@@ -8,11 +8,13 @@ export const refreshVerification = () => request('/oauth/hackclub/refresh-verifi
 
 export const linkHackatime = () => requestData('/oauth/hackatime/link', { method: 'POST' });
 
-export const unlinkHackatime = () => request('/oauth/hackatime/unlink', { method: 'POST', fallback: "Couldn't disconnect Hackatime." });
+export const unlinkHackatime = () =>
+  request('/oauth/hackatime/unlink', { method: 'POST', fallback: "Couldn't disconnect Hackatime." });
 
 export const linkGithub = () => requestData('/oauth/github/link', { method: 'POST' });
 
-export const unlinkGithub = () => request('/oauth/github/unlink', { method: 'POST', fallback: "Couldn't disconnect GitHub." });
+export const unlinkGithub = () =>
+  request('/oauth/github/unlink', { method: 'POST', fallback: "Couldn't disconnect GitHub." });
 
 export const listGithubRepos = () => request('/oauth/github/repos');
 

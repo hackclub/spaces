@@ -10,7 +10,7 @@ export const createOAuthFlow = ({ cookie, path, modes }) => {
     sameSite: 'lax',
     secure: true,
     path,
-    maxAge: STATE_TTL_MS
+    maxAge: STATE_TTL_MS,
   };
 
   const start = async (res, { authorizeUrl, mode = modes[0], userId = null }) => {
@@ -24,7 +24,7 @@ export const createOAuthFlow = ({ cookie, path, modes }) => {
       mode,
       user_id: userId,
       code_verifier: codeVerifier,
-      created_at: new Date()
+      created_at: new Date(),
     });
 
     res.cookie(cookie, state, cookieOptions);

@@ -1,7 +1,8 @@
 @font-face {
   font-family: 'Phantom Sans';
-  src: url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Regular.woff2') format('woff2'),
-       url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Regular.woff') format('woff');
+  src:
+    url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Regular.woff2') format('woff2'),
+    url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Regular.woff') format('woff');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -9,8 +10,9 @@
 
 @font-face {
   font-family: 'Phantom Sans';
-  src: url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Italic.woff2') format('woff2'),
-       url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Italic.woff') format('woff');
+  src:
+    url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Italic.woff2') format('woff2'),
+    url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Italic.woff') format('woff');
   font-weight: 400;
   font-style: italic;
   font-display: swap;
@@ -18,8 +20,9 @@
 
 @font-face {
   font-family: 'Phantom Sans';
-  src: url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff2') format('woff2'),
-       url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff') format('woff');
+  src:
+    url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff2') format('woff2'),
+    url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff') format('woff');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -70,7 +73,12 @@
     outline-offset: 2px;
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-weight: bold;
     line-height: 1.2;
   }
@@ -82,7 +90,11 @@
     font-family: 'Phantom Sans', sans-serif;
   }
 
-  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea) {
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+    select,
+    textarea
+  ) {
     min-height: var(--control-height);
     padding: 0 12px;
     border: 2px solid var(--ui-border);
@@ -105,7 +117,7 @@
     border-color: var(--ui-text-muted);
   }
 
-  :where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):focus {
+  :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea):focus {
     border-color: var(--ui-accent);
     outline: 3px solid color-mix(in srgb, var(--ui-accent) 25%, transparent);
     outline-offset: 0;
@@ -133,19 +145,19 @@
     border: 0;
   }
 
-  [data-theme="darkGradient"] body {
+  [data-theme='darkGradient'] body {
     background: var(--dark-gradient);
     background-size: 400% 400%;
     animation: gradientShift 15s ease infinite;
   }
 
-  [data-theme="lgbtq"] body {
+  [data-theme='lgbtq'] body {
     background: var(--rainbow-glows);
     background-attachment: fixed;
   }
 
-  [data-theme="lgbtq"] body::before {
-    content: "";
+  [data-theme='lgbtq'] body::before {
+    content: '';
     position: fixed;
     inset: 0 0 auto 0;
     height: 4px;
@@ -154,13 +166,14 @@
     background: var(--rainbow-band);
   }
 
-  [data-theme="sunset"] body {
+  [data-theme='sunset'] body {
     background: var(--sunset-glow);
     background-attachment: fixed;
   }
 
   @keyframes gradientShift {
-    0%, 100% {
+    0%,
+    100% {
       background-position: 0% 50%;
     }
     50% {
@@ -169,17 +182,17 @@
   }
 }
 
-[data-theme="lgbtq"] .auth-container {
+[data-theme='lgbtq'] .auth-container {
   background: transparent !important;
 }
 
-[data-theme="lgbtq"] .space-card {
+[data-theme='lgbtq'] .space-card {
   background: rgba(15, 10, 21, 0.7) !important;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
 
-[data-theme="lgbtq"] .auth-form-panel {
+[data-theme='lgbtq'] .auth-form-panel {
   background: rgba(21, 15, 28, 0.82) !important;
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);

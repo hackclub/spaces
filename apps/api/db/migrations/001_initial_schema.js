@@ -39,9 +39,13 @@ export async function up(knex) {
   await addColumnIfMissing(knex, 'users', 'is_admin', (table) => table.boolean('is_admin').defaultTo(false));
   await addColumnIfMissing(knex, 'users', 'hackatime_api_key', (table) => table.string('hackatime_api_key'));
   await addColumnIfMissing(knex, 'users', 'hackclub_id', (table) => table.string('hackclub_id'));
-  await addColumnIfMissing(knex, 'users', 'hackclub_verification_status', (table) => table.string('hackclub_verification_status'));
+  await addColumnIfMissing(knex, 'users', 'hackclub_verification_status', (table) =>
+    table.string('hackclub_verification_status'),
+  );
   await addColumnIfMissing(knex, 'users', 'hackclub_linked_at', (table) => table.timestamp('hackclub_linked_at'));
-  await addColumnIfMissing(knex, 'users', 'hackclub_last_checked_at', (table) => table.timestamp('hackclub_last_checked_at'));
+  await addColumnIfMissing(knex, 'users', 'hackclub_last_checked_at', (table) =>
+    table.timestamp('hackclub_last_checked_at'),
+  );
 
   await createTableIfMissing(knex, 'spaces', (table) => {
     table.increments('id').primary();
@@ -59,7 +63,9 @@ export async function up(knex) {
     table.timestamps(true, true);
   });
 
-  await addColumnIfMissing(knex, 'spaces', 'user_id', (table) => table.integer('user_id').unsigned().references('id').inTable('users').onDelete('CASCADE'));
+  await addColumnIfMissing(knex, 'spaces', 'user_id', (table) =>
+    table.integer('user_id').unsigned().references('id').inTable('users').onDelete('CASCADE'),
+  );
   await addColumnIfMissing(knex, 'spaces', 'container_id', (table) => table.string('container_id'));
   await addColumnIfMissing(knex, 'spaces', 'type', (table) => table.string('type'));
   await addColumnIfMissing(knex, 'spaces', 'description', (table) => table.string('description'));
@@ -97,12 +103,20 @@ export async function up(knex) {
     table.timestamps(true, true);
   });
 
-  await addColumnIfMissing(knex, 'user_club_memberships', 'user_id', (table) => table.integer('user_id').unsigned().references('id').inTable('users').onDelete('CASCADE'));
-  await addColumnIfMissing(knex, 'user_club_memberships', 'club_id', (table) => table.integer('club_id').unsigned().references('id').inTable('clubs').onDelete('CASCADE'));
+  await addColumnIfMissing(knex, 'user_club_memberships', 'user_id', (table) =>
+    table.integer('user_id').unsigned().references('id').inTable('users').onDelete('CASCADE'),
+  );
+  await addColumnIfMissing(knex, 'user_club_memberships', 'club_id', (table) =>
+    table.integer('club_id').unsigned().references('id').inTable('clubs').onDelete('CASCADE'),
+  );
   await addColumnIfMissing(knex, 'user_club_memberships', 'role', (table) => table.string('role'));
   await addColumnIfMissing(knex, 'user_club_memberships', 'source', (table) => table.string('source'));
-  await addColumnIfMissing(knex, 'user_club_memberships', 'is_primary', (table) => table.boolean('is_primary').defaultTo(false));
-  await addColumnIfMissing(knex, 'user_club_memberships', 'last_verified_at', (table) => table.timestamp('last_verified_at'));
+  await addColumnIfMissing(knex, 'user_club_memberships', 'is_primary', (table) =>
+    table.boolean('is_primary').defaultTo(false),
+  );
+  await addColumnIfMissing(knex, 'user_club_memberships', 'last_verified_at', (table) =>
+    table.timestamp('last_verified_at'),
+  );
 
   await createTableIfMissing(knex, 'space_club_shares', (table) => {
     table.increments('id').primary();
@@ -114,10 +128,18 @@ export async function up(knex) {
     table.timestamps(true, true);
   });
 
-  await addColumnIfMissing(knex, 'space_club_shares', 'space_id', (table) => table.integer('space_id').unsigned().references('id').inTable('spaces').onDelete('CASCADE'));
-  await addColumnIfMissing(knex, 'space_club_shares', 'club_id', (table) => table.integer('club_id').unsigned().references('id').inTable('clubs').onDelete('CASCADE'));
-  await addColumnIfMissing(knex, 'space_club_shares', 'shared_by_user_id', (table) => table.integer('shared_by_user_id').unsigned().references('id').inTable('users').onDelete('SET NULL'));
-  await addColumnIfMissing(knex, 'space_club_shares', 'permission', (table) => table.string('permission').defaultTo('read'));
+  await addColumnIfMissing(knex, 'space_club_shares', 'space_id', (table) =>
+    table.integer('space_id').unsigned().references('id').inTable('spaces').onDelete('CASCADE'),
+  );
+  await addColumnIfMissing(knex, 'space_club_shares', 'club_id', (table) =>
+    table.integer('club_id').unsigned().references('id').inTable('clubs').onDelete('CASCADE'),
+  );
+  await addColumnIfMissing(knex, 'space_club_shares', 'shared_by_user_id', (table) =>
+    table.integer('shared_by_user_id').unsigned().references('id').inTable('users').onDelete('SET NULL'),
+  );
+  await addColumnIfMissing(knex, 'space_club_shares', 'permission', (table) =>
+    table.string('permission').defaultTo('read'),
+  );
   await addColumnIfMissing(knex, 'space_club_shares', 'revoked_at', (table) => table.timestamp('revoked_at'));
 
   await createTableIfMissing(knex, 'oauth_states', (table) => {
@@ -129,8 +151,12 @@ export async function up(knex) {
   });
 
   await addColumnIfMissing(knex, 'oauth_states', 'mode', (table) => table.string('mode'));
-  await addColumnIfMissing(knex, 'oauth_states', 'user_id', (table) => table.integer('user_id').unsigned().references('id').inTable('users').onDelete('CASCADE'));
-  await addColumnIfMissing(knex, 'oauth_states', 'created_at', (table) => table.timestamp('created_at').defaultTo(knex.fn.now()));
+  await addColumnIfMissing(knex, 'oauth_states', 'user_id', (table) =>
+    table.integer('user_id').unsigned().references('id').inTable('users').onDelete('CASCADE'),
+  );
+  await addColumnIfMissing(knex, 'oauth_states', 'created_at', (table) =>
+    table.timestamp('created_at').defaultTo(knex.fn.now()),
+  );
 }
 
 export function down(knex) {

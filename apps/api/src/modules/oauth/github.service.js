@@ -1,5 +1,10 @@
 import pg from '../../lib/db.js';
-import { decryptGithubToken, encryptGithubToken, fetchGithubAccount, refreshGithubTokens } from '../../integrations/github.js';
+import {
+  decryptGithubToken,
+  encryptGithubToken,
+  fetchGithubAccount,
+  refreshGithubTokens,
+} from '../../integrations/github.js';
 import {
   clearGithubLink,
   dropGithubTokens,
@@ -7,7 +12,7 @@ import {
   findGithubLink,
   lockGithubLink,
   saveGithubLink,
-  updateGithubUsername
+  updateGithubUsername,
 } from './oauth.repo.js';
 import { logger } from '../../lib/logger.js';
 
@@ -22,8 +27,9 @@ const timeLeft = (stamp) => (stamp ? new Date(stamp).getTime() - Date.now() : -I
 
 export const githubStatus = (user) => {
   if (!user?.github_linked_at) return null;
-  const refreshable = Boolean(user.github_refresh_token)
-    && (!user.github_refresh_token_expires_at || timeLeft(user.github_refresh_token_expires_at) > 0);
+  const refreshable =
+    Boolean(user.github_refresh_token) &&
+    (!user.github_refresh_token_expires_at || timeLeft(user.github_refresh_token_expires_at) > 0);
   return refreshable ? 'connected' : 'reconnect';
 };
 
@@ -31,28 +37,29 @@ export const githubTokenFields = (tokens) => ({
   github_token: encryptGithubToken(tokens.accessToken),
   github_refresh_token: tokens.refreshToken ? encryptGithubToken(tokens.refreshToken) : null,
   github_token_expires_at: tokens.expiresAt,
-  github_refresh_token_expires_at: tokens.refreshExpiresAt
+  github_refresh_token_expires_at: tokens.refreshExpiresAt,
 });
 
 const lastsFor = (link, ms) => Boolean(link?.github_token) && timeLeft(link.github_token_expires_at) > ms;
 
-const refreshLink = (userId, minValidityMs) => pg.transaction(async (trx) => {
-  await lockGithubLink(trx, userId);
-  const link = await findGithubLink(userId, trx);
-  if (githubStatus(link) !== 'connected') return { link: null, refreshed: false };
-  if (lastsFor(link, minValidityMs)) return { link, refreshed: false };
+const refreshLink = (userId, minValidityMs) =>
+  pg.transaction(async (trx) => {
+    await lockGithubLink(trx, userId);
+    const link = await findGithubLink(userId, trx);
+    if (githubStatus(link) !== 'connected') return { link: null, refreshed: false };
+    if (lastsFor(link, minValidityMs)) return { link, refreshed: false };
 
-  const refreshToken = decryptGithubToken(link.github_refresh_token);
-  const result = refreshToken ? await refreshGithubTokens(refreshToken) : { error: 'bad_refresh_token' };
-  if (!result.tokens) {
-    await dropGithubTokens(userId, trx);
-    return { link: null, refreshed: false };
-  }
+    const refreshToken = decryptGithubToken(link.github_refresh_token);
+    const result = refreshToken ? await refreshGithubTokens(refreshToken) : { error: 'bad_refresh_token' };
+    if (!result.tokens) {
+      await dropGithubTokens(userId, trx);
+      return { link: null, refreshed: false };
+    }
 
-  const fields = githubTokenFields(result.tokens);
-  await saveGithubLink(userId, fields, trx);
-  return { link: { ...link, ...fields }, refreshed: true };
-});
+    const fields = githubTokenFields(result.tokens);
+    await saveGithubLink(userId, fields, trx);
+    return { link: { ...link, ...fields }, refreshed: true };
+  });
 
 export const githubAccessLost = (userId, github) => dropGithubTokensIfUnchanged(userId, github.storedToken);
 
@@ -80,7 +87,7 @@ export const currentGithubLogin = async (user, { minValidityMs = GITHUB_API_MARG
     id: link.github_user_id,
     name: '',
     expiresAt: new Date(link.github_token_expires_at),
-    refreshed
+    refreshed,
   };
   if (!checkAccount) return github;
 

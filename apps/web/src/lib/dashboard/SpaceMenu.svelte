@@ -1,7 +1,7 @@
 <script>
-  import { onDestroy, tick } from "svelte";
+  import { onDestroy, tick } from 'svelte';
 
-  let { space, label = "", ondelete } = $props();
+  let { space, label = '', ondelete } = $props();
 
   let open = $state(false);
   let copied = $state(false);
@@ -46,7 +46,7 @@
 
 <svelte:window
   onclick={(e) => open && !root.contains(e.target) && close()}
-  onkeydown={(e) => open && e.key === "Escape" && close(true)}
+  onkeydown={(e) => open && e.key === 'Escape' && close(true)}
 />
 
 <div class="space-menu" bind:this={root}>
@@ -59,12 +59,14 @@
     bind:this={button}
     onclick={toggle}
   >
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"
+      ><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg
+    >
   </button>
   {#if open}
     <div class="space-menu-list" role="menu" aria-label={`Actions for ${label}`}>
       <button type="button" class="space-menu-item" role="menuitem" bind:this={firstItem} onclick={copyId}>
-        <span>{copied ? "Copied" : "Copy space ID"}</span>
+        <span>{copied ? 'Copied' : 'Copy space ID'}</span>
         <span class="space-menu-hint">{space.id}</span>
       </button>
       <button type="button" class="space-menu-item danger" role="menuitem" onclick={remove}>Delete space</button>

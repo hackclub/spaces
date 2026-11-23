@@ -1,24 +1,21 @@
 <script>
-  
-
-  let {
-    error = "",
-    message = "",
-    loading = false,
-    email = "",
-    onconnect
-  } = $props();
+  let { error = '', message = '', loading = false, email = '', onconnect } = $props();
 </script>
 
 <div class="no-club">
   <div class="no-club-row">
     <div class="no-club-text">
       <h2>No club connected</h2>
-      <p>Connect your club to see its details and ships here. Club members can also create spaces without a verified Hack Club account.</p>
-      <p class="hint">We'll look for <strong>{email}</strong> on club leader and member lists. <a href="/settings">Change email</a></p>
+      <p>
+        Connect your club to see its details and ships here. Club members can also create spaces without a verified Hack
+        Club account.
+      </p>
+      <p class="hint">
+        We'll look for <strong>{email}</strong> on club leader and member lists. <a href="/settings">Change email</a>
+      </p>
     </div>
     <button class="btn btn-primary" onclick={() => onconnect?.()} disabled={loading}>
-      {loading ? "Connecting…" : "Connect club"}
+      {loading ? 'Connecting…' : 'Connect club'}
     </button>
   </div>
 

@@ -20,7 +20,7 @@
     totalSpaces: 0,
     activeSpaces: 0,
     inactiveSpaces: 0,
-    inactiveDays: 90
+    inactiveDays: 90,
   });
   let sandboxStats = $state(null);
   let users = $state([]);
@@ -41,7 +41,17 @@
 
   const can = (permission) => Boolean(me?.is_superadmin || me?.permissions?.includes(permission));
   const canModerate = can('moderation.lock') || can('moderation.files') || can('moderation.full_access');
-  const TAB_LABELS = { analytics: 'Analytics', users: 'Users', spaces: 'Spaces', usage: 'Usage', hackatime: 'Hackatime', logs: 'Logs', types: 'Space types', roles: 'Roles', give: 'Give roles' };
+  const TAB_LABELS = {
+    analytics: 'Analytics',
+    users: 'Users',
+    spaces: 'Spaces',
+    usage: 'Usage',
+    hackatime: 'Hackatime',
+    logs: 'Logs',
+    types: 'Space types',
+    roles: 'Roles',
+    give: 'Give roles',
+  };
   const TABS = [
     (can('stats.view') || can('sandbox.view')) && 'analytics',
     can('users.view') && 'users',
@@ -51,7 +61,7 @@
     can('templates.manage') && 'types',
     can('logs.view') && 'logs',
     me?.is_superadmin && 'roles',
-    !me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && 'give'
+    !me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && 'give',
   ].filter(Boolean);
   const USAGE_PERIODS = [1, 7, 30];
   const STATS_PERIODS = [7, 30, 90];
@@ -69,10 +79,10 @@
 
   function removeSpacesLocally(deletedIds) {
     const ids = new Set(deletedIds);
-    const removed = spaces.filter(space => ids.has(space.id));
+    const removed = spaces.filter((space) => ids.has(space.id));
     if (removed.length === 0) return;
 
-    spaces = spaces.filter(space => !ids.has(space.id));
+    spaces = spaces.filter((space) => !ids.has(space.id));
 
     const removedPerUser = new Map();
     for (const space of removed) {
@@ -86,7 +96,7 @@
     analytics = {
       ...analytics,
       totalSpaces: Math.max(0, analytics.totalSpaces - removed.length),
-      activeSpaces: Math.max(0, analytics.activeSpaces - removed.filter(s => s.running).length)
+      activeSpaces: Math.max(0, analytics.activeSpaces - removed.filter((s) => s.running).length),
     };
   }
 
@@ -127,7 +137,8 @@
     activeTab = TABS.includes(tab) ? tab : TABS[0];
     if (activeTab === 'users') {
       userSearch = params.get('q') ?? '';
-      userFilter = params.get('filter') in userFilters || params.get('filter')?.startsWith('role:') ? params.get('filter') : 'all';
+      userFilter =
+        params.get('filter') in userFilters || params.get('filter')?.startsWith('role:') ? params.get('filter') : 'all';
       userSort = params.get('sort') in userSorts ? params.get('sort') : 'newest';
     }
     if (activeTab === 'spaces') {
@@ -157,14 +168,24 @@
     applyUrl(url);
   });
   $effect.pre(() => {
-    activeTab, userSearch, userFilter, userSort, spaceSearch, spaceType, spaceStatus, spaceSort, usageDays, statsDays, syncUrl();
+    (activeTab,
+      userSearch,
+      userFilter,
+      userSort,
+      spaceSearch,
+      spaceType,
+      spaceStatus,
+      spaceSort,
+      usageDays,
+      statsDays,
+      syncUrl());
   });
 
   $effect.pre(() => {
-    userSearch, userFilter, userSort, (userLimit = PAGE_SIZE);
+    (userSearch, userFilter, userSort, (userLimit = PAGE_SIZE));
   });
   $effect.pre(() => {
-    spaceSearch, spaceType, spaceStatus, spaceSort, (spaceLimit = PAGE_SIZE);
+    (spaceSearch, spaceType, spaceStatus, spaceSort, (spaceLimit = PAGE_SIZE));
   });
 
   onMount(() => {
@@ -251,8 +272,8 @@
   {#if me?.viewing_as}
     <div class="view-as-banner" role="status">
       <span>
-        You're seeing the panel as <strong>{me.viewing_as.map((role) => role.name).join(', ')}</strong>.
-        Anything you do here is real and logged as you, with only this role's permissions.
+        You're seeing the panel as <strong>{me.viewing_as.map((role) => role.name).join(', ')}</strong>. Anything you do
+        here is real and logged as you, with only this role's permissions.
       </span>
       <button class="btn btn-secondary" onclick={stopViewing}>Stop and go back to superadmin</button>
     </div>
@@ -260,7 +281,12 @@
 
   <div class="tabs">
     {#each TABS as tab}
-      <button class:active={activeTab === tab} aria-current={activeTab === tab ? 'page' : undefined} use:reveal={activeTab === tab} onclick={() => navigate(tabPath(tab))}>{TAB_LABELS[tab]}</button>
+      <button
+        class:active={activeTab === tab}
+        aria-current={activeTab === tab ? 'page' : undefined}
+        use:reveal={activeTab === tab}
+        onclick={() => navigate(tabPath(tab))}>{TAB_LABELS[tab]}</button
+      >
     {/each}
   </div>
 
@@ -273,7 +299,16 @@
   {/if}
 
   {#if activeTab === 'users'}
-    <UsersTab {users} {loadingUsers} bind:userSearch bind:userFilter bind:userSort bind:userLimit onmanage={(detail) => (managing = detail)} onshowspaces={(detail) => showSpacesOf(detail)} />
+    <UsersTab
+      {users}
+      {loadingUsers}
+      bind:userSearch
+      bind:userFilter
+      bind:userSort
+      bind:userLimit
+      onmanage={(detail) => (managing = detail)}
+      onshowspaces={(detail) => showSpacesOf(detail)}
+    />
   {/if}
 
   {#if activeTab === 'spaces'}
@@ -320,11 +355,7 @@
 </div>
 
 {#if moderating}
-  <SpaceModerationModal
-    space={moderating}
-    onclose={() => (moderating = null)}
-    onchanged={loadSpaces}
-  />
+  <SpaceModerationModal space={moderating} onclose={() => (moderating = null)} onchanged={loadSpaces} />
 {/if}
 
 {#if managing}
@@ -333,8 +364,14 @@
     {me}
     onclose={() => (managing = null)}
     onchanged={userChanged}
-    onshowspaces={(detail) => { managing = null; showSpacesOf(detail); }}
-    onopenroles={() => { managing = null; navigate(tabPath(me?.is_superadmin ? 'roles' : 'give')); }}
+    onshowspaces={(detail) => {
+      managing = null;
+      showSpacesOf(detail);
+    }}
+    onopenroles={() => {
+      managing = null;
+      navigate(tabPath(me?.is_superadmin ? 'roles' : 'give'));
+    }}
   />
 {/if}
 

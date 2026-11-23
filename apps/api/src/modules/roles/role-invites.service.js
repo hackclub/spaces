@@ -15,7 +15,12 @@ export const applyRoleInvites = async (userId) => {
           .onConflict(['user_id', 'role_id'])
           .ignore();
       }
-      await trx('role_invites').whereIn('id', invites.map((invite) => invite.id)).delete();
+      await trx('role_invites')
+        .whereIn(
+          'id',
+          invites.map((invite) => invite.id),
+        )
+        .delete();
     });
   } catch (err) {
     logger.error('Failed to apply roles waiting for this email', { err });

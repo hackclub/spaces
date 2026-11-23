@@ -5,24 +5,26 @@ import {
   USERNAME_REGEX,
   PASSWORD_MIN_LENGTH,
   PASSWORD_MAX_LENGTH,
-  validateExtensionList
+  validateExtensionList,
 } from './validation.js';
 
 const messages = (missing, invalid = missing) => ({
-  error: (issue) => (issue.input === undefined || issue.input === null ? missing : invalid)
+  error: (issue) => (issue.input === undefined || issue.input === null ? missing : invalid),
 });
 
-export const emailField = (missing = 'Email is required', invalid = 'Invalid email format') => z
-  .string(messages(missing, invalid))
-  .trim()
-  .toLowerCase()
-  .min(1, missing)
-  .max(EMAIL_MAX_LENGTH, invalid)
-  .regex(EMAIL_REGEX, invalid);
+export const emailField = (missing = 'Email is required', invalid = 'Invalid email format') =>
+  z
+    .string(messages(missing, invalid))
+    .trim()
+    .toLowerCase()
+    .min(1, missing)
+    .max(EMAIL_MAX_LENGTH, invalid)
+    .regex(EMAIL_REGEX, invalid);
 
 export const email = emailField();
 
-export const USERNAME_MESSAGE = 'Username must be 3-30 characters and contain only letters, numbers, underscores, and hyphens';
+export const USERNAME_MESSAGE =
+  'Username must be 3-30 characters and contain only letters, numbers, underscores, and hyphens';
 
 export const username = z
   .string(messages('Username is required', USERNAME_MESSAGE))
@@ -46,7 +48,12 @@ const INVALID_CODE = 'Invalid or expired verification code';
 export const verificationCode = z
   .union([z.string(), z.number()], messages('Verification code is required', INVALID_CODE))
   .transform((value) => String(value).trim())
-  .pipe(z.string().min(1, 'Verification code is required').regex(/^\d{6}$/, INVALID_CODE));
+  .pipe(
+    z
+      .string()
+      .min(1, 'Verification code is required')
+      .regex(/^\d{6}$/, INVALID_CODE),
+  );
 
 export const hackatimeKey = z
   .string('Hackatime API keys only use letters, numbers, dashes and underscores')
@@ -66,19 +73,13 @@ export const extensionList = z
     return result.normalized;
   });
 
-export const id = (message = 'Invalid ID') => z.coerce
-  .number(message)
-  .int(message)
-  .positive(message)
-  .max(2147483647, message);
+export const id = (message = 'Invalid ID') =>
+  z.coerce.number(message).int(message).positive(message).max(2147483647, message);
 
 export const integerId = (message) => z.number(message).int(message).positive(message);
 
 export const flag = (message) => z.boolean(message);
 
-export const reason = z
-  .string('Give a reason')
-  .trim()
-  .max(1000, 'Keep the reason under 1000 characters');
+export const reason = z.string('Give a reason').trim().max(1000, 'Keep the reason under 1000 characters');
 
 export { z };

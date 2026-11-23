@@ -16,9 +16,13 @@
   color: var(--ui-text-muted);
   font-size: var(--font-size-md);
   font-weight: bold;
-  font-family: Phantom Sans, sans-serif;
+  font-family:
+    Phantom Sans,
+    sans-serif;
   cursor: pointer;
-  transition: background 0.15s ease-in-out, color 0.15s ease-in-out;
+  transition:
+    background 0.15s ease-in-out,
+    color 0.15s ease-in-out;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -149,11 +153,16 @@
   border-radius: 8px;
   background: transparent;
   color: var(--ui-text-muted);
-  font-family: Phantom Sans, sans-serif;
+  font-family:
+    Phantom Sans,
+    sans-serif;
   font-size: var(--font-size-md);
   font-weight: bold;
   cursor: pointer;
-  transition: border-color 0.15s ease-in-out, color 0.15s ease-in-out, background-color 0.15s ease-in-out;
+  transition:
+    border-color 0.15s ease-in-out,
+    color 0.15s ease-in-out,
+    background-color 0.15s ease-in-out;
 }
 
 .type-chip:hover {
@@ -204,7 +213,9 @@
   border-radius: 8px;
   background: var(--white);
   cursor: pointer;
-  transition: border-color 0.125s ease-in-out, background-color 0.125s ease-in-out;
+  transition:
+    border-color 0.125s ease-in-out,
+    background-color 0.125s ease-in-out;
 }
 
 .type-option:hover {
@@ -554,7 +565,9 @@
   border-radius: 8px;
   background: var(--white);
   color: var(--black);
-  font-family: Phantom Sans, sans-serif;
+  font-family:
+    Phantom Sans,
+    sans-serif;
   font-size: var(--font-size-lg);
   font-weight: bold;
 }
@@ -617,7 +630,7 @@
 }
 
 .status-dot::before {
-  content: "";
+  content: '';
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -750,7 +763,9 @@
   border-radius: 6px;
   background: transparent;
   color: var(--ui-text);
-  font-family: Phantom Sans, sans-serif;
+  font-family:
+    Phantom Sans,
+    sans-serif;
   font-size: var(--font-size-base);
   font-weight: bold;
   text-align: left;

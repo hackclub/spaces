@@ -1,8 +1,8 @@
-import pg from "../../lib/db.js";
-import { findSandbox } from "../../integrations/vercel-sandbox.js";
-import { recordRunStop } from "./space-runs.repo.js";
-import { claimSpace, releaseSpace } from "./transitions.js";
-import { Conflict } from "../../lib/errors.js";
+import pg from '../../lib/db.js';
+import { findSandbox } from '../../integrations/vercel-sandbox.js';
+import { recordRunStop } from './space-runs.repo.js';
+import { claimSpace, releaseSpace } from './transitions.js';
+import { Conflict } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 
 const log = logger.child({ job: 'auto-stop' });
@@ -24,11 +24,11 @@ export const stopExpiredSpaces = async () => {
         const sandbox = await findSandbox(space.sandbox_name);
         const expired = space.started_at && new Date(space.started_at) < threeHoursAgo;
 
-        if (sandbox && sandbox.status === "running" && !expired) {
+        if (sandbox && sandbox.status === 'running' && !expired) {
           continue;
         }
 
-        const wasRunning = sandbox && sandbox.status === "running";
+        const wasRunning = sandbox && sandbox.status === 'running';
 
         const current = await claimSpace(space, 'stopping');
         if (!current.running) {
@@ -40,9 +40,7 @@ export const stopExpiredSpaces = async () => {
           if (wasRunning) {
             await sandbox.stop();
           }
-          await pg('spaces')
-            .where('id', space.id)
-            .update({ running: false, reserved_at: null, transition: null });
+          await pg('spaces').where('id', space.id).update({ running: false, reserved_at: null, transition: null });
         } catch (err) {
           await releaseSpace(space.id).catch(() => {});
           throw err;

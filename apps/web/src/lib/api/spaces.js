@@ -18,4 +18,8 @@ export const stopSpace = (spaceId) => requestData(`/spaces/${spaceId}/stop`, { m
 
 export const getSpaceStatus = (spaceId) => requestData(`/spaces/${spaceId}/status`);
 
-export const deleteSpace = (spaceId) => requestData(`/spaces/${spaceId}`, { method: 'DELETE', fallback: "Couldn't delete this space. Try again in a moment." });
+export const deleteSpace = (spaceId) =>
+  requestData(`/spaces/${spaceId}`, {
+    method: 'DELETE',
+    fallback: "Couldn't delete this space. Try again in a moment.",
+  });

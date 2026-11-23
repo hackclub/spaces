@@ -8,7 +8,7 @@ export const themes = {
   lgbtq: { name: 'Rainbow' },
   sunset: { name: 'Sunset' },
   ocean: { name: 'Ocean' },
-  forest: { name: 'Forest' }
+  forest: { name: 'Forest' },
 };
 
 export const defaultTheme = 'light';

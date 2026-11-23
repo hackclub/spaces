@@ -15,7 +15,10 @@ export async function up(knex) {
     join spaces s on s.id = m.space_id
     where m.machine = a.machine and a.space_type is null
   `);
-  await knex('hackatime_activity').where('source', 'hetzner').whereNull('space_type').update({ space_type: 'code-server' });
+  await knex('hackatime_activity')
+    .where('source', 'hetzner')
+    .whereNull('space_type')
+    .update({ space_type: 'code-server' });
 }
 
 export async function down(knex) {

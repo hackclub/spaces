@@ -10,12 +10,11 @@ import {
   getClubInfo,
   getClubLevel,
   getClubStatus,
-  unlinkUserFromClub
+  unlinkUserFromClub,
 } from './clubs.service.js';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { clubsLimiter } from '../../lib/http/rate-limit.js';
 import { BadGateway, BadRequest, Forbidden, HttpError, NotFound, ServiceUnavailable } from '../../lib/errors.js';
-
 
 const router = express.Router();
 router.use(requireAuth, clubsLimiter);
@@ -46,7 +45,9 @@ router.post('/link', async (req, res) => {
   }
 
   if (!affiliated || !clubName) {
-    throw new NotFound('No club found for your account. Make sure you are registered as a leader or member with your email.');
+    throw new NotFound(
+      'No club found for your account. Make sure you are registered as a leader or member with your email.',
+    );
   }
 
   if (role === 'leader' && !user.hackclub_id) {
@@ -68,8 +69,8 @@ router.post('/link', async (req, res) => {
       clubName: club.club_name,
       displayName: club.display_name,
       role: membership.role,
-      linkedAt: membership.created_at
-    }
+      linkedAt: membership.created_at,
+    },
   });
 });
 
@@ -87,7 +88,7 @@ router.post('/unlink', async (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: 'Club disconnected.'
+    message: 'Club disconnected.',
   });
 });
 
@@ -101,8 +102,8 @@ router.get('/me', async (req, res) => {
       success: true,
       data: {
         club: null,
-        message: 'No club is connected to your account.'
-      }
+        message: 'No club is connected to your account.',
+      },
     });
   }
 
@@ -126,15 +127,17 @@ router.get('/me', async (req, res) => {
         leaderNeedsHackClub: membership.role === 'leader' && !user.hackclub_id,
         isPrimary: membership.is_primary,
         lastVerifiedAt: membership.last_verified_at,
-        metadata: metadata ? {
-          attendees: metadata['Est. # of Attendees'],
-          meetingDays: metadata.call_meeting_days,
-          meetingLength: metadata.call_meeting_length,
-          status: metadata.club_status,
-          level: metadata.level
-        } : null
-      }
-    }
+        metadata: metadata
+          ? {
+              attendees: metadata['Est. # of Attendees'],
+              meetingDays: metadata.call_meeting_days,
+              meetingLength: metadata.call_meeting_length,
+              status: metadata.club_status,
+              level: metadata.level,
+            }
+          : null,
+      },
+    },
   });
 });
 
@@ -149,7 +152,7 @@ router.get('/me/details', async (req, res) => {
   const [info, level, status] = await Promise.all([
     getClubInfo(membership.club_name),
     getClubLevel(membership.club_name),
-    getClubStatus(membership.club_name)
+    getClubStatus(membership.club_name),
   ]);
 
   res.status(200).json({
@@ -158,15 +161,17 @@ router.get('/me/details', async (req, res) => {
       clubName: membership.club_name,
       displayName: membership.display_name,
       role: membership.role,
-      info: info ? {
-        attendees: info['Est. # of Attendees'],
-        meetingDays: info.call_meeting_days,
-        meetingLength: info.call_meeting_length,
-        country: info.venue_address_country
-      } : null,
+      info: info
+        ? {
+            attendees: info['Est. # of Attendees'],
+            meetingDays: info.call_meeting_days,
+            meetingLength: info.call_meeting_length,
+            country: info.venue_address_country,
+          }
+        : null,
       level,
-      status
-    }
+      status,
+    },
   });
 });
 
@@ -187,13 +192,13 @@ router.get('/me/ships', async (req, res) => {
     success: true,
     data: {
       clubName: membership.club_name,
-      ships: ships.map(ship => ({
+      ships: ships.map((ship) => ({
         id: ship.id,
         ysws: ship.fields?.YSWS || null,
         codeUrl: toLink(ship.fields?.['Code URL']),
-        playUrl: toLink(ship.fields?.['Playable URL'])
-      }))
-    }
+        playUrl: toLink(ship.fields?.['Playable URL']),
+      })),
+    },
   });
 });
 

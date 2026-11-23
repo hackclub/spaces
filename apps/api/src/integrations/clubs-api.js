@@ -69,7 +69,7 @@ export async function checkLeaderStatus(email) {
     if (result?.club_name) {
       return { isLeader: true, clubName: result.club_name };
     }
-    
+
     if (result?.leader === true) {
       return { isLeader: true, clubName: null };
     }
@@ -160,7 +160,7 @@ export async function getClubInfo(clubName) {
 
   try {
     const info = await callClubsAPI('/club', { name: clubName }, true);
-    
+
     if (info) {
       remember(cacheKey, info);
     }

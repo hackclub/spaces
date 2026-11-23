@@ -1,17 +1,10 @@
 <script>
-  let {
-    text = "",
-    placement = "bottom",
-    align = "center",
-    open = false,
-    labelled = false,
-    children
-  } = $props();
+  let { text = '', placement = 'bottom', align = 'center', open = false, labelled = false, children } = $props();
 
   let dismissed = $state(false);
 
   function handleKeydown(event) {
-    if (event.key === "Escape") dismissed = true;
+    if (event.key === 'Escape') dismissed = true;
   }
 </script>
 
@@ -26,7 +19,9 @@
 >
   {@render children?.()}
   {#if text}
-    <span class="tooltip placement-{placement} align-{align}" class:open aria-hidden={labelled ? "true" : undefined}>{text}</span>
+    <span class="tooltip placement-{placement} align-{align}" class:open aria-hidden={labelled ? 'true' : undefined}
+      >{text}</span
+    >
   {/if}
 </span>
 
@@ -46,7 +41,9 @@
     border-radius: 6px;
     background: var(--ui-text);
     color: var(--ui-panel);
-    font-family: Phantom Sans, sans-serif;
+    font-family:
+      Phantom Sans,
+      sans-serif;
     font-size: var(--font-size-sm);
     font-weight: bold;
     line-height: 1.35;

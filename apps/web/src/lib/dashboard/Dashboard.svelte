@@ -1,16 +1,16 @@
 <script>
-  import { onMount } from "svelte";
-  import { ERROR_MESSAGES } from "../../config.js";
-  import { errorMessage } from "../api/client.js";
-  import * as spacesApi from "../api/spaces.js";
-  import "../../styles/dashboard.css";
-  import { userData } from "../../stores/user.svelte";
-  import { confirmAction } from "../confirm.svelte.js";
-  import DashboardToolbar from "./DashboardToolbar.svelte";
-  import CreateSpaceDialog from "./CreateSpaceDialog.svelte";
-  import SpaceList from "./SpaceList.svelte";
-  import HackatimeSwitchPrompt from "./HackatimeSwitchPrompt.svelte";
-  import { typeLabel } from "./spaceTypes.js";
+  import { onMount } from 'svelte';
+  import { ERROR_MESSAGES } from '../../config.js';
+  import { errorMessage } from '../api/client.js';
+  import * as spacesApi from '../api/spaces.js';
+  import '../../styles/dashboard.css';
+  import { userData } from '../../stores/user.svelte';
+  import { confirmAction } from '../confirm.svelte.js';
+  import DashboardToolbar from './DashboardToolbar.svelte';
+  import CreateSpaceDialog from './CreateSpaceDialog.svelte';
+  import SpaceList from './SpaceList.svelte';
+  import HackatimeSwitchPrompt from './HackatimeSwitchPrompt.svelte';
+  import { typeLabel } from './spaceTypes.js';
 
   let { spaces = $bindable([]), onsettings } = $props();
 
@@ -18,14 +18,14 @@
   let actionLoading = $state({});
   let actionError = $state({});
   let startDone = $state({});
-  let viewMode = $state("grid");
+  let viewMode = $state('grid');
   let stoppingForCreate = $state(null);
   let switchPromptSpace = $state(null);
   let deletingId = $state(null);
-  let nameEditor = $state({ spaceId: null, error: "", saving: false });
-  let searchQuery = $state("");
-  let filterType = $state("all");
-  let filterStatus = $state("all");
+  let nameEditor = $state({ spaceId: null, error: '', saving: false });
+  let searchQuery = $state('');
+  let filterType = $state('all');
+  let filterStatus = $state('all');
 
   const holdFinishedBar = () => new Promise((resolve) => setTimeout(resolve, 800));
 
@@ -35,10 +35,23 @@
   });
 
   let spaceTypes = $state([
-    { value: "code-server", label: "VS Code", description: "Web-based code editor", kind: "editor", category: "Code", tracksHackatime: true },
-    { value: "blender", label: "Blender", description: "3D modeling and animation", kind: "gui", category: "CAD design" },
-    { value: "kicad", label: "KiCad", description: "PCB design software", kind: "gui", category: "PCB design" },
-    { value: "freecad", label: "FreeCAD", description: "CAD software", kind: "gui", category: "CAD design" },
+    {
+      value: 'code-server',
+      label: 'VS Code',
+      description: 'Web-based code editor',
+      kind: 'editor',
+      category: 'Code',
+      tracksHackatime: true,
+    },
+    {
+      value: 'blender',
+      label: 'Blender',
+      description: '3D modeling and animation',
+      kind: 'gui',
+      category: 'CAD design',
+    },
+    { value: 'kicad', label: 'KiCad', description: 'PCB design software', kind: 'gui', category: 'PCB design' },
+    { value: 'freecad', label: 'FreeCAD', description: 'CAD software', kind: 'gui', category: 'CAD design' },
   ]);
 
   async function loadSpaceTypes() {
@@ -48,45 +61,43 @@
         spaceTypes = data.types;
       }
     } catch (err) {
-      console.error("Failed to load space types:", err);
+      console.error('Failed to load space types:', err);
     }
   }
 
   function openNameEditor(space) {
-    nameEditor = { spaceId: space.id, error: "", saving: false };
+    nameEditor = { spaceId: space.id, error: '', saving: false };
   }
 
   function closeNameEditor() {
-    nameEditor = { spaceId: null, error: "", saving: false };
+    nameEditor = { spaceId: null, error: '', saving: false };
   }
 
   async function submitRename(spaceId, value) {
     const name = value.trim();
     if (!name) {
-      nameEditor = { ...nameEditor, error: "Give your space a name." };
+      nameEditor = { ...nameEditor, error: 'Give your space a name.' };
       return;
     }
 
-    nameEditor = { ...nameEditor, saving: true, error: "" };
+    nameEditor = { ...nameEditor, saving: true, error: '' };
 
     try {
       const data = await spacesApi.renameSpace(spaceId, name);
-      spaces = spaces.map((s) =>
-        s.id === spaceId ? { ...s, name: data.name } : s,
-      );
+      spaces = spaces.map((s) => (s.id === spaceId ? { ...s, name: data.name } : s));
       closeNameEditor();
     } catch (err) {
       nameEditor = {
         ...nameEditor,
         saving: false,
-        error: errorMessage(err, "Failed to rename the space."),
+        error: errorMessage(err, 'Failed to rename the space.'),
       };
     }
   }
 
   async function openSpace(space) {
-    actionError[space.id] = "";
-    const tab = window.open("", "_blank");
+    actionError[space.id] = '';
+    const tab = window.open('', '_blank');
     if (tab) tab.opener = null;
 
     let data;
@@ -103,7 +114,7 @@
 
     if (!data.url) {
       tab?.close();
-      if (data.reason === "needs_restart") {
+      if (data.reason === 'needs_restart') {
         space.needs_restart = true;
         return;
       }
@@ -116,12 +127,12 @@
     else window.location.href = data.url;
   }
 
-  const SWITCH_ASKED_KEY = "hackatime-switch-asked";
+  const SWITCH_ASKED_KEY = 'hackatime-switch-asked';
   let switchAsked = false;
 
   function askedForSwitch() {
     try {
-      return switchAsked || sessionStorage.getItem(SWITCH_ASKED_KEY) === "1";
+      return switchAsked || sessionStorage.getItem(SWITCH_ASKED_KEY) === '1';
     } catch {
       return switchAsked;
     }
@@ -130,7 +141,7 @@
   function rememberSwitchAsked() {
     switchAsked = true;
     try {
-      sessionStorage.setItem(SWITCH_ASKED_KEY, "1");
+      sessionStorage.setItem(SWITCH_ASKED_KEY, '1');
     } catch {}
   }
 
@@ -147,12 +158,10 @@
     try {
       const data = await spacesApi.toggleFavorite(spaceId);
       if (data.success) {
-        spaces = spaces.map((s) =>
-          s.id === spaceId ? { ...s, is_favorite: data.is_favorite } : s,
-        );
+        spaces = spaces.map((s) => (s.id === spaceId ? { ...s, is_favorite: data.is_favorite } : s));
       }
     } catch (err) {
-      console.error("Failed to toggle favorite:", err);
+      console.error('Failed to toggle favorite:', err);
     }
   }
 
@@ -160,13 +169,13 @@
     try {
       spaces = (await spacesApi.listSpaces()).spaces;
     } catch (err) {
-      console.error("Failed to load spaces:", err);
+      console.error('Failed to load spaces:', err);
     }
   }
 
   async function startSpace(spaceId) {
-    actionLoading[spaceId] = "starting";
-    actionError[spaceId] = "";
+    actionLoading[spaceId] = 'starting';
+    actionError[spaceId] = '';
 
     try {
       await spacesApi.startSpace(spaceId);
@@ -182,8 +191,8 @@
   }
 
   async function stopSpace(spaceId) {
-    actionLoading[spaceId] = "stopping";
-    actionError[spaceId] = "";
+    actionLoading[spaceId] = 'stopping';
+    actionError[spaceId] = '';
 
     try {
       await spacesApi.stopSpace(spaceId);
@@ -206,8 +215,8 @@
   }
 
   async function refreshStatus(spaceId) {
-    actionLoading[spaceId] = "refreshing";
-    actionError[spaceId] = "";
+    actionLoading[spaceId] = 'refreshing';
+    actionError[spaceId] = '';
 
     try {
       await spacesApi.getSpaceStatus(spaceId);
@@ -221,13 +230,17 @@
 
   async function askDelete(space) {
     const deleted = await confirmAction({
-      icon: "trash",
+      icon: 'trash',
       title: `Delete ${space.name || typeLabel(spaceTypes, space.type)}?`,
       subtitle: `${typeLabel(spaceTypes, space.type)} space`,
-      message: "This deletes the space and everything in it, including your files, settings and anything you installed. Deleted spaces can't be recovered.",
-      warning: space.running || space.status?.toLowerCase() === "running" ? "It's running right now and will be shut down." : "",
-      confirmLabel: "Delete space",
-      busyLabel: "Deleting…",
+      message:
+        "This deletes the space and everything in it, including your files, settings and anything you installed. Deleted spaces can't be recovered.",
+      warning:
+        space.running || space.status?.toLowerCase() === 'running'
+          ? "It's running right now and will be shut down."
+          : '',
+      confirmLabel: 'Delete space',
+      busyLabel: 'Deleting…',
       action: () => deleteSpace(space),
     });
     if (!deleted) return;
@@ -247,9 +260,11 @@
       throw err;
     }
   }
-  let spaceTypeOptions = $derived([...new Set(spaces.map((s) => s.type).filter(Boolean))]
-    .map((value) => ({ value, label: typeLabel(spaceTypes, value) }))
-    .sort((a, b) => a.label.localeCompare(b.label)));
+  let spaceTypeOptions = $derived(
+    [...new Set(spaces.map((s) => s.type).filter(Boolean))]
+      .map((value) => ({ value, label: typeLabel(spaceTypes, value) }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  );
 </script>
 
 <div class="page">
@@ -272,7 +287,7 @@
     {spaces}
     {loadSpaces}
     stopSpace={stopForCreate}
-    onsettings={onsettings}
+    {onsettings}
   />
 
   <SpaceList

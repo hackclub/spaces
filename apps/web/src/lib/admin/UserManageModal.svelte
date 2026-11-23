@@ -11,13 +11,24 @@
   let busy = $state('');
   let result = $state(null);
 
-  const SECTIONS = { limits: 'limits', superadmin: 'superadmin', beta: 'beta', signout: 'actions', stop: 'actions', delete: 'delete' };
+  const SECTIONS = {
+    limits: 'limits',
+    superadmin: 'superadmin',
+    beta: 'beta',
+    signout: 'actions',
+    stop: 'actions',
+    delete: 'delete',
+  };
 
   let isSelf = $derived(me?.email === user.email);
   let isStaff = $derived(user.is_superadmin || (user.roles ?? []).some((role) => role.staff));
   let canManage = $derived(me?.is_superadmin || !isStaff);
   let canGiveRoles = $derived(!me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && !isSelf);
-  let hasActions = $derived(can('users.sign_out') || (can('users.stop_spaces') && user.runningCount > 0) || (can('spaces.view') && user.spaceCount > 0));
+  let hasActions = $derived(
+    can('users.sign_out') ||
+      (can('users.stop_spaces') && user.runningCount > 0) ||
+      (can('spaces.view') && user.spaceCount > 0),
+  );
 
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -41,7 +52,7 @@
           } finally {
             busy = '';
           }
-        }
+        },
       });
       if (done) applyResult(name, path, data);
       return;
@@ -59,40 +70,45 @@
   const PROMPTS = {
     removeSuperadmin: () => ({
       title: `Remove superadmin from ${user.username}?`,
-      message: "They lose every permission that comes from being a superadmin, including managing roles and other superadmins. Any roles they have still apply.",
+      message:
+        'They lose every permission that comes from being a superadmin, including managing roles and other superadmins. Any roles they have still apply.',
       confirmLabel: 'Remove superadmin',
-      busyLabel: 'Removing…'
+      busyLabel: 'Removing…',
     }),
     makeSuperadmin: () => ({
       title: `Make ${user.username} a superadmin?`,
-      message: "They'll get every permission, including managing roles and other superadmins, and can see and change everything in this panel.",
+      message:
+        "They'll get every permission, including managing roles and other superadmins, and can see and change everything in this panel.",
       confirmLabel: 'Make superadmin',
-      busyLabel: 'Saving…'
+      busyLabel: 'Saving…',
     }),
     signOut: () => ({
       title: `Sign ${user.username} out everywhere?`,
       message: "They're signed out on every device and have to sign in again. Their running spaces keep running.",
       confirmLabel: 'Sign out everywhere',
-      busyLabel: 'Signing out…'
+      busyLabel: 'Signing out…',
     }),
     stop: () => ({
       title: `Stop ${user.username}'s running spaces?`,
       message: `${plural(user.runningCount, 'space')} ${user.runningCount === 1 ? 'stops' : 'stop'} now. Their files are kept, and they can start them again.`,
       warning: "Anything they haven't saved in those spaces is lost.",
       confirmLabel: 'Stop spaces',
-      busyLabel: 'Stopping…'
+      busyLabel: 'Stopping…',
     }),
     remove: () => ({
       icon: 'trash',
       title: `Delete ${user.username}?`,
       subtitle: `${user.email} · ID ${user.id}`,
-      message: user.spaceCount === 0
-        ? "This deletes the account. They don't have any spaces. It can't be undone."
-        : `This deletes the account and ${user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`}, including their files. It can't be undone.`,
-      warning: user.runningCount ? `${plural(user.runningCount, 'space')} ${user.runningCount === 1 ? 'is' : 'are'} running and will be shut down.` : '',
+      message:
+        user.spaceCount === 0
+          ? "This deletes the account. They don't have any spaces. It can't be undone."
+          : `This deletes the account and ${user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`}, including their files. It can't be undone.`,
+      warning: user.runningCount
+        ? `${plural(user.runningCount, 'space')} ${user.runningCount === 1 ? 'is' : 'are'} running and will be shut down.`
+        : '',
       confirmLabel: 'Delete user',
-      busyLabel: 'Deleting…'
-    })
+      busyLabel: 'Deleting…',
+    }),
   };
 
   function close() {
@@ -111,11 +127,21 @@
   <div class="badges">
     {#if user.is_superadmin}<span class="badge strong">Superadmin</span>{/if}
     {#each user.roles ?? [] as role}<span class="badge strong">{role.name}</span>{/each}
-    {#if user.club_leader}<span class="badge">Club leader</span>{:else if user.in_club}<span class="badge">Club member</span>{/if}
-    <span class="badge">{user.hackclub_linked ? `Hack Club: ${user.hackclub_verification_status || 'linked'}` : 'No Hack Club account'}</span>
+    {#if user.club_leader}<span class="badge">Club leader</span>{:else if user.in_club}<span class="badge"
+        >Club member</span
+      >{/if}
+    <span class="badge"
+      >{user.hackclub_linked
+        ? `Hack Club: ${user.hackclub_verification_status || 'linked'}`
+        : 'No Hack Club account'}</span
+    >
     {#if user.has_password}<span class="badge">Signs in with a club password</span>{/if}
     {#if user.beta_access}<span class="badge">Beta tester</span>{/if}
-    <span class="badge">{user.spaceCount} space{user.spaceCount === 1 ? '' : 's'}{user.runningCount ? `, ${user.runningCount} running` : ''}</span>
+    <span class="badge"
+      >{user.spaceCount} space{user.spaceCount === 1 ? '' : 's'}{user.runningCount
+        ? `, ${user.runningCount} running`
+        : ''}</span
+    >
   </div>
 
   {#if !canManage}
@@ -136,11 +162,22 @@
               Running at once
               <input type="number" min="0" max="10" bind:value={maxRunning} />
             </label>
-            <button class="btn btn-secondary" disabled={busy !== '' || (maxSpaces === user.max_spaces && maxRunning === user.max_running)} onclick={() => act('limits', 'update', { max_spaces: Number(maxSpaces), max_running: Number(maxRunning) })}>
+            <button
+              class="btn btn-secondary"
+              disabled={busy !== '' || (maxSpaces === user.max_spaces && maxRunning === user.max_running)}
+              onclick={() =>
+                act('limits', 'update', { max_spaces: Number(maxSpaces), max_running: Number(maxRunning) })}
+            >
               {busy === 'limits' ? 'Saving...' : 'Save'}
             </button>
           </div>
-          {#if result?.section === 'limits'}<p class="result" class:error={result.error} role={result.error ? 'alert' : 'status'}>{result.text}</p>{/if}
+          {#if result?.section === 'limits'}<p
+              class="result"
+              class:error={result.error}
+              role={result.error ? 'alert' : 'status'}
+            >
+              {result.text}
+            </p>{/if}
         </div>
       {/if}
 
@@ -150,7 +187,9 @@
             <span class="setting-name">Roles</span>
             <span class="setting-desc">{(user.roles ?? []).map((role) => role.name).join(', ') || 'No roles'}</span>
           </div>
-          <button class="btn btn-link btn-sm" onclick={() => onopenroles?.()}>Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}</button>
+          <button class="btn btn-link btn-sm" onclick={() => onopenroles?.()}
+            >Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}</button
+          >
         </div>
       {/if}
 
@@ -159,7 +198,9 @@
           <div class="setting-text">
             <span class="setting-name" id="superadmin-label">Superadmin</span>
             <span class="setting-desc">
-              {isSelf ? "You can't change your own superadmin." : 'Every permission, including managing roles. Their roles still apply if this is turned off.'}
+              {isSelf
+                ? "You can't change your own superadmin."
+                : 'Every permission, including managing roles. Their roles still apply if this is turned off.'}
             </span>
           </div>
           <button
@@ -168,9 +209,21 @@
             aria-checked={Boolean(user.is_superadmin)}
             aria-labelledby="superadmin-label"
             disabled={busy !== '' || isSelf}
-            onclick={() => act('superadmin', 'superadmin', { is_superadmin: !user.is_superadmin }, user.is_superadmin ? PROMPTS.removeSuperadmin() : PROMPTS.makeSuperadmin())}
+            onclick={() =>
+              act(
+                'superadmin',
+                'superadmin',
+                { is_superadmin: !user.is_superadmin },
+                user.is_superadmin ? PROMPTS.removeSuperadmin() : PROMPTS.makeSuperadmin(),
+              )}
           ></button>
-          {#if result?.section === 'superadmin'}<p class="result" class:error={result.error} role={result.error ? 'alert' : 'status'}>{result.text}</p>{/if}
+          {#if result?.section === 'superadmin'}<p
+              class="result"
+              class:error={result.error}
+              role={result.error ? 'alert' : 'status'}
+            >
+              {result.text}
+            </p>{/if}
         </div>
       {/if}
 
@@ -194,7 +247,13 @@
             disabled={busy !== '' || user.is_superadmin}
             onclick={() => act('beta', 'beta', { beta_access: !user.beta_access })}
           ></button>
-          {#if result?.section === 'beta'}<p class="result" class:error={result.error} role={result.error ? 'alert' : 'status'}>{result.text}</p>{/if}
+          {#if result?.section === 'beta'}<p
+              class="result"
+              class:error={result.error}
+              role={result.error ? 'alert' : 'status'}
+            >
+              {result.text}
+            </p>{/if}
         </div>
       {/if}
     </div>
@@ -205,26 +264,46 @@
           <button class="btn btn-secondary" onclick={() => onshowspaces?.(user)}>Show their spaces</button>
         {/if}
         {#if can('users.sign_out')}
-          <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => act('signout', 'sign-out', {}, PROMPTS.signOut())}>
+          <button
+            class="btn btn-secondary"
+            disabled={busy !== ''}
+            onclick={() => act('signout', 'sign-out', {}, PROMPTS.signOut())}
+          >
             {busy === 'signout' ? 'Signing out...' : 'Sign out everywhere'}
           </button>
         {/if}
         {#if can('users.stop_spaces') && user.runningCount > 0}
-          <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => act('stop', 'stop-spaces', {}, PROMPTS.stop())}>
+          <button
+            class="btn btn-secondary"
+            disabled={busy !== ''}
+            onclick={() => act('stop', 'stop-spaces', {}, PROMPTS.stop())}
+          >
             {busy === 'stop' ? 'Stopping...' : 'Stop running spaces'}
           </button>
         {/if}
       </div>
-      {#if result?.section === 'actions'}<p class="result" class:error={result.error} role={result.error ? 'alert' : 'status'}>{result.text}</p>{/if}
+      {#if result?.section === 'actions'}<p
+          class="result"
+          class:error={result.error}
+          role={result.error ? 'alert' : 'status'}
+        >
+          {result.text}
+        </p>{/if}
     {/if}
 
     {#if can('users.delete') && !isSelf && !user.is_superadmin}
       <div class="danger">
         <span class="setting-text">
           <span class="setting-name">Delete account</span>
-          <span class="setting-desc">With {user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`} and files. Can't be undone.</span>
+          <span class="setting-desc"
+            >With {user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`} and files. Can't be undone.</span
+          >
         </span>
-        <button class="btn btn-danger" disabled={busy !== ''} onclick={() => act('delete', 'delete', {}, PROMPTS.remove())}>
+        <button
+          class="btn btn-danger"
+          disabled={busy !== ''}
+          onclick={() => act('delete', 'delete', {}, PROMPTS.remove())}
+        >
           {busy === 'delete' ? 'Deleting...' : 'Delete user'}
         </button>
       </div>
@@ -305,7 +384,7 @@
     color: var(--ui-text-secondary);
   }
 
-  input[type="number"] {
+  input[type='number'] {
     width: 72px;
   }
 
@@ -335,11 +414,11 @@
     transition: transform 0.15s ease-in-out;
   }
 
-  .switch[aria-checked="true"] {
+  .switch[aria-checked='true'] {
     background: var(--ui-accent);
   }
 
-  .switch[aria-checked="true"]::after {
+  .switch[aria-checked='true']::after {
     transform: translateX(18px);
   }
 

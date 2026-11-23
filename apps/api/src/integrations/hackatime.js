@@ -15,19 +15,22 @@ const API_KEYS_URL = new URL('/api/v1/authenticated/api_keys', HACKATIME_URL).to
 
 const hackatimeTokens = createTokenCrypto(() => config.hackatime.tokenKey);
 
-export const hackatimeOAuthConfigured = () => Boolean(
-  config.hackatime.clientId
-  && config.hackatime.clientSecret
-  && config.hackatime.redirectUri
-  && hackatimeTokens.configured()
-);
+export const hackatimeOAuthConfigured = () =>
+  Boolean(
+    config.hackatime.clientId &&
+    config.hackatime.clientSecret &&
+    config.hackatime.redirectUri &&
+    hackatimeTokens.configured(),
+  );
 
 export const encryptToken = hackatimeTokens.encrypt;
 export const decryptToken = hackatimeTokens.decrypt;
 
-export const sealHackatimeKey = (key) => (key && hackatimeTokens.configured() ? hackatimeTokens.encrypt(key) : key ?? null);
+export const sealHackatimeKey = (key) =>
+  key && hackatimeTokens.configured() ? hackatimeTokens.encrypt(key) : (key ?? null);
 
-export const readHackatimeKey = (stored) => (typeof stored === 'string' && stored.startsWith('v1.') ? hackatimeTokens.decrypt(stored) : stored ?? null);
+export const readHackatimeKey = (stored) =>
+  typeof stored === 'string' && stored.startsWith('v1.') ? hackatimeTokens.decrypt(stored) : (stored ?? null);
 
 export const authorizeUrl = ({ state, codeChallenge }) => {
   const url = new URL(AUTHORIZE_URL);
@@ -41,24 +44,26 @@ export const authorizeUrl = ({ state, codeChallenge }) => {
   return url.toString();
 };
 
-export const requestAccessToken = ({ code, codeVerifier }) => httpRequest(TOKEN_URL, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-  body: new URLSearchParams({
-    grant_type: 'authorization_code',
-    code,
-    redirect_uri: config.hackatime.redirectUri,
-    client_id: config.hackatime.clientId,
-    client_secret: config.hackatime.clientSecret,
-    code_verifier: codeVerifier
-  }),
-  timeoutMs: 15000
-});
+export const requestAccessToken = ({ code, codeVerifier }) =>
+  httpRequest(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: config.hackatime.redirectUri,
+      client_id: config.hackatime.clientId,
+      client_secret: config.hackatime.clientSecret,
+      code_verifier: codeVerifier,
+    }),
+    timeoutMs: 15000,
+  });
 
-const authorizedGet = (url, accessToken, timeoutMs) => fetchJson(url, {
-  headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
-  timeoutMs
-});
+const authorizedGet = (url, accessToken, timeoutMs) =>
+  fetchJson(url, {
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+    timeoutMs,
+  });
 
 export const isHackatimeKey = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value);
 
@@ -79,8 +84,8 @@ export const revokeHackatimeToken = async (accessToken) => {
       body: new URLSearchParams({
         token: accessToken,
         client_id: config.hackatime.clientId,
-        client_secret: config.hackatime.clientSecret
-      })
+        client_secret: config.hackatime.clientSecret,
+      }),
     });
   } catch (err) {
     logger.error('Failed to revoke Hackatime token', { err });
@@ -97,7 +102,7 @@ export const adminGet = async (path, params = {}, { timeoutMs = 60000 } = {}) =>
   const response = await httpRequest(url, {
     headers: { Authorization: `Bearer ${config.hackatime.adminKey}`, Accept: 'application/json' },
     timeoutMs,
-    retries: 1
+    retries: 1,
   });
   if (!response.ok) {
     const body = await response.text().catch(() => '');
@@ -115,7 +120,7 @@ export const fetchHeartbeats = async ({ hackatimeUserId, machine, start, end }) 
       start_date: start ? Math.floor(start / 1000) : undefined,
       end_date: end ? Math.floor(end / 1000) : undefined,
       limit: HEARTBEAT_PAGE_SIZE,
-      offset
+      offset,
     });
     const page = data.heartbeats ?? [];
     heartbeats.push(...page.filter((heartbeat) => !heartbeat.hidden));
@@ -127,7 +132,7 @@ export const fetchHeartbeats = async ({ hackatimeUserId, machine, start, end }) 
 export const fetchCurrentUserId = async (apiKey) => {
   const response = await httpRequest(new URL('/api/hackatime/v1/users/current', HACKATIME_URL), {
     headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
-    timeoutMs: 20000
+    timeoutMs: 20000,
   });
   if (response.status === 401 || response.status === 403 || response.status === 404) return null;
   if (!response.ok) throw new Error(`Hackatime users/current answered ${response.status}`);

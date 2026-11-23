@@ -23,24 +23,26 @@ export const authorizeUrl = ({ state, codeChallenge }) => {
   return url.toString();
 };
 
-export const requestAccessToken = ({ code, codeVerifier }) => httpRequest(TOKEN_URL, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-  body: new URLSearchParams({
-    client_id: config.hackclubAuth.clientId,
-    client_secret: config.hackclubAuth.clientSecret,
-    redirect_uri: config.hackclubAuth.redirectUri,
-    code,
-    grant_type: 'authorization_code',
-    ...(codeVerifier ? { code_verifier: codeVerifier } : {})
-  }).toString(),
-  timeoutMs: 15000
-});
+export const requestAccessToken = ({ code, codeVerifier }) =>
+  httpRequest(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: config.hackclubAuth.clientId,
+      client_secret: config.hackclubAuth.clientSecret,
+      redirect_uri: config.hackclubAuth.redirectUri,
+      code,
+      grant_type: 'authorization_code',
+      ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
+    }).toString(),
+    timeoutMs: 15000,
+  });
 
-export const requestIdentity = (accessToken) => httpRequest(ME_URL, {
-  headers: { 'Authorization': `Bearer ${accessToken}` },
-  timeoutMs: 15000
-});
+export const requestIdentity = (accessToken) =>
+  httpRequest(ME_URL, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    timeoutMs: 15000,
+  });
 
 export const checkVerification = async (email) => {
   const data = await fetchJson(`${CHECK_URL}?email=${encodeURIComponent(email)}`, { retries: 1 });

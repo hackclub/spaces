@@ -1,11 +1,22 @@
 import express from 'express';
 import { requirePermission, requireSuperadmin, requireRoleGranting } from './admin.middleware.js';
-import { getUserRoles, canManageUser, STAFF_ONLY_MESSAGE, STAFF_PERMISSION_KEYS, isStaffRole } from '../roles/permissions.service.js';
+import {
+  getUserRoles,
+  canManageUser,
+  STAFF_ONLY_MESSAGE,
+  STAFF_PERMISSION_KEYS,
+  isStaffRole,
+} from '../roles/permissions.service.js';
 import { adminDeleteSpace, adminStopSpace } from '../spaces/lifecycle.service.js';
 import { spaceConfigs } from '../spaces/catalog.js';
 import { findSpaceById } from '../spaces/spaces.repo.js';
 import { listTemplates, rebuildTemplates, listSpaceTypes } from '../spaces/templates.service.js';
-import { getHackatimeReport, hackatimeReportTypes, hackatimeConfigured, recalculateSpacesActivity } from '../hackatime/activity.service.js';
+import {
+  getHackatimeReport,
+  hackatimeReportTypes,
+  hackatimeConfigured,
+  recalculateSpacesActivity,
+} from '../hackatime/activity.service.js';
 import { getSandboxStats } from '../../integrations/vercel-sandbox.js';
 import { getUsage } from '../spaces/space-runs.repo.js';
 import { getStats } from './stats.repo.js';
@@ -28,7 +39,7 @@ import {
   listInvites,
   findInvite,
   insertInvite,
-  deleteInvite
+  deleteInvite,
 } from '../roles/roles.repo.js';
 import {
   countSpacesOverview,
@@ -38,7 +49,7 @@ import {
   findUserByEmailIgnoringCase,
   listRunningSpaceIds,
   listUserSpaceSummaries,
-  deleteUser
+  deleteUser,
 } from './admin.repo.js';
 import { logger } from '../../lib/logger.js';
 
@@ -47,9 +58,11 @@ const router = express.Router();
 router.param('userId', idParam('Invalid user ID'));
 router.param('spaceId', idParam('Invalid space ID'));
 
-const route = (...endpoints) => (...handlers) => {
-  for (const [method, path] of endpoints) router[method](path, ...handlers);
-};
+const route =
+  (...endpoints) =>
+  (...handlers) => {
+    for (const [method, path] of endpoints) router[method](path, ...handlers);
+  };
 
 const read = (path) => route(['get', path], ['post', path]);
 
@@ -70,7 +83,7 @@ const findTarget = async (req) => {
 
 read('/analytics')(requirePermission('stats.view'), async (req, res) => {
   const { userCount, spaceCount, activeSpaces, inactiveSpaces } = await countSpacesOverview(
-    new Date(Date.now() - INACTIVE_DAYS * 24 * 60 * 60 * 1000)
+    new Date(Date.now() - INACTIVE_DAYS * 24 * 60 * 60 * 1000),
   );
 
   res.status(200).json({
@@ -80,53 +93,70 @@ read('/analytics')(requirePermission('stats.view'), async (req, res) => {
       totalSpaces: parseInt(spaceCount.count),
       activeSpaces: parseInt(activeSpaces.count),
       inactiveSpaces: parseInt(inactiveSpaces.count),
-      inactiveDays: INACTIVE_DAYS
-    }
+      inactiveDays: INACTIVE_DAYS,
+    },
   });
 });
 
-const dayRange = (allowed, fallback) => z.any().optional().transform((value) => (allowed.includes(Number(value)) ? Number(value) : fallback));
+const dayRange = (allowed, fallback) =>
+  z
+    .any()
+    .optional()
+    .transform((value) => (allowed.includes(Number(value)) ? Number(value) : fallback));
 
-read('/usage')(requirePermission('usage.view'), validateInput(z.object({ days: dayRange([1, 7, 30], 7) })), async (req, res) => {
-  const { days } = req.input;
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+read('/usage')(
+  requirePermission('usage.view'),
+  validateInput(z.object({ days: dayRange([1, 7, 30], 7) })),
+  async (req, res) => {
+    const { days } = req.input;
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
-  res.status(200).json({
-    success: true,
-    data: {
-      days,
-      users: (await getUsage(since)).map((user) => ({ ...user, email: emailsFor(req)(user.email) }))
-    }
-  });
-});
+    res.status(200).json({
+      success: true,
+      data: {
+        days,
+        users: (await getUsage(since)).map((user) => ({ ...user, email: emailsFor(req)(user.email) })),
+      },
+    });
+  },
+);
 
-read('/stats')(requirePermission('stats.view'), validateInput(z.object({ days: dayRange([7, 30, 90], 30) })), async (req, res) => {
-  const { days } = req.input;
+read('/stats')(
+  requirePermission('stats.view'),
+  validateInput(z.object({ days: dayRange([7, 30, 90], 30) })),
+  async (req, res) => {
+    const { days } = req.input;
 
-  res.status(200).json({
-    success: true,
-    data: await getStats(days)
-  });
-});
+    res.status(200).json({
+      success: true,
+      data: await getStats(days),
+    });
+  },
+);
 
 read('/sandbox-stats')(requirePermission('sandbox.view'), async (req, res) => {
   res.status(200).json({
     success: true,
-    data: await getSandboxStats()
+    data: await getSandboxStats(),
   });
 });
 
 const page = z.object({
   cursor: z.coerce.number().int().positive().nullable().catch(null),
   limit: z.coerce.number().int().min(1).max(500).catch(100),
-  search: z.string().trim().max(254).transform((value) => value || null).catch(null)
+  search: z
+    .string()
+    .trim()
+    .max(254)
+    .transform((value) => value || null)
+    .catch(null),
 });
 
 const sendPage = (res, rows, limit) => {
   res.status(200).json({
     success: true,
     data: rows,
-    next_cursor: rows.length === limit ? rows[rows.length - 1].id : null
+    next_cursor: rows.length === limit ? rows[rows.length - 1].id : null,
   });
 };
 
@@ -138,8 +168,17 @@ read('/users')(requirePermission('users.view'), validateInput(page), async (req,
 read('/spaces')(requirePermission('spaces.view'), validateInput(page), async (req, res) => {
   const { cursor, limit, search } = req.input;
   const showEmail = emailsFor(req);
-  const spaces = await listSpacesWithOwners({ before: cursor, limit, search, searchEmails: req.permissions.has('users.view') });
-  sendPage(res, spaces.map((space) => ({ ...space, email: showEmail(space.email) })), limit);
+  const spaces = await listSpacesWithOwners({
+    before: cursor,
+    limit,
+    search,
+    searchEmails: req.permissions.has('users.view'),
+  });
+  sendPage(
+    res,
+    spaces.map((space) => ({ ...space, email: showEmail(space.email) })),
+    limit,
+  );
 });
 
 const limit = (label, max) => {
@@ -149,100 +188,134 @@ const limit = (label, max) => {
 
 const userLimits = z.object({
   max_spaces: limit('Max spaces', 100),
-  max_running: limit('Max running spaces', 10)
+  max_running: limit('Max running spaces', 10),
 });
 
-route(['patch', '/users/:userId'], ['post', '/users/:userId/update'])(requirePermission('users.limits'), validate({ body: userLimits }), async (req, res) => {
-  const target = await findTarget(req);
+route(['patch', '/users/:userId'], ['post', '/users/:userId/update'])(
+  requirePermission('users.limits'),
+  validate({ body: userLimits }),
+  async (req, res) => {
+    const target = await findTarget(req);
 
-  const updates = Object.fromEntries(Object.entries(req.body).filter(([, value]) => value !== undefined));
-  if (Object.keys(updates).length === 0) {
-    throw new BadRequest('Nothing to update');
-  }
+    const updates = Object.fromEntries(Object.entries(req.body).filter(([, value]) => value !== undefined));
+    if (Object.keys(updates).length === 0) {
+      throw new BadRequest('Nothing to update');
+    }
 
-  const updatedUser = await updateUserReturning(target.id, updates, ['id', 'email', 'username', 'max_spaces', 'max_running', 'is_superadmin']);
+    const updatedUser = await updateUserReturning(target.id, updates, [
+      'id',
+      'email',
+      'username',
+      'max_spaces',
+      'max_running',
+      'is_superadmin',
+    ]);
 
-  await logAdminAction(req.user, 'user.limits', {
-    targetUser: target,
-    details: Object.fromEntries(Object.entries(updates).map(([field, value]) => [field, { from: target[field], to: value }]))
-  });
+    await logAdminAction(req.user, 'user.limits', {
+      targetUser: target,
+      details: Object.fromEntries(
+        Object.entries(updates).map(([field, value]) => [field, { from: target[field], to: value }]),
+      ),
+    });
 
-  res.status(200).json({
-    success: true,
-    data: updatedUser
-  });
-});
+    res.status(200).json({
+      success: true,
+      data: updatedUser,
+    });
+  },
+);
 
 const roleList = z.object({ roleIds: z.array(integerId('Pick roles from the list'), 'Pick roles from the list') });
 
-route(['put', '/users/:userId/roles'], ['post', '/users/:userId/roles'])(requireSuperadmin, validate({ body: roleList }), async (req, res) => {
-  const target = await findTarget(req);
+route(['put', '/users/:userId/roles'], ['post', '/users/:userId/roles'])(
+  requireSuperadmin,
+  validate({ body: roleList }),
+  async (req, res) => {
+    const target = await findTarget(req);
 
-  const { roleIds } = req.body;
+    const { roleIds } = req.body;
 
-  const wanted = await findRolesByIds(roleIds, ['id', 'name']);
-  if (wanted.length !== new Set(roleIds).size) {
-    throw new BadRequest('One of those roles no longer exists');
-  }
+    const wanted = await findRolesByIds(roleIds, ['id', 'name']);
+    if (wanted.length !== new Set(roleIds).size) {
+      throw new BadRequest('One of those roles no longer exists');
+    }
 
-  const current = await getUserRoles(target.id);
-  const added = wanted.filter((role) => !current.some((existing) => existing.id === role.id));
-  const removed = current.filter((role) => !roleIds.includes(role.id));
-  if (!added.length && !removed.length) {
-    throw new BadRequest('Nothing to change');
-  }
+    const current = await getUserRoles(target.id);
+    const added = wanted.filter((role) => !current.some((existing) => existing.id === role.id));
+    const removed = current.filter((role) => !roleIds.includes(role.id));
+    if (!added.length && !removed.length) {
+      throw new BadRequest('Nothing to change');
+    }
 
-  await replaceUserRoles(target.id, {
-    removedIds: removed.map((role) => role.id),
-    addedIds: added.map((role) => role.id)
-  });
+    await replaceUserRoles(target.id, {
+      removedIds: removed.map((role) => role.id),
+      addedIds: added.map((role) => role.id),
+    });
 
-  await logAdminAction(req.user, 'user.roles', {
-    targetUser: target,
-    details: { added: added.map((role) => role.name), removed: removed.map((role) => role.name) }
-  });
+    await logAdminAction(req.user, 'user.roles', {
+      targetUser: target,
+      details: { added: added.map((role) => role.name), removed: removed.map((role) => role.name) },
+    });
 
-  const roles = (await getUserRoles(target.id)).map((role) => ({ id: role.id, name: role.name, staff: isStaffRole(role) }));
-  res.status(200).json({ success: true, message: 'Roles saved', data: { roles } });
-});
+    const roles = (await getUserRoles(target.id)).map((role) => ({
+      id: role.id,
+      name: role.name,
+      staff: isStaffRole(role),
+    }));
+    res.status(200).json({ success: true, message: 'Roles saved', data: { roles } });
+  },
+);
 
 const roleChange = (message) => ({ roleId: integerId(message), granted: flag(message) });
 
-router.post('/users/:userId/grant-role', requireRoleGranting, validate({ body: z.object(roleChange('Pick a role to give or remove')) }), async (req, res) => {
-  const { roleId, granted } = req.body;
+router.post(
+  '/users/:userId/grant-role',
+  requireRoleGranting,
+  validate({ body: z.object(roleChange('Pick a role to give or remove')) }),
+  async (req, res) => {
+    const { roleId, granted } = req.body;
 
-  const role = await findRoleById(roleId);
-  if (!role) {
-    throw new NotFound('That role no longer exists');
-  }
-  if (!req.user.is_superadmin && (!req.grants.includes(role.id) || isStaffRole(role))) {
-    throw new Forbidden("You can't give or remove that role");
-  }
+    const role = await findRoleById(roleId);
+    if (!role) {
+      throw new NotFound('That role no longer exists');
+    }
+    if (!req.user.is_superadmin && (!req.grants.includes(role.id) || isStaffRole(role))) {
+      throw new Forbidden("You can't give or remove that role");
+    }
 
-  const target = await findTarget(req);
-  if (!req.user.is_superadmin && target.id === req.user.id) {
-    throw new Forbidden("You can't change your own roles");
-  }
+    const target = await findTarget(req);
+    if (!req.user.is_superadmin && target.id === req.user.id) {
+      throw new Forbidden("You can't change your own roles");
+    }
 
-  const has = Boolean(await findUserRole(target.id, role.id));
-  if (has === granted) {
-    throw new BadRequest(granted ? `They already have ${role.name}` : `They don't have ${role.name}`);
-  }
+    const has = Boolean(await findUserRole(target.id, role.id));
+    if (has === granted) {
+      throw new BadRequest(granted ? `They already have ${role.name}` : `They don't have ${role.name}`);
+    }
 
-  if (granted) {
-    await addUserRoleIfMissing(target.id, role.id);
-  } else {
-    await removeUserRole(target.id, role.id);
-  }
+    if (granted) {
+      await addUserRoleIfMissing(target.id, role.id);
+    } else {
+      await removeUserRole(target.id, role.id);
+    }
 
-  await logAdminAction(req.user, 'user.roles', {
-    targetUser: target,
-    details: granted ? { added: [role.name], removed: [] } : { added: [], removed: [role.name] }
-  });
+    await logAdminAction(req.user, 'user.roles', {
+      targetUser: target,
+      details: granted ? { added: [role.name], removed: [] } : { added: [], removed: [role.name] },
+    });
 
-  const roles = (await getUserRoles(target.id)).map((item) => ({ id: item.id, name: item.name, staff: isStaffRole(item) }));
-  res.status(200).json({ success: true, message: granted ? `Gave ${target.username} ${role.name}` : `Removed ${role.name} from ${target.username}`, data: { roles } });
-});
+    const roles = (await getUserRoles(target.id)).map((item) => ({
+      id: item.id,
+      name: item.name,
+      staff: isStaffRole(item),
+    }));
+    res.status(200).json({
+      success: true,
+      message: granted ? `Gave ${target.username} ${role.name}` : `Removed ${role.name} from ${target.username}`,
+      data: { roles },
+    });
+  },
+);
 
 const canGiveRole = (req, role) => req.user.is_superadmin || (req.grants.includes(role.id) && !isStaffRole(role));
 
@@ -258,109 +331,133 @@ read('/role-invites')(requireRoleGranting, async (req, res) => {
 
 const roleInvite = z.object({
   email: emailField('Enter a valid email', 'Enter a valid email'),
-  ...roleChange('Pick a role')
+  ...roleChange('Pick a role'),
 });
 
-route(['put', '/role-invites'], ['post', '/role-invites/set'])(requireRoleGranting, validate({ body: roleInvite }), async (req, res) => {
-  const { email, roleId, granted } = req.body;
+route(['put', '/role-invites'], ['post', '/role-invites/set'])(
+  requireRoleGranting,
+  validate({ body: roleInvite }),
+  async (req, res) => {
+    const { email, roleId, granted } = req.body;
 
-  const role = await findRoleById(roleId);
-  if (!role) {
-    throw new NotFound('That role no longer exists');
-  }
-  if (!canGiveRole(req, role)) {
-    throw new Forbidden("You can't give or remove that role");
-  }
+    const role = await findRoleById(roleId);
+    if (!role) {
+      throw new NotFound('That role no longer exists');
+    }
+    if (!canGiveRole(req, role)) {
+      throw new Forbidden("You can't give or remove that role");
+    }
 
-  const target = await findUserByEmailIgnoringCase(email);
+    const target = await findUserByEmailIgnoringCase(email);
 
-  if (!target) {
-    const waiting = await findInvite(email, role.id);
+    if (!target) {
+      const waiting = await findInvite(email, role.id);
+      if (granted) {
+        if (waiting) throw new BadRequest(`${email} is already waiting for ${role.name}`);
+        await insertInvite({ email, role_id: role.id, granted_by: req.user.id });
+      } else {
+        if (!waiting) throw new BadRequest(`${email} isn't waiting for ${role.name}`);
+        await deleteInvite(waiting.id);
+      }
+      await logAdminAction(req.user, 'user.roles', {
+        targetUser: { id: null, email },
+        details: granted
+          ? { added: [role.name], removed: [], waiting_for_login: true }
+          : { added: [], removed: [role.name], waiting_for_login: true },
+      });
+      return res.status(200).json({
+        success: true,
+        message: granted
+          ? `Nobody uses ${email} yet. They'll get ${role.name} when they first log in.`
+          : `${email} won't get ${role.name} when they log in.`,
+        data: { invites: await listInvites((await givableRoles(req)).map((item) => item.id)) },
+      });
+    }
+
+    if (!req.user.is_superadmin && target.id === req.user.id) {
+      throw new Forbidden("You can't change your own roles");
+    }
+    if (!(await canManageUser(req.user, target))) {
+      throw new Forbidden(STAFF_ONLY_MESSAGE);
+    }
+
+    const has = Boolean(await findUserRole(target.id, role.id));
+    if (has === granted) {
+      throw new BadRequest(granted ? `${email} already has ${role.name}` : `${email} doesn't have ${role.name}`);
+    }
     if (granted) {
-      if (waiting) throw new BadRequest(`${email} is already waiting for ${role.name}`);
-      await insertInvite({ email, role_id: role.id, granted_by: req.user.id });
+      await addUserRoleIfMissing(target.id, role.id);
     } else {
-      if (!waiting) throw new BadRequest(`${email} isn't waiting for ${role.name}`);
-      await deleteInvite(waiting.id);
+      await removeUserRole(target.id, role.id);
     }
     await logAdminAction(req.user, 'user.roles', {
-      targetUser: { id: null, email },
-      details: granted ? { added: [role.name], removed: [], waiting_for_login: true } : { added: [], removed: [role.name], waiting_for_login: true }
+      targetUser: target,
+      details: granted ? { added: [role.name], removed: [] } : { added: [], removed: [role.name] },
     });
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
-      message: granted ? `Nobody uses ${email} yet. They'll get ${role.name} when they first log in.` : `${email} won't get ${role.name} when they log in.`,
-      data: { invites: await listInvites((await givableRoles(req)).map((item) => item.id)) }
+      message: granted ? `Gave ${email} ${role.name}` : `Removed ${role.name} from ${email}`,
+      data: { invites: await listInvites((await givableRoles(req)).map((item) => item.id)) },
     });
-  }
+  },
+);
 
-  if (!req.user.is_superadmin && target.id === req.user.id) {
-    throw new Forbidden("You can't change your own roles");
-  }
-  if (!(await canManageUser(req.user, target))) {
-    throw new Forbidden(STAFF_ONLY_MESSAGE);
-  }
+router.post(
+  '/users/:userId/superadmin',
+  requireSuperadmin,
+  validate({ body: z.object({ is_superadmin: flag('Superadmin must be true or false') }) }),
+  async (req, res) => {
+    const target = await findTarget(req);
 
-  const has = Boolean(await findUserRole(target.id, role.id));
-  if (has === granted) {
-    throw new BadRequest(granted ? `${email} already has ${role.name}` : `${email} doesn't have ${role.name}`);
-  }
-  if (granted) {
-    await addUserRoleIfMissing(target.id, role.id);
-  } else {
-    await removeUserRole(target.id, role.id);
-  }
-  await logAdminAction(req.user, 'user.roles', {
-    targetUser: target,
-    details: granted ? { added: [role.name], removed: [] } : { added: [], removed: [role.name] }
-  });
-  res.status(200).json({
-    success: true,
-    message: granted ? `Gave ${email} ${role.name}` : `Removed ${role.name} from ${email}`,
-    data: { invites: await listInvites((await givableRoles(req)).map((item) => item.id)) }
-  });
-});
+    if (target.id === req.user.id) {
+      throw new BadRequest("You can't change your own superadmin");
+    }
+    if (Boolean(target.is_superadmin) === req.body.is_superadmin) {
+      throw new BadRequest('Nothing to change');
+    }
 
-router.post('/users/:userId/superadmin', requireSuperadmin, validate({ body: z.object({ is_superadmin: flag('Superadmin must be true or false') }) }), async (req, res) => {
-  const target = await findTarget(req);
+    const updatedUser = await updateUserReturning(target.id, { is_superadmin: req.body.is_superadmin }, [
+      'id',
+      'is_superadmin',
+    ]);
 
-  if (target.id === req.user.id) {
-    throw new BadRequest("You can't change your own superadmin");
-  }
-  if (Boolean(target.is_superadmin) === req.body.is_superadmin) {
-    throw new BadRequest('Nothing to change');
-  }
+    await logAdminAction(req.user, 'user.superadmin', {
+      targetUser: target,
+      details: { from: Boolean(target.is_superadmin), to: req.body.is_superadmin },
+    });
 
-  const updatedUser = await updateUserReturning(target.id, { is_superadmin: req.body.is_superadmin }, ['id', 'is_superadmin']);
+    res.status(200).json({
+      success: true,
+      message: req.body.is_superadmin ? 'They are now a superadmin' : 'Superadmin removed',
+      data: updatedUser,
+    });
+  },
+);
 
-  await logAdminAction(req.user, 'user.superadmin', {
-    targetUser: target,
-    details: { from: Boolean(target.is_superadmin), to: req.body.is_superadmin }
-  });
+router.post(
+  '/users/:userId/beta',
+  requirePermission('beta.manage'),
+  validate({ body: z.object({ beta_access: flag('Beta access must be true or false') }) }),
+  async (req, res) => {
+    const target = await findTarget(req);
 
-  res.status(200).json({
-    success: true,
-    message: req.body.is_superadmin ? 'They are now a superadmin' : 'Superadmin removed',
-    data: updatedUser
-  });
-});
+    const updatedUser = await updateUserReturning(target.id, { beta_access: req.body.beta_access }, [
+      'id',
+      'beta_access',
+    ]);
 
-router.post('/users/:userId/beta', requirePermission('beta.manage'), validate({ body: z.object({ beta_access: flag('Beta access must be true or false') }) }), async (req, res) => {
-  const target = await findTarget(req);
+    await logAdminAction(req.user, 'user.beta', {
+      targetUser: target,
+      details: { from: Boolean(target.beta_access), to: req.body.beta_access },
+    });
 
-  const updatedUser = await updateUserReturning(target.id, { beta_access: req.body.beta_access }, ['id', 'beta_access']);
-
-  await logAdminAction(req.user, 'user.beta', {
-    targetUser: target,
-    details: { from: Boolean(target.beta_access), to: req.body.beta_access }
-  });
-
-  res.status(200).json({
-    success: true,
-    message: req.body.beta_access ? 'Beta access given' : 'Beta access removed',
-    data: updatedUser
-  });
-});
+    res.status(200).json({
+      success: true,
+      message: req.body.beta_access ? 'Beta access given' : 'Beta access removed',
+      data: updatedUser,
+    });
+  },
+);
 
 router.post('/users/:userId/sign-out', requirePermission('users.sign_out'), async (req, res) => {
   const target = await findTarget(req);
@@ -371,7 +468,7 @@ router.post('/users/:userId/sign-out', requirePermission('users.sign_out'), asyn
 
   res.status(200).json({
     success: true,
-    message: `Signed out of ${sessions} device${sessions === 1 ? '' : 's'}`
+    message: `Signed out of ${sessions} device${sessions === 1 ? '' : 's'}`,
   });
 });
 
@@ -393,64 +490,82 @@ router.post('/users/:userId/stop-spaces', requirePermission('users.stop_spaces')
 
   res.status(200).json({
     success: true,
-    message: `Stopped ${stopped.length} space${stopped.length === 1 ? '' : 's'}`
+    message: `Stopped ${stopped.length} space${stopped.length === 1 ? '' : 's'}`,
   });
 });
 
-route(['delete', '/users/:userId'], ['post', '/users/:userId/delete'])(requirePermission('users.delete'), async (req, res) => {
-  const target = await findTarget(req);
+route(['delete', '/users/:userId'], ['post', '/users/:userId/delete'])(
+  requirePermission('users.delete'),
+  async (req, res) => {
+    const target = await findTarget(req);
 
-  if (target.id === req.user.id) {
-    throw new BadRequest("You can't delete your own account here");
-  }
-  if (target.is_superadmin) {
-    throw new BadRequest('Remove superadmin before deleting this user');
-  }
-
-  const userSpaces = await listUserSpaceSummaries(target.id);
-
-  const failed = [];
-  for (const space of userSpaces) {
-    try {
-      await adminDeleteSpace(space.id);
-    } catch (error) {
-      logger.error(`Error deleting space ${space.id}`, { err: error });
-      failed.push(space.id);
+    if (target.id === req.user.id) {
+      throw new BadRequest("You can't delete your own account here");
     }
-  }
+    if (target.is_superadmin) {
+      throw new BadRequest('Remove superadmin before deleting this user');
+    }
 
-  await logAdminAction(req.user, 'user.delete', {
-    targetUser: target,
-    details: { username: target.username, spaces: userSpaces, ...(failed.length ? { failed_spaces: failed, account_kept: true } : {}) }
-  });
+    const userSpaces = await listUserSpaceSummaries(target.id);
 
-  if (failed.length) {
-    throw new BadGateway(`Couldn't delete space${failed.length === 1 ? '' : 's'} ${failed.map((id) => `#${id}`).join(', ')}, so the account was kept. Try again.`);
-  }
+    const failed = [];
+    for (const space of userSpaces) {
+      try {
+        await adminDeleteSpace(space.id);
+      } catch (error) {
+        logger.error(`Error deleting space ${space.id}`, { err: error });
+        failed.push(space.id);
+      }
+    }
 
-  await pseudonymizeAuditTrail(target);
-  await deleteUser(target.id);
+    await logAdminAction(req.user, 'user.delete', {
+      targetUser: target,
+      details: {
+        username: target.username,
+        spaces: userSpaces,
+        ...(failed.length ? { failed_spaces: failed, account_kept: true } : {}),
+      },
+    });
 
-  res.status(200).json({
-    success: true,
-    message: 'User and associated spaces deleted'
-  });
-});
+    if (failed.length) {
+      throw new BadGateway(
+        `Couldn't delete space${failed.length === 1 ? '' : 's'} ${failed.map((id) => `#${id}`).join(', ')}, so the account was kept. Try again.`,
+      );
+    }
+
+    await pseudonymizeAuditTrail(target);
+    await deleteUser(target.id);
+
+    res.status(200).json({
+      success: true,
+      message: 'User and associated spaces deleted',
+    });
+  },
+);
 
 const hackatimeFilters = z.object({
-  days: z.any().optional().transform((value) => (value === null || value === 'all' ? null : dayRange([7, 30, 90], 30).parse(value))),
-  type: z.any().optional().transform((value) => (hackatimeReportTypes().includes(value) ? value : null))
+  days: z
+    .any()
+    .optional()
+    .transform((value) => (value === null || value === 'all' ? null : dayRange([7, 30, 90], 30).parse(value))),
+  type: z
+    .any()
+    .optional()
+    .transform((value) => (hackatimeReportTypes().includes(value) ? value : null)),
 });
 
 read('/hackatime')(requirePermission('hackatime.view'), validateInput(hackatimeFilters), async (req, res) => {
   const { days, type } = req.input;
   const report = await getHackatimeReport({ days, type });
   const showEmail = emailsFor(req);
-  res.status(200).json({ success: true, data: { ...report, users: report.users?.map((user) => ({ ...user, email: showEmail(user.email) })) } });
+  res.status(200).json({
+    success: true,
+    data: { ...report, users: report.users?.map((user) => ({ ...user, email: showEmail(user.email) })) },
+  });
 });
 
 const recalculation = z.object({
-  afterId: z.coerce.number().int().min(0).catch(0)
+  afterId: z.coerce.number().int().min(0).catch(0),
 });
 
 router.post('/hackatime/recalculate', requireSuperadmin, validate({ body: recalculation }), async (req, res) => {
@@ -471,30 +586,50 @@ read('/space-types')(requirePermission('templates.manage'), async (req, res) => 
   res.status(200).json({ success: true, data: await listSpaceTypes(spaceConfigs) });
 });
 
-router.post('/templates/rebuild', requirePermission('templates.manage'), validate({ body: z.object({ type: z.string().nullable().catch(null) }) }), async (req, res) => {
-  const only = req.body.type || null;
-  if (only && spaceConfigs[only]?.kind !== 'gui') {
-    throw new BadRequest('Only desktop app types have templates');
-  }
-  const results = await rebuildTemplates(spaceConfigs, { force: true, only });
-  await logAdminAction(req.user, 'rebuild_templates', {
-    details: { templates: results.map(({ type, ok, error }) => (ok ? { type, ok } : { type, ok, error })) }
-  });
-  const ok = results.every((result) => result.ok);
-  res.status(ok ? 200 : 502).json({
-    success: ok,
-    ...(ok ? {} : { message: 'Some templates failed to rebuild', error: 'Some templates failed to rebuild', requestId: req.id }),
-    data: { results, templates: await listTemplates(spaceConfigs), types: await listSpaceTypes(spaceConfigs) }
-  });
-});
+router.post(
+  '/templates/rebuild',
+  requirePermission('templates.manage'),
+  validate({ body: z.object({ type: z.string().nullable().catch(null) }) }),
+  async (req, res) => {
+    const only = req.body.type || null;
+    if (only && spaceConfigs[only]?.kind !== 'gui') {
+      throw new BadRequest('Only desktop app types have templates');
+    }
+    const results = await rebuildTemplates(spaceConfigs, { force: true, only });
+    await logAdminAction(req.user, 'rebuild_templates', {
+      details: { templates: results.map(({ type, ok, error }) => (ok ? { type, ok } : { type, ok, error })) },
+    });
+    const ok = results.every((result) => result.ok);
+    res.status(ok ? 200 : 502).json({
+      success: ok,
+      ...(ok
+        ? {}
+        : {
+            message: 'Some templates failed to rebuild',
+            error: 'Some templates failed to rebuild',
+            requestId: req.id,
+          }),
+      data: { results, templates: await listTemplates(spaceConfigs), types: await listSpaceTypes(spaceConfigs) },
+    });
+  },
+);
 
-const optionalFilter = (max) => z.string().trim().max(max).transform((value) => value || null).catch(null);
+const optionalFilter = (max) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((value) => value || null)
+    .catch(null);
 
 const logFilters = z.object({
-  limit: z.any().optional().transform((value) => Math.min(Math.max(Math.trunc(Number(value)) || 100, 1), 500)),
+  limit: z
+    .any()
+    .optional()
+    .transform((value) => Math.min(Math.max(Math.trunc(Number(value)) || 100, 1), 500)),
   before: z.coerce.number().int().positive().nullable().catch(null),
   action: optionalFilter(100),
-  search: optionalFilter(254)
+  search: optionalFilter(254),
 });
 
 read('/logs')(requirePermission('logs.view'), validateInput(logFilters), async (req, res) => {
@@ -502,43 +637,50 @@ read('/logs')(requirePermission('logs.view'), validateInput(logFilters), async (
 
   const [entries, actions] = await Promise.all([
     getAdminActions({ limit, before, action, search }),
-    getAdminActionTypes()
+    getAdminActionTypes(),
   ]);
   const showEmail = emailsFor(req);
 
   res.status(200).json({
     success: true,
     data: {
-      entries: entries.map((entry) => ({ ...entry, actor_email: showEmail(entry.actor_email), target_email: showEmail(entry.target_email) })),
+      entries: entries.map((entry) => ({
+        ...entry,
+        actor_email: showEmail(entry.actor_email),
+        target_email: showEmail(entry.target_email),
+      })),
       actions,
-      hasMore: entries.length === limit
+      hasMore: entries.length === limit,
+    },
+  });
+});
+
+route(['delete', '/spaces/:spaceId'], ['post', '/spaces/:spaceId/delete'])(
+  requirePermission('spaces.delete'),
+  async (req, res) => {
+    const space = await findSpaceById(req.params.spaceId);
+    if (!space) {
+      throw new NotFound('Space not found');
     }
-  });
-});
 
-route(['delete', '/spaces/:spaceId'], ['post', '/spaces/:spaceId/delete'])(requirePermission('spaces.delete'), async (req, res) => {
-  const space = await findSpaceById(req.params.spaceId);
-  if (!space) {
-    throw new NotFound('Space not found');
-  }
+    const owner = await findUserById(space.user_id);
+    if (!(await canManageUser(req.user, owner))) {
+      throw new Forbidden(STAFF_ONLY_MESSAGE);
+    }
 
-  const owner = await findUserById(space.user_id);
-  if (!(await canManageUser(req.user, owner))) {
-    throw new Forbidden(STAFF_ONLY_MESSAGE);
-  }
+    await logAdminAction(req.user, 'space.delete', {
+      targetUser: owner,
+      targetSpaceId: space.id,
+      details: { name: space.name, type: space.type, sandbox: space.sandbox_name },
+    });
 
-  await logAdminAction(req.user, 'space.delete', {
-    targetUser: owner,
-    targetSpaceId: space.id,
-    details: { name: space.name, type: space.type, sandbox: space.sandbox_name }
-  });
+    await adminDeleteSpace(space.id);
 
-  await adminDeleteSpace(space.id);
-
-  res.status(200).json({
-    success: true,
-    message: 'Space deleted successfully'
-  });
-});
+    res.status(200).json({
+      success: true,
+      message: 'Space deleted successfully',
+    });
+  },
+);
 
 export default router;

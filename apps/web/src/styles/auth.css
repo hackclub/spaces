@@ -296,18 +296,22 @@
     border-radius: 7px;
     background: transparent;
     color: var(--ui-text-muted);
-    font-family: Phantom Sans, sans-serif;
+    font-family:
+      Phantom Sans,
+      sans-serif;
     font-size: var(--font-size-base);
     font-weight: bold;
     cursor: pointer;
-    transition: background 0.15s ease-in-out, color 0.15s ease-in-out;
+    transition:
+      background 0.15s ease-in-out,
+      color 0.15s ease-in-out;
   }
 
   .method-tab:hover {
     color: var(--ui-text);
   }
 
-  .method-tab[aria-pressed="true"] {
+  .method-tab[aria-pressed='true'] {
     background: var(--ui-hover);
     color: var(--ui-text);
   }

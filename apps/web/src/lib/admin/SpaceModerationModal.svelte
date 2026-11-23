@@ -52,7 +52,7 @@
         } finally {
           busy = '';
         }
-      }
+      },
     });
     if (done) message = data.message || 'Done.';
     return done;
@@ -71,14 +71,20 @@
       error = 'Give a reason. The owner sees it on their dashboard.';
       return;
     }
-    const locked = await confirmModeration('lock', 'lock', { reason }, {
-      title: `Lock ${space.name ?? space.type}?`,
-      subtitle: `${space.type} space #${space.id} · owned by ${space.username}`,
-      message: "It stops now and everyone in it is signed out. The owner can't start, delete or change it until it's unlocked, and sees your reason on their dashboard.",
-      warning: space.running ? "It's running right now, so anything unsaved in it is lost." : '',
-      confirmLabel: 'Lock space',
-      busyLabel: 'Locking…'
-    });
+    const locked = await confirmModeration(
+      'lock',
+      'lock',
+      { reason },
+      {
+        title: `Lock ${space.name ?? space.type}?`,
+        subtitle: `${space.type} space #${space.id} · owned by ${space.username}`,
+        message:
+          "It stops now and everyone in it is signed out. The owner can't start, delete or change it until it's unlocked, and sees your reason on their dashboard.",
+        warning: space.running ? "It's running right now, so anything unsaved in it is lost." : '',
+        confirmLabel: 'Lock space',
+        busyLabel: 'Locking…',
+      },
+    );
     if (!locked) return;
     space = { ...space, running: false, locked_at: new Date().toISOString(), locked_reason: reason };
     lockReason = '';
@@ -86,13 +92,18 @@
   }
 
   async function unlock() {
-    const unlocked = await confirmModeration('unlock', 'unlock', { reason: unlockNote.trim() || null }, {
-      title: `Unlock ${space.name ?? space.type}?`,
-      subtitle: `${space.type} space #${space.id} · owned by ${space.username}`,
-      message: 'The owner gets it back and can start, change and delete it again.',
-      confirmLabel: 'Unlock space',
-      busyLabel: 'Unlocking…'
-    });
+    const unlocked = await confirmModeration(
+      'unlock',
+      'unlock',
+      { reason: unlockNote.trim() || null },
+      {
+        title: `Unlock ${space.name ?? space.type}?`,
+        subtitle: `${space.type} space #${space.id} · owned by ${space.username}`,
+        message: 'The owner gets it back and can start, change and delete it again.',
+        confirmLabel: 'Unlock space',
+        busyLabel: 'Unlocking…',
+      },
+    );
     if (!unlocked) return;
     space = { ...space, locked_at: null, locked_reason: null };
     unlockNote = '';
@@ -148,59 +159,106 @@
     {/if}
     <span class="badge">Sandbox {space.sandbox_name ?? '—'}</span>
   </div>
-  <p class="note">Only people with moderation permissions can see this. Everything here is written to the admin log, and owners aren't told.</p>
+  <p class="note">
+    Only people with moderation permissions can see this. Everything here is written to the admin log, and owners aren't
+    told.
+  </p>
 
   {#if can('moderation.lock')}
-  <section>
-    <h3>Lock</h3>
-    {#if space.locked_at}
-      <p class="note">Locked {formatDateTime(space.locked_at)}{space.locked_reason ? `: ${space.locked_reason}` : ''}</p>
-      <div class="row">
-        <input type="text" aria-label="Note for the log" placeholder="Note for the log (optional)" bind:value={unlockNote} maxlength="1000" />
-        <button class="btn btn-secondary" disabled={busy !== ''} onclick={unlock}>{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}</button>
-      </div>
-    {:else}
-      <p class="note">Stops the space and signs everyone out of it. The owner can't start, delete or change it, and sees this reason on their dashboard.</p>
-      <div class="row">
-        <input type="text" aria-label="Reason for locking" placeholder="Reason (the owner sees this)" bind:value={lockReason} maxlength="1000" />
-        <button class="btn btn-warning" disabled={busy !== ''} onclick={lock}>{busy === 'lock' ? 'Locking...' : 'Lock space'}</button>
-      </div>
-    {/if}
-  </section>
+    <section>
+      <h3>Lock</h3>
+      {#if space.locked_at}
+        <p class="note">
+          Locked {formatDateTime(space.locked_at)}{space.locked_reason ? `: ${space.locked_reason}` : ''}
+        </p>
+        <div class="row">
+          <input
+            type="text"
+            aria-label="Note for the log"
+            placeholder="Note for the log (optional)"
+            bind:value={unlockNote}
+            maxlength="1000"
+          />
+          <button class="btn btn-secondary" disabled={busy !== ''} onclick={unlock}
+            >{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}</button
+          >
+        </div>
+      {:else}
+        <p class="note">
+          Stops the space and signs everyone out of it. The owner can't start, delete or change it, and sees this reason
+          on their dashboard.
+        </p>
+        <div class="row">
+          <input
+            type="text"
+            aria-label="Reason for locking"
+            placeholder="Reason (the owner sees this)"
+            bind:value={lockReason}
+            maxlength="1000"
+          />
+          <button class="btn btn-warning" disabled={busy !== ''} onclick={lock}
+            >{busy === 'lock' ? 'Locking...' : 'Lock space'}</button
+          >
+        </div>
+      {/if}
+    </section>
   {/if}
 
   {#if me?.is_superadmin}
-  <section>
-    <h3>Hackatime stats</h3>
-    {#if space.hackatime_excluded}
-      <p class="note">This space's time is left out of the Hackatime tab. Hackatime itself still has it.</p>
-      <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => setHackatimeExcluded(false)}>{busy === 'hackatime' ? 'Saving...' : 'Count it again'}</button>
-    {:else}
-      <p class="note">Leave this space's time out of the Hackatime tab, for test spaces. Hackatime itself still keeps it.</p>
-      <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => setHackatimeExcluded(true)}>{busy === 'hackatime' ? 'Saving...' : 'Leave out of stats'}</button>
-    {/if}
-  </section>
+    <section>
+      <h3>Hackatime stats</h3>
+      {#if space.hackatime_excluded}
+        <p class="note">This space's time is left out of the Hackatime tab. Hackatime itself still has it.</p>
+        <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => setHackatimeExcluded(false)}
+          >{busy === 'hackatime' ? 'Saving...' : 'Count it again'}</button
+        >
+      {:else}
+        <p class="note">
+          Leave this space's time out of the Hackatime tab, for test spaces. Hackatime itself still keeps it.
+        </p>
+        <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => setHackatimeExcluded(true)}
+          >{busy === 'hackatime' ? 'Saving...' : 'Leave out of stats'}</button
+        >
+      {/if}
+    </section>
   {/if}
 
   {#if can('moderation.files')}
-  <ModerationFiles {space} bind:explored />
+    <ModerationFiles {space} bind:explored />
   {/if}
 
   {#if can('moderation.full_access')}
-  <section>
-    <h3>Full access</h3>
-    <p class="note">Opens the space as if you were its owner, in a new tab. You can change anything, so use this only when the file explorer isn't enough. If the space is stopped or locked, only its app starts, for you, and it's stopped again when you close this window.</p>
-    <div class="row">
-      <input type="text" aria-label="Reason for full access" placeholder="Reason (for the log)" bind:value={accessReason} maxlength="1000" />
-      <button class="btn btn-secondary" disabled={opening} onclick={fullAccess}>{opening ? 'Opening...' : 'Open space'}</button>
-    </div>
-    {#if opening}<p class="note">Starting the space if needed, this can take up to a minute...</p>{/if}
-    {#if accessError}<p class="result error">{accessError}</p>{/if}
-    {#if access}
-      <p class="note login">Opened in a new tab. Each opening link works once, so press Open space again if you need another tab.</p>
-      {#if access.credentials_removed}<p class="note">The owner's GitHub and Hackatime sign-ins were removed from this space before it opened. They come back the next time the owner starts it.</p>{/if}
-    {/if}
-  </section>
+    <section>
+      <h3>Full access</h3>
+      <p class="note">
+        Opens the space as if you were its owner, in a new tab. You can change anything, so use this only when the file
+        explorer isn't enough. If the space is stopped or locked, only its app starts, for you, and it's stopped again
+        when you close this window.
+      </p>
+      <div class="row">
+        <input
+          type="text"
+          aria-label="Reason for full access"
+          placeholder="Reason (for the log)"
+          bind:value={accessReason}
+          maxlength="1000"
+        />
+        <button class="btn btn-secondary" disabled={opening} onclick={fullAccess}
+          >{opening ? 'Opening...' : 'Open space'}</button
+        >
+      </div>
+      {#if opening}<p class="note">Starting the space if needed, this can take up to a minute...</p>{/if}
+      {#if accessError}<p class="result error">{accessError}</p>{/if}
+      {#if access}
+        <p class="note login">
+          Opened in a new tab. Each opening link works once, so press Open space again if you need another tab.
+        </p>
+        {#if access.credentials_removed}<p class="note">
+            The owner's GitHub and Hackatime sign-ins were removed from this space before it opened. They come back the
+            next time the owner starts it.
+          </p>{/if}
+      {/if}
+    </section>
   {/if}
 
   {#if message}<p class="result">{message}</p>{/if}
@@ -251,7 +309,7 @@
     align-items: center;
   }
 
-  input[type="text"] {
+  input[type='text'] {
     flex: 1;
     min-width: 200px;
   }

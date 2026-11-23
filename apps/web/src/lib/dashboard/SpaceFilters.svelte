@@ -1,9 +1,9 @@
 <script>
   let {
     types = [],
-    searchQuery = $bindable(""),
-    filterType = $bindable("all"),
-    filterStatus = $bindable("all")
+    searchQuery = $bindable(''),
+    filterType = $bindable('all'),
+    filterStatus = $bindable('all'),
   } = $props();
 </script>
 
@@ -28,13 +28,13 @@
   <option value="stopped">Stopped</option>
 </select>
 
-{#if searchQuery || filterType !== "all" || filterStatus !== "all"}
+{#if searchQuery || filterType !== 'all' || filterStatus !== 'all'}
   <button
     class="btn btn-secondary"
     onclick={() => {
-      searchQuery = "";
-      filterType = "all";
-      filterStatus = "all";
+      searchQuery = '';
+      filterType = 'all';
+      filterStatus = 'all';
     }}
   >
     Clear

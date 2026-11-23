@@ -11,7 +11,7 @@ import {
   markCodeUsed,
   listFinishedDeliveries,
   clearDeliveries,
-  deleteCodesBefore
+  deleteCodesBefore,
 } from './verification.repo.js';
 import { logger } from '../../lib/logger.js';
 
@@ -23,17 +23,24 @@ const SEND_COOLDOWN_MS = 60 * 1000;
 const MAX_SENDS_PER_HOUR = 5;
 const PURGE_BATCH = 100;
 
-const normalizeCodeEmail = (email) => String(email || '').trim().toLowerCase();
+const normalizeCodeEmail = (email) =>
+  String(email || '')
+    .trim()
+    .toLowerCase();
 
-const hashCode = (email, code) => crypto
-  .createHmac('sha256', config.verificationCodePepper || 'spaces-verification-code')
-  .update(`${email}:${code}`)
-  .digest('hex');
+const hashCode = (email, code) =>
+  crypto
+    .createHmac('sha256', config.verificationCodePepper || 'spaces-verification-code')
+    .update(`${email}:${code}`)
+    .digest('hex');
 
 const forgetDeliveries = async (codes) => {
   if (!codes.length) return 0;
   try {
-    await deleteRecords(AIRTABLE_TABLE, codes.map((code) => code.airtable_record_id));
+    await deleteRecords(
+      AIRTABLE_TABLE,
+      codes.map((code) => code.airtable_record_id),
+    );
     await clearDeliveries(codes.map((code) => code.id));
     return codes.length;
   } catch (error) {
@@ -55,18 +62,18 @@ export const sendEmail = async (email) => {
   const code = crypto.randomInt(100000, 1000000);
   const record = await createRecord(AIRTABLE_TABLE, {
     email: normalized,
-    code
+    code,
   });
 
   await insertCode({
     email: normalized,
     code_hash: hashCode(normalized, code),
-    airtable_record_id: record.id
+    airtable_record_id: record.id,
   });
 
   return {
     success: true,
-    email: normalized
+    email: normalized,
   };
 };
 

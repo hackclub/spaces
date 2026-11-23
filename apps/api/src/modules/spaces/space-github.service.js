@@ -1,8 +1,13 @@
-import { findSandbox, signInGithub, signOutGithub } from "../../integrations/vercel-sandbox.js";
-import { currentGithubLogin, githubStatus, GITHUB_SPACE_MARGIN_MS } from "../oauth/github.service.js";
-import { findUserById } from "../users/users.repo.js";
-import { configFor, githubTarget } from "./catalog.js";
-import { setSpaceGithubExpiry, listSignedInSpaces, listResignableSpaces, listUsersWithExpiringGithub } from "./spaces.repo.js";
+import { findSandbox, signInGithub, signOutGithub } from '../../integrations/vercel-sandbox.js';
+import { currentGithubLogin, githubStatus, GITHUB_SPACE_MARGIN_MS } from '../oauth/github.service.js';
+import { findUserById } from '../users/users.repo.js';
+import { configFor, githubTarget } from './catalog.js';
+import {
+  setSpaceGithubExpiry,
+  listSignedInSpaces,
+  listResignableSpaces,
+  listUsersWithExpiringGithub,
+} from './spaces.repo.js';
 import { logger } from '../../lib/logger.js';
 
 const targetFor = (space) => githubTarget(configFor(space.type));
@@ -28,7 +33,7 @@ const forEachRunning = async (spaces, task) => {
   for (const space of spaces) {
     try {
       const sandbox = await findSandbox(space.sandbox_name);
-      if (sandbox?.status !== "running") {
+      if (sandbox?.status !== 'running') {
         summary.skipped++;
       } else if (await task(sandbox, space)) {
         summary.done++;
@@ -43,10 +48,11 @@ const forEachRunning = async (spaces, task) => {
   return summary;
 };
 
-export const resignRunningSpaces = async (userId, github) => forEachRunning(
-  (await listResignableSpaces(userId)).filter((space) => new Date(space.github_token_expires_at) < github.expiresAt),
-  (sandbox, space) => signSpaceIn(sandbox, space, github)
-);
+export const resignRunningSpaces = async (userId, github) =>
+  forEachRunning(
+    (await listResignableSpaces(userId)).filter((space) => new Date(space.github_token_expires_at) < github.expiresAt),
+    (sandbox, space) => signSpaceIn(sandbox, space, github),
+  );
 
 export const signOutRunningSpaces = async (userId) => forEachRunning(await listSignedInSpaces(userId), signSpaceOut);
 
@@ -81,7 +87,7 @@ export const refreshSpacesGithub = async ({ withinMs = GITHUB_SPACE_MARGIN_MS } 
       if (github) {
         result = await resignRunningSpaces(userId, github);
         summary.signedIn += result.done;
-      } else if (githubStatus(await findUserById(userId)) !== "connected") {
+      } else if (githubStatus(await findUserById(userId)) !== 'connected') {
         result = await signOutRunningSpaces(userId);
         summary.signedOut += result.done;
       } else {

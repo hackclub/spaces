@@ -12,56 +12,74 @@ import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
 
-router.post('/send', sendCodeIpLimiter, sendCodeGlobalLimiter, validate({ body: z.object({ email }) }), async (req, res) => {
-  const { email } = req.body;
+router.post(
+  '/send',
+  sendCodeIpLimiter,
+  sendCodeGlobalLimiter,
+  validate({ body: z.object({ email }) }),
+  async (req, res) => {
+    const { email } = req.body;
 
-  const result = await sendEmail(email);
+    const result = await sendEmail(email);
 
-  res.status(200).json({
-    success: true,
-    message: 'Verification code sent successfully',
-    data: {
-      email: result.email,
+    res.status(200).json({
+      success: true,
+      message: 'Verification code sent successfully',
+      data: {
+        email: result.email,
+      },
+    });
+  },
+);
+
+router.post(
+  '/signup',
+  accountIpLimiter,
+  authLimiter,
+  validate({ body: z.object({ email, username, verificationCode }) }),
+  async (req, res) => {
+    const { email, username, verificationCode } = req.body;
+
+    const codeId = await checkCode(email, verificationCode);
+    const newUser = await signUpWithCode({ email, username, codeId });
+
+    setSessionCookie(res, await createSession(newUser.id, 'email', req));
+
+    res.status(201).json({
+      success: true,
+      message: 'User created successfully',
+      data: accountData(newUser),
+    });
+  },
+);
+
+router.post(
+  '/login',
+  accountIpLimiter,
+  authLimiter,
+  validate({ body: z.object({ email, verificationCode }) }),
+  async (req, res) => {
+    const { email, verificationCode } = req.body;
+
+    const codeId = await checkCode(email, verificationCode);
+
+    const user = await findUserByEmail(email);
+
+    if (!user) {
+      throw new NotFound('No account uses this email yet. Choose a username to create one.');
     }
-  });
-});
 
-router.post('/signup', accountIpLimiter, authLimiter, validate({ body: z.object({ email, username, verificationCode }) }), async (req, res) => {
-  const { email, username, verificationCode } = req.body;
+    await useCode(codeId);
 
-  const codeId = await checkCode(email, verificationCode);
-  const newUser = await signUpWithCode({ email, username, codeId });
+    setSessionCookie(res, await createSession(user.id, 'email', req));
 
-  setSessionCookie(res, await createSession(newUser.id, 'email', req));
-
-  res.status(201).json({
-    success: true,
-    message: 'User created successfully',
-    data: accountData(newUser)
-  });
-});
-
-router.post('/login', accountIpLimiter, authLimiter, validate({ body: z.object({ email, verificationCode }) }), async (req, res) => {
-  const { email, verificationCode } = req.body;
-
-  const codeId = await checkCode(email, verificationCode);
-
-  const user = await findUserByEmail(email);
-
-  if (!user) {
-    throw new NotFound('No account uses this email yet. Choose a username to create one.');
-  }
-
-  await useCode(codeId);
-
-  setSessionCookie(res, await createSession(user.id, 'email', req));
-
-  res.status(200).json({
-    success: true,
-    message: 'Login successful',
-    data: accountData(user)
-  });
-});
+    res.status(200).json({
+      success: true,
+      message: 'Login successful',
+      data: accountData(user),
+    });
+  },
+);
 
 router.post('/signout', async (req, res) => {
   try {
@@ -77,7 +95,7 @@ router.post('/signout', async (req, res) => {
   res.clearCookie('auth_token');
   res.status(200).json({
     success: true,
-    message: 'Sign out successful'
+    message: 'Sign out successful',
   });
 });
 

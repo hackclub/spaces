@@ -10,7 +10,7 @@ import {
   fetchGithubInstallations,
   fetchInstallationRepos,
   revokeGithubGrant,
-  revokeGithubToken
+  revokeGithubToken,
 } from '../../integrations/github.js';
 import { BadRequest, ServiceUnavailable } from '../../lib/errors.js';
 import { findGithubLink, saveGithubLink } from './oauth.repo.js';
@@ -87,7 +87,9 @@ router.get('/callback', async (req, res) => {
       return finish(res, { github_error: 'token_failed' });
     }
     if (!tokens.refreshToken || !tokens.expiresAt) {
-      logger.error('GitHub returned a user token that never expires. Turn on "Expire user authorization tokens" in the GitHub App settings.');
+      logger.error(
+        'GitHub returned a user token that never expires. Turn on "Expire user authorization tokens" in the GitHub App settings.',
+      );
       await revokeGithubToken(tokens.accessToken);
       return finish(res, { github_error: 'failed' });
     }
@@ -106,7 +108,7 @@ router.get('/callback', async (req, res) => {
       ...githubTokenFields(tokens),
       github_user_id: account.id,
       github_username: account.login,
-      github_linked_at: new Date()
+      github_linked_at: new Date(),
     });
     await revokePreviousLink(previous, account);
 
@@ -147,9 +149,9 @@ router.post('/unlink', requireAuth, async (req, res) => {
 router.get('/repos', requireAuth, async (req, res) => {
   const repos = await withGithub(req.user, [], async ({ token }) => {
     const installations = await fetchGithubInstallations(token);
-    const lists = await Promise.all(installations
-      .slice(0, MAX_INSTALLATIONS)
-      .map((installation) => fetchInstallationRepos(token, installation.id)));
+    const lists = await Promise.all(
+      installations.slice(0, MAX_INSTALLATIONS).map((installation) => fetchInstallationRepos(token, installation.id)),
+    );
     const unique = new Map(lists.flatMap((list) => list.repos).map((repo) => [repo.name, repo]));
     return [...unique.values()].sort(byLastPush);
   });
@@ -163,20 +165,22 @@ router.get('/access', requireAuth, async (req, res) => {
     const installations = await fetchGithubInstallations(token);
     return {
       install_url: installUrl(),
-      installations: await Promise.all(installations.slice(0, MAX_INSTALLATIONS).map(async (installation) => {
-        const selected = installation.allRepositories
-          ? null
-          : await fetchInstallationRepos(token, installation.id, { maxPages: 1 });
-        return {
-          id: installation.id,
-          account: installation.account,
-          account_type: installation.accountType,
-          all_repositories: installation.allRepositories,
-          repositories: selected ? selected.repos.map((repo) => repo.name).sort() : [],
-          repository_count: selected ? selected.total : null,
-          manage_url: installation.manageUrl
-        };
-      }))
+      installations: await Promise.all(
+        installations.slice(0, MAX_INSTALLATIONS).map(async (installation) => {
+          const selected = installation.allRepositories
+            ? null
+            : await fetchInstallationRepos(token, installation.id, { maxPages: 1 });
+          return {
+            id: installation.id,
+            account: installation.account,
+            account_type: installation.accountType,
+            all_repositories: installation.allRepositories,
+            repositories: selected ? selected.repos.map((repo) => repo.name).sort() : [],
+            repository_count: selected ? selected.total : null,
+            manage_url: installation.manageUrl,
+          };
+        }),
+      ),
     };
   });
 

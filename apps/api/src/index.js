@@ -7,13 +7,13 @@ import { logger } from './lib/logger.js';
 const port = config.port;
 
 async function main() {
-	await pg.raw('select 1');
-	logger.info('Connected to PostgreSQL');
+  await pg.raw('select 1');
+  logger.info('Connected to PostgreSQL');
 
-	app.listen(port, () => {
-		logger.info(`Server is up at http://localhost:${port}`);
-		startAutoStopJob();
-	});
+  app.listen(port, () => {
+    logger.info(`Server is up at http://localhost:${port}`);
+    startAutoStopJob();
+  });
 }
 
-main()
+main();

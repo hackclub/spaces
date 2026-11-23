@@ -5,13 +5,25 @@ import { requireAuth } from '../auth/auth.middleware.js';
 import { resolveAccess, isStaffPermissionList, grantableRoles } from '../roles/permissions.service.js';
 import { githubAppConfigured } from '../../integrations/github.js';
 import { githubStatus } from '../oauth/github.service.js';
-import { hackatimeOAuthConfigured, revokeHackatimeToken, decryptToken, readHackatimeKey, sealHackatimeKey } from '../../integrations/hackatime.js';
+import {
+  hackatimeOAuthConfigured,
+  revokeHackatimeToken,
+  decryptToken,
+  readHackatimeKey,
+  sealHackatimeKey,
+} from '../../integrations/hackatime.js';
 import { Conflict } from '../../lib/errors.js';
-import { countUserSpaces, markHackatimePromptAnswered, findOtherUserByUsername, updateUser, findUserById } from './users.repo.js';
+import {
+  countUserSpaces,
+  markHackatimePromptAnswered,
+  findOtherUserByUsername,
+  updateUser,
+  findUserById,
+} from './users.repo.js';
 
 const router = express.Router();
 
-router.get("/me", requireAuth, async (req, res) => {
+router.get('/me', requireAuth, async (req, res) => {
   const { user } = req;
   const access = await resolveAccess(user, req);
   const permissions = [...access.permissions];
@@ -32,7 +44,8 @@ router.get("/me", requireAuth, async (req, res) => {
       has_hackatime_key: Boolean(user.hackatime_api_key),
       hackatime_available: hackatimeAvailable,
       hackatime_linked: hackatimeLinked,
-      hackatime_prompt: hackatimeAvailable && !hackatimeLinked && !user.hackatime_api_key && !user.hackatime_prompt_answered_at,
+      hackatime_prompt:
+        hackatimeAvailable && !hackatimeLinked && !user.hackatime_api_key && !user.hackatime_prompt_answered_at,
       hackatime_needs_switch: hackatimeAvailable && !hackatimeLinked && Boolean(user.hackatime_api_key),
       hackclub_id: user.hackclub_id,
       hackclub_verification_status: user.hackclub_verification_status,
@@ -40,10 +53,10 @@ router.get("/me", requireAuth, async (req, res) => {
       github_username: user.github_linked_at ? user.github_username : null,
       github_available: githubAppConfigured(),
       github_linked: github === 'connected',
-      github_reconnect: github === 'reconnect'
-    }
-  })
-})
+      github_reconnect: github === 'reconnect',
+    },
+  });
+});
 
 router.get('/limits', requireAuth, async (req, res) => {
   const { user } = req;
@@ -56,8 +69,8 @@ router.get('/limits', requireAuth, async (req, res) => {
       spaces: counts.spaces,
       max_spaces: user.max_spaces,
       running: counts.running,
-      max_running: user.max_running
-    }
+      max_running: user.max_running,
+    },
   });
 });
 
@@ -69,7 +82,7 @@ router.post('/hackatime-prompt', requireAuth, async (req, res) => {
 const profileUpdate = z.object({
   username: z.string().optional(),
   hackatime_api_key: hackatimeKey.nullable().optional(),
-  vscode_extensions: extensionList.optional()
+  vscode_extensions: extensionList.optional(),
 });
 
 const updateProfile = async (req, res) => {
@@ -117,8 +130,8 @@ const updateProfile = async (req, res) => {
       username: updatedUser.username,
       email: updatedUser.email,
       has_hackatime_key: Boolean(updatedUser.hackatime_api_key),
-      vscode_extensions: updatedUser.vscode_extensions
-    }
+      vscode_extensions: updatedUser.vscode_extensions,
+    },
   });
 };
 

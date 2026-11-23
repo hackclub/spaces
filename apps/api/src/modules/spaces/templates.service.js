@@ -8,8 +8,8 @@ export const templateSource = (config) => config.build?.tag ?? config.image;
 
 const isCurrent = (template, config) => Boolean(template) && template.source === templateSource(config);
 
-const isFresh = (template, config) => isCurrent(template, config)
-  && Date.now() - new Date(template.built_at).getTime() < TEMPLATE_MAX_AGE_MS;
+const isFresh = (template, config) =>
+  isCurrent(template, config) && Date.now() - new Date(template.built_at).getTime() < TEMPLATE_MAX_AGE_MS;
 
 const guiTypes = (configs) => Object.entries(configs).filter(([, config]) => config.kind === 'gui');
 
@@ -20,16 +20,22 @@ export const findTemplate = async (type, config) => {
 
 export const readyTemplateTypes = async (configs) => {
   const templates = await pg('space_templates');
-  return new Set(templates.filter((template) => configs[template.type] && isCurrent(template, configs[template.type])).map((template) => template.type));
+  return new Set(
+    templates
+      .filter((template) => configs[template.type] && isCurrent(template, configs[template.type]))
+      .map((template) => template.type),
+  );
 };
 
 export const appVersion = (version) => (version ? String(version).replace(/-ls\d+$/, '') : null);
 
 export const templateVersions = async (configs) => {
   const templates = await pg('space_templates');
-  return new Map(templates
-    .filter((template) => configs[template.type] && isCurrent(template, configs[template.type]) && template.version)
-    .map((template) => [template.type, appVersion(template.version)]));
+  return new Map(
+    templates
+      .filter((template) => configs[template.type] && isCurrent(template, configs[template.type]) && template.version)
+      .map((template) => [template.type, appVersion(template.version)]),
+  );
 };
 
 export const listTemplates = async (configs) => {
@@ -42,7 +48,7 @@ export const listTemplates = async (configs) => {
     source: templateSource(config),
     current: isCurrent(byType[type], config),
     builtAt: byType[type]?.built_at ?? null,
-    sizeBytes: byType[type]?.size_bytes ? Number(byType[type].size_bytes) : null
+    sizeBytes: byType[type]?.size_bytes ? Number(byType[type].size_bytes) : null,
   }));
 };
 
@@ -63,20 +69,19 @@ export const listSpaceTypes = async (configs) => {
       source: gui ? templateSource(config) : null,
       versions: (config.versions ?? []).map((version) => ({
         name: version.name,
-        current: version.current
-          ?? (version.fromTemplate && current ? template.version : null),
+        current: version.current ?? (version.fromTemplate && current ? template.version : null),
         note: version.note ?? null,
         fromTemplate: Boolean(version.fromTemplate),
-        latestUrl: version.latestUrl
+        latestUrl: version.latestUrl,
       })),
       template: gui
         ? {
-          current,
-          builtAt: template?.built_at ?? null,
-          sizeBytes: template?.size_bytes ? Number(template.size_bytes) : null,
-          version: template?.version ?? null
-        }
-        : null
+            current,
+            builtAt: template?.built_at ?? null,
+            sizeBytes: template?.size_bytes ? Number(template.size_bytes) : null,
+            version: template?.version ?? null,
+          }
+        : null,
     };
   });
 };
@@ -87,7 +92,14 @@ export const buildTemplate = async (type, config) => {
   const previous = await pg('space_templates').where('type', type).first();
 
   await pg('space_templates')
-    .insert({ type, source, snapshot_id: snapshotId, size_bytes: sizeBytes, version: version ?? null, built_at: new Date() })
+    .insert({
+      type,
+      source,
+      snapshot_id: snapshotId,
+      size_bytes: sizeBytes,
+      version: version ?? null,
+      built_at: new Date(),
+    })
     .onConflict('type')
     .merge();
 
@@ -121,7 +133,9 @@ export const rebuildTemplates = async (configs, { force = false, only = null } =
 
   const results = await Promise.allSettled(due.map(([type, config]) => buildTemplate(type, config)));
 
-  return due.map(([type], index) => (results[index].status === 'fulfilled'
-    ? { ok: true, ...results[index].value }
-    : { ok: false, type, error: results[index].reason?.message || 'Failed to build the template' }));
+  return due.map(([type], index) =>
+    results[index].status === 'fulfilled'
+      ? { ok: true, ...results[index].value }
+      : { ok: false, type, error: results[index].reason?.message || 'Failed to build the template' },
+  );
 };

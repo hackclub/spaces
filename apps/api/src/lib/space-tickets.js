@@ -11,7 +11,8 @@ const storedSecrets = createTokenCrypto(() => config.spacesTicketKey);
 
 export const sealSpaceSecret = (secret) => (storedSecrets.configured() ? storedSecrets.encrypt(secret) : secret);
 
-export const openSpaceSecret = (stored) => (typeof stored === 'string' && stored.startsWith('v1.') ? storedSecrets.decrypt(stored) : stored);
+export const openSpaceSecret = (stored) =>
+  typeof stored === 'string' && stored.startsWith('v1.') ? storedSecrets.decrypt(stored) : stored;
 
 export const createSpaceTicket = (secret, ttlMs = TICKET_TTL_MS) => signSpaceTicket(secret, ttlMs);
 

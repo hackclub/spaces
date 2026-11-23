@@ -76,7 +76,7 @@
 }
 
 :root,
-[data-theme="light"] {
+[data-theme='light'] {
   --red: #ec3750;
   --orange: #ff8c37;
   --yellow: #f1c40f;
@@ -97,7 +97,7 @@
   color-scheme: light;
 }
 
-[data-theme="dark"] {
+[data-theme='dark'] {
   --red: #ff4060;
   --orange: #ff9c47;
   --yellow: #f9d423;
@@ -118,7 +118,7 @@
   color-scheme: dark;
 }
 
-[data-theme="darkPurple"] {
+[data-theme='darkPurple'] {
   --red: #ff6b9d;
   --orange: #ffaa6b;
   --yellow: #ffd966;
@@ -139,7 +139,7 @@
   color-scheme: dark;
 }
 
-[data-theme="catppuccin"] {
+[data-theme='catppuccin'] {
   --red: #f38ba8;
   --orange: #fab387;
   --yellow: #f9e2af;
@@ -160,7 +160,7 @@
   color-scheme: dark;
 }
 
-[data-theme="nord"] {
+[data-theme='nord'] {
   --red: #bf616a;
   --orange: #d08770;
   --yellow: #ebcb8b;
@@ -181,7 +181,7 @@
   color-scheme: dark;
 }
 
-[data-theme="darkGradient"] {
+[data-theme='darkGradient'] {
   --red: #ff4d6d;
   --orange: #ff9057;
   --yellow: #ffda77;
@@ -202,7 +202,7 @@
   color-scheme: dark;
 }
 
-[data-theme="lgbtq"] {
+[data-theme='lgbtq'] {
   --red: #ff5c6c;
   --orange: #ff9f43;
   --yellow: #ffd84d;
@@ -223,7 +223,7 @@
   color-scheme: dark;
 }
 
-[data-theme="sunset"] {
+[data-theme='sunset'] {
   --red: #e04f5f;
   --orange: #ec7a2f;
   --yellow: #e9a826;
@@ -244,7 +244,7 @@
   color-scheme: light;
 }
 
-[data-theme="ocean"] {
+[data-theme='ocean'] {
   --red: #ff6b9d;
   --orange: #ff9f7f;
   --yellow: #ffd97d;
@@ -265,7 +265,7 @@
   color-scheme: dark;
 }
 
-[data-theme="forest"] {
+[data-theme='forest'] {
   --red: #e74c3c;
   --orange: #f39c12;
   --yellow: #f1c40f;
@@ -286,7 +286,7 @@
   color-scheme: dark;
 }
 
-[data-theme="light"] {
+[data-theme='light'] {
   --btn-red: color-mix(in srgb, var(--red) 90%, var(--black));
   --btn-blue: color-mix(in srgb, var(--blue) 78%, var(--black));
   --btn-green-hover: color-mix(in srgb, var(--btn-green) 88%, var(--white));
@@ -295,27 +295,27 @@
   --on-orange: var(--black);
 }
 
-[data-theme="dark"] {
+[data-theme='dark'] {
   --btn-purple: color-mix(in srgb, var(--purple) 90%, var(--black));
 }
 
-[data-theme="nord"] {
+[data-theme='nord'] {
   --btn-red: color-mix(in srgb, var(--red) 81%, var(--black));
 }
 
-[data-theme="sunset"] {
+[data-theme='sunset'] {
   --btn-red: color-mix(in srgb, var(--red) 83%, var(--black));
   --btn-green: color-mix(in srgb, var(--green) 76%, var(--black));
   --btn-orange-hover: color-mix(in srgb, var(--btn-orange) 88%, var(--white));
   --on-orange: var(--black);
 }
 
-[data-theme="forest"] {
+[data-theme='forest'] {
   --btn-red: color-mix(in srgb, var(--red) 81%, var(--black));
   --on-purple: #ffffff;
 }
 
-[data-theme="light"] {
+[data-theme='light'] {
   --ui-text-muted: color-mix(in srgb, var(--black) 36%, var(--muted));
   --ui-success: color-mix(in srgb, var(--black) 57%, var(--green));
   --ui-warning: color-mix(in srgb, var(--black) 50%, var(--orange));
@@ -323,21 +323,21 @@
   --ui-danger: color-mix(in srgb, var(--black) 26%, var(--red));
 }
 
-[data-theme="catppuccin"] {
+[data-theme='catppuccin'] {
   --ui-text-muted: color-mix(in srgb, var(--black) 22%, var(--muted));
 }
 
-[data-theme="nord"] {
+[data-theme='nord'] {
   --ui-warning: color-mix(in srgb, var(--black) 30%, var(--orange));
   --ui-accent: color-mix(in srgb, var(--black) 24%, var(--blue));
   --ui-danger: color-mix(in srgb, var(--black) 48%, var(--red));
 }
 
-[data-theme="darkGradient"] {
+[data-theme='darkGradient'] {
   --ui-accent: color-mix(in srgb, var(--black) 2%, var(--blue));
 }
 
-[data-theme="sunset"] {
+[data-theme='sunset'] {
   --ui-text-muted: color-mix(in srgb, var(--black) 27%, var(--muted));
   --ui-success: color-mix(in srgb, var(--black) 38%, var(--green));
   --ui-warning: color-mix(in srgb, var(--black) 47%, var(--orange));
@@ -345,11 +345,11 @@
   --ui-danger: color-mix(in srgb, var(--black) 34%, var(--red));
 }
 
-[data-theme="ocean"] {
+[data-theme='ocean'] {
   --ui-text-muted: color-mix(in srgb, var(--black) 2%, var(--muted));
 }
 
-[data-theme="forest"] {
+[data-theme='forest'] {
   --ui-text-muted: color-mix(in srgb, var(--black) 30%, var(--muted));
   --ui-success: color-mix(in srgb, var(--black) 49%, var(--green));
   --ui-warning: color-mix(in srgb, var(--black) 32%, var(--orange));
@@ -366,8 +366,7 @@
     radial-gradient(40% 40% at 100% 22%, rgba(61, 220, 132, 0.17), transparent 70%),
     radial-gradient(46% 42% at 100% 100%, rgba(76, 201, 240, 0.21), transparent 70%),
     radial-gradient(44% 40% at 50% 100%, rgba(122, 167, 255, 0.16), transparent 70%),
-    radial-gradient(46% 44% at 0% 82%, rgba(192, 132, 252, 0.24), transparent 70%),
-    #0f0a15;
+    radial-gradient(46% 44% at 0% 82%, rgba(192, 132, 252, 0.24), transparent 70%), #0f0a15;
   --sunset-glow: linear-gradient(180deg, #fff1e6 0%, #ffe6d8 55%, #fddbd6 100%);
   --dark-gradient: linear-gradient(135deg, #0a0f1a 0%, #0f1a2a 25%, #1a2a3a 50%, #0f1a2a 75%, #0a0f1a 100%);
 }

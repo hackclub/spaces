@@ -1,22 +1,22 @@
 <script>
-  import { onMount } from "svelte";
-  import { confirmAction } from "../confirm.svelte.js";
-  import { errorMessage } from "../api/client.js";
-  import * as clubsApi from "../api/clubs.js";
-  import { userData } from "../../stores/user.svelte";
-  import ClubLinkPrompt from "./ClubLinkPrompt.svelte";
-  import ClubInfo from "./ClubInfo.svelte";
-  import ClubShips from "./ClubShips.svelte";
+  import { onMount } from 'svelte';
+  import { confirmAction } from '../confirm.svelte.js';
+  import { errorMessage } from '../api/client.js';
+  import * as clubsApi from '../api/clubs.js';
+  import { userData } from '../../stores/user.svelte';
+  import ClubLinkPrompt from './ClubLinkPrompt.svelte';
+  import ClubInfo from './ClubInfo.svelte';
+  import ClubShips from './ClubShips.svelte';
 
   let clubData = $state(null);
   let ships = $state([]);
   let loading = $state(true);
   let linkLoading = $state(false);
   let shipsLoading = $state(false);
-  let shipsError = $state("");
-  let error = $state("");
-  let message = $state("");
-  let activeTab = $state("info");
+  let shipsError = $state('');
+  let error = $state('');
+  let message = $state('');
+  let activeTab = $state('info');
 
   onMount(() => {
     loadClubData();
@@ -24,7 +24,7 @@
 
   async function loadClubData() {
     loading = true;
-    error = "";
+    error = '';
 
     try {
       const data = await clubsApi.getMyClub();
@@ -33,7 +33,7 @@
         loadShips();
       }
     } catch (err) {
-      error = errorMessage(err, "Failed to load club data");
+      error = errorMessage(err, 'Failed to load club data');
       console.error(err);
     } finally {
       loading = false;
@@ -42,13 +42,13 @@
 
   async function loadShips() {
     shipsLoading = true;
-    shipsError = "";
+    shipsError = '';
 
     try {
       const data = await clubsApi.getMyClubShips();
       ships = data.data.ships || [];
     } catch (err) {
-      console.error("Failed to load ships:", err);
+      console.error('Failed to load ships:', err);
       shipsError = errorMessage(err, "Couldn't load your club's ships.", "Couldn't load your club's ships.");
     } finally {
       shipsLoading = false;
@@ -57,12 +57,12 @@
 
   async function connectClub() {
     linkLoading = true;
-    error = "";
-    message = "";
+    error = '';
+    message = '';
 
     try {
       await clubsApi.linkClub();
-      message = "Club connected.";
+      message = 'Club connected.';
       await loadClubData();
     } catch (err) {
       error = linkError(err);
@@ -74,25 +74,27 @@
 
   function linkError(err) {
     const email = userData.user?.email;
-    if (err?.status === 404) return `${email} isn't on any club's leader or member list. Ask your club leader to add it, or change your email to the one your club has.`;
-    if (err?.status === 403) return "Club leaders need a Hack Club account. Connect it in Settings, then connect your club again.";
+    if (err?.status === 404)
+      return `${email} isn't on any club's leader or member list. Ask your club leader to add it, or change your email to the one your club has.`;
+    if (err?.status === 403)
+      return 'Club leaders need a Hack Club account. Connect it in Settings, then connect your club again.';
     return errorMessage(err, "Couldn't connect your club.");
   }
 
   async function disconnectClub() {
-    error = "";
-    message = "";
+    error = '';
+    message = '';
     const clubName = clubData.displayName || clubData.name;
     const disconnected = await confirmAction({
       title: `Disconnect ${clubName}?`,
-      message: `You stop being a ${clubData.role === "leader" ? "leader" : "member"} of ${clubName} on Spaces, and this page stops showing its info and ships. You can connect it again with your registered email.`,
-      warning: "Without a club, you can only create new spaces if your Hack Club account is connected and verified.",
-      confirmLabel: "Disconnect club",
-      busyLabel: "Disconnecting…",
+      message: `You stop being a ${clubData.role === 'leader' ? 'leader' : 'member'} of ${clubName} on Spaces, and this page stops showing its info and ships. You can connect it again with your registered email.`,
+      warning: 'Without a club, you can only create new spaces if your Hack Club account is connected and verified.',
+      confirmLabel: 'Disconnect club',
+      busyLabel: 'Disconnecting…',
       action: clubsApi.unlinkClub,
     });
     if (!disconnected) return;
-    message = "Club disconnected.";
+    message = 'Club disconnected.';
     clubData = null;
     ships = [];
   }
@@ -111,19 +113,19 @@
     <div class="club-tabs">
       <button
         class="tab-btn"
-        class:active={activeTab === "info"}
-        aria-pressed={activeTab === "info"}
-        onclick={() => (activeTab = "info")}
+        class:active={activeTab === 'info'}
+        aria-pressed={activeTab === 'info'}
+        onclick={() => (activeTab = 'info')}
       >
         Club info
       </button>
       <button
         class="tab-btn"
-        class:active={activeTab === "ships"}
-        aria-pressed={activeTab === "ships"}
-        onclick={() => (activeTab = "ships")}
+        class:active={activeTab === 'ships'}
+        aria-pressed={activeTab === 'ships'}
+        onclick={() => (activeTab = 'ships')}
       >
-        Ships{shipsLoading || shipsError ? "" : ` (${ships.length})`}
+        Ships{shipsLoading || shipsError ? '' : ` (${ships.length})`}
       </button>
     </div>
 
@@ -134,9 +136,9 @@
       <div class="success">{message}</div>
     {/if}
 
-    {#if activeTab === "info"}
+    {#if activeTab === 'info'}
       <ClubInfo club={clubData} {loading} busy={linkLoading} onrefresh={loadClubData} ondisconnect={disconnectClub} />
-    {:else if activeTab === "ships"}
+    {:else if activeTab === 'ships'}
       <ClubShips {ships} loading={shipsLoading} error={shipsError} />
     {/if}
   {/if}
@@ -167,11 +169,15 @@
     border-radius: 8px;
     background: transparent;
     color: var(--ui-text-muted);
-    font-family: Phantom Sans, sans-serif;
+    font-family:
+      Phantom Sans,
+      sans-serif;
     font-size: var(--font-size-md);
     font-weight: bold;
     cursor: pointer;
-    transition: background 0.15s ease-in-out, color 0.15s ease-in-out;
+    transition:
+      background 0.15s ease-in-out,
+      color 0.15s ease-in-out;
   }
 
   .tab-btn:hover:not(.active) {

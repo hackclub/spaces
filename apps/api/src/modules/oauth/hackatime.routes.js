@@ -9,7 +9,7 @@ import {
   fetchHackatimeProfile,
   fetchHackatimeKey,
   revokeHackatimeToken,
-  sealHackatimeKey
+  sealHackatimeKey,
 } from '../../integrations/hackatime.js';
 import { BadRequest, ServiceUnavailable } from '../../lib/errors.js';
 import { findHackatimeToken, saveHackatimeLink, clearHackatimeLink } from './oauth.repo.js';
@@ -18,7 +18,11 @@ import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
 
-const flow = createOAuthFlow({ cookie: 'hackatime_oauth_state', path: '/api/v1/oauth/hackatime', modes: ['hackatime'] });
+const flow = createOAuthFlow({
+  cookie: 'hackatime_oauth_state',
+  path: '/api/v1/oauth/hackatime',
+  modes: ['hackatime'],
+});
 
 const finish = (res, params) => res.redirect(`/settings#${new URLSearchParams(params)}`);
 
@@ -74,7 +78,7 @@ router.get('/callback', async (req, res) => {
       hackatime_api_key: sealHackatimeKey(apiKey),
       hackatime_user_id: profile?.id != null ? String(profile.id) : null,
       hackatime_token: encryptToken(accessToken),
-      hackatime_linked_at: new Date()
+      hackatime_linked_at: new Date(),
     });
     await revokeHackatimeToken(decryptToken(previous?.hackatime_token));
 

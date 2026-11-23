@@ -8,7 +8,7 @@ export const recordRunStop = async (spaceId, reason, { timedOut = false } = {}) 
       .whereNull('stopped_at')
       .update({
         stopped_at: timedOut ? pg.raw("least(now(), started_at + interval '3 hours')") : new Date(),
-        stop_reason: reason
+        stop_reason: reason,
       });
   } catch (err) {
     logger.error(`Failed to record stop of space ${spaceId}`, { err });
@@ -22,7 +22,7 @@ export const recordRunStart = async (space) => {
       space_id: space.id,
       user_id: space.user_id,
       type: space.type,
-      started_at: new Date()
+      started_at: new Date(),
     });
   } catch (err) {
     logger.error(`Failed to record start of space ${space.id}`, { err });
@@ -45,7 +45,7 @@ export const getUsage = async (since) => {
       pg.raw('(max(extract(epoch from ? - space_runs.started_at)) / 3600)::float as longest_hours', [end]),
       pg.raw('count(distinct date(space_runs.started_at))::int as active_days'),
       pg.raw('bool_or(space_runs.stopped_at is null) as running_now'),
-      pg.raw('max(space_runs.started_at) as last_started')
+      pg.raw('max(space_runs.started_at) as last_started'),
     )
     .orderBy('hours', 'desc');
 };

@@ -10,7 +10,7 @@
     { value: 7, label: 'Last 7 days' },
     { value: 30, label: 'Last 30 days' },
     { value: 90, label: 'Last 90 days' },
-    { value: null, label: 'All time' }
+    { value: null, label: 'All time' },
   ];
 
   let days = $state(null);
@@ -56,7 +56,9 @@
         failed += result.failed;
         importMessage = `Recounting spaces, ${result.remaining} left${failed ? `, ${failed} failed` : ''}`;
       } while (result.remaining > 0);
-      importMessage = failed ? `Recounted, but ${failed} spaces failed. Try again later.` : "Recounted every space with Hackatime's rule.";
+      importMessage = failed
+        ? `Recounted, but ${failed} spaces failed. Try again later.`
+        : "Recounted every space with Hackatime's rule.";
       await load();
     } catch (err) {
       importMessage = err.message;
@@ -70,11 +72,10 @@
   }
 
   $effect.pre(() => {
-    days, type, load();
+    (days, type, load());
   });
   let typeOptions = $derived((report?.byType ?? []).map((item) => ({ value: item.type, label: item.label })));
   let maxTypeSeconds = $derived(Math.max(1, ...(report?.byType ?? []).map((item) => item.seconds)));
-
 </script>
 
 <section class="hackatime">
@@ -100,7 +101,10 @@
     <p class="note error">{error}</p>
   {:else if report}
     {#if !report.configured}
-      <p class="note warn">Hackatime isn't connected yet. Add an admin key with only the <code>heartbeats:read</code> scope as <code>HACKATIME_ADMIN_KEY</code> in Vercel.</p>
+      <p class="note warn">
+        Hackatime isn't connected yet. Add an admin key with only the <code>heartbeats:read</code> scope as
+        <code>HACKATIME_ADMIN_KEY</code> in Vercel.
+      </p>
     {/if}
 
     <h2 class="visually-hidden">Summary</h2>
@@ -109,12 +113,17 @@
         <h3>
           Total
           <InfoTip label="What's counted">
-            Time from Nov 1, 2026 until spaces started tagging their Hackatime heartbeats{report.trackingSince ? ` on ${formatDate(report.trackingSince)}` : ''} can't be told apart from other machines, so it isn't counted.
+            Time from Nov 1, 2026 until spaces started tagging their Hackatime heartbeats{report.trackingSince
+              ? ` on ${formatDate(report.trackingSince)}`
+              : ''} can't be told apart from other machines, so it isn't counted.
           </InfoTip>
         </h3>
         <p class="big">{hours(report.totalSeconds)}</p>
         <p class="sub">
-          {report.users.length} {report.users.length === 1 ? 'person' : 'people'}{report.bySource.hetzner ? `, ${hours(report.bySource.hetzner)} from the old server` : ''}
+          {report.users.length}
+          {report.users.length === 1 ? 'person' : 'people'}{report.bySource.hetzner
+            ? `, ${hours(report.bySource.hetzner)} from the old server`
+            : ''}
         </p>
       </div>
       <div class="card">
@@ -125,7 +134,11 @@
     </div>
 
     {#if report.excludedSpaces}
-      <p class="note">{report.excludedSpaces} {report.excludedSpaces === 1 ? 'space is' : 'spaces are'} left out of these numbers. Change that in the space's moderation window.</p>
+      <p class="note">
+        {report.excludedSpaces}
+        {report.excludedSpaces === 1 ? 'space is' : 'spaces are'} left out of these numbers. Change that in the space's moderation
+        window.
+      </p>
     {/if}
 
     <h3 class="section">By space type</h3>
@@ -147,12 +160,19 @@
           {#each report.byType as item (item.type)}
             <tr class:selected={type === item.type}>
               <td>
-                <button class="type-pick" aria-pressed={type === item.type} onclick={() => pickType(item.type)}>{item.label}</button>
-                {#if item.tracksHackatime === false}<span class="tag" title="No Hackatime plugin, so it never shows time">doesn't track</span>{/if}
+                <button class="type-pick" aria-pressed={type === item.type} onclick={() => pickType(item.type)}
+                  >{item.label}</button
+                >
+                {#if item.tracksHackatime === false}<span
+                    class="tag"
+                    title="No Hackatime plugin, so it never shows time">doesn't track</span
+                  >{/if}
               </td>
               <td>
                 {hours(item.seconds)}
-                <span class="bar" aria-hidden="true"><span style="width: {(item.seconds / maxTypeSeconds) * 100}%"></span></span>
+                <span class="bar" aria-hidden="true"
+                  ><span style="width: {(item.seconds / maxTypeSeconds) * 100}%"></span></span
+                >
               </td>
               <td>{percent(item.share)}</td>
               <td>{item.people}</td>
@@ -167,14 +187,25 @@
     </div>
 
     {#if report.daily.length > 1}
-      <StatChart title={`Hackatime hours per day${report.typeLabel ? ` in ${report.typeLabel}` : ''}`} rows={report.daily} key="hours" format={(value) => `${value} h`} />
+      <StatChart
+        title={`Hackatime hours per day${report.typeLabel ? ` in ${report.typeLabel}` : ''}`}
+        rows={report.daily}
+        key="hours"
+        format={(value) => `${value} h`}
+      />
     {/if}
 
     {#if canImport && !type && report.configured}
       <details class="maintenance">
         <summary>Maintenance</summary>
         <div class="import">
-          <button class="btn btn-secondary" onclick={recalculate} disabled={importing} title="Recounts every space's time from Hackatime, counting each gap between heartbeats up to 2 minutes like Hackatime does">Recalculate time</button>
+          <button
+            class="btn btn-secondary"
+            onclick={recalculate}
+            disabled={importing}
+            title="Recounts every space's time from Hackatime, counting each gap between heartbeats up to 2 minutes like Hackatime does"
+            >Recalculate time</button
+          >
         </div>
         {#if importMessage}<p class="note" role="status">{importMessage}</p>{/if}
       </details>
@@ -197,12 +228,28 @@
               {@const key = `${person.userId}|${person.hackatimeUserId}`}
               <tr>
                 <td>
-                  <button class="btn btn-quiet btn-sm expand" aria-expanded={expanded.has(key)} onclick={() => toggle(key)}>
-                    <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                  <button
+                    class="btn btn-quiet btn-sm expand"
+                    aria-expanded={expanded.has(key)}
+                    onclick={() => toggle(key)}
+                  >
+                    <svg
+                      class="chevron"
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg
+                    >
                     {#if person.username}
                       <strong>{person.username}</strong> <span class="sub">{person.email}</span>
                     {:else}
-                      <strong>Hackatime user #{person.hackatimeUserId}</strong> <span class="sub">no Spaces account matched</span>
+                      <strong>Hackatime user #{person.hackatimeUserId}</strong>
+                      <span class="sub">no Spaces account matched</span>
                     {/if}
                   </button>
                 </td>
@@ -216,7 +263,8 @@
                   <tr class="space-row">
                     <td>
                       {#if space.spaceId}
-                        {space.name ?? `Space #${space.spaceId}`} <span class="sub">#{space.spaceId} · {space.typeLabel}</span>
+                        {space.name ?? `Space #${space.spaceId}`}
+                        <span class="sub">#{space.spaceId} · {space.typeLabel}</span>
                       {:else}
                         Old server machine <code>{space.machine || 'unknown'}</code>
                       {/if}
@@ -274,7 +322,7 @@
     text-decoration-color: currentColor;
   }
 
-  .type-pick[aria-pressed="true"] {
+  .type-pick[aria-pressed='true'] {
     text-decoration: none;
   }
 
@@ -440,7 +488,7 @@
     transition: transform 0.15s ease-in-out;
   }
 
-  .expand[aria-expanded="true"] .chevron {
+  .expand[aria-expanded='true'] .chevron {
     transform: rotate(90deg);
   }
 

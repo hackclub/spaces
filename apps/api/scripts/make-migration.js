@@ -23,14 +23,15 @@ if (names.length !== 1 || !/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(names[0])) {
 
 const toStamp = (time) => new Date(time).toISOString().replace(/\D/g, '').slice(0, 14);
 
-const fromDigits = (digits) => Date.UTC(
-  Number(digits.slice(0, 4)),
-  Number(digits.slice(4, 6)) - 1,
-  Number(digits.slice(6, 8)),
-  Number(digits.slice(8, 10) || 0),
-  Number(digits.slice(10, 12) || 0),
-  Number(digits.slice(12, 14) || 0)
-);
+const fromDigits = (digits) =>
+  Date.UTC(
+    Number(digits.slice(0, 4)),
+    Number(digits.slice(4, 6)) - 1,
+    Number(digits.slice(6, 8)),
+    Number(digits.slice(8, 10) || 0),
+    Number(digits.slice(10, 12) || 0),
+    Number(digits.slice(12, 14) || 0),
+  );
 
 const earliestAfter = (file) => {
   const digits = /^(\d+)_/.exec(file)?.[1] ?? '';

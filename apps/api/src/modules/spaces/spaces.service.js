@@ -1,18 +1,24 @@
-import { findSandbox } from "../../integrations/vercel-sandbox.js";
-import { spaceEnterUrl } from "../../lib/space-tickets.js";
-import { BadRequest, Conflict, Forbidden, NotFound } from "../../lib/errors.js";
-import { spaceNameFor } from "./workspace.js";
-import { findOwnedSpace as findOwnedSpaceRow, findOpenableSpace, touchLastOpened, listUserSpaceRows } from "./spaces.repo.js";
+import { findSandbox } from '../../integrations/vercel-sandbox.js';
+import { spaceEnterUrl } from '../../lib/space-tickets.js';
+import { BadRequest, Conflict, Forbidden, NotFound } from '../../lib/errors.js';
+import { spaceNameFor } from './workspace.js';
+import {
+  findOwnedSpace as findOwnedSpaceRow,
+  findOpenableSpace,
+  touchLastOpened,
+  listUserSpaceRows,
+} from './spaces.repo.js';
 import { logger } from '../../lib/logger.js';
 
-export const lockedError = (space, action = "used") => new Forbidden(
-  `This space was locked by Hack Club moderators and can't be ${action}${space.locked_reason ? `. Reason: ${space.locked_reason}` : "."}`,
-  { code: "space_locked" }
-);
+export const lockedError = (space, action = 'used') =>
+  new Forbidden(
+    `This space was locked by Hack Club moderators and can't be ${action}${space.locked_reason ? `. Reason: ${space.locked_reason}` : '.'}`,
+    { code: 'space_locked' },
+  );
 
 export const requireSpaceId = (spaceId) => {
   if (!spaceId) {
-    throw new BadRequest("Space ID is required");
+    throw new BadRequest('Space ID is required');
   }
 };
 
@@ -33,13 +39,13 @@ const withoutLogin = (url) => {
 export const spaceOpenLink = async (spaceId, user) => {
   const space = await findOpenableSpace(user.id, spaceId);
   if (!space) {
-    throw new NotFound("Space not found");
+    throw new NotFound('Space not found');
   }
   if (space.locked_at) {
-    throw lockedError(space, "opened");
+    throw lockedError(space, 'opened');
   }
   if (!space.running || !space.access_url) {
-    throw new Conflict("Start this space first.");
+    throw new Conflict('Start this space first.');
   }
 
   await touchLastOpened(space.id);
@@ -57,7 +63,7 @@ export const getSpaceStatus = async (actor, spaceId) => {
     const space = await findOwnedSpace(actor, spaceId);
 
     if (!space) {
-      throw new NotFound("Space not found or not owned by user");
+      throw new NotFound('Space not found or not owned by user');
     }
 
     const sandbox = await findSandbox(space.sandbox_name);
@@ -72,17 +78,17 @@ export const getSpaceStatus = async (actor, spaceId) => {
       description: space.description,
       accessUrl: space.access_url,
       status: sandbox.status,
-      running: sandbox.status === "running",
+      running: sandbox.status === 'running',
       startedAt: space.started_at,
     };
   } catch (err) {
-    logger.error("Sandbox error", { err });
+    logger.error('Sandbox error', { err });
 
     if (err instanceof NotFound) {
       throw err;
     }
 
-    throw new Error("Failed to get space status", { cause: err });
+    throw new Error('Failed to get space status', { cause: err });
   }
 };
 
@@ -96,23 +102,23 @@ export const getUserSpaces = async (actor) => {
           ...space,
           access_url: null,
           running: false,
-          folder: space.type === "code-server" ? spaceNameFor(workspace_dir) : null,
+          folder: space.type === 'code-server' ? spaceNameFor(workspace_dir) : null,
           needs_restart: false,
           locked: true,
           locked_reason,
-          status: 'locked'
+          status: 'locked',
         };
       }
       return {
         ...space,
         access_url: withoutLogin(space.access_url),
-        folder: space.type === "code-server" ? spaceNameFor(workspace_dir) : null,
+        folder: space.type === 'code-server' ? spaceNameFor(workspace_dir) : null,
         needs_restart: Boolean(space.running && !ticket_login),
-        status: space.running ? 'running' : 'stopped'
+        status: space.running ? 'running' : 'stopped',
       };
     });
   } catch (err) {
-    logger.error("Database error", { err });
-    throw new Error("Failed to get user spaces", { cause: err });
+    logger.error('Database error', { err });
+    throw new Error('Failed to get user spaces', { cause: err });
   }
 };

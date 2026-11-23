@@ -27,7 +27,7 @@
     'space.full_access': 'Opened space (full access)',
     'space.release': 'Stopped space after moderation',
     'hackatime.import': 'Imported old server Hackatime time',
-    'rebuild_templates': 'Rebuilt space type templates'
+    rebuild_templates: 'Rebuilt space type templates',
   };
 
   let entries = $state([]);
@@ -57,37 +57,77 @@
   function describe(entry) {
     const d = entry.details || {};
     switch (entry.action) {
-      case 'user.limits': return Object.entries(d).map(([field, change]) => `${field === 'max_running' ? 'running at once' : 'max spaces'} from ${change.from} to ${change.to}`).join(', ');
-      case 'user.roles': return d.from ? `from ${roleText(d.from)} to ${roleText(d.to)}` : joined([...(d.added ?? []).map((name) => `+${name}`), ...(d.removed ?? []).map((name) => `−${name}`)].join(', '), d.waiting_for_login && 'when they first sign in');
-      case 'user.superadmin': return d.to ? 'made superadmin' : 'superadmin removed';
-      case 'role.create': return `${d.name}: ${plural((d.permissions ?? []).length, 'permission')}`;
-      case 'role.update': return joined([d.renamed_from ? `renamed from ${d.renamed_from} to ${d.name}` : d.name, ...(d.added ?? []).map((key) => `+${key}`), ...(d.removed ?? []).map((key) => `−${key}`)].join(', '), d.grants && 'changed which roles it can give');
-      case 'role.delete': return d.name;
-      case 'user.beta': return d.to ? 'given' : 'removed';
-      case 'user.sign_out': return plural(d.sessions ?? 0, 'device');
-      case 'user.stop_spaces': return d.spaces?.length ? d.spaces.map((id) => `#${id}`).join(', ') : 'none running';
-      case 'user.delete': return joined(d.username, plural(d.spaces?.length ?? 0, 'space'));
-      case 'space.delete': return spaceName(d);
-      case 'space.lock': return joined(spaceName(d), d.was_running && 'was running');
-      case 'space.unlock': return joined(spaceName(d), d.locked_reason && `had been locked for: ${d.locked_reason}`);
-      case 'space.full_access': return joined(spaceName(d), d.was_running && 'was running', d.locked && 'locked');
+      case 'user.limits':
+        return Object.entries(d)
+          .map(
+            ([field, change]) =>
+              `${field === 'max_running' ? 'running at once' : 'max spaces'} from ${change.from} to ${change.to}`,
+          )
+          .join(', ');
+      case 'user.roles':
+        return d.from
+          ? `from ${roleText(d.from)} to ${roleText(d.to)}`
+          : joined(
+              [...(d.added ?? []).map((name) => `+${name}`), ...(d.removed ?? []).map((name) => `−${name}`)].join(', '),
+              d.waiting_for_login && 'when they first sign in',
+            );
+      case 'user.superadmin':
+        return d.to ? 'made superadmin' : 'superadmin removed';
+      case 'role.create':
+        return `${d.name}: ${plural((d.permissions ?? []).length, 'permission')}`;
+      case 'role.update':
+        return joined(
+          [
+            d.renamed_from ? `renamed from ${d.renamed_from} to ${d.name}` : d.name,
+            ...(d.added ?? []).map((key) => `+${key}`),
+            ...(d.removed ?? []).map((key) => `−${key}`),
+          ].join(', '),
+          d.grants && 'changed which roles it can give',
+        );
+      case 'role.delete':
+        return d.name;
+      case 'user.beta':
+        return d.to ? 'given' : 'removed';
+      case 'user.sign_out':
+        return plural(d.sessions ?? 0, 'device');
+      case 'user.stop_spaces':
+        return d.spaces?.length ? d.spaces.map((id) => `#${id}`).join(', ') : 'none running';
+      case 'user.delete':
+        return joined(d.username, plural(d.spaces?.length ?? 0, 'space'));
+      case 'space.delete':
+        return spaceName(d);
+      case 'space.lock':
+        return joined(spaceName(d), d.was_running && 'was running');
+      case 'space.unlock':
+        return joined(spaceName(d), d.locked_reason && `had been locked for: ${d.locked_reason}`);
+      case 'space.full_access':
+        return joined(spaceName(d), d.was_running && 'was running', d.locked && 'locked');
       case 'space.hackatime_exclude':
-      case 'space.hackatime_include': return spaceName(d);
+      case 'space.hackatime_include':
+        return spaceName(d);
       case 'space.browse':
       case 'space.read':
-      case 'space.download': return d.path ?? '';
+      case 'space.download':
+        return d.path ?? '';
       case 'space.release':
-      case 'hackatime.recalculate': return '';
-      case 'hackatime.import': return `${d.users ?? 0} ${d.users === 1 ? 'person' : 'people'} to import`;
-      case 'rebuild_templates': return (d.templates ?? []).map((template) => (template.ok ? template.type : `${template.type} failed: ${template.error}`)).join(', ');
-      default: return fallback(d);
+      case 'hackatime.recalculate':
+        return '';
+      case 'hackatime.import':
+        return `${d.users ?? 0} ${d.users === 1 ? 'person' : 'people'} to import`;
+      case 'rebuild_templates':
+        return (d.templates ?? [])
+          .map((template) => (template.ok ? template.type : `${template.type} failed: ${template.error}`))
+          .join(', ');
+      default:
+        return fallback(d);
     }
   }
 
   function target(entry) {
     const parts = [];
     if (entry.target_email) parts.push(entry.target_email);
-    if (entry.target_space_id) parts.push(`space #${entry.target_space_id}${entry.target_space_name ? ` (${entry.target_space_name})` : ''}`);
+    if (entry.target_space_id)
+      parts.push(`space #${entry.target_space_id}${entry.target_space_name ? ` (${entry.target_space_name})` : ''}`);
     return parts.join(' · ') || '—';
   }
 
@@ -98,7 +138,7 @@
       const data = await getLogs({
         action: action || null,
         search: search || null,
-        before: more && entries.length ? entries[entries.length - 1].id : null
+        before: more && entries.length ? entries[entries.length - 1].id : null,
       });
       entries = more ? [...entries, ...data.data.entries] : data.data.entries;
       actions = data.data.actions;
@@ -119,7 +159,14 @@
 </script>
 
 <div class="spaces-controls">
-  <input type="text" class="search-input" aria-label="Search the log" placeholder="Search by email or space ID..." bind:value={search} oninput={searchChanged} />
+  <input
+    type="text"
+    class="search-input"
+    aria-label="Search the log"
+    placeholder="Search by email or space ID..."
+    bind:value={search}
+    oninput={searchChanged}
+  />
   <select class="sort-select" aria-label="Action" bind:value={action} onchange={() => load()}>
     <option value="">All actions</option>
     {#each actions as name}
@@ -127,7 +174,10 @@
     {/each}
   </select>
 </div>
-<p class="stat-sub">Changes made in this panel, and every space and file opened while moderating. Superadmins and roles with “Read the admin log” can see it.</p>
+<p class="stat-sub">
+  Changes made in this panel, and every space and file opened while moderating. Superadmins and roles with “Read the
+  admin log” can see it.
+</p>
 
 {#if error}
   <p class="stat-sub">{error}</p>
@@ -163,7 +213,9 @@
     </table>
   </div>
   {#if hasMore}
-    <button class="btn btn-quiet show-more" disabled={loading} onclick={() => load(true)}>{loading ? 'Loading...' : 'Show older'}</button>
+    <button class="btn btn-quiet show-more" disabled={loading} onclick={() => load(true)}
+      >{loading ? 'Loading...' : 'Show older'}</button
+    >
   {/if}
 {/if}
 
@@ -201,7 +253,8 @@
     margin-top: 10px;
   }
 
-  th, td {
+  th,
+  td {
     padding: 10px;
     text-align: left;
     border-bottom: 1px solid var(--ui-border);

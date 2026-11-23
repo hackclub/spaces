@@ -1,32 +1,36 @@
 <script>
-  import { untrack } from "svelte";
-  import ExtensionPicker from "../components/ExtensionPicker.svelte";
-  import { errorMessage } from "../api/client.js";
-  import * as usersApi from "../api/users.js";
+  import { untrack } from 'svelte';
+  import ExtensionPicker from '../components/ExtensionPicker.svelte';
+  import { errorMessage } from '../api/client.js';
+  import * as usersApi from '../api/users.js';
 
   let { user, refreshUser } = $props();
 
-  let vscodeExtensionsMessage = $state("");
-  let vscodeExtensionsError = $state("");
+  let vscodeExtensionsMessage = $state('');
+  let vscodeExtensionsError = $state('');
   let savingExtensions = $state(false);
   let vscodeExtensions = $state(untrack(() => user.vscode_extensions));
-  let extensionsChanged = $derived((vscodeExtensions || "") !== (user.vscode_extensions || ""));
+  let extensionsChanged = $derived((vscodeExtensions || '') !== (user.vscode_extensions || ''));
   $effect.pre(() => {
-    if (extensionsChanged) vscodeExtensionsMessage = "";
+    if (extensionsChanged) vscodeExtensionsMessage = '';
   });
 
   async function updateVSCodeSettings() {
-    vscodeExtensionsMessage = "";
-    vscodeExtensionsError = "";
+    vscodeExtensionsMessage = '';
+    vscodeExtensionsError = '';
     savingExtensions = true;
 
     try {
       const data = await usersApi.updateUser({ vscode_extensions: vscodeExtensions });
       vscodeExtensions = data.data.vscode_extensions;
-      vscodeExtensionsMessage = "Saved. Your VS Code spaces will install these next time they start.";
+      vscodeExtensionsMessage = 'Saved. Your VS Code spaces will install these next time they start.';
       await refreshUser();
     } catch (err) {
-      vscodeExtensionsError = errorMessage(err, "Couldn't save your extensions.", "Couldn't save your extensions. Please try again.");
+      vscodeExtensionsError = errorMessage(
+        err,
+        "Couldn't save your extensions.",
+        "Couldn't save your extensions. Please try again.",
+      );
       console.error(err);
     }
     savingExtensions = false;
@@ -51,7 +55,7 @@
         {#if extensionsChanged && !vscodeExtensionsError}<span class="text-muted">You have unsaved changes.</span>{/if}
       </div>
       <button class="btn btn-primary" onclick={updateVSCodeSettings} disabled={!extensionsChanged || savingExtensions}>
-        {savingExtensions ? "Saving…" : "Save extensions"}
+        {savingExtensions ? 'Saving…' : 'Save extensions'}
       </button>
     </div>
   </div>

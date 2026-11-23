@@ -1,22 +1,22 @@
-import http from "http";
-import net from "net";
-import { ENTER_PATH, createSpaceLogin } from "../shared/space-login.mjs";
+import http from 'http';
+import net from 'net';
+import { ENTER_PATH, createSpaceLogin } from '../shared/space-login.mjs';
 
 const PORT = Number.parseInt(process.env.PORT, 10) || 3000;
 const TARGET_PORT = Number.parseInt(process.env.TARGET_PORT, 10) || 3001;
-const TARGET_HOST = "127.0.0.1";
-const SECRET = process.env.SPACE_PASSWORD || "";
-const USERNAME = process.env.DESKTOP_USERNAME || "abc";
-const UPSTREAM_BASIC_AUTH = process.env.UPSTREAM_BASIC_AUTH !== "0";
-const DASHBOARD_URL = process.env.DASHBOARD_URL || "https://spaces.hackclub.com";
+const TARGET_HOST = '127.0.0.1';
+const SECRET = process.env.SPACE_PASSWORD || '';
+const USERNAME = process.env.DESKTOP_USERNAME || 'abc';
+const UPSTREAM_BASIC_AUTH = process.env.UPSTREAM_BASIC_AUTH !== '0';
+const DASHBOARD_URL = process.env.DASHBOARD_URL || 'https://spaces.hackclub.com';
 
-const upstreamAuth = `Basic ${Buffer.from(`${USERNAME}:${SECRET}`).toString("base64")}`;
+const upstreamAuth = `Basic ${Buffer.from(`${USERNAME}:${SECRET}`).toString('base64')}`;
 const { loggedIn, handleEnter, sendPage, withoutSessionCookie } = createSpaceLogin({
   secret: SECRET,
-  cookieName: "spaces_desktop_session",
-  sessionLabel: "desktop-session",
-  pageTitle: "Open your space from Spaces",
-  dashboardUrl: DASHBOARD_URL
+  cookieName: 'spaces_desktop_session',
+  sessionLabel: 'desktop-session',
+  pageTitle: 'Open your space from Spaces',
+  dashboardUrl: DASHBOARD_URL,
 });
 
 const upstreamHeaders = (req) => {
@@ -41,7 +41,7 @@ const sameOrigin = (req) => {
 
 const parseUrl = (req) => {
   try {
-    return new URL(req.url, "http://localhost");
+    return new URL(req.url, 'http://localhost');
   } catch {
     return null;
   }
@@ -50,41 +50,47 @@ const parseUrl = (req) => {
 const server = http.createServer((req, res) => {
   const url = parseUrl(req);
   if (url === null) {
-    res.writeHead(400, { "Content-Type": "text/plain" });
-    return res.end("Bad request");
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    return res.end('Bad request');
   }
 
-  if (url.pathname === "/healthz") {
-    res.writeHead(200, { "Content-Type": "text/plain" });
-    return res.end("ok");
+  if (url.pathname === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    return res.end('ok');
   }
 
   if (url.pathname === ENTER_PATH) return handleEnter(req, res, url);
 
   if (!loggedIn(req)) {
-    if (req.method === "GET" && (req.headers["sec-fetch-dest"] === "document" || url.pathname === "/" || url.pathname === "/login")) {
-      return sendPage(res, 401, "Spaces opens it for you and keeps you signed in until the space stops.");
+    if (
+      req.method === 'GET' &&
+      (req.headers['sec-fetch-dest'] === 'document' || url.pathname === '/' || url.pathname === '/login')
+    ) {
+      return sendPage(res, 401, 'Spaces opens it for you and keeps you signed in until the space stops.');
     }
-    res.writeHead(401, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
-    return res.end("Open this space from your Spaces dashboard first.");
+    res.writeHead(401, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+    return res.end('Open this space from your Spaces dashboard first.');
   }
 
-  const upstream = http.request({
-    host: TARGET_HOST,
-    port: TARGET_PORT,
-    method: req.method,
-    path: req.url,
-    headers: upstreamHeaders(req)
-  }, (response) => {
-    const headers = { ...response.headers };
-    delete headers["www-authenticate"];
-    res.writeHead(response.statusCode, headers);
-    response.pipe(res);
-  });
-  upstream.on("error", () => {
+  const upstream = http.request(
+    {
+      host: TARGET_HOST,
+      port: TARGET_PORT,
+      method: req.method,
+      path: req.url,
+      headers: upstreamHeaders(req),
+    },
+    (response) => {
+      const headers = { ...response.headers };
+      delete headers['www-authenticate'];
+      res.writeHead(response.statusCode, headers);
+      response.pipe(res);
+    },
+  );
+  upstream.on('error', () => {
     if (!res.headersSent) {
-      res.writeHead(502, { "Content-Type": "text/plain" });
-      res.end("Your space is still starting. Refresh in a few seconds.");
+      res.writeHead(502, { 'Content-Type': 'text/plain' });
+      res.end('Your space is still starting. Refresh in a few seconds.');
     } else {
       res.destroy();
     }
@@ -92,10 +98,10 @@ const server = http.createServer((req, res) => {
   req.pipe(upstream);
 });
 
-server.on("upgrade", (req, socket, head) => {
-  socket.on("error", () => socket.destroy());
+server.on('upgrade', (req, socket, head) => {
+  socket.on('error', () => socket.destroy());
   if (!loggedIn(req) || !sameOrigin(req)) {
-    socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+    socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     return;
   }
 
@@ -105,16 +111,16 @@ server.on("upgrade", (req, socket, head) => {
     for (const [name, value] of Object.entries(headers)) {
       for (const item of Array.isArray(value) ? value : [value]) lines.push(`${name}: ${item}`);
     }
-    upstream.write(lines.join("\r\n") + "\r\n\r\n");
+    upstream.write(lines.join('\r\n') + '\r\n\r\n');
     if (head?.length) upstream.write(head);
     upstream.pipe(socket);
     socket.pipe(upstream);
   });
-  upstream.on("error", () => socket.destroy());
-  socket.on("close", () => upstream.destroy());
-  upstream.on("close", () => socket.destroy());
+  upstream.on('error', () => socket.destroy());
+  socket.on('close', () => upstream.destroy());
+  upstream.on('close', () => socket.destroy());
 });
 
-server.listen(PORT, "0.0.0.0", () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`Space login is listening on port ${PORT}`);
 });

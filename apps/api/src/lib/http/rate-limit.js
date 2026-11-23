@@ -24,23 +24,24 @@ export const anonymousKey = (req) => {
   return ipKey(req);
 };
 
-const limiter = ({ name, windowMs, max, message, key = ipKey, handler, ...options }) => rateLimit({
-  windowMs,
-  limit: max,
-  keyGenerator: key,
-  store: postgresStore(`${name}:`),
-  passOnStoreError: true,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: handler ?? ((req, res, next) => next(new TooManyRequests(message))),
-  ...options
-});
+const limiter = ({ name, windowMs, max, message, key = ipKey, handler, ...options }) =>
+  rateLimit({
+    windowMs,
+    limit: max,
+    keyGenerator: key,
+    store: postgresStore(`${name}:`),
+    passOnStoreError: true,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: handler ?? ((req, res, next) => next(new TooManyRequests(message))),
+    ...options,
+  });
 
 export const apiLimiter = limiter({
   name: 'api-ip',
   windowMs: 60 * 1000,
   max: 300,
-  message: 'Too many requests. Please slow down and try again shortly.'
+  message: 'Too many requests. Please slow down and try again shortly.',
 });
 
 export const sendCodeIpLimiter = limiter({
@@ -48,7 +49,8 @@ export const sendCodeIpLimiter = limiter({
   windowMs: SEND_CODE_WINDOW_MS,
   max: SEND_CODE_PER_IP,
   skipFailedRequests: true,
-  message: 'Too many verification codes were requested from your network. Please try again in an hour, or continue with Hack Club.'
+  message:
+    'Too many verification codes were requested from your network. Please try again in an hour, or continue with Hack Club.',
 });
 
 export const sendCodeGlobalLimiter = limiter({
@@ -58,7 +60,8 @@ export const sendCodeGlobalLimiter = limiter({
   key: () => 'global',
   skipFailedRequests: true,
   standardHeaders: false,
-  message: "We're sending a lot of verification codes right now. Please try again in a little while, or continue with Hack Club."
+  message:
+    "We're sending a lot of verification codes right now. Please try again in a little while, or continue with Hack Club.",
 });
 
 export const authLimiter = limiter({
@@ -66,7 +69,7 @@ export const authLimiter = limiter({
   windowMs: ACCOUNT_WINDOW_MS,
   max: AUTH_ATTEMPTS_PER_EMAIL,
   key: anonymousKey,
-  message: 'Too many authentication attempts. Please try again in 15 minutes.'
+  message: 'Too many authentication attempts. Please try again in 15 minutes.',
 });
 
 export const accountIpLimiter = limiter({
@@ -74,7 +77,7 @@ export const accountIpLimiter = limiter({
   windowMs: ACCOUNT_WINDOW_MS,
   max: ACCOUNT_FAILURES_PER_IP,
   skipSuccessfulRequests: true,
-  message: 'Too many failed attempts from your network. Please try again in 15 minutes.'
+  message: 'Too many failed attempts from your network. Please try again in 15 minutes.',
 });
 
 export const oauthLoginLimiter = limiter({
@@ -83,7 +86,7 @@ export const oauthLoginLimiter = limiter({
   max: OAUTH_LOGIN_PER_IP,
   handler: (req, res) => {
     res.redirect('/?error=oauth_rate_limited');
-  }
+  },
 });
 
 export const spaceOpsLimiter = limiter({
@@ -91,7 +94,7 @@ export const spaceOpsLimiter = limiter({
   windowMs: 60 * 1000,
   max: 20,
   key: requesterKey,
-  message: 'Too many space actions. Please try again in 1 minute.'
+  message: 'Too many space actions. Please try again in 1 minute.',
 });
 
 export const clubsLimiter = limiter({
@@ -99,5 +102,5 @@ export const clubsLimiter = limiter({
   windowMs: 10 * 60 * 1000,
   max: 60,
   key: requesterKey,
-  message: 'Too many club API requests. Please try again in 10 minutes.'
+  message: 'Too many club API requests. Please try again in 10 minutes.',
 });

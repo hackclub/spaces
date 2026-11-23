@@ -1,14 +1,7 @@
 <script>
   import { formatShortDay } from '../dates.js';
 
-  let {
-    title = '',
-    rows = [],
-    key = '',
-    kind = 'bar',
-    format = (value) => String(value),
-    detail = null
-  } = $props();
+  let { title = '', rows = [], key = '', kind = 'bar', format = (value) => String(value), detail = null } = $props();
 
   const WIDTH = 360;
   const HEIGHT = 150;
@@ -50,10 +43,12 @@
   let xOf = $derived((i) => LEFT + band * i + band / 2);
   let yOf = $derived((value) => TOP + plotHeight - ((value - low) / (high - low)) * plotHeight);
   let firstRecorded = $derived(values.findIndex((value) => value !== null));
-  let linePoints = $derived(values
-    .map((value, i) => (value === null ? null : `${xOf(i)},${yOf(value)}`))
-    .filter(Boolean)
-    .join(' '));
+  let linePoints = $derived(
+    values
+      .map((value, i) => (value === null ? null : `${xOf(i)},${yOf(value)}`))
+      .filter(Boolean)
+      .join(' '),
+  );
   let labelDays = $derived(rows.length ? [...new Set([0, Math.floor((rows.length - 1) / 2), rows.length - 1])] : []);
   let hoveredRow = $derived(hovered === null ? null : rows[hovered]);
   let tipLeft = $derived(hovered === null ? 0 : (xOf(hovered) / WIDTH) * 100);
@@ -75,7 +70,13 @@
           <text class="axis" x={LEFT - 6} y={yOf(tick) + 4} text-anchor="end">{format(tick)}</text>
         {/each}
         {#each labelDays as i}
-          <text class="axis" x={xOf(i)} y={HEIGHT - 6} text-anchor={i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'}>{formatShortDay(rows[i].day)}</text>
+          <text
+            class="axis"
+            x={xOf(i)}
+            y={HEIGHT - 6}
+            text-anchor={i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'}
+            >{formatShortDay(rows[i].day)}</text
+          >
         {/each}
 
         {#if kind === 'line'}
@@ -94,7 +95,11 @@
         {:else}
           {#each values as value, i}
             {#if value}
-              <path class="bar" class:dim={hovered !== null && hovered !== i} d={barPath(xOf(i) - barWidth / 2, yOf(value), barWidth, TOP + plotHeight - yOf(value))} />
+              <path
+                class="bar"
+                class:dim={hovered !== null && hovered !== i}
+                d={barPath(xOf(i) - barWidth / 2, yOf(value), barWidth, TOP + plotHeight - yOf(value))}
+              />
             {/if}
           {/each}
         {/if}

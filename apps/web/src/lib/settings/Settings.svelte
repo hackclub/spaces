@@ -1,12 +1,12 @@
 <script>
-  import { userData } from "../../stores/user.svelte";
-  import "../../styles/settings.css";
-  import ConnectionsSection from "./ConnectionsSection.svelte";
-  import AccountSection from "./AccountSection.svelte";
-  import LimitsSection from "./LimitsSection.svelte";
-  import SessionsSection from "./SessionsSection.svelte";
-  import ExtensionsSection from "./ExtensionsSection.svelte";
-  import ThemeSection from "./ThemeSection.svelte";
+  import { userData } from '../../stores/user.svelte';
+  import '../../styles/settings.css';
+  import ConnectionsSection from './ConnectionsSection.svelte';
+  import AccountSection from './AccountSection.svelte';
+  import LimitsSection from './LimitsSection.svelte';
+  import SessionsSection from './SessionsSection.svelte';
+  import ExtensionsSection from './ExtensionsSection.svelte';
+  import ThemeSection from './ThemeSection.svelte';
 
   let user = $state(userData.user);
 
@@ -29,4 +29,3 @@
   <ExtensionsSection {user} {refreshUser} />
   <ThemeSection />
 </div>
-

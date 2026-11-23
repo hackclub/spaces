@@ -3,10 +3,8 @@ import { hashToken } from '../../lib/crypto.js';
 
 export const insertLogin = (userId, method) => pg('logins').insert({ user_id: userId, method });
 
-export const deleteExpiredUserSessions = (userId) => pg('sessions')
-  .where('user_id', userId)
-  .where('expires_at', '<', new Date())
-  .delete();
+export const deleteExpiredUserSessions = (userId) =>
+  pg('sessions').where('user_id', userId).where('expires_at', '<', new Date()).delete();
 
 export const insertSession = (session) => pg('sessions').insert(session);
 
@@ -22,24 +20,21 @@ export const findSessionUser = async (token) => {
 
 export const deleteSessionByToken = (token) => pg('sessions').where('token_hash', hashToken(token)).delete();
 
-export const listUserSessions = (userId) => pg('sessions')
-  .where('user_id', userId)
-  .where('expires_at', '>', new Date())
-  .orderBy('created_at', 'desc')
-  .select('id', 'token_hash', 'method', 'user_agent', 'created_at', 'expires_at');
+export const listUserSessions = (userId) =>
+  pg('sessions')
+    .where('user_id', userId)
+    .where('expires_at', '>', new Date())
+    .orderBy('created_at', 'desc')
+    .select('id', 'token_hash', 'method', 'user_agent', 'created_at', 'expires_at');
 
-export const findUserSession = (userId, sessionId) => pg('sessions')
-  .where({ id: sessionId, user_id: userId })
-  .first('token_hash');
+export const findUserSession = (userId, sessionId) =>
+  pg('sessions').where({ id: sessionId, user_id: userId }).first('token_hash');
 
-export const deleteUserSession = (userId, sessionId) => pg('sessions')
-  .where({ user_id: userId, id: sessionId })
-  .delete();
+export const deleteUserSession = (userId, sessionId) =>
+  pg('sessions').where({ user_id: userId, id: sessionId }).delete();
 
-export const deleteOtherSessions = (userId, token) => pg('sessions')
-  .where('user_id', userId)
-  .whereNot('token_hash', hashToken(token))
-  .delete();
+export const deleteOtherSessions = (userId, token) =>
+  pg('sessions').where('user_id', userId).whereNot('token_hash', hashToken(token)).delete();
 
 export const deleteAllUserSessions = (userId) => pg('sessions').where('user_id', userId).delete();
 

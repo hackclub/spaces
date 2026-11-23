@@ -1,7 +1,11 @@
 import pg from '../../lib/db.js';
 import { likePattern } from '../../lib/validation.js';
 
-export const logAdminAction = async (actor, action, { targetUser = null, targetSpaceId = null, details = null, reason = null } = {}) => {
+export const logAdminAction = async (
+  actor,
+  action,
+  { targetUser = null, targetSpaceId = null, details = null, reason = null } = {},
+) => {
   await pg('admin_actions').insert({
     actor_id: actor.id,
     actor_email: actor.email,
@@ -10,7 +14,7 @@ export const logAdminAction = async (actor, action, { targetUser = null, targetS
     target_email: targetUser?.email ?? null,
     target_space_id: targetSpaceId,
     details: details ? JSON.stringify(details) : null,
-    reason
+    reason,
   });
 };
 
@@ -25,13 +29,16 @@ export const getAdminActions = async ({ limit = 100, before = null, action = nul
   if (action) query.where('admin_actions.action', action);
   if (search) {
     const term = likePattern(search);
-    query.where((q) => q
-      .whereRaw('lower(admin_actions.actor_email) like ?', [term])
-      .orWhereRaw('lower(admin_actions.target_email) like ?', [term])
-      .orWhereRaw('admin_actions.target_space_id::text = ?', [search]));
+    query.where((q) =>
+      q
+        .whereRaw('lower(admin_actions.actor_email) like ?', [term])
+        .orWhereRaw('lower(admin_actions.target_email) like ?', [term])
+        .orWhereRaw('admin_actions.target_space_id::text = ?', [search]),
+    );
   }
 
   return query;
 };
 
-export const getAdminActionTypes = async () => (await pg('admin_actions').distinct('action').orderBy('action')).map((row) => row.action);
+export const getAdminActionTypes = async () =>
+  (await pg('admin_actions').distinct('action').orderBy('action')).map((row) => row.action);

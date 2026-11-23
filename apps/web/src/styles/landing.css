@@ -117,9 +117,15 @@
     border-radius: 50%;
   }
 
-  .dot.red { background: var(--red); }
-  .dot.yellow { background: var(--yellow); }
-  .dot.green { background: var(--green); }
+  .dot.red {
+    background: var(--red);
+  }
+  .dot.yellow {
+    background: var(--yellow);
+  }
+  .dot.green {
+    background: var(--green);
+  }
 
   .browser-url {
     flex: 1;
@@ -148,10 +154,18 @@
     min-height: 22px;
   }
 
-  .keyword { color: var(--purple); }
-  .variable { color: var(--cyan); }
-  .string { color: var(--green); }
-  .function { color: var(--yellow); }
+  .keyword {
+    color: var(--purple);
+  }
+  .variable {
+    color: var(--cyan);
+  }
+  .string {
+    color: var(--green);
+  }
+  .function {
+    color: var(--yellow);
+  }
 
   /* Features Section */
   .features {
@@ -323,7 +337,10 @@
     min-height: 22px;
   }
 
-  .comment { color: var(--muted); font-style: italic; }
+  .comment {
+    color: var(--muted);
+    font-style: italic;
+  }
 
   /* CTA Section */
   .cta-section {

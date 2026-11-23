@@ -10,9 +10,7 @@
     "client": {
       "root": "apps/web",
       "framework": "vite",
-      "rewrites": [
-        { "source": "/((?!love/).*)", "destination": "/index.html" }
-      ]
+      "rewrites": [{ "source": "/((?!love/).*)", "destination": "/index.html" }]
     }
   },
   "crons": [
@@ -33,7 +31,10 @@
     {
       "source": "/((?!love/|godot/|api/).*)",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' https://assets.hackclub.com; connect-src 'self' https://open-vsx.org; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' https://assets.hackclub.com; connect-src 'self' https://open-vsx.org; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+        },
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
         { "key": "X-Frame-Options", "value": "DENY" }
       ]

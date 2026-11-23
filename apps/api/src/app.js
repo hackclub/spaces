@@ -13,7 +13,7 @@ import { pingDatabase } from './lib/db.js';
 import { logger } from './lib/logger.js';
 
 for (const warning of checkConfig()) {
-	logger.warn(`Config: ${warning}`);
+  logger.warn(`Config: ${warning}`);
 }
 
 app.set('trust proxy', 1);
@@ -24,62 +24,64 @@ app.use(requestId);
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use((req, res, next) => {
-	req.body ??= {};
-	next();
+  req.body ??= {};
+  next();
 });
 app.use(cookieParser());
-app.use(cors({
-	origin: config.frontendUrl || 'http://localhost:5173',
-	credentials: true,
-	exposedHeaders: ['X-Request-Id'],
-	optionsSuccessStatus: 200
-}));
+app.use(
+  cors({
+    origin: config.frontendUrl || 'http://localhost:5173',
+    credentials: true,
+    exposedHeaders: ['X-Request-Id'],
+    optionsSuccessStatus: 200,
+  }),
+);
 
 app.use((req, res, next) => {
-	res.set({
-		'Cache-Control': 'no-store',
-		'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-		'Cross-Origin-Resource-Policy': 'same-site',
-		'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
-		'Referrer-Policy': 'no-referrer',
-		'X-Content-Type-Options': 'nosniff',
-		'X-Frame-Options': 'DENY'
-	});
-	next();
+  res.set({
+    'Cache-Control': 'no-store',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    'Cross-Origin-Resource-Policy': 'same-site',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+  });
+  next();
 });
 
 const frontendOrigin = new URL(config.frontendUrl || 'http://localhost:5173').origin;
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
 app.use((req, res, next) => {
-	const origin = req.get('origin');
-	if (SAFE_METHODS.includes(req.method) || !origin) return next();
+  const origin = req.get('origin');
+  if (SAFE_METHODS.includes(req.method) || !origin) return next();
 
-	let originHost = null;
-	try {
-		originHost = new URL(origin).host;
-	} catch (_) {}
+  let originHost = null;
+  try {
+    originHost = new URL(origin).host;
+  } catch (_) {}
 
-	if (origin === frontendOrigin || originHost === req.get('host')) return next();
+  if (origin === frontendOrigin || originHost === req.get('host')) return next();
 
-	next(new Forbidden('Requests from other websites are not allowed'));
+  next(new Forbidden('Requests from other websites are not allowed'));
 });
 
 app.get('/api/v1/up', (req, res) => {
-	res.status(200).json({
-		status: 'up',
-		service: 'api',
-	});
+  res.status(200).json({
+    status: 'up',
+    service: 'api',
+  });
 });
 
 app.get('/api/v1/health', async (req, res) => {
-	try {
-		await pingDatabase(2000);
-		res.status(200).json({ status: 'up', service: 'api', database: 'up' });
-	} catch (error) {
-		logger.error('Health check failed', { err: error });
-		res.status(503).json({ status: 'down', service: 'api', database: 'down' });
-	}
+  try {
+    await pingDatabase(2000);
+    res.status(200).json({ status: 'up', service: 'api', database: 'up' });
+  } catch (error) {
+    logger.error('Health check failed', { err: error });
+    res.status(503).json({ status: 'down', service: 'api', database: 'down' });
+  }
 });
 
 app.use('/api/v1', apiLimiter, api);

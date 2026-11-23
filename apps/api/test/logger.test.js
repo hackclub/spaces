@@ -32,14 +32,18 @@ const withEnv = (env, task) => {
 };
 
 test('production logs are JSON lines with the request id and redacted secrets', () => {
-  const [line] = withEnv({ NODE_ENV: 'production', LOG_LEVEL: 'info' }, () => capture(() => {
-    runWithRequestId('req-1', () => logger.error('Something failed', {
-      err: new Error('boom'),
-      email: 'someone@example.com',
-      headers: { authorization: 'Bearer abc', cookie: 'auth_token=abc' },
-      spaceId: 7
-    }));
-  }));
+  const [line] = withEnv({ NODE_ENV: 'production', LOG_LEVEL: 'info' }, () =>
+    capture(() => {
+      runWithRequestId('req-1', () =>
+        logger.error('Something failed', {
+          err: new Error('boom'),
+          email: 'someone@example.com',
+          headers: { authorization: 'Bearer abc', cookie: 'auth_token=abc' },
+          spaceId: 7,
+        }),
+      );
+    }),
+  );
   const entry = JSON.parse(line);
   assert.equal(entry.level, 'error');
   assert.equal(entry.msg, 'Something failed');
@@ -52,10 +56,12 @@ test('production logs are JSON lines with the request id and redacted secrets', 
 });
 
 test('development logs are readable and below-level entries are dropped', () => {
-  const lines = withEnv({ NODE_ENV: 'development', LOG_LEVEL: 'warn' }, () => capture(() => {
-    logger.info('hidden');
-    logger.child({ job: 'auto-stop' }).warn('Shown', { spaceId: 3 });
-  }));
+  const lines = withEnv({ NODE_ENV: 'development', LOG_LEVEL: 'warn' }, () =>
+    capture(() => {
+      logger.info('hidden');
+      logger.child({ job: 'auto-stop' }).warn('Shown', { spaceId: 3 });
+    }),
+  );
   assert.equal(lines.length, 1);
   assert.match(lines[0], /WARN {2}Shown job=auto-stop spaceId=3/);
 });

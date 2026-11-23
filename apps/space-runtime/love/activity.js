@@ -12,7 +12,13 @@ export function editorPosition() {
   if (!project || !editor?.current || !view) return null;
   const head = view.state.selection.main.head;
   const line = view.state.doc.lineAt(head);
-  return { project, path: editor.current, lineno: line.number, cursorpos: head - line.from + 1, lines: view.state.doc.lines };
+  return {
+    project,
+    path: editor.current,
+    lineno: line.number,
+    cursorpos: head - line.from + 1,
+    lines: view.state.doc.lines,
+  };
 }
 
 export function markHeartbeat(position) {
@@ -34,7 +40,7 @@ function onEvent() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(position),
-      keepalive: true
+      keepalive: true,
     }).catch(() => {});
   }, DEBOUNCE_MS);
 }

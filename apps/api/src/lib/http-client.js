@@ -28,9 +28,10 @@ export const httpRequest = async (url, { timeoutMs = DEFAULT_TIMEOUT_MS, retries
         await wait(RETRY_DELAY_MS * (attempt + 1));
         continue;
       }
-      const message = err?.name === 'TimeoutError'
-        ? `${hostOf(url)} did not answer within ${timeoutMs} ms`
-        : `Request to ${hostOf(url)} failed: ${err?.message || err}`;
+      const message =
+        err?.name === 'TimeoutError'
+          ? `${hostOf(url)} did not answer within ${timeoutMs} ms`
+          : `Request to ${hostOf(url)} failed: ${err?.message || err}`;
       throw new Error(message, { cause: err });
     }
   }

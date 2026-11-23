@@ -6,7 +6,7 @@ const utcDay = (date) => date.toISOString().slice(0, 10);
 
 const RECORDED_SINCE = {
   users: new Date('2026-11-07T00:00:00Z'),
-  runs: new Date('2026-11-02T00:00:00Z')
+  runs: new Date('2026-11-02T00:00:00Z'),
 };
 
 const dayOf = (column) => pg.raw("to_char(?? at time zone 'UTC', 'YYYY-MM-DD') as day", [column]);
@@ -33,7 +33,7 @@ export const getStats = async (days) => {
     logins,
     newSpaces,
     spaceTypes,
-    runs
+    runs,
   ] = await Promise.all([
     countOf(pg('users')),
     countOf(pg('spaces')),
@@ -42,11 +42,16 @@ export const getStats = async (days) => {
     pg('logins').where('created_at', '>', weekAgo).countDistinct('user_id as n').first(),
     pg('space_runs').whereRaw('coalesce(stopped_at, now()) > ?', [weekAgo]).countDistinct('user_id as n').first(),
     pg('users').where('created_at', '>=', start).select(dayOf('created_at')).count('* as n').groupBy('day'),
-    pg('logins').where('created_at', '>=', start).select(dayOf('created_at'))
-      .countDistinct('user_id as people').count('* as logins').groupBy('day'),
+    pg('logins')
+      .where('created_at', '>=', start)
+      .select(dayOf('created_at'))
+      .countDistinct('user_id as people')
+      .count('* as logins')
+      .groupBy('day'),
     pg('spaces').where('created_at', '>=', start).select(dayOf('created_at')).count('* as n').groupBy('day'),
     pg('spaces').where('created_at', '>=', start).select('type').count('* as n').groupBy('type').orderBy('n', 'desc'),
-    pg.raw(`
+    pg.raw(
+      `
       select to_char(d.day at time zone 'UTC', 'YYYY-MM-DD') as day,
         count(distinct r.user_id)::int as people,
         (count(r.id) filter (where r.started_at >= d.day))::int as starts,
@@ -54,7 +59,9 @@ export const getStats = async (days) => {
       from generate_series(?::timestamptz, now(), interval '1 day') as d(day)
       left join space_runs r on r.started_at < d.day + interval '1 day' and coalesce(r.stopped_at, now()) > d.day
       group by d.day
-    `, [start])
+    `,
+      [start],
+    ),
   ]);
 
   const usersSinceDay = usersSince ? utcDay(usersSince) : null;
@@ -85,11 +92,11 @@ export const getStats = async (days) => {
       totalUsers: usersRecorded ? usersSoFar : null,
       loggedIn: usersRecorded ? Number(loginsByDay[day]?.people ?? 0) : null,
       logins: usersRecorded ? Number(loginsByDay[day]?.logins ?? 0) : null,
-      activePeople: runsRecorded ? run?.people ?? 0 : null,
-      starts: runsRecorded ? run?.starts ?? 0 : null,
-      hours: runsRecorded ? run?.hours ?? 0 : null,
+      activePeople: runsRecorded ? (run?.people ?? 0) : null,
+      starts: runsRecorded ? (run?.starts ?? 0) : null,
+      hours: runsRecorded ? (run?.hours ?? 0) : null,
       newSpaces: created,
-      totalSpaces: spacesSoFar
+      totalSpaces: spacesSoFar,
     });
   }
 
@@ -97,15 +104,15 @@ export const getStats = async (days) => {
     days,
     recordedSince: {
       users: usersSince,
-      runs: runsSince
+      runs: runsSince,
     },
     totals: {
       users: totalUsers,
       spaces: totalSpaces,
       loggedInWeek: usersSince ? Number(loggedInWeek.n) : null,
-      activeWeek: runsSince ? Number(activeWeek.n) : null
+      activeWeek: runsSince ? Number(activeWeek.n) : null,
     },
     spaceTypes: spaceTypes.map(({ type, n }) => ({ type, count: Number(n) })),
-    daily
+    daily,
   };
 };

@@ -2,7 +2,11 @@ import { classifyBytes } from './file-types.js';
 import { editorPosition, markHeartbeat } from './spaces-activity.js';
 
 export function normalizePath(p) {
-  return String(p).replace(/\\/g, '/').split('/').filter((s) => s && s !== '.').join('/');
+  return String(p)
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((s) => s && s !== '.')
+    .join('/');
 }
 
 async function call(method, url, body) {
@@ -58,7 +62,11 @@ export async function getProject(id) {
 }
 
 export function createProject(name, files = {}, dirs = []) {
-  return call('POST', 'api/projects', { name, files: encodeFiles(files), dirs: dirs.map(normalizePath).filter(Boolean) });
+  return call('POST', 'api/projects', {
+    name,
+    files: encodeFiles(files),
+    dirs: dirs.map(normalizePath).filter(Boolean),
+  });
 }
 
 export function updateProject(id, patch) {
@@ -83,9 +91,17 @@ export async function duplicateProject(id, name) {
 
 export async function listEntries(projectId) {
   const all = await call('GET', projectUrl(projectId, '/entries'));
-  return all.map((e) => (e.kind === 'file'
-    ? { project: projectId, path: e.path, kind: 'file', data: classifyBytes(e.path, fromBase64(e.base64)), mtime: e.mtime }
-    : { project: projectId, path: e.path, kind: 'dir' }));
+  return all.map((e) =>
+    e.kind === 'file'
+      ? {
+          project: projectId,
+          path: e.path,
+          kind: 'file',
+          data: classifyBytes(e.path, fromBase64(e.base64)),
+          mtime: e.mtime,
+        }
+      : { project: projectId, path: e.path, kind: 'dir' },
+  );
 }
 
 export async function getAllFiles(projectId) {

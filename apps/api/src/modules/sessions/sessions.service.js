@@ -6,7 +6,7 @@ import {
   deleteExpiredUserSessions,
   insertSession,
   findSessionUser,
-  deleteSessionByToken
+  deleteSessionByToken,
 } from './sessions.repo.js';
 import { logger } from '../../lib/logger.js';
 
@@ -32,7 +32,7 @@ export const createSession = async (userId, method, req = null) => {
     token_hash: hashToken(token),
     expires_at: new Date(Date.now() + SESSION_MAX_AGE),
     method,
-    user_agent: (req?.get?.('user-agent') || '').slice(0, 512) || null
+    user_agent: (req?.get?.('user-agent') || '').slice(0, 512) || null,
   });
 
   await recordLogin(userId, method);
@@ -51,6 +51,6 @@ export const setSessionCookie = (res, token, { sameSite = 'strict' } = {}) => {
     httpOnly: true,
     maxAge: SESSION_MAX_AGE,
     sameSite,
-    secure: true
+    secure: true,
   });
 };

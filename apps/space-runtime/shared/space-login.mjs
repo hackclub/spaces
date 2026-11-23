@@ -1,22 +1,25 @@
-import crypto from "crypto";
+import crypto from 'crypto';
 
-export const ENTER_PATH = "/__spaces/enter";
-const TICKET_CONTEXT = "spaces-ticket";
+export const ENTER_PATH = '/__spaces/enter';
+const TICKET_CONTEXT = 'spaces-ticket';
 const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 const FAILED_TICKET_LIMIT = 20;
 const FAILED_TICKET_WINDOW_MS = 15 * 60 * 1000;
 
-const digest = (value) => crypto.createHash("sha256").update(value).digest();
+const digest = (value) => crypto.createHash('sha256').update(value).digest();
 
 export const matches = (given, expected) => crypto.timingSafeEqual(digest(String(given)), digest(expected));
 
-const ticketSignature = (secret, payload) => crypto.createHmac("sha256", secret).update(`${TICKET_CONTEXT}.${payload}`).digest("base64url");
+const ticketSignature = (secret, payload) =>
+  crypto.createHmac('sha256', secret).update(`${TICKET_CONTEXT}.${payload}`).digest('base64url');
 
 export const signSpaceTicket = (secret, ttlMs) => {
-  const payload = Buffer.from(JSON.stringify({
-    e: Date.now() + ttlMs,
-    n: crypto.randomBytes(16).toString("hex")
-  })).toString("base64url");
+  const payload = Buffer.from(
+    JSON.stringify({
+      e: Date.now() + ttlMs,
+      n: crypto.randomBytes(16).toString('hex'),
+    }),
+  ).toString('base64url');
   return `${payload}.${ticketSignature(secret, payload)}`;
 };
 
@@ -24,13 +27,13 @@ export const createTicketVerifier = (secret) => {
   const usedTickets = new Map();
 
   return (ticket) => {
-    if (!secret || typeof ticket !== "string") return false;
-    const [payload, signature, extra] = ticket.split(".");
+    if (!secret || typeof ticket !== 'string') return false;
+    const [payload, signature, extra] = ticket.split('.');
     if (!payload || !signature || extra !== undefined) return false;
     if (!matches(signature, ticketSignature(secret, payload))) return false;
     let data;
     try {
-      data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+      data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     } catch {
       return false;
     }
@@ -38,20 +41,26 @@ export const createTicketVerifier = (secret) => {
     for (const [nonce, expires] of usedTickets) {
       if (expires < now) usedTickets.delete(nonce);
     }
-    if (typeof data?.e !== "number" || data.e < now || typeof data.n !== "string" || usedTickets.has(data.n)) return false;
+    if (typeof data?.e !== 'number' || data.e < now || typeof data.n !== 'string' || usedTickets.has(data.n))
+      return false;
     usedTickets.set(data.n, data.e);
     return true;
   };
 };
 
-export const clientIp = (req) => String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress || "";
+export const clientIp = (req) =>
+  String(req.headers['x-forwarded-for'] || '')
+    .split(',')[0]
+    .trim() ||
+  req.socket.remoteAddress ||
+  '';
 
 export const cookieValue = (req, name) => {
-  for (const part of String(req.headers.cookie || "").split(";")) {
-    const [key, ...rest] = part.trim().split("=");
-    if (key === name) return rest.join("=");
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const [key, ...rest] = part.trim().split('=');
+    if (key === name) return rest.join('=');
   }
-  return "";
+  return '';
 };
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -98,27 +107,33 @@ const createFailureLimiter = () => {
     },
     record(ip) {
       const entry = failures.get(ip);
-      if (!entry || Date.now() - entry.since > FAILED_TICKET_WINDOW_MS) failures.set(ip, { count: 1, since: Date.now() });
+      if (!entry || Date.now() - entry.since > FAILED_TICKET_WINDOW_MS)
+        failures.set(ip, { count: 1, since: Date.now() });
       else entry.count += 1;
     },
     clear(ip) {
       failures.delete(ip);
-    }
+    },
   };
 };
 
 export const createSpaceLogin = ({ secret, cookieName, sessionLabel, pageTitle, dashboardUrl }) => {
-  const sessionToken = crypto.createHmac("sha256", secret).update(sessionLabel).digest("hex");
+  const sessionToken = crypto.createHmac('sha256', secret).update(sessionLabel).digest('hex');
   const ticketIsValid = createTicketVerifier(secret);
   const failures = createFailureLimiter();
 
   const sessionCookie = (req) => {
-    const secure = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https" ? "; Secure" : "";
+    const secure =
+      String(req.headers['x-forwarded-proto'] || '')
+        .split(',')[0]
+        .trim() === 'https'
+        ? '; Secure'
+        : '';
     return `${cookieName}=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure}`;
   };
 
   const sendPage = (res, status, message, headers = {}) => {
-    res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", ...headers });
+    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
     return res.end(notSignedInPage({ title: pageTitle, message, dashboardUrl }));
   };
 
@@ -127,22 +142,37 @@ export const createSpaceLogin = ({ secret, cookieName, sessionLabel, pageTitle, 
   const handleEnter = (req, res, url) => {
     const ip = clientIp(req);
     if (failures.blocked(ip)) {
-      return sendPage(res, 429, "Too many tries. Wait a few minutes, then open your space from your Spaces dashboard.", { "Retry-After": "900" });
+      return sendPage(
+        res,
+        429,
+        'Too many tries. Wait a few minutes, then open your space from your Spaces dashboard.',
+        { 'Retry-After': '900' },
+      );
     }
-    if (ticketIsValid(url.searchParams.get("ticket"))) {
+    if (ticketIsValid(url.searchParams.get('ticket'))) {
       failures.clear(ip);
-      res.writeHead(302, { "Set-Cookie": sessionCookie(req), Location: "/", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+      res.writeHead(302, {
+        'Set-Cookie': sessionCookie(req),
+        Location: '/',
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+      });
       return res.end();
     }
     failures.record(ip);
-    return sendPage(res, 403, "That link has expired or was already used. Open your space again from your Spaces dashboard.");
+    return sendPage(
+      res,
+      403,
+      'That link has expired or was already used. Open your space again from your Spaces dashboard.',
+    );
   };
 
-  const withoutSessionCookie = (header) => String(header || "")
-    .split(";")
-    .map((part) => part.trim())
-    .filter((part) => part && !part.startsWith(`${cookieName}=`))
-    .join("; ");
+  const withoutSessionCookie = (header) =>
+    String(header || '')
+      .split(';')
+      .map((part) => part.trim())
+      .filter((part) => part && !part.startsWith(`${cookieName}=`))
+      .join('; ');
 
   return { loggedIn, handleEnter, sendPage, withoutSessionCookie };
 };

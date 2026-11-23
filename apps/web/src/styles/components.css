@@ -17,7 +17,11 @@
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+    transition:
+      background 0.15s ease-in-out,
+      border-color 0.15s ease-in-out,
+      color 0.15s ease-in-out,
+      transform 0.1s ease-in-out;
     -webkit-tap-highlight-color: transparent;
   }
 

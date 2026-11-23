@@ -1,19 +1,19 @@
 <script>
-  import { onMount } from "svelte";
-  import { errorMessage } from "../api/client.js";
-  import * as usersApi from "../api/users.js";
-  import { formatDate } from "../dates.js";
+  import { onMount } from 'svelte';
+  import { errorMessage } from '../api/client.js';
+  import * as usersApi from '../api/users.js';
+  import { formatDate } from '../dates.js';
 
   const LOGIN_METHODS = {
-    hackclub: "Hack Club",
-    email: "an email code",
-    password: "a club password",
+    hackclub: 'Hack Club',
+    email: 'an email code',
+    password: 'a club password',
   };
 
   let sessions = $state([]);
   let sessionsLoading = $state(true);
-  let sessionsError = $state("");
-  let sessionsMessage = $state("");
+  let sessionsError = $state('');
+  let sessionsMessage = $state('');
   let endingSession = $state(null);
   let otherSessions = $derived(sessions.filter((session) => !session.current));
 
@@ -28,13 +28,13 @@
   }
 
   async function endSession(id) {
-    sessionsError = "";
-    sessionsMessage = "";
+    sessionsError = '';
+    sessionsMessage = '';
     endingSession = id;
     try {
       await usersApi.endSession(id);
       sessions = sessions.filter((session) => session.id !== id);
-      sessionsMessage = "Signed out.";
+      sessionsMessage = 'Signed out.';
     } catch (err) {
       sessionsError = errorMessage(err, "Couldn't sign that session out.");
     }
@@ -42,13 +42,14 @@
   }
 
   async function endOtherSessions() {
-    sessionsError = "";
-    sessionsMessage = "";
-    endingSession = "others";
+    sessionsError = '';
+    sessionsMessage = '';
+    endingSession = 'others';
     try {
       const data = await usersApi.endOtherSessions();
       sessions = sessions.filter((session) => session.current);
-      sessionsMessage = data.data.ended === 1 ? "Signed out 1 other session." : `Signed out ${data.data.ended} other sessions.`;
+      sessionsMessage =
+        data.data.ended === 1 ? 'Signed out 1 other session.' : `Signed out ${data.data.ended} other sessions.`;
     } catch (err) {
       sessionsError = errorMessage(err, "Couldn't sign out your other sessions.");
     }
@@ -72,17 +73,22 @@
         <div class="row">
           <div class="row-text">
             <div class="row-title">
-              {session.device || "Unknown device"}
+              {session.device || 'Unknown device'}
               {#if session.current}<span class="badge status-verified">This device</span>{/if}
             </div>
             <p class="row-detail">
-              {#if session.method}Signed in with {LOGIN_METHODS[session.method] || session.method} · {/if}{formatDate(session.created_at)} · ends {formatDate(session.expires_at)}
+              {#if session.method}Signed in with {LOGIN_METHODS[session.method] || session.method} ·
+              {/if}{formatDate(session.created_at)} · ends {formatDate(session.expires_at)}
             </p>
           </div>
           {#if !session.current}
             <div class="row-actions">
-              <button class="btn btn-quiet-danger" onclick={() => endSession(session.id)} disabled={endingSession !== null}>
-                {endingSession === session.id ? "Signing out…" : "Sign out"}
+              <button
+                class="btn btn-quiet-danger"
+                onclick={() => endSession(session.id)}
+                disabled={endingSession !== null}
+              >
+                {endingSession === session.id ? 'Signing out…' : 'Sign out'}
               </button>
             </div>
           {/if}
@@ -97,7 +103,7 @@
         </div>
         {#if otherSessions.length}
           <button class="btn btn-secondary" onclick={endOtherSessions} disabled={endingSession !== null}>
-            {endingSession === "others" ? "Signing out…" : "Sign out everywhere else"}
+            {endingSession === 'others' ? 'Signing out…' : 'Sign out everywhere else'}
           </button>
         {/if}
       </div>

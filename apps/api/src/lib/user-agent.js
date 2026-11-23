@@ -3,7 +3,7 @@ const BROWSERS = [
   [/OPR\/|Opera/, 'Opera'],
   [/Firefox\/|FxiOS\//, 'Firefox'],
   [/Chrome\/|CriOS\//, 'Chrome'],
-  [/Safari\//, 'Safari']
+  [/Safari\//, 'Safari'],
 ];
 
 const SYSTEMS = [
@@ -13,7 +13,7 @@ const SYSTEMS = [
   [/CrOS/, 'ChromeOS'],
   [/Windows/, 'Windows'],
   [/Macintosh|Mac OS X/, 'macOS'],
-  [/Linux/, 'Linux']
+  [/Linux/, 'Linux'],
 ];
 
 const match = (list, text) => list.find(([pattern]) => pattern.test(text))?.[1] ?? null;

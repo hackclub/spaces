@@ -5,7 +5,9 @@ const call = (method, path, body, fallback) => request(`/admin${path}`, { method
 const post = (path, body, fallback) => call('POST', path, body, fallback);
 
 const query = (params = {}) => {
-  const search = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''));
+  const search = new URLSearchParams(
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''),
+  );
   return search.size ? `?${search}` : '';
 };
 
@@ -34,11 +36,12 @@ export const listUsers = () => allPages('/users');
 
 export const listSpaces = () => allPages('/spaces');
 
-export const deleteSpace = (spaceId) => call('DELETE', `/spaces/${spaceId}`, undefined, `Couldn't delete space #${spaceId}.`);
+export const deleteSpace = (spaceId) =>
+  call('DELETE', `/spaces/${spaceId}`, undefined, `Couldn't delete space #${spaceId}.`);
 
 const USER_ACTIONS = {
   update: (userId) => ['PATCH', `/users/${userId}`],
-  delete: (userId) => ['DELETE', `/users/${userId}`]
+  delete: (userId) => ['DELETE', `/users/${userId}`],
 };
 
 export const manageUser = (userId, action, body) => {
@@ -55,7 +58,7 @@ const ROLE_ACTIONS = [
   [/^\/(\d+)\/delete$/, ([, id]) => ['DELETE', `/roles/${id}`]],
   [/^\/(\d+)\/members$/, ([, id]) => ['GET', `/roles/${id}/members`]],
   [/^\/(\d+)\/members\/add$/, ([, id]) => ['POST', `/roles/${id}/members`]],
-  [/^\/(\d+)\/members\/remove$/, ([, id], body) => ['DELETE', `/roles/${id}/members/${body.userId}`]]
+  [/^\/(\d+)\/members\/remove$/, ([, id], body) => ['DELETE', `/roles/${id}/members/${body.userId}`]],
 ];
 
 export const roleAction = (path, body = {}) => {
@@ -68,11 +71,17 @@ export const roleAction = (path, body = {}) => {
   return post(`/roles${path}`, body, 'Something went wrong.');
 };
 
-export const roleInviteAction = (path, body = {}) => (path === '/set'
-  ? call('PUT', '/role-invites', body, 'Something went wrong.')
-  : get('/role-invites', undefined, 'Something went wrong.'));
+export const roleInviteAction = (path, body = {}) =>
+  path === '/set'
+    ? call('PUT', '/role-invites', body, 'Something went wrong.')
+    : get('/role-invites', undefined, 'Something went wrong.');
 
-export const getHackatimeReport = (filters = {}) => get('/hackatime', { ...filters, days: filters.days === null ? 'all' : filters.days }, 'Failed to load Hackatime time');
+export const getHackatimeReport = (filters = {}) =>
+  get(
+    '/hackatime',
+    { ...filters, days: filters.days === null ? 'all' : filters.days },
+    'Failed to load Hackatime time',
+  );
 
 export const recalculateHackatime = (body) => post('/hackatime/recalculate', body, 'Something went wrong');
 

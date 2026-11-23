@@ -1,29 +1,29 @@
 <script>
-  import { untrack } from "svelte";
-  import { errorMessage } from "../api/client.js";
-  import * as usersApi from "../api/users.js";
+  import { untrack } from 'svelte';
+  import { errorMessage } from '../api/client.js';
+  import * as usersApi from '../api/users.js';
 
   let { user, refreshUser } = $props();
 
-  let message = $state("");
-  let error = $state("");
-  let username = $state(untrack(() => user.username) || "");
+  let message = $state('');
+  let error = $state('');
+  let username = $state(untrack(() => user.username) || '');
   let savingProfile = $state(false);
-  let usernameChanged = $derived(username.trim() !== "" && username.trim() !== user.username);
+  let usernameChanged = $derived(username.trim() !== '' && username.trim() !== user.username);
   $effect.pre(() => {
-    if (usernameChanged) message = "";
+    if (usernameChanged) message = '';
   });
   let isHackclubLinked = $derived(!!user.hackclub_id);
 
   async function saveProfile() {
-    message = "";
-    error = "";
+    message = '';
+    error = '';
     savingProfile = true;
 
     try {
       const data = await usersApi.updateUser({ username: username.trim() });
       username = data.data.username;
-      message = "Username saved.";
+      message = 'Username saved.';
       await refreshUser();
     } catch (err) {
       error = errorMessage(err, "Couldn't save your username.", "Couldn't save your username. Please try again.");
@@ -40,15 +40,18 @@
   </div>
 
   <div class="settings-panel">
-    <form class="row" onsubmit={(event) => {
-    event.preventDefault();
-    saveProfile();
-  }}>
+    <form
+      class="row"
+      onsubmit={(event) => {
+        event.preventDefault();
+        saveProfile();
+      }}
+    >
       <label class="row-label" for="username">Username</label>
       <div class="field-inline">
         <input type="text" id="username" bind:value={username} autocomplete="username" spellcheck="false" />
         <button type="submit" class="btn btn-primary" disabled={!usernameChanged || savingProfile}>
-          {savingProfile ? "Saving…" : "Save"}
+          {savingProfile ? 'Saving…' : 'Save'}
         </button>
       </div>
       {#if message}<p class="notice notice-success row-full" role="status">{message}</p>{/if}
@@ -61,8 +64,8 @@
       <p class="row-detail row-full">
         {#if isHackclubLinked}
           This comes from your Hack Club account. To change it, change it at
-          <a href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer">auth.hackclub.com</a>,
-          then sign in to Spaces with Hack Club.
+          <a href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer">auth.hackclub.com</a>, then sign
+          in to Spaces with Hack Club.
         {:else}
           Connect your Hack Club account above to use its email instead. You can change that email at
           <a href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer">auth.hackclub.com</a>.

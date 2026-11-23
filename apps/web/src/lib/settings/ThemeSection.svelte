@@ -1,11 +1,11 @@
 <script>
-  import { themes } from "../../themes.js";
-  import { theme } from "../../stores/theme.svelte.js";
+  import { themes } from '../../themes.js';
+  import { theme } from '../../stores/theme.svelte.js';
 
   const THEME_PREVIEWS = {
-    darkGradient: "linear-gradient(135deg, #0a0f1a 0%, #1a2a3a 50%, #0f1a2a 100%)",
-    lgbtq: "var(--rainbow-band) top / 100% 4px no-repeat, var(--rainbow-glows)",
-    sunset: "var(--sunset-glow)",
+    darkGradient: 'linear-gradient(135deg, #0a0f1a 0%, #1a2a3a 50%, #0f1a2a 100%)',
+    lgbtq: 'var(--rainbow-band) top / 100% 4px no-repeat, var(--rainbow-glows)',
+    sunset: 'var(--sunset-glow)',
   };
 </script>
 
@@ -37,7 +37,18 @@
             <span class="theme-name">
               {option.name}
               {#if theme.current === key}
-                <svg class="theme-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                <svg
+                  class="theme-check"
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg
+                >
               {/if}
             </span>
           </button>
@@ -68,7 +79,9 @@
     font-weight: 700;
     text-align: left;
     cursor: pointer;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
   }
 
   .theme-card:hover {

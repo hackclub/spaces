@@ -22,7 +22,7 @@ export const lockSpace = async (space, actor, reason) => {
     run_secret: sealSpaceSecret(newSpaceSecret()),
     locked_at: new Date(),
     locked_reason: reason,
-    locked_by: actor.id
+    locked_by: actor.id,
   });
 
   if (space.running) {
@@ -55,7 +55,7 @@ const PROTECTED = '*/.wakatime.cfg|*/.config/gh|*/.config/gh/*|*/.ssh|*/.ssh/*|*
 const RESOLVE = [
   'real=$(realpath -e -- "$TARGET" 2>/dev/null) || exit 3',
   'case "$real" in "$ROOT"|"$ROOT"/*) ;; *) exit 5 ;; esac',
-  `case "$real" in ${PROTECTED}) exit 6 ;; esac`
+  `case "$real" in ${PROTECTED}) exit 6 ;; esac`,
 ].join('; ');
 
 const pathErrors = (exitCode) => {
@@ -81,7 +81,7 @@ export const listDirectory = async (space, dir) => {
   const { exitCode, stdout } = await runAsRoot(
     sandbox,
     `${RESOLVE}; test -d "$real" || exit 3; find "$real" -mindepth 1 -maxdepth 1 -printf "%y\\t%s\\t%T@\\t%f\\n" 2>/dev/null | head -n 2000`,
-    { TARGET: dir, ROOT: SANDBOX_ROOT }
+    { TARGET: dir, ROOT: SANDBOX_ROOT },
   );
   pathErrors(exitCode);
   if (exitCode === 3) {
@@ -94,9 +94,16 @@ export const listDirectory = async (space, dir) => {
     .filter(Boolean)
     .map((line) => {
       const [kind, size, modified, ...name] = line.split('\t');
-      return { name: name.join('\t'), type: kinds[kind] ?? 'other', size: Number(size), modified: new Date(Number(modified) * 1000).toISOString() };
+      return {
+        name: name.join('\t'),
+        type: kinds[kind] ?? 'other',
+        size: Number(size),
+        modified: new Date(Number(modified) * 1000).toISOString(),
+      };
     })
-    .sort((x, y) => (x.type === 'folder') === (y.type === 'folder') ? x.name.localeCompare(y.name) : x.type === 'folder' ? -1 : 1);
+    .sort((x, y) =>
+      (x.type === 'folder') === (y.type === 'folder') ? x.name.localeCompare(y.name) : x.type === 'folder' ? -1 : 1,
+    );
 };
 
 export const readSpaceFile = async (space, file, { maxBytes }) => {
@@ -104,10 +111,13 @@ export const readSpaceFile = async (space, file, { maxBytes }) => {
   const { exitCode, stdout } = await runAsRoot(
     sandbox,
     `${RESOLVE}; test -f "$real" || exit 3; size=$(stat -c %s "$real"); [ "$size" -le "$MAX" ] || { echo "$size"; exit 4; }; head -c "$((MAX + 1))" "$real" | base64 -w0`,
-    { TARGET: file, ROOT: SANDBOX_ROOT, MAX: String(maxBytes) }
+    { TARGET: file, ROOT: SANDBOX_ROOT, MAX: String(maxBytes) },
   );
   pathErrors(exitCode);
-  const tooBig = (size) => new PayloadTooLarge(`That file is ${size ? `${Math.ceil(size / 1024 / 1024)} MB, ` : ''}over the ${Math.round(maxBytes / 1024 / 1024)} MB limit here. Use full access to get it.`);
+  const tooBig = (size) =>
+    new PayloadTooLarge(
+      `That file is ${size ? `${Math.ceil(size / 1024 / 1024)} MB, ` : ''}over the ${Math.round(maxBytes / 1024 / 1024)} MB limit here. Use full access to get it.`,
+    );
   if (exitCode === 3) {
     throw new NotFound('That file does not exist');
   }
@@ -128,7 +138,9 @@ export const looksLikeText = (buffer) => !buffer.subarray(0, 8000).includes(0);
 
 const removeOwnerCredentials = async (sandbox, space) => {
   if (!(await removeSpaceCredentials(sandbox, space))) {
-    throw new ServiceUnavailable("Couldn't sign this space out of the owner's GitHub and Hackatime, so full access wasn't opened. Try again.");
+    throw new ServiceUnavailable(
+      "Couldn't sign this space out of the owner's GitHub and Hackatime, so full access wasn't opened. Try again.",
+    );
   }
 };
 
@@ -137,14 +149,23 @@ export const openForModeration = async (space) => {
 
   if (space.running && space.access_url && space.run_secret && space.ticket_login) {
     await removeOwnerCredentials(sandbox, space);
-    return { type: space.type, open_url: spaceEnterUrl(space.access_url, space.run_secret), started: false, credentials_removed: true };
+    return {
+      type: space.type,
+      open_url: spaceEnterUrl(space.access_url, space.run_secret),
+      started: false,
+      credentials_removed: true,
+    };
   }
 
   const secret = newSpaceSecret();
   const accessUrl = await startSpaceApp(sandbox, space, secret);
   await removeOwnerCredentials(sandbox, space);
 
-  await updateSpace(space.id, { access_url: space.locked_at ? null : accessUrl, run_secret: sealSpaceSecret(secret), ticket_login: true });
+  await updateSpace(space.id, {
+    access_url: space.locked_at ? null : accessUrl,
+    run_secret: sealSpaceSecret(secret),
+    ticket_login: true,
+  });
 
   return { type: space.type, open_url: spaceEnterUrl(accessUrl, secret), started: true, credentials_removed: true };
 };

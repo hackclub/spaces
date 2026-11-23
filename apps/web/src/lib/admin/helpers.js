@@ -33,7 +33,7 @@ export const userFilters = {
   password: (user) => user.has_password,
   running: (user) => user.runningCount > 0,
   withSpaces: (user) => user.spaceCount > 0,
-  noSpaces: (user) => user.spaceCount === 0
+  noSpaces: (user) => user.spaceCount === 0,
 };
 
 export const userSorts = {
@@ -41,7 +41,7 @@ export const userSorts = {
   oldest: (a, b) => a.id - b.id,
   active: (a, b) => time(b.last_active) - time(a.last_active),
   spaces: (a, b) => b.spaceCount - a.spaceCount || b.id - a.id,
-  username: (a, b) => (a.username || '').localeCompare(b.username || '')
+  username: (a, b) => (a.username || '').localeCompare(b.username || ''),
 };
 
 export const spaceStatuses = {
@@ -51,7 +51,7 @@ export const spaceStatuses = {
   locked: (space) => Boolean(space.locked_at),
   favorite: (space) => space.is_favorite,
   inactive: isInactive,
-  never: (space) => !lastOpened(space)
+  never: (space) => !lastOpened(space),
 };
 
 export const spaceSorts = {
@@ -59,5 +59,5 @@ export const spaceSorts = {
   oldest: (a, b) => a.id - b.id,
   opened: (a, b) => time(lastOpened(b)) - time(lastOpened(a)),
   owner: (a, b) => (a.username || '').localeCompare(b.username || '') || b.id - a.id,
-  type: (a, b) => (a.type || '').localeCompare(b.type || '') || b.id - a.id
+  type: (a, b) => (a.type || '').localeCompare(b.type || '') || b.id - a.id,
 };

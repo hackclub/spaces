@@ -1,9 +1,9 @@
 <script>
-  import { tick } from "svelte";
-  import FlagIcon from "../../assets/flag.svg?raw";
-  import { navigate } from "../router.js";
+  import { tick } from 'svelte';
+  import FlagIcon from '../../assets/flag.svg?raw';
+  import { navigate } from '../router.js';
 
-  let { username = "", isAdmin = false, page = "home", onsignout } = $props();
+  let { username = '', isAdmin = false, page = 'home', onsignout } = $props();
 
   let menuOpen = $state(false);
   let menuRoot = $state();
@@ -28,15 +28,17 @@
   }
 
   function handleKeydown(event) {
-    if (menuOpen && event.key === "Escape") closeMenu(true);
+    if (menuOpen && event.key === 'Escape') closeMenu(true);
   }
 
-  let links = $derived([
-    { page: "home", href: "/", label: "Spaces" },
-    { page: "club", href: "/club", label: "My club" },
-    { page: "settings", href: "/settings", label: "Settings" },
-    isAdmin && { page: "admin", href: "/admin", label: "Admin" },
-  ].filter(Boolean));
+  let links = $derived(
+    [
+      { page: 'home', href: '/', label: 'Spaces' },
+      { page: 'club', href: '/club', label: 'My club' },
+      { page: 'settings', href: '/settings', label: 'Settings' },
+      isAdmin && { page: 'admin', href: '/admin', label: 'Admin' },
+    ].filter(Boolean),
+  );
 
   function follow(event, href) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -54,7 +56,7 @@
 
 <header class="app-header">
   <div class="app-header-inner">
-    <a class="brand" href="/" onclick={(e) => follow(e, "/")}>
+    <a class="brand" href="/" onclick={(e) => follow(e, '/')}>
       <span class="brand-logo" aria-hidden="true">
         {@html FlagIcon}
       </span>
@@ -62,7 +64,12 @@
     </a>
     <nav class="header-nav" aria-label="Main">
       {#each links as link (link.page)}
-        <a class="nav-link" href={link.href} aria-current={link.page === page ? "page" : undefined} onclick={(e) => follow(e, link.href)}>{link.label}</a>
+        <a
+          class="nav-link"
+          href={link.href}
+          aria-current={link.page === page ? 'page' : undefined}
+          onclick={(e) => follow(e, link.href)}>{link.label}</a
+        >
       {/each}
       <div class="account" bind:this={menuRoot}>
         <button
@@ -74,14 +81,26 @@
           bind:this={menuButton}
           onclick={toggleMenu}
         >
-          <span class="account-avatar" aria-hidden="true">{(username || "?").slice(0, 1)}</span>
+          <span class="account-avatar" aria-hidden="true">{(username || '?').slice(0, 1)}</span>
           <span class="account-name">{username}</span>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg
+          >
         </button>
         {#if menuOpen}
           <div class="account-menu" id="account-menu" role="menu" aria-label="Account">
             <p class="account-menu-label">Signed in as <strong>{username}</strong></p>
-            <button type="button" class="account-menu-item" role="menuitem" bind:this={firstItem} onclick={signOut}>Sign out</button>
+            <button type="button" class="account-menu-item" role="menuitem" bind:this={firstItem} onclick={signOut}
+              >Sign out</button
+            >
           </div>
         {/if}
       </div>
@@ -154,13 +173,17 @@
     border-radius: 8px;
     background: transparent;
     color: var(--ui-text-secondary);
-    font-family: Phantom Sans, sans-serif;
+    font-family:
+      Phantom Sans,
+      sans-serif;
     font-size: var(--font-size-base);
     font-weight: bold;
     white-space: nowrap;
     text-decoration: none;
     cursor: pointer;
-    transition: background 0.15s ease-in-out, color 0.15s ease-in-out;
+    transition:
+      background 0.15s ease-in-out,
+      color 0.15s ease-in-out;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -169,7 +192,7 @@
     color: var(--ui-text);
   }
 
-  .nav-link[aria-current="page"] {
+  .nav-link[aria-current='page'] {
     background: var(--ui-surface-alt);
     color: var(--ui-text);
     box-shadow: inset 0 -2px 0 var(--red);
@@ -191,7 +214,7 @@
     color: var(--ui-text);
   }
 
-  .account-button[aria-expanded="true"] {
+  .account-button[aria-expanded='true'] {
     background: var(--ui-hover);
   }
 
@@ -248,7 +271,9 @@
     border-radius: 6px;
     background: transparent;
     color: var(--ui-text);
-    font-family: Phantom Sans, sans-serif;
+    font-family:
+      Phantom Sans,
+      sans-serif;
     font-size: var(--font-size-base);
     font-weight: bold;
     text-align: left;

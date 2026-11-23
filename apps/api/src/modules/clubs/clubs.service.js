@@ -11,7 +11,7 @@ export {
   getClubShips,
   getClubInfo,
   getClubLevel,
-  getClubStatus
+  getClubStatus,
 } from '../../integrations/clubs-api.js';
 import { logger } from '../../lib/logger.js';
 
@@ -22,9 +22,7 @@ export async function getOrCreateClubByName(clubName) {
     return null;
   }
 
-  let club = await pg('clubs')
-    .where('club_name', clubName)
-    .first();
+  let club = await pg('clubs').where('club_name', clubName).first();
 
   if (club) {
     return club;
@@ -32,14 +30,14 @@ export async function getOrCreateClubByName(clubName) {
 
   try {
     const clubInfo = await fetchClubByName(clubName);
-    
+
     const [newClub] = await pg('clubs')
       .insert({
         club_name: clubName,
         display_name: clubInfo?.club_name || clubName,
         country: clubInfo?.venue_address_country,
         metadata: clubInfo ? JSON.stringify(clubInfo) : null,
-        last_synced_at: new Date()
+        last_synced_at: new Date(),
       })
       .onConflict('club_name')
       .merge(['display_name', 'country', 'metadata', 'last_synced_at'])
@@ -51,24 +49,24 @@ export async function getOrCreateClubByName(clubName) {
     const [newClub] = await pg('clubs')
       .insert({
         club_name: clubName,
-        last_synced_at: new Date()
+        last_synced_at: new Date(),
       })
       .onConflict('club_name')
       .ignore()
       .returning('*');
 
-    return newClub || await pg('clubs').where('club_name', clubName).first();
+    return newClub || (await pg('clubs').where('club_name', clubName).first());
   }
 }
 
 /**
  * Links a user to a club with a specific role.
- * 
+ *
  * SECURITY: This function must ONLY be called with:
  *   - userId derived from an authenticated token (via getUser())
  *   - clubId derived from a trusted database/API lookup (never from client input)
  *   - role and source verified server-side
- * 
+ *
  * DO NOT expose this function directly to client-supplied parameters.
  * Misuse could allow users to assign themselves as leaders of arbitrary clubs.
  */
@@ -88,9 +86,7 @@ export async function linkUserToClub(userId, clubId, role, source) {
   }
 
   return pg.transaction(async (trx) => {
-    const existingMembership = await trx('user_club_memberships')
-      .where({ user_id: userId, club_id: clubId })
-      .first();
+    const existingMembership = await trx('user_club_memberships').where({ user_id: userId, club_id: clubId }).first();
 
     if (existingMembership) {
       const [updated] = await trx('user_club_memberships')
@@ -99,15 +95,13 @@ export async function linkUserToClub(userId, clubId, role, source) {
           role,
           source,
           last_verified_at: new Date(),
-          updated_at: new Date()
+          updated_at: new Date(),
         })
         .returning('*');
       return updated;
     }
 
-    await trx('user_club_memberships')
-      .where({ user_id: userId, is_primary: true })
-      .update({ is_primary: false });
+    await trx('user_club_memberships').where({ user_id: userId, is_primary: true }).update({ is_primary: false });
 
     const [membership] = await trx('user_club_memberships')
       .insert({
@@ -116,7 +110,7 @@ export async function linkUserToClub(userId, clubId, role, source) {
         role,
         source,
         is_primary: true,
-        last_verified_at: new Date()
+        last_verified_at: new Date(),
       })
       .returning('*');
 
@@ -133,7 +127,7 @@ async function reverifyMemberships(userId) {
     return { failed: false };
   }
 
-  const current = memberships.find(m => m.is_primary) || memberships[0];
+  const current = memberships.find((m) => m.is_primary) || memberships[0];
 
   const user = await pg('users').where('id', userId).first();
   if (!user) {
@@ -183,18 +177,16 @@ async function reverifyMemberships(userId) {
   }
 
   const source = role === 'leader' ? 'leader_email' : 'member_lookup';
-  const kept = memberships.find(m => m.club_id === club.id);
+  const kept = memberships.find((m) => m.club_id === club.id);
 
   if (kept) {
-    await pg('user_club_memberships')
-      .where('id', kept.id)
-      .update({
-        role,
-        source,
-        is_primary: true,
-        last_verified_at: new Date(),
-        updated_at: new Date()
-      });
+    await pg('user_club_memberships').where('id', kept.id).update({
+      role,
+      source,
+      is_primary: true,
+      last_verified_at: new Date(),
+      updated_at: new Date(),
+    });
   } else {
     await linkUserToClub(userId, club.id, role, source);
   }

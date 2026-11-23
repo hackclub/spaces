@@ -2,26 +2,38 @@
   let {
     spaceTypes = [],
     value = $bindable(),
-    search = $bindable(""),
-    chosen = $bindable("All"),
-    disabled = false
+    search = $bindable(''),
+    chosen = $bindable('All'),
+    disabled = false,
   } = $props();
 
   const SEARCH_THRESHOLD = 6;
 
-  let typeCategories = $derived([...new Set(spaceTypes.map((spaceType) => spaceType.category || "Other"))]);
+  let typeCategories = $derived([...new Set(spaceTypes.map((spaceType) => spaceType.category || 'Other'))]);
   $effect.pre(() => {
-    if (chosen !== "All" && !typeCategories.includes(chosen)) chosen = "All";
+    if (chosen !== 'All' && !typeCategories.includes(chosen)) chosen = 'All';
   });
   let typeQuery = $derived(search.trim().toLowerCase());
-  let visibleTypes = $derived(spaceTypes
-    .filter((spaceType) => chosen === "All" || (spaceType.category || "Other") === chosen)
-    .filter((spaceType) => !typeQuery || [spaceType.label, spaceType.description, spaceType.category, spaceType.details]
-      .some((text) => text?.toLowerCase().includes(typeQuery))));
-  let typeGroups = $derived(typeCategories
-    .map((category) => ({ category, types: visibleTypes.filter((spaceType) => (spaceType.category || "Other") === category) }))
-    .filter((group) => group.types.length));
-  let showTypeGroups = $derived(chosen === "All" && typeCategories.length > 1);
+  let visibleTypes = $derived(
+    spaceTypes
+      .filter((spaceType) => chosen === 'All' || (spaceType.category || 'Other') === chosen)
+      .filter(
+        (spaceType) =>
+          !typeQuery ||
+          [spaceType.label, spaceType.description, spaceType.category, spaceType.details].some((text) =>
+            text?.toLowerCase().includes(typeQuery),
+          ),
+      ),
+  );
+  let typeGroups = $derived(
+    typeCategories
+      .map((category) => ({
+        category,
+        types: visibleTypes.filter((spaceType) => (spaceType.category || 'Other') === category),
+      }))
+      .filter((group) => group.types.length),
+  );
+  let showTypeGroups = $derived(chosen === 'All' && typeCategories.length > 1);
 </script>
 
 <fieldset class="type-picker" {disabled}>
@@ -40,7 +52,7 @@
       {/if}
       {#if typeCategories.length > 1}
         <div class="type-chips" role="group" aria-label="Filter by category">
-          {#each ["All", ...typeCategories] as category}
+          {#each ['All', ...typeCategories] as category}
             <button
               type="button"
               class="type-chip"
@@ -63,13 +75,7 @@
       {/if}
       {#each group.types as spaceType (spaceType.value)}
         <label class="type-option" class:selected={spaceType.value === value}>
-          <input
-            class="visually-hidden"
-            type="radio"
-            name="space-type"
-            value={spaceType.value}
-            bind:group={value}
-          />
+          <input class="visually-hidden" type="radio" name="space-type" value={spaceType.value} bind:group={value} />
           <span class="type-option-text">
             <span class="type-option-name">{spaceType.label}</span>
             <span class="type-option-summary">{spaceType.description}</span>
@@ -81,8 +87,15 @@
       {/each}
     {:else}
       <p class="type-empty">
-        No space types match{search.trim() ? ` "${search.trim()}"` : ""}.
-        <button type="button" class="link-button" onclick={() => { search = ""; chosen = "All"; }}>Show all</button>
+        No space types match{search.trim() ? ` "${search.trim()}"` : ''}.
+        <button
+          type="button"
+          class="link-button"
+          onclick={() => {
+            search = '';
+            chosen = 'All';
+          }}>Show all</button
+        >
       </p>
     {/each}
   </div>
