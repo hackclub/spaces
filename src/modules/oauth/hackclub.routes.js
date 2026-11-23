@@ -4,53 +4,18 @@ import { createSession, setSessionCookie } from '../sessions/sessions.service.js
 import { oauthLoginLimiter } from '../../lib/http/rate-limit.js';
 import { normalizeEmail } from '../../lib/validation.js';
 import { BadGateway, BadRequest } from '../../lib/errors.js';
-import { createPkcePair, randomHex, safeEqual } from '../../lib/crypto.js';
 import { authorizeUrl, requestAccessToken, requestIdentity, checkVerification } from '../../integrations/hackclub-auth.js';
 import { updateVerificationStatus } from '../users/users.repo.js';
-import { deleteStatesOlderThan, insertState, findHackclubState, deleteState } from './oauth.repo.js';
+import { createOAuthFlow } from './oauth-flow.js';
 import { resolveHackclubUser } from './hackclub.service.js';
 
 const router = express.Router();
 
-const STATE_TTL_MS = 10 * 60 * 1000;
-const STATE_COOKIE = 'oauth_state';
-const STATE_COOKIE_OPTIONS = {
-  httpOnly: true,
-  sameSite: 'lax',
-  secure: true,
-  path: '/api/v1/oauth',
-  maxAge: STATE_TTL_MS
-};
-
-const setStateCookie = (res, state) => {
-  res.cookie(STATE_COOKIE, state, STATE_COOKIE_OPTIONS);
-};
-
-const cleanupExpiredStates = () => deleteStatesOlderThan(new Date(Date.now() - STATE_TTL_MS));
-
-const startAuthorization = async (mode, userId) => {
-  const state = randomHex(32);
-  const { codeVerifier, codeChallenge } = createPkcePair();
-
-  await insertState({
-    state,
-    mode,
-    user_id: userId,
-    code_verifier: codeVerifier,
-    created_at: new Date()
-  });
-
-  return { state, url: authorizeUrl({ state, codeChallenge }) };
-};
+const flow = createOAuthFlow({ cookie: 'oauth_state', path: '/api/v1/oauth', modes: ['login', 'link'] });
 
 router.get('/hackclub/login', oauthLoginLimiter, async (req, res) => {
   try {
-    await cleanupExpiredStates();
-
-    const { state, url } = await startAuthorization('login', null);
-
-    setStateCookie(res, state);
-    res.redirect(url);
+    res.redirect(await flow.start(res, { authorizeUrl, mode: 'login' }));
   } catch (error) {
     console.error('Error initiating OAuth login:', error);
     res.redirect('/?error=oauth_init_failed');
@@ -64,11 +29,8 @@ router.post('/hackclub/link', requireAuth, async (req, res) => {
     throw new BadRequest('Account already linked to Hack Club');
   }
 
-  await cleanupExpiredStates();
+  const url = await flow.start(res, { authorizeUrl, mode: 'link', userId: user.id });
 
-  const { state, url } = await startAuthorization('link', user.id);
-
-  setStateCookie(res, state);
   res.json({ success: true, data: { url } });
 });
 
@@ -85,23 +47,10 @@ router.get(['/hackclub/callback', '/callback'], async (req, res) => {
       return res.redirect('/?error=oauth_invalid_response');
     }
 
-    if (!safeEqual(req.cookies?.[STATE_COOKIE], state)) {
-      return res.redirect('/?error=oauth_invalid_state');
+    const { stateRow, error } = await flow.complete(req, res);
+    if (error) {
+      return res.redirect(`/?error=oauth_${error}`);
     }
-    res.clearCookie(STATE_COOKIE, STATE_COOKIE_OPTIONS);
-
-    const stateRow = await findHackclubState(state);
-    if (!stateRow) {
-      return res.redirect('/?error=oauth_invalid_state');
-    }
-
-    const stateAge = Date.now() - new Date(stateRow.created_at).getTime();
-    if (stateAge > STATE_TTL_MS) {
-      await deleteState(state);
-      return res.redirect('/?error=oauth_state_expired');
-    }
-
-    await deleteState(state);
 
     const tokenResponse = await requestAccessToken({ code, codeVerifier: stateRow.code_verifier });
 

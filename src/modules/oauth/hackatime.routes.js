@@ -12,20 +12,12 @@ import {
   sealHackatimeKey
 } from '../../integrations/hackatime.js';
 import { BadRequest, ServiceUnavailable } from '../../lib/errors.js';
-import { createPkcePair, randomHex, safeEqual } from '../../lib/crypto.js';
-import { deleteStatesOlderThan, insertState, takeState, findHackatimeToken, saveHackatimeLink, clearHackatimeLink } from './oauth.repo.js';
+import { findHackatimeToken, saveHackatimeLink, clearHackatimeLink } from './oauth.repo.js';
+import { createOAuthFlow } from './oauth-flow.js';
 
 const router = express.Router();
 
-const STATE_TTL_MS = 10 * 60 * 1000;
-const STATE_COOKIE = 'hackatime_oauth_state';
-const STATE_COOKIE_OPTIONS = {
-  httpOnly: true,
-  sameSite: 'lax',
-  secure: true,
-  path: '/api/v1/oauth/hackatime',
-  maxAge: STATE_TTL_MS
-};
+const flow = createOAuthFlow({ cookie: 'hackatime_oauth_state', path: '/api/v1/oauth/hackatime', modes: ['hackatime'] });
 
 const finish = (res, params) => res.redirect(`/settings#${new URLSearchParams(params)}`);
 
@@ -37,42 +29,19 @@ const requireConfigured = (req, res, next) => {
 };
 
 router.post('/link', requireConfigured, requireAuth, async (req, res) => {
-  const { user } = req;
+  const url = await flow.start(res, { authorizeUrl, userId: req.user.id });
 
-  await deleteStatesOlderThan(new Date(Date.now() - STATE_TTL_MS));
-
-  const state = randomHex(32);
-  const { codeVerifier, codeChallenge } = createPkcePair();
-
-  await insertState({
-    state,
-    mode: 'hackatime',
-    user_id: user.id,
-    code_verifier: codeVerifier,
-    created_at: new Date()
-  });
-
-  res.cookie(STATE_COOKIE, state, STATE_COOKIE_OPTIONS);
-  res.json({ success: true, data: { url: authorizeUrl({ state, codeChallenge }) } });
+  res.json({ success: true, data: { url } });
 });
 
 router.get('/callback', async (req, res) => {
   try {
     if (!hackatimeOAuthConfigured()) return finish(res, { hackatime_error: 'failed' });
 
-    const { code, state, error: oauthError } = req.query;
+    if (req.query.error) return finish(res, { hackatime_error: 'denied' });
 
-    if (oauthError) return finish(res, { hackatime_error: 'denied' });
-    if (typeof code !== 'string' || !safeEqual(req.cookies?.[STATE_COOKIE], state)) {
-      return finish(res, { hackatime_error: 'invalid_state' });
-    }
-    res.clearCookie(STATE_COOKIE, STATE_COOKIE_OPTIONS);
-
-    const stateRow = await takeState(state, 'hackatime', ['user_id', 'code_verifier', 'created_at']);
-
-    if (!stateRow || Date.now() - new Date(stateRow.created_at).getTime() > STATE_TTL_MS) {
-      return finish(res, { hackatime_error: 'state_expired' });
-    }
+    const { code, stateRow, error } = await flow.complete(req, res);
+    if (error) return finish(res, { hackatime_error: error });
 
     const sessionUser = await getRequestUser(req);
     if (sessionUser && sessionUser.id !== stateRow.user_id) {

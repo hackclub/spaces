@@ -24,6 +24,7 @@ export const config = {
   },
 
   hackclubAuth: {
+    get url() { return env('HACKCLUB_AUTH_URL') || 'https://auth.hackclub.com'; },
     get clientId() { return env('HACKCLUB_CLIENT_ID'); },
     get clientSecret() { return env('HACKCLUB_CLIENT_SECRET'); },
     get redirectUri() { return env('HACKCLUB_REDIRECT_URI'); }
@@ -75,6 +76,7 @@ const POSITIVE_INTEGERS = ['PORT', 'PG_POOL_MAX', 'PG_STATEMENT_TIMEOUT_MS', 'SA
 const URLS = [
   'FRONTEND_URL',
   'HACKCLUB_REDIRECT_URI',
+  'HACKCLUB_AUTH_URL',
   'HACKATIME_URL',
   'HACKATIME_REDIRECT_URI',
   'GITHUB_URL',

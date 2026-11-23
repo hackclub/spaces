@@ -13,23 +13,16 @@ import {
   revokeGithubToken
 } from '../../integrations/github.js';
 import { BadRequest, ServiceUnavailable } from '../../lib/errors.js';
-import { createPkcePair, randomHex, safeEqual } from '../../lib/crypto.js';
-import { deleteStatesOlderThan, insertState, takeState, findGithubLink, saveGithubLink } from './oauth.repo.js';
+import { findGithubLink, saveGithubLink } from './oauth.repo.js';
+import { createOAuthFlow } from './oauth-flow.js';
 import { clearGithubLink, currentGithubLogin, githubAccessLost, githubTokenFields } from './github.service.js';
 import { githubLoginFor, signOutRunningSpaces } from '../spaces/space-github.service.js';
 
 const router = express.Router();
 
-const STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_INSTALLATIONS = 10;
-const STATE_COOKIE = 'github_oauth_state';
-const STATE_COOKIE_OPTIONS = {
-  httpOnly: true,
-  sameSite: 'lax',
-  secure: true,
-  path: '/api/v1/oauth/github',
-  maxAge: STATE_TTL_MS
-};
+
+const flow = createOAuthFlow({ cookie: 'github_oauth_state', path: '/api/v1/oauth/github', modes: ['github'] });
 
 const finish = (res, params) => res.redirect(`/settings#${new URLSearchParams(params)}`);
 
@@ -68,42 +61,19 @@ const withGithub = async (user, empty, task) => {
 const byLastPush = (a, b) => (Date.parse(b.pushed_at) || 0) - (Date.parse(a.pushed_at) || 0);
 
 router.post('/link', requireConfigured, requireAuth, async (req, res) => {
-  const { user } = req;
+  const url = await flow.start(res, { authorizeUrl, userId: req.user.id });
 
-  await deleteStatesOlderThan(new Date(Date.now() - STATE_TTL_MS));
-
-  const state = randomHex(32);
-  const { codeVerifier, codeChallenge } = createPkcePair();
-
-  await insertState({
-    state,
-    mode: 'github',
-    user_id: user.id,
-    code_verifier: codeVerifier,
-    created_at: new Date()
-  });
-
-  res.cookie(STATE_COOKIE, state, STATE_COOKIE_OPTIONS);
-  res.json({ success: true, data: { url: authorizeUrl({ state, codeChallenge }) } });
+  res.json({ success: true, data: { url } });
 });
 
 router.get('/callback', async (req, res) => {
   try {
     if (!githubAppConfigured()) return finish(res, { github_error: 'failed' });
 
-    const { code, state, error: oauthError } = req.query;
+    if (req.query.error) return finish(res, { github_error: 'denied' });
 
-    if (oauthError) return finish(res, { github_error: 'denied' });
-    if (typeof code !== 'string' || !safeEqual(req.cookies?.[STATE_COOKIE], state)) {
-      return finish(res, { github_error: 'invalid_state' });
-    }
-    res.clearCookie(STATE_COOKIE, STATE_COOKIE_OPTIONS);
-
-    const stateRow = await takeState(state, 'github', ['user_id', 'code_verifier', 'created_at']);
-
-    if (!stateRow || Date.now() - new Date(stateRow.created_at).getTime() > STATE_TTL_MS) {
-      return finish(res, { github_error: 'state_expired' });
-    }
+    const { code, stateRow, error: stateError } = await flow.complete(req, res);
+    if (stateError) return finish(res, { github_error: stateError });
 
     const sessionUser = await getRequestUser(req);
     if (sessionUser && sessionUser.id !== stateRow.user_id) {

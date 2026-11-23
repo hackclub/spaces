@@ -1,10 +1,11 @@
 import { config } from '../lib/config.js';
 import { httpRequest, fetchJson } from '../lib/http-client.js';
 
-const AUTHORIZE_URL = 'https://auth.hackclub.com/oauth/authorize';
-const TOKEN_URL = 'https://auth.hackclub.com/oauth/token';
-const ME_URL = 'https://auth.hackclub.com/api/v1/me';
-const CHECK_URL = 'https://auth.hackclub.com/api/external/check';
+const authUrl = (path) => new URL(path, config.hackclubAuth.url).toString();
+const AUTHORIZE_URL = authUrl('/oauth/authorize');
+const TOKEN_URL = authUrl('/oauth/token');
+const ME_URL = authUrl('/api/v1/me');
+const CHECK_URL = authUrl('/api/external/check');
 
 const VERIFIED_STATUSES = ['verified', 'verified_eligible', 'verified_but_over_18'];
 

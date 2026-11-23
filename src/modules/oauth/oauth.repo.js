@@ -4,16 +4,10 @@ export const deleteStatesOlderThan = (cutoff) => pg('oauth_states').where('creat
 
 export const insertState = (state) => pg('oauth_states').insert(state);
 
-export const findHackclubState = (state) => pg('oauth_states')
-  .where({ state })
-  .where((query) => query.whereNull('mode').orWhereNotIn('mode', ['hackatime', 'github']))
-  .first();
-
-export const deleteState = (state) => pg('oauth_states').where({ state }).delete();
-
-export const takeState = async (state, mode, fields) => {
+export const takeState = async (state, modes, fields) => {
   const [row] = await pg('oauth_states')
-    .where({ state, mode })
+    .where({ state })
+    .whereIn('mode', modes)
     .delete()
     .returning(fields);
   return row;
