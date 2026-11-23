@@ -6,20 +6,22 @@
 
 .dashboard-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 12px 24px;
   margin-bottom: 24px;
 }
 
 .header-content {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .dashboard-logo {
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
 }
 
 .dashboard-logo svg {
@@ -29,56 +31,10 @@
 }
 
 .dashboard-title {
-  font-size: 32px;
+  font-size: 24px;
   font-weight: bold;
   color: var(--black);
   margin: 0;
-}
-
-.welcome-text {
-  margin: 8px 0 0 0;
-  font-size: 16px;
-  color: var(--muted);
-}
-
-.signout-button,
-.settings-button,
-.clubs-button,
-.admin-button {
-  background: transparent;
-  border-color: var(--ui-border);
-  color: var(--ui-text);
-}
-
-.signout-button:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--red) 70%, transparent);
-  background: color-mix(in srgb, var(--red) 8%, transparent);
-  color: var(--red);
-}
-
-.settings-button:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--blue) 70%, transparent);
-  background: color-mix(in srgb, var(--blue) 8%, transparent);
-  color: var(--blue);
-}
-
-.clubs-button:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--green) 70%, transparent);
-  background: color-mix(in srgb, var(--green) 8%, transparent);
-  color: var(--green);
-}
-
-.admin-button:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--blue) 70%, transparent);
-  background: color-mix(in srgb, var(--blue) 8%, transparent);
-  color: var(--blue);
-}
-
-.header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  align-items: center;
 }
 
 .dashboard-content {
@@ -1025,10 +981,6 @@
 .action-btn,
 .btn-primary,
 .btn-secondary,
-.signout-button,
-.settings-button,
-.clubs-button,
-.admin-button,
 .running-conflict-button,
 .clear-btn {
   display: inline-flex;
@@ -1066,10 +1018,6 @@
 .action-btn:active:not(:disabled),
 .btn-primary:active:not(:disabled),
 .btn-secondary:active:not(:disabled),
-.signout-button:active:not(:disabled),
-.settings-button:active:not(:disabled),
-.clubs-button:active:not(:disabled),
-.admin-button:active:not(:disabled),
 .running-conflict-button:active:not(:disabled),
 .clear-btn:active:not(:disabled) {
   transform: translateY(1px);
@@ -1078,10 +1026,6 @@
 .action-btn:focus-visible,
 .btn-primary:focus-visible,
 .btn-secondary:focus-visible,
-.signout-button:focus-visible,
-.settings-button:focus-visible,
-.clubs-button:focus-visible,
-.admin-button:focus-visible,
 .running-conflict-button:focus-visible,
 .clear-btn:focus-visible {
   outline: 2px solid var(--blue);
@@ -1091,10 +1035,6 @@
 .action-btn:disabled,
 .btn-primary:disabled,
 .btn-secondary:disabled,
-.signout-button:disabled,
-.settings-button:disabled,
-.clubs-button:disabled,
-.admin-button:disabled,
 .running-conflict-button:disabled,
 .clear-btn:disabled {
   opacity: 0.6;
@@ -1160,13 +1100,6 @@
   .dashboard {
     padding: 16px;
   }
-
-  .dashboard-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-  }
-
 
   .spaces-grid {
     grid-template-columns: 1fr;

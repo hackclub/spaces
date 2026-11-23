@@ -1,5 +1,5 @@
 <script>
-  import { createEventDispatcher } from "svelte";
+  import { createEventDispatcher, tick } from "svelte";
   import { currentTheme } from "../../stores/theme.js";
   import { themes } from "../../themes.js";
   import FlagIcon from "../../assets/flag.svg?raw";
@@ -9,6 +9,11 @@
 
   const dispatch = createEventDispatcher();
 
+  let menuOpen = false;
+  let menuRoot;
+  let menuButton;
+  let firstItem;
+
   $: logoColor = (() => {
     const theme = themes[$currentTheme];
     if (theme && theme.colors["--red"]) {
@@ -16,25 +21,192 @@
     }
     return "#ec3750";
   })();
+
+  async function toggleMenu() {
+    menuOpen = !menuOpen;
+    if (menuOpen) {
+      await tick();
+      firstItem?.focus();
+    }
+  }
+
+  function closeMenu(returnFocus = false) {
+    menuOpen = false;
+    if (returnFocus) menuButton?.focus();
+  }
+
+  function handleWindowClick(event) {
+    if (menuOpen && !menuRoot.contains(event.target)) closeMenu();
+  }
+
+  function handleKeydown(event) {
+    if (menuOpen && event.key === "Escape") closeMenu(true);
+  }
+
+  function signOut() {
+    closeMenu();
+    dispatch("signout");
+  }
 </script>
+
+<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} />
 
 <header class="dashboard-header">
   <div class="header-content">
     <div class="dashboard-logo" style="color: {logoColor}">
       {@html FlagIcon}
     </div>
-    <div>
-      <h1 class="dashboard-title">Hack Club Spaces</h1>
-      <p class="welcome-text">Welcome, {username}!</p>
-    </div>
+    <h1 class="dashboard-title">Hack Club Spaces</h1>
   </div>
-  <div class="header-actions">
+  <nav class="header-nav" aria-label="Main">
     {#if isAdmin}
-      <button class="admin-button" on:click={() => dispatch("admin")}>Admin</button>
+      <button type="button" class="nav-link" on:click={() => dispatch("admin")}>Admin</button>
     {/if}
-    <button class="clubs-button" on:click={() => dispatch("clubs")}>My Club</button>
-    <button class="settings-button" on:click={() => dispatch("settings")}>Settings</button
-    >
-    <button class="signout-button" on:click={() => dispatch("signout")}>Sign Out</button>
-  </div>
+    <button type="button" class="nav-link" on:click={() => dispatch("clubs")}>My Club</button>
+    <button type="button" class="nav-link" on:click={() => dispatch("settings")}>Settings</button>
+    <div class="account" bind:this={menuRoot}>
+      <button
+        type="button"
+        class="nav-link account-button"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        aria-controls="account-menu"
+        bind:this={menuButton}
+        on:click={toggleMenu}
+      >
+        <span class="account-avatar" aria-hidden="true">{(username || "?").slice(0, 1)}</span>
+        <span class="account-name">{username}</span>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {#if menuOpen}
+        <div class="account-menu" id="account-menu" role="menu" aria-label="Account">
+          <p class="account-menu-label">Signed in as <strong>{username}</strong></p>
+          <button type="button" class="account-menu-item" role="menuitem" bind:this={firstItem} on:click={signOut}>Sign out</button>
+        </div>
+      {/if}
+    </div>
+  </nav>
 </header>
+
+<style>
+  .header-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ui-text-secondary);
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease-in-out, color 0.15s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .nav-link:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+  }
+
+  .nav-link:focus-visible,
+  .account-menu-item:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .account {
+    position: relative;
+    margin-left: 4px;
+  }
+
+  .account-button {
+    padding-left: 4px;
+    color: var(--ui-text);
+  }
+
+  .account-button[aria-expanded="true"] {
+    background: var(--ui-hover);
+  }
+
+  .account-avatar {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--ui-surface-alt);
+    border: 1px solid var(--ui-border-soft);
+    font-size: 14px;
+    text-transform: uppercase;
+  }
+
+  .account-name {
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .account-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    min-width: 200px;
+    padding: 6px;
+    border: 1px solid var(--ui-border-soft);
+    border-radius: 10px;
+    background: var(--ui-panel);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  }
+
+  .account-menu-label {
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 13px;
+    color: var(--ui-text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .account-menu-label strong {
+    color: var(--ui-text);
+  }
+
+  .account-menu-item {
+    display: block;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ui-text);
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .account-menu-item:hover {
+    background: color-mix(in srgb, var(--red) 10%, transparent);
+    color: var(--ui-danger);
+  }
+
+  @media (max-width: 520px) {
+    .account-name {
+      display: none;
+    }
+  }
+</style>
