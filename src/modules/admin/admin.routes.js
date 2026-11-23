@@ -10,7 +10,7 @@ import { getSandboxStats } from '../../integrations/vercel-sandbox.js';
 import { getUsage } from '../spaces/space-runs.repo.js';
 import { getStats } from './stats.repo.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-log.repo.js';
-import { BadRequest, Forbidden, NotFound } from '../../lib/errors.js';
+import { BadGateway, BadRequest, Forbidden, NotFound } from '../../lib/errors.js';
 import { validate, validateInput, idParam } from '../../lib/http/validate.js';
 import { z, emailField, integerId, flag } from '../../lib/schemas.js';
 import { findUserById } from '../users/users.repo.js';
@@ -396,17 +396,23 @@ route(['delete', '/users/:userId'], ['post', '/users/:userId/delete'])(requirePe
 
   const userSpaces = await listUserSpaceSummaries(target.id);
 
-  await logAdminAction(req.user, 'user.delete', {
-    targetUser: target,
-    details: { username: target.username, spaces: userSpaces }
-  });
-
+  const failed = [];
   for (const space of userSpaces) {
     try {
       await adminDeleteSpace(space.id);
     } catch (error) {
       console.error(`Error deleting space ${space.id}:`, error);
+      failed.push(space.id);
     }
+  }
+
+  await logAdminAction(req.user, 'user.delete', {
+    targetUser: target,
+    details: { username: target.username, spaces: userSpaces, ...(failed.length ? { failed_spaces: failed, account_kept: true } : {}) }
+  });
+
+  if (failed.length) {
+    throw new BadGateway(`Couldn't delete space${failed.length === 1 ? '' : 's'} ${failed.map((id) => `#${id}`).join(', ')}, so the account was kept. Try again.`);
   }
 
   await deleteUser(target.id);

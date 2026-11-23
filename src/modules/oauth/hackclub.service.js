@@ -16,7 +16,16 @@ const linkFields = (hackclubId, verificationStatus) => ({
   hackclub_linked_at: new Date()
 });
 
-const linkToSignedInUser = async ({ stateRow, hackclubId, verificationStatus, loadSessionUser }) => {
+const linkUser = async (user, { hackclubId, email, verificationStatus }) => {
+  const fields = linkFields(hackclubId, verificationStatus);
+  if (user.email !== email && !(await findOtherUserByEmail(email, user.id))) {
+    fields.email = email;
+  }
+  await updateUser(user.id, fields);
+  return findUserById(user.id);
+};
+
+const linkToSignedInUser = async ({ stateRow, hackclubId, email, verificationStatus, loadSessionUser }) => {
   const currentUser = await findUserById(stateRow.user_id);
 
   if (!currentUser) {
@@ -34,9 +43,7 @@ const linkToSignedInUser = async ({ stateRow, hackclubId, verificationStatus, lo
     return { error: 'oauth_hackclub_already_linked' };
   }
 
-  await updateUser(currentUser.id, linkFields(hackclubId, verificationStatus));
-
-  return { user: await findUserById(currentUser.id), hasSession: Boolean(sessionUser) };
+  return { user: await linkUser(currentUser, { hackclubId, email, verificationStatus }), hasSession: Boolean(sessionUser) };
 };
 
 const signInOrSignUp = async ({ hackclubId, email, firstName, verificationStatus }) => {
@@ -47,8 +54,7 @@ const signInOrSignUp = async ({ hackclubId, email, firstName, verificationStatus
   }
 
   if (user) {
-    await updateUser(user.id, linkFields(hackclubId, verificationStatus));
-    return { user: await findUserById(user.id), hasSession: false };
+    return { user: await linkUser(user, { hackclubId, email, verificationStatus }), hasSession: false };
   }
 
   let username = firstName.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -66,21 +72,6 @@ const signInOrSignUp = async ({ hackclubId, email, firstName, verificationStatus
   return { user: newUser, hasSession: false };
 };
 
-export const resolveHackclubUser = async ({ stateRow, hackclubId, email, firstName, verificationStatus, loadSessionUser }) => {
-  const result = stateRow.mode === 'link'
-    ? await linkToSignedInUser({ stateRow, hackclubId, verificationStatus, loadSessionUser })
-    : await signInOrSignUp({ hackclubId, email, firstName, verificationStatus });
-
-  if (result.error) return result;
-
-  const { user } = result;
-  if (user.email !== email) {
-    const emailTaken = await findOtherUserByEmail(email, user.id);
-    if (!emailTaken) {
-      await updateUser(user.id, { email });
-      user.email = email;
-    }
-  }
-
-  return result;
-};
+export const resolveHackclubUser = ({ stateRow, hackclubId, email, firstName, verificationStatus, loadSessionUser }) => (stateRow.mode === 'link'
+  ? linkToSignedInUser({ stateRow, hackclubId, email, verificationStatus, loadSessionUser })
+  : signInOrSignUp({ hackclubId, email, firstName, verificationStatus }));

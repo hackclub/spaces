@@ -86,39 +86,41 @@ export async function linkUserToClub(userId, clubId, role, source) {
     throw new Error('Invalid source');
   }
 
-  const existingMembership = await pg('user_club_memberships')
-    .where({ user_id: userId, club_id: clubId })
-    .first();
-
-  if (existingMembership) {
-    const [updated] = await pg('user_club_memberships')
+  return pg.transaction(async (trx) => {
+    const existingMembership = await trx('user_club_memberships')
       .where({ user_id: userId, club_id: clubId })
-      .update({
+      .first();
+
+    if (existingMembership) {
+      const [updated] = await trx('user_club_memberships')
+        .where({ user_id: userId, club_id: clubId })
+        .update({
+          role,
+          source,
+          last_verified_at: new Date(),
+          updated_at: new Date()
+        })
+        .returning('*');
+      return updated;
+    }
+
+    await trx('user_club_memberships')
+      .where({ user_id: userId, is_primary: true })
+      .update({ is_primary: false });
+
+    const [membership] = await trx('user_club_memberships')
+      .insert({
+        user_id: userId,
+        club_id: clubId,
         role,
         source,
-        last_verified_at: new Date(),
-        updated_at: new Date()
+        is_primary: true,
+        last_verified_at: new Date()
       })
       .returning('*');
-    return updated;
-  }
 
-  await pg('user_club_memberships')
-    .where({ user_id: userId, is_primary: true })
-    .update({ is_primary: false });
-
-  const [membership] = await pg('user_club_memberships')
-    .insert({
-      user_id: userId,
-      club_id: clubId,
-      role,
-      source,
-      is_primary: true,
-      last_verified_at: new Date()
-    })
-    .returning('*');
-
-  return membership;
+    return membership;
+  });
 }
 
 const isFresh = (membership, maxAgeMs) =>
