@@ -8,9 +8,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 64px;
-  padding-bottom: 32px;
-  border-bottom: 2px solid var(--smoke);
+  margin-bottom: 24px;
 }
 
 .header-content {
