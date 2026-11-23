@@ -9,14 +9,14 @@ You need Node.js 24 (`nvm use` reads `.nvmrc`), PostgreSQL, and a separate Verce
 ```bash
 cp .env.example .env  # then fill it in
 npm install           # installs every workspace from the one lockfile
-npm run migrate
+npm run db:migrate
 npm run db:seed       # sample users, spaces and roles
 npm run dev           # API on http://localhost:3000, website on http://localhost:5173
 ```
 
 `npm run db:seed` prints a login cookie for each sample user. It only runs against a database on localhost, 127.0.0.1 or ::1, and never with `NODE_ENV=production`. The sample spaces have no sandbox behind them, so they can't be started.
 
-`npm run serve:server` and `npm run serve:client` run the API and the website on their own.
+`npm run dev -w @hackclub/spaces-api` and `npm run dev -w @hackclub/spaces-web` run the API and the website on their own. The API restarts when its files change.
 
 ## Layout
 
@@ -37,11 +37,11 @@ The repo is an npm workspace with one lockfile at the root.
 npm test
 ```
 
-Also make sure the website still builds: `npm run build -w @hackclub/spaces-web`.
+Also make sure the website still builds: `npm run build`.
 
 ## Migrations
 
-Create a migration with `npm run migrate:make -- <name_in_snake_case>`. Production migrates while the old code is still live, so every migration has to work with that code: add first, and drop or rename only in a later deploy. The rules are in [docs/operations.md](docs/operations.md#deploys-and-migrations).
+Create a migration with `npm run db:make -- <name_in_snake_case>`. Production migrates while the old code is still live, so every migration has to work with that code: add first, and drop or rename only in a later deploy. The rules are in [docs/operations.md](docs/operations.md#deploys-and-migrations).
 
 ## Commit messages
 

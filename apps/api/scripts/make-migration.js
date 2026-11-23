@@ -17,7 +17,7 @@ const nextDeploy = args.includes('--next-deploy');
 const names = args.filter((arg) => arg !== '--next-deploy');
 
 if (names.length !== 1 || !/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(names[0])) {
-  console.error('Usage: npm run migrate:make -- <name_in_snake_case> [--next-deploy]');
+  console.error('Usage: npm run db:make -- <name_in_snake_case> [--next-deploy]');
   process.exit(1);
 }
 

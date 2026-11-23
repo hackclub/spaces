@@ -1,16 +1,19 @@
 {
   "name": "@hackclub/spaces-api",
+  "description": "The Spaces API: accounts, spaces and the Vercel Sandboxes behind them",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": "24.x"
   },
   "scripts": {
-    "test": "node --test",
+    "dev": "node --watch --env-file-if-exists=../../.env src/index.js",
     "start": "node --env-file-if-exists=../../.env src/index.js",
-    "serve": "nodemon --exec \"node --env-file-if-exists=../../.env src/index.js\"",
-    "migrate": "node --env-file-if-exists=../../.env ../../node_modules/knex/bin/cli.js migrate:latest",
-    "migrate:make": "node scripts/make-migration.js",
+    "test": "node --test",
+    "db:migrate": "node --env-file-if-exists=../../.env ../../node_modules/knex/bin/cli.js migrate:latest",
+    "db:rollback": "node --env-file-if-exists=../../.env ../../node_modules/knex/bin/cli.js migrate:rollback",
+    "db:make": "node scripts/make-migration.js",
     "db:seed": "node --env-file-if-exists=../../.env ../../node_modules/knex/bin/cli.js seed:run"
   },
   "dependencies": {
@@ -24,8 +27,5 @@
     "knex": "^3.3.0",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "nodemon": "^3.1.14"
   }
 }

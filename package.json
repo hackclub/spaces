@@ -1,6 +1,8 @@
 {
   "name": "@hackclub/spaces",
+  "description": "Hack Club Spaces: coding spaces in the browser for teenagers",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "workspaces": [
     "apps/*"
@@ -9,13 +11,13 @@
     "node": "24.x"
   },
   "scripts": {
-    "test": "npm test --workspaces --if-present",
+    "dev": "npm run db:migrate && concurrently --names api,web \"npm run dev -w @hackclub/spaces-api\" \"npm run dev -w @hackclub/spaces-web\"",
+    "build": "npm run build -w @hackclub/spaces-web",
     "start": "npm start -w @hackclub/spaces-api",
-    "serve:server": "npm run serve -w @hackclub/spaces-api",
-    "serve:client": "npm run dev -w @hackclub/spaces-web",
-    "dev": "npm run migrate && concurrently \"npm run serve:server\" \"npm run serve:client\"",
-    "migrate": "npm run migrate -w @hackclub/spaces-api",
-    "migrate:make": "npm run migrate:make -w @hackclub/spaces-api --",
+    "test": "npm test --workspaces --if-present",
+    "db:migrate": "npm run db:migrate -w @hackclub/spaces-api",
+    "db:rollback": "npm run db:rollback -w @hackclub/spaces-api",
+    "db:make": "npm run db:make -w @hackclub/spaces-api --",
     "db:seed": "npm run db:seed -w @hackclub/spaces-api"
   },
   "devDependencies": {
@@ -23,9 +25,6 @@
   },
   "overrides": {
     "qs": "^6.16.1",
-    "nodemon": {
-      "minimatch": "^11.0.1"
-    },
     "@vercel/cli-config": {
       "zod": "^4.6.6"
     }

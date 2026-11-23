@@ -29,8 +29,8 @@ A rename is an expand and a contract: add the new column, keep both in sync with
 Create every new migration with the script:
 
 ```bash
-npm run migrate:make -- add_space_tags                 # apps/api/db/migrations/<timestamp>_add_space_tags.js
-npm run migrate:make -- drop_space_tags --next-deploy  # apps/api/db/migrations/next-deploy/<timestamp>_drop_space_tags.js
+npm run db:make -- add_space_tags                 # apps/api/db/migrations/<timestamp>_add_space_tags.js
+npm run db:make -- drop_space_tags --next-deploy  # apps/api/db/migrations/next-deploy/<timestamp>_drop_space_tags.js
 ```
 
 - The name is lowercase snake_case and starts with what it does: `add_`, `drop_`, `rename_`, `backfill_`.
@@ -41,5 +41,5 @@ npm run migrate:make -- drop_space_tags --next-deploy  # apps/api/db/migrations/
 ### Other rules
 
 - Keep migrations fast. They run inside the build, while live traffic uses the same tables. Backfill large tables in batches, or from a job after the deploy.
-- Every migration has a `down` that works. Check it locally: `npm run migrate`, then `node --env-file=../../.env ../../node_modules/knex/bin/cli.js migrate:down` in `apps/api`, then `npm run migrate` again. Never run `down` against production.
+- Every migration has a `down` that works. Check it locally: `npm run db:migrate`, then `npm run db:rollback` (undoes the last batch), then `npm run db:migrate` again. Never run `down` against production.
 - Put sample data in `apps/api/db/seeds/`, not in migrations. A migration only inserts rows the app can't work without.

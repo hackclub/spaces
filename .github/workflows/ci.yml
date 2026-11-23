@@ -31,7 +31,7 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Build website
-        run: npm run build -w @hackclub/spaces-web
+        run: npm run build
 
       - name: Run tests
         run: npm test

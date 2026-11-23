@@ -1,7 +1,8 @@
 {
   "name": "@hackclub/spaces-web",
+  "description": "The Spaces website, with the LÖVE playground",
   "private": true,
-  "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": "24.x"
@@ -12,9 +13,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@vercel/analytics": "^2.0.1",
-    "@vercel/speed-insights": "^2.0.0",
+    "@vercel/speed-insights": "^2.0.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "svelte": "^5.57.3",
     "vite": "^8.3.5"
   }
