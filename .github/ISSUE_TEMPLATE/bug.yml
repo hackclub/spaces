@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in Spaces doesn't work the way it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create a VS Code space
+        2. Open it
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: space-type
+    attributes:
+      label: Space type
+      placeholder: VS Code, Blender, Godot, ...
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Firefox on Windows, Safari on iPad, ...
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or errors
+      description: Don't paste tokens, passwords or anyone's personal details.
