@@ -54,37 +54,37 @@
     }
   }
 
-  async function linkClub() {
+  async function connectClub() {
     linkLoading = true;
     error = "";
     message = "";
 
     try {
       await clubsApi.linkClub();
-      message = "Successfully linked to your club!";
+      message = "Club connected.";
       await loadClubData();
     } catch (err) {
-      error = errorMessage(err, "Failed to link club");
+      error = errorMessage(err, "Couldn't connect your club.");
       console.error(err);
     } finally {
       linkLoading = false;
     }
   }
 
-  async function unlinkClub() {
+  async function disconnectClub() {
     error = "";
     message = "";
     const clubName = clubData.displayName || clubData.name;
-    const unlinked = await confirmAction({
-      title: `Unlink ${clubName}?`,
-      message: `You stop being a ${clubData.role === "leader" ? "leader" : "member"} of ${clubName} on Spaces, and this page stops showing its info and ships. You can link it again with your registered email.`,
-      warning: "Without a club, you can only create new spaces if your Hack Club account is linked and verified.",
-      confirmLabel: "Unlink club",
-      busyLabel: "Unlinking…",
+    const disconnected = await confirmAction({
+      title: `Disconnect ${clubName}?`,
+      message: `You stop being a ${clubData.role === "leader" ? "leader" : "member"} of ${clubName} on Spaces, and this page stops showing its info and ships. You can connect it again with your registered email.`,
+      warning: "Without a club, you can only create new spaces if your Hack Club account is connected and verified.",
+      confirmLabel: "Disconnect club",
+      busyLabel: "Disconnecting…",
       action: clubsApi.unlinkClub,
     });
-    if (!unlinked) return;
-    message = "Successfully unlinked from club";
+    if (!disconnected) return;
+    message = "Club disconnected.";
     clubData = null;
     ships = [];
   }
@@ -96,7 +96,7 @@
   {#if loading}
     <div class="loading">Loading club information...</div>
   {:else if !clubData}
-    <ClubLinkPrompt {error} {message} loading={linkLoading} on:link={linkClub} />
+    <ClubLinkPrompt {error} {message} loading={linkLoading} on:connect={connectClub} />
   {:else}
     <div class="club-tabs">
       <button
@@ -123,7 +123,7 @@
     {/if}
 
     {#if activeTab === "info"}
-      <ClubInfo club={clubData} {loading} busy={linkLoading} on:refresh={loadClubData} on:unlink={unlinkClub} />
+      <ClubInfo club={clubData} {loading} busy={linkLoading} on:refresh={loadClubData} on:disconnect={disconnectClub} />
     {:else if activeTab === "ships"}
       <ClubShips {ships} loading={shipsLoading} error={shipsError} />
     {/if}

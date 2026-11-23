@@ -59,7 +59,7 @@
           <a href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer">auth.hackclub.com</a>,
           then log in to Spaces with Hack Club.
         {:else}
-          Link your Hack Club account above to use its email instead. You can change that email at
+          Connect your Hack Club account above to use its email instead. You can change that email at
           <a href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer">auth.hackclub.com</a>.
         {/if}
       </p>

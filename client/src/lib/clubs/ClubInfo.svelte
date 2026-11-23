@@ -78,10 +78,10 @@
     </button>
     <button
       class="btn-danger"
-      on:click={() => dispatch("unlink")}
+      on:click={() => dispatch("disconnect")}
       disabled={busy}
     >
-      Unlink Club
+      Disconnect
     </button>
   </div>
 </div>

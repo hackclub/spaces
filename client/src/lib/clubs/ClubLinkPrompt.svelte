@@ -11,12 +11,12 @@
 <div class="no-club">
   <div class="no-club-row">
     <div class="no-club-text">
-      <h3>No club linked</h3>
-      <p>Link your club to see its details and ships here. Club members can also create spaces without a verified Hack Club account.</p>
+      <h3>No club connected</h3>
+      <p>Connect your club to see its details and ships here. Club members can also create spaces without a verified Hack Club account.</p>
       <p class="hint">We find your club from the email you signed in with, as a leader or a member.</p>
     </div>
-    <button class="btn-primary" on:click={() => dispatch("link")} disabled={loading}>
-      {loading ? "Linking..." : "Link My Club"}
+    <button class="btn-primary" on:click={() => dispatch("connect")} disabled={loading}>
+      {loading ? "Connecting…" : "Connect club"}
     </button>
   </div>
 

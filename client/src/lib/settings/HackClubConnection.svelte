@@ -25,11 +25,11 @@
       if (data.url) {
         window.location.href = data.url;
       } else {
-        hackclubError = data.message || "Failed to initiate Hack Club linking";
+        hackclubError = data.message || "Couldn't start connecting Hack Club.";
         hackclubLoading = false;
       }
     } catch (err) {
-      hackclubError = errorMessage(err, "Failed to initiate Hack Club linking", "An error occurred. Please try again.");
+      hackclubError = errorMessage(err, "Couldn't start connecting Hack Club.", "Couldn't start connecting Hack Club. Please try again.");
       console.error(err);
       hackclubLoading = false;
     }
@@ -86,9 +86,9 @@
       </div>
       <p class="row-detail">
         {#if isHackclubLinked}
-          Linked{#if user.hackclub_id}&nbsp;·&nbsp;<span class="mono">{user.hackclub_id}</span>{/if}
+          Connected{#if user.hackclub_id}&nbsp;·&nbsp;<span class="mono">{user.hackclub_id}</span>{/if}
         {:else}
-          Not linked. Link it to create spaces.
+          Not connected. Connect it to create spaces.
         {/if}
       </p>
     </div>
@@ -100,7 +100,7 @@
       </button>
     {:else}
       <button class="btn btn-primary" on:click={linkHackClub} disabled={hackclubLoading}>
-        {hackclubLoading ? "Redirecting…" : "Link Hack Club"}
+        {hackclubLoading ? "Redirecting…" : "Connect Hack Club"}
       </button>
     {/if}
   </div>
