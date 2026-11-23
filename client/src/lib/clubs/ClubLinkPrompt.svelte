@@ -13,7 +13,7 @@
 <div class="no-club">
   <div class="no-club-row">
     <div class="no-club-text">
-      <h3>No club connected</h3>
+      <h2>No club connected</h2>
       <p>Connect your club to see its details and ships here. Club members can also create spaces without a verified Hack Club account.</p>
       <p class="hint">We'll look for <strong>{email}</strong> on club leader and member lists. <a href="/settings">Change email</a></p>
     </div>
@@ -49,7 +49,7 @@
     min-width: 0;
   }
 
-  .no-club h3 {
+  .no-club h2 {
     margin: 0 0 4px;
     font-size: var(--font-size-xl);
     color: var(--ui-text);

@@ -119,8 +119,8 @@
 </script>
 
 <div class="spaces-controls">
-  <input type="text" class="search-input" placeholder="Search by email or space ID..." bind:value={search} oninput={searchChanged} />
-  <select class="sort-select" bind:value={action} onchange={() => load()}>
+  <input type="text" class="search-input" aria-label="Search the log" placeholder="Search by email or space ID..." bind:value={search} oninput={searchChanged} />
+  <select class="sort-select" aria-label="Action" bind:value={action} onchange={() => load()}>
     <option value="">All actions</option>
     {#each actions as name}
       <option value={name}>{label(name)}</option>

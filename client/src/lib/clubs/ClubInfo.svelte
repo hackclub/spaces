@@ -11,7 +11,7 @@
 
 <div class="club-info-card">
   <div class="club-header">
-    <h3>{club.displayName || club.name}</h3>
+    <h2>{club.displayName || club.name}</h2>
     <span class="role-badge {getRoleBadgeClass(club.role)}">
       {club.role === "leader" ? "Leader" : "Member"}
     </span>
@@ -95,7 +95,7 @@
     border-bottom: 1px solid var(--smoke);
   }
 
-  .club-header h3 {
+  .club-header h2 {
     margin: 0;
     color: var(--ui-text);
     font-size: var(--font-size-3xl);

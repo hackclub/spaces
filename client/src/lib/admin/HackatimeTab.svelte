@@ -103,6 +103,7 @@
       <p class="note warn">Hackatime isn't connected yet. Add an admin key with only the <code>heartbeats:read</code> scope as <code>HACKATIME_ADMIN_KEY</code> in Vercel.</p>
     {/if}
 
+    <h2 class="visually-hidden">Summary</h2>
     <div class="cards">
       <div class="card">
         <h3>

@@ -52,6 +52,7 @@
 {#if loadingAnalytics}
   <p class="loading-note">Loading stats...</p>
 {:else}
+  <h2 class="visually-hidden">Totals</h2>
   <div class="analytics">
     <div class="stat-card">
       <h3>Total users</h3>
@@ -74,7 +75,7 @@
 
 <h2 class="section-heading">Growth</h2>
 <div class="spaces-controls">
-  <select bind:value={statsDays} class="sort-select">
+  <select bind:value={statsDays} class="sort-select" aria-label="Period">
     <option value={7}>Last 7 days</option>
     <option value={30}>Last 30 days</option>
     <option value={90}>Last 90 days</option>

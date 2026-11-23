@@ -150,7 +150,7 @@
     <div class="auth-form-content">
       <div class="auth-header">
         <div class="auth-logo" role="img" aria-label="Hack Club">{@html FlagIcon}</div>
-        <h2 class="auth-title">Sign in to Spaces</h2>
+        <h1 class="auth-title">Sign in to Spaces</h1>
         <p class="auth-subtitle">New here? Signing in creates your account.</p>
       </div>
 

@@ -29,7 +29,7 @@
 </script>
 
 <div class="spaces-controls">
-  <select bind:value={usageDays} class="sort-select">
+  <select bind:value={usageDays} class="sort-select" aria-label="Period">
     <option value={1}>Last 24 hours</option>
     <option value={7}>Last 7 days</option>
     <option value={30}>Last 30 days</option>

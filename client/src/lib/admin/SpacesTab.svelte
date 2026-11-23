@@ -119,17 +119,18 @@
 <div class="spaces-controls">
   <input
     type="text"
+    aria-label="Search spaces"
     placeholder="Search by ID, name, owner, email, or sandbox..."
     bind:value={spaceSearch}
     class="search-input"
   />
-  <select bind:value={spaceType} class="sort-select">
+  <select bind:value={spaceType} class="sort-select" aria-label="Type">
     <option value="all">All types</option>
     {#each spaceTypes as type}
       <option value={type}>{type}</option>
     {/each}
   </select>
-  <select bind:value={spaceStatus} class="sort-select">
+  <select bind:value={spaceStatus} class="sort-select" aria-label="Status">
     <option value="all">Any status</option>
     <option value="running">Running</option>
     <option value="stopped">Stopped</option>
@@ -138,7 +139,7 @@
     <option value="inactive">Inactive &gt; {inactiveDays ?? 90} days</option>
     <option value="never">Never opened</option>
   </select>
-  <select bind:value={spaceSort} class="sort-select">
+  <select bind:value={spaceSort} class="sort-select" aria-label="Sort">
     <option value="newest">Newest first</option>
     <option value="oldest">Oldest first</option>
     <option value="opened">Recently opened</option>

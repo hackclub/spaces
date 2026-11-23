@@ -560,8 +560,8 @@
 }
 
 .space-rename-input:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 25%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--ui-focus) 25%, transparent);
+  outline-offset: 0;
 }
 
 .rename-notes {

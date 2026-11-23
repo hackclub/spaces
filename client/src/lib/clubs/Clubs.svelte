@@ -112,6 +112,7 @@
       <button
         class="tab-btn"
         class:active={activeTab === "info"}
+        aria-pressed={activeTab === "info"}
         onclick={() => (activeTab = "info")}
       >
         Club info
@@ -119,6 +120,7 @@
       <button
         class="tab-btn"
         class:active={activeTab === "ships"}
+        aria-pressed={activeTab === "ships"}
         onclick={() => (activeTab = "ships")}
       >
         Ships{shipsLoading || shipsError ? "" : ` (${ships.length})`}

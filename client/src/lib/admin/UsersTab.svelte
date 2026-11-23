@@ -38,11 +38,12 @@
 <div class="spaces-controls">
   <input
     type="text"
+    aria-label="Search users"
     placeholder="Search by ID, username, or email..."
     bind:value={userSearch}
     class="search-input"
   />
-  <select bind:value={userFilter} class="sort-select">
+  <select bind:value={userFilter} class="sort-select" aria-label="Filter">
     <option value="all">All users</option>
     <option value="staff">Anyone with a role</option>
     <option value="superadmins">Superadmins</option>
@@ -60,7 +61,7 @@
     <option value="withSpaces">Has spaces</option>
     <option value="noSpaces">No spaces</option>
   </select>
-  <select bind:value={userSort} class="sort-select">
+  <select bind:value={userSort} class="sort-select" aria-label="Sort">
     <option value="newest">Newest first</option>
     <option value="oldest">Oldest first</option>
     <option value="active">Recently active</option>

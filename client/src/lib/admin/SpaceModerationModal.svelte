@@ -156,13 +156,13 @@
     {#if space.locked_at}
       <p class="note">Locked {formatDateTime(space.locked_at)}{space.locked_reason ? `: ${space.locked_reason}` : ''}</p>
       <div class="row">
-        <input type="text" placeholder="Note for the log (optional)" bind:value={unlockNote} maxlength="1000" />
+        <input type="text" aria-label="Note for the log" placeholder="Note for the log (optional)" bind:value={unlockNote} maxlength="1000" />
         <button class="btn btn-secondary" disabled={busy !== ''} onclick={unlock}>{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}</button>
       </div>
     {:else}
       <p class="note">Stops the space and signs everyone out of it. The owner can't start, delete or change it, and sees this reason on their dashboard.</p>
       <div class="row">
-        <input type="text" placeholder="Reason (the owner sees this)" bind:value={lockReason} maxlength="1000" />
+        <input type="text" aria-label="Reason for locking" placeholder="Reason (the owner sees this)" bind:value={lockReason} maxlength="1000" />
         <button class="btn btn-warning" disabled={busy !== ''} onclick={lock}>{busy === 'lock' ? 'Locking...' : 'Lock space'}</button>
       </div>
     {/if}
@@ -191,7 +191,7 @@
     <h3>Full access</h3>
     <p class="note">Opens the space as if you were its owner, in a new tab. You can change anything, so use this only when the file explorer isn't enough. If the space is stopped or locked, only its app starts, for you, and it's stopped again when you close this window.</p>
     <div class="row">
-      <input type="text" placeholder="Reason (for the log)" bind:value={accessReason} maxlength="1000" />
+      <input type="text" aria-label="Reason for full access" placeholder="Reason (for the log)" bind:value={accessReason} maxlength="1000" />
       <button class="btn btn-secondary" disabled={opening} onclick={fullAccess}>{opening ? 'Opening...' : 'Open space'}</button>
     </div>
     {#if opening}<p class="note">Starting the space if needed, this can take up to a minute...</p>{/if}

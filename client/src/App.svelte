@@ -76,17 +76,20 @@
     });
 </script>
 
+{#if ready && signedIn}
+    {#if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== "settings"}
+        <HackatimePrompt onclose={() => (hackatimePromptClosed = true)} />
+    {/if}
+    <AppHeader
+        {page}
+        username={userData.user.username}
+        isAdmin={userData.user.is_admin}
+        onsignout={handleSignOut}
+    />
+{/if}
+
 <main>
     {#if ready && signedIn}
-        {#if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== "settings"}
-            <HackatimePrompt onclose={() => (hackatimePromptClosed = true)} />
-        {/if}
-        <AppHeader
-            {page}
-            username={userData.user.username}
-            isAdmin={userData.user.is_admin}
-            onsignout={handleSignOut}
-        />
         {#if page === "admin" && userData.user.is_admin}
             {#await loadAdminPanel() then { default: AdminPanel }}
                 {#key userData.user}
@@ -126,8 +129,6 @@
     main {
         position: relative;
         width: 100%;
-        min-height: 100vh;
-        box-sizing: border-box;
     }
 
     .session-notice {

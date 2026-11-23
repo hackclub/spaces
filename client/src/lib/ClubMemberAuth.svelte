@@ -131,7 +131,7 @@
     <div class="auth-form-content">
       <div class="auth-header">
         <div class="auth-logo" role="img" aria-label="Hack Club">{@html FlagIcon}</div>
-        <h2 class="auth-title">{title}</h2>
+        <h1 class="auth-title">{title}</h1>
         <p class="auth-subtitle">{subtitle}</p>
       </div>
 
