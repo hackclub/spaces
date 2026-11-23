@@ -106,17 +106,9 @@
       <div class="card">
         <h3>Total</h3>
         <p class="big">{hours(report.totalSeconds)}</p>
-        <p class="sub">{report.users.length} {report.users.length === 1 ? 'person' : 'people'}</p>
-      </div>
-      <div class="card">
-        <h3>Vercel spaces</h3>
-        <p class="big">{hours(report.bySource.spaces ?? 0)}</p>
-        <p class="sub">{report.trackingSince ? `tracked since ${day(report.trackingSince)}` : 'nothing tracked yet'}</p>
-      </div>
-      <div class="card">
-        <h3>Old server</h3>
-        <p class="big">{hours(report.bySource.hetzner ?? 0)}</p>
-        <p class="sub">before November 2026</p>
+        <p class="sub">
+          {report.users.length} {report.users.length === 1 ? 'person' : 'people'}{report.bySource.hetzner ? `, ${hours(report.bySource.hetzner)} from the old server` : ''}
+        </p>
       </div>
       <div class="card">
         <h3>Activity</h3>
@@ -125,7 +117,7 @@
       </div>
     </div>
 
-    <p class="note">Time from Nov 1, 2026 until spaces started tagging their Hackatime heartbeats can't be told apart from other machines, so it isn't counted.</p>
+    <p class="note">Time from Nov 1, 2026 until spaces started tagging their Hackatime heartbeats{report.trackingSince ? ` on ${day(report.trackingSince)}` : ''} can't be told apart from other machines, so it isn't counted.</p>
     {#if report.excludedSpaces}
       <p class="note">{report.excludedSpaces} {report.excludedSpaces === 1 ? 'space is' : 'spaces are'} left out of these numbers. Change that in the space's moderation window.</p>
     {/if}
@@ -142,16 +134,14 @@
             <th>Spaces with time</th>
             <th>Per person</th>
             <th>Active days</th>
-            <th>Vercel</th>
-            <th>Old server</th>
             <th>Last activity</th>
           </tr>
         </thead>
         <tbody>
           {#each report.byType as item (item.type)}
-            <tr class="type-row" class:selected={type === item.type} on:click={() => pickType(item.type)}>
+            <tr class:selected={type === item.type}>
               <td>
-                <strong>{item.label}</strong>
+                <button class="type-pick" aria-pressed={type === item.type} on:click={() => pickType(item.type)}>{item.label}</button>
                 {#if item.tracksHackatime === false}<span class="tag">doesn't track</span>{/if}
               </td>
               <td>
@@ -163,8 +153,6 @@
               <td>{item.spaces > item.totalSpaces ? item.spaces : `${item.spaces} of ${item.totalSpaces}`}</td>
               <td>{item.people ? hours(item.seconds / item.people) : '—'}</td>
               <td>{item.activeDays}</td>
-              <td>{item.bySource.spaces ? hours(item.bySource.spaces) : '—'}</td>
-              <td>{item.bySource.hetzner ? hours(item.bySource.hetzner) : '—'}</td>
               <td>{when(item.lastAt)}</td>
             </tr>
           {/each}
@@ -177,13 +165,14 @@
       <StatChart title={`Hackatime hours per day${report.typeLabel ? ` in ${report.typeLabel}` : ''}`} rows={report.daily} key="hours" format={(value) => `${value} h`} />
     {/if}
 
-    {#if canImport && !type}
-      <div class="import">
-        <button class="btn" on:click={recalculate} disabled={importing || !report.configured} title="Recounts every space's time from Hackatime, counting each gap between heartbeats up to 2 minutes like Hackatime does">Recalculate time</button>
-        {#if importMessage}
-          <span class="note">{importMessage}</span>
-        {/if}
-      </div>
+    {#if canImport && !type && report.configured}
+      <details class="maintenance">
+        <summary>Maintenance</summary>
+        <div class="import">
+          <button class="btn" on:click={recalculate} disabled={importing} title="Recounts every space's time from Hackatime, counting each gap between heartbeats up to 2 minutes like Hackatime does">Recalculate time</button>
+        </div>
+        {#if importMessage}<p class="note" role="status">{importMessage}</p>{/if}
+      </details>
     {/if}
 
     {#if report.users.length}
@@ -201,16 +190,16 @@
           <tbody>
             {#each report.users as person (`${person.userId}|${person.hackatimeUserId}`)}
               {@const key = `${person.userId}|${person.hackatimeUserId}`}
-              <tr class="person" on:click={() => toggle(key)}>
+              <tr>
                 <td>
-                  <button class="expand" aria-expanded={expanded.has(key)} on:click|stopPropagation={() => toggle(key)}>
-                    {expanded.has(key) ? '−' : '+'}
+                  <button class="expand" aria-expanded={expanded.has(key)} on:click={() => toggle(key)}>
+                    <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                    {#if person.username}
+                      <strong>{person.username}</strong> <span class="sub">{person.email}</span>
+                    {:else}
+                      <strong>Hackatime user #{person.hackatimeUserId}</strong> <span class="sub">no Spaces account matched</span>
+                    {/if}
                   </button>
-                  {#if person.username}
-                    <strong>{person.username}</strong> <span class="sub">{person.email}</span>
-                  {:else}
-                    <strong>Hackatime user #{person.hackatimeUserId}</strong> <span class="sub">no Spaces account matched</span>
-                  {/if}
                 </td>
                 <td>{hours(person.seconds)}</td>
                 <td>{person.spaces.length}</td>
@@ -226,7 +215,6 @@
                       {:else}
                         Old server machine <code>{space.machine || 'unknown'}</code>
                       {/if}
-                      {#if space.source === 'hetzner'}<span class="tag">old server</span>{/if}
                     </td>
                     <td>{hours(space.seconds)}</td>
                     <td></td>
@@ -257,16 +245,55 @@
     font-size: 15px;
   }
 
-  .type-row {
+  tr.selected td {
+    background: color-mix(in srgb, var(--ui-accent) 10%, transparent);
+  }
+
+  .type-pick {
+    padding: 4px 8px;
+    margin: -4px -8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ui-accent);
+    font: inherit;
+    font-weight: bold;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 3px;
     cursor: pointer;
   }
 
-  .type-row:hover {
+  .type-pick:hover {
     background: var(--ui-hover);
+    text-decoration-color: currentColor;
   }
 
-  .type-row.selected {
-    background: rgba(236, 55, 80, 0.08);
+  .type-pick[aria-pressed="true"] {
+    text-decoration: none;
+  }
+
+  .type-pick:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .maintenance {
+    margin: 20px 0;
+    padding: 10px 14px;
+    border: 1px solid var(--ui-border-soft);
+    border-radius: 8px;
+  }
+
+  .maintenance summary {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--ui-text-muted);
+  }
+
+  .maintenance[open] summary {
+    margin-bottom: 4px;
   }
 
   .bar {
@@ -363,7 +390,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
-    margin: 16px 0;
+    margin: 12px 0 0;
   }
 
   .btn,
@@ -437,36 +464,44 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .person {
-    cursor: pointer;
-  }
-
-  .person:hover {
-    background: var(--ui-hover);
-  }
-
   .space-row td:first-child {
-    padding-left: 44px;
+    padding-left: 40px;
   }
 
   .expand {
-    width: 32px;
-    height: 32px;
     min-height: 32px;
-    padding: 0;
-    flex-shrink: 0;
+    padding: 0 8px 0 4px;
+    margin: -4px 0 -4px -4px;
+    border-radius: 8px;
     background: transparent;
     border-color: transparent;
-    color: var(--ui-text-muted);
-    margin-right: 8px;
-    vertical-align: middle;
-    font-size: 18px;
-    line-height: 1;
+    color: var(--ui-text);
+    font-size: 14px;
+    font-weight: normal;
+  }
+
+  .expand strong {
+    color: var(--ui-accent);
   }
 
   .expand:hover:not(:disabled) {
     background: var(--ui-hover);
-    color: var(--ui-text);
+  }
+
+  .chevron {
+    flex-shrink: 0;
+    color: var(--ui-text-muted);
+    transition: transform 0.15s ease-in-out;
+  }
+
+  .expand[aria-expanded="true"] .chevron {
+    transform: rotate(90deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chevron {
+      transition: none;
+    }
   }
 
   .tag {
