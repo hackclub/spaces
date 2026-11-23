@@ -55,6 +55,9 @@
   --ui-warning: color-mix(in srgb, var(--orange) 75%, var(--black));
   --ui-danger: color-mix(in srgb, var(--red) 85%, var(--black));
   --ui-on-accent: var(--on-blue);
+  --ui-inverse-surface: var(--darker);
+  --ui-inverse-raised: var(--dark);
+  --ui-inverse-border: var(--darkless);
 
   --btn-red: var(--red);
   --btn-red-hover: color-mix(in srgb, var(--btn-red) 88%, var(--black));
@@ -250,9 +253,9 @@
   --blue: #4d94ff;
   --purple: #8c7ae6;
   --muted: #7f8fa6;
-  --darker: #0f1c2e;
-  --dark: #1e3a5f;
-  --darkless: #2d5886;
+  --darker: #f0faff;
+  --dark: #e1f5fe;
+  --darkless: #b3e5fc;
   --black: #e1f5fe;
   --steel: #b3e5fc;
   --slate: #81d4fa;
@@ -271,9 +274,9 @@
   --blue: #3498db;
   --purple: #9b59b6;
   --muted: #95a5a6;
-  --darker: #0e2f1f;
-  --dark: #1a4731;
-  --darkless: #275f43;
+  --darker: #f4f8f5;
+  --dark: #ecf0f1;
+  --darkless: #d5e8df;
   --black: #ecf0f1;
   --steel: #d5e8df;
   --slate: #bdd4c7;
