@@ -53,7 +53,7 @@ export const getStats = async (days) => {
       select to_char(d.day at time zone 'UTC', 'YYYY-MM-DD') as day,
         count(distinct r.user_id)::int as people,
         (count(r.id) filter (where r.started_at >= d.day))::int as starts,
-        coalesce(sum(extract(epoch from least(coalesce(r.stopped_at, now()), d.day + interval '1 day') - greatest(r.started_at, d.day))), 0)::float / 3600 as hours
+        coalesce(sum(extract(epoch from least(coalesce(r.stopped_at, now()), d.day + interval '1 day') - greatest(r.started_at, d.day))) filter (where r.id is not null), 0)::float / 3600 as hours
       from generate_series(?::timestamptz, now(), interval '1 day') as d(day)
       left join space_runs r on r.started_at < d.day + interval '1 day' and coalesce(r.stopped_at, now()) > d.day
       group by d.day

@@ -42,7 +42,7 @@
   {/if}
 </div>
 <p class="stat-sub">
-  Time spaces were running, per person. Rows are highlighted when someone averaged more than {HEAVY_HOURS_PER_DAY} hours a day.
+  Time spaces were running, per person, including spaces running now. Rows are highlighted when someone averaged more than {HEAVY_HOURS_PER_DAY} hours a day.
   Recording started on 2 Nov 2026, so longer periods fill in over time.
 </p>
 {#if loadingUsage && !(usage && usage.days === usageDays)}
