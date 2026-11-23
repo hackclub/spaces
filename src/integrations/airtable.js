@@ -1,11 +1,12 @@
 import Airtable from 'airtable';
 import { config } from '../lib/config.js';
 
-const airtable = new Airtable({
-  apiKey: config.airtable.apiKey,
-});
+let airtableBase;
 
-const base = airtable.base(config.airtable.baseId);
+const base = (tableName) => {
+  airtableBase ??= new Airtable({ apiKey: config.airtable.apiKey }).base(config.airtable.baseId);
+  return airtableBase(tableName);
+};
 
 const DELETE_BATCH_SIZE = 10;
 

@@ -7,12 +7,12 @@
   "scripts": {
     "client-install": "cd client && npm install",
     "test": "node --test",
-    "start": "node src/index.js",
-    "serve:server": "nodemon src/index.js",
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "serve:server": "nodemon --exec \"node --env-file-if-exists=.env src/index.js\"",
     "serve:client": "cd client && npm run dev",
     "dev": "npm run migrate && concurrently \"npm run serve:server\" \"npm run serve:client\"",
-    "migrate": "knex migrate:latest",
-    "create-fake-user": "node create_user_dev.js"
+    "migrate": "node --env-file-if-exists=.env node_modules/knex/bin/cli.js migrate:latest",
+    "create-fake-user": "node --env-file-if-exists=.env create_user_dev.js"
   },
   "author": "Charmunk",
   "license": "MIT",
@@ -22,7 +22,6 @@
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
-    "dotenv": "^18.0.9",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.3",
     "knex": "^3.3.0",

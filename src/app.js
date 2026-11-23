@@ -8,8 +8,12 @@ import api from './routes.js';
 import { requestId, notFound, errorHandler } from './lib/http/error-handler.js';
 import { apiLimiter } from './lib/http/rate-limit.js';
 import { Forbidden } from './lib/errors.js';
-import { config } from './lib/config.js';
+import { config, checkConfig } from './lib/config.js';
 import { pingDatabase } from './lib/db.js';
+
+for (const warning of checkConfig()) {
+	console.warn(`Config: ${warning}`);
+}
 
 app.set('trust proxy', 1);
 app.disable('x-powered-by');

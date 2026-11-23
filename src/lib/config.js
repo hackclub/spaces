@@ -1,7 +1,3 @@
-import dotenv from 'dotenv';
-
-dotenv.config();
-
 const env = (name) => process.env[name];
 
 export const config = {
@@ -58,4 +54,71 @@ export const config = {
     get projectId() { return env('VERCEL_PROJECT_ID'); },
     get gitCommitSha() { return env('VERCEL_GIT_COMMIT_SHA'); }
   }
+};
+
+const REQUIRED = ['PG_CONNECTION_STRING'];
+
+const REQUIRED_IN_PRODUCTION = [
+  'FRONTEND_URL',
+  'CRON_SECRET',
+  'AIRTABLE_API_KEY',
+  'AIRTABLE_BASE_ID',
+  'HACKCLUB_CLIENT_ID',
+  'HACKCLUB_CLIENT_SECRET',
+  'HACKCLUB_REDIRECT_URI'
+];
+
+const RECOMMENDED_IN_PRODUCTION = ['VERIFICATION_CODE_PEPPER', 'SPACES_TICKET_KEY', 'HACKCLUB_CLUBS_API_KEY'];
+
+const POSITIVE_INTEGERS = ['PORT', 'PG_POOL_MAX', 'PG_STATEMENT_TIMEOUT_MS', 'SANDBOX_VCPUS'];
+
+const URLS = [
+  'FRONTEND_URL',
+  'HACKCLUB_REDIRECT_URI',
+  'HACKATIME_URL',
+  'HACKATIME_REDIRECT_URI',
+  'GITHUB_URL',
+  'GITHUB_API_URL',
+  'GITHUB_REDIRECT_URI'
+];
+
+const ENCRYPTION_KEYS = ['HACKATIME_TOKEN_KEY', 'GITHUB_TOKEN_KEY', 'SPACES_TICKET_KEY'];
+
+const isSet = (name) => Boolean(env(name)?.trim());
+
+const isUrl = (value) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+};
+
+export const checkConfig = () => {
+  const production = config.isProduction;
+  const required = production ? [...REQUIRED, ...REQUIRED_IN_PRODUCTION] : REQUIRED;
+  const problems = [];
+  const warnings = [];
+
+  const missing = required.filter((name) => !isSet(name));
+  if (missing.length) problems.push(`missing ${missing.join(', ')}`);
+
+  for (const name of POSITIVE_INTEGERS) {
+    if (isSet(name) && !/^[1-9][0-9]*$/.test(env(name).trim())) problems.push(`${name} must be a positive whole number`);
+  }
+  for (const name of URLS) {
+    if (isSet(name) && !isUrl(env(name).trim())) problems.push(`${name} must be an http or https URL`);
+  }
+  for (const name of ENCRYPTION_KEYS) {
+    if (isSet(name) && Buffer.from(env(name), 'base64').length !== 32) warnings.push(`${name} is not 32 bytes of base64, so it is ignored`);
+  }
+  if (production) {
+    const unset = RECOMMENDED_IN_PRODUCTION.filter((name) => !isSet(name));
+    if (unset.length) warnings.push(`not set: ${unset.join(', ')}`);
+  }
+
+  if (problems.length) {
+    throw new Error(`Invalid configuration: ${problems.join('; ')}`);
+  }
+  return warnings;
 };

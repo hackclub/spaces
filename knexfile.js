@@ -1,9 +1,8 @@
-import dotenv from 'dotenv';
-dotenv.config();
+import { config } from './src/lib/config.js';
 
 export default {
   client: 'pg',
-  connection: process.env.PG_CONNECTION_STRING,
+  connection: config.pgConnectionString,
   searchPath: ['knex', 'public'],
   migrations: {
     directory: './migrations',

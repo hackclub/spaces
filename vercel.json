@@ -5,7 +5,7 @@
     "app": {
       "root": ".",
       "framework": "express",
-      "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run migrate; fi"
+      "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npx knex migrate:latest; fi"
     },
     "client": {
       "root": "client",
