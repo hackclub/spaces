@@ -246,6 +246,47 @@
     margin: 0 0 48px 0;
   }
 
+  .kinds-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    margin: 0 0 32px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .kind-card {
+    flex: 0 1 calc((100% - 48px) / 4);
+    box-sizing: border-box;
+    padding: 24px;
+    background: var(--snow);
+    border-radius: 12px;
+    text-align: left;
+  }
+
+  .kind-logo {
+    display: block;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 12px;
+    object-fit: contain;
+  }
+
+  .kind-name {
+    font-size: 18px;
+    font-weight: bold;
+    color: var(--black);
+    margin: 0 0 4px 0;
+  }
+
+  .kind-summary {
+    font-size: 15px;
+    color: var(--muted);
+    margin: 0;
+    line-height: 1.4;
+  }
+
   .features-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -434,8 +475,12 @@
       max-width: 100%;
     }
 
+    .kind-card {
+      flex-basis: calc((100% - 32px) / 3);
+    }
+
     .features-grid {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: 1fr;
     }
 
     .code-section-container {
@@ -473,6 +518,15 @@
 
     .hero-subtitle {
       font-size: 18px;
+    }
+
+    .features {
+      padding: 64px 16px;
+    }
+
+    .kind-card {
+      flex-basis: calc((100% - 16px) / 2);
+      padding: 16px;
     }
 
     .features-grid {

@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import '../styles/landing.css';
   import FlagIcon from '../assets/flag.svg?raw';
+  import { SPACE_TYPE_LOGOS } from './spaceTypeIcons.js';
 
   const dispatch = createEventDispatcher();
 
@@ -9,22 +10,22 @@
     dispatch('getstarted');
   }
 
+  const typeSummaries = {
+    'code-server': 'Write code in any language',
+    blender: '3D modeling and animation',
+    kicad: 'Schematics and circuit boards',
+    freecad: '3D CAD for parts and prototypes',
+    godot: '2D and 3D games',
+    love2d: '2D games in Lua',
+    renpy: 'Visual novels and story games'
+  };
+
+  const spaceTypes = Object.entries(SPACE_TYPE_LOGOS).map(([type, logo]) => ({
+    ...logo,
+    summary: typeSummaries[type]
+  }));
+
   const features = [
-    {
-      icon: 'code',
-      title: 'VSCode',
-      description: 'Full-featured code editor accessible from any browser, no installation required.'
-    },
-    {
-      icon: 'controls',
-      title: 'Blender',
-      description: 'Create 3D models and animations right from your browser.'
-    },
-    {
-      icon: 'settings',
-      title: 'KiCad',
-      description: 'Design circuit boards without any local setup.'
-    },
     {
       icon: 'bolt',
       title: 'Instant Access',
@@ -58,7 +59,7 @@
         Code from anywhere. Build anything.
       </p>
       <p class="hero-description">
-        Virtual development environments for Hack Clubbers. VSCode, Blender, KiCad, and more, in the cloud.
+        Cloud workspaces for Hack Clubbers: code in VS Code, model in Blender and FreeCAD, design circuits in KiCad, and make games in Godot, LÖVE and Ren'Py.
       </p>
       <div class="hero-actions">
         <button class="btn-cta" on:click={handleGetStarted}>
@@ -97,8 +98,18 @@
   <section class="features">
     <div class="features-container">
       <h2 class="section-title">Everything you need to build</h2>
-      <p class="section-subtitle">Powerful tools, zero setup, accessible everywhere.</p>
-      
+      <p class="section-subtitle">Seven kinds of space, zero setup, right in your browser.</p>
+
+      <ul class="kinds-grid">
+        {#each spaceTypes as spaceType}
+          <li class="kind-card">
+            <img class="kind-logo" src={spaceType.src} alt="" />
+            <h3 class="kind-name">{spaceType.label}</h3>
+            <p class="kind-summary">{spaceType.summary}</p>
+          </li>
+        {/each}
+      </ul>
+
       <div class="features-grid">
         {#each features as feature}
           <div class="feature-card">
