@@ -6,12 +6,7 @@ import { spaceConfigs } from '../spaces/catalog.js';
 const GAP_SECONDS = 120;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
-const HETZNER_IPV4 = '65.108.71.92';
-const HETZNER_IPV6_PREFIX = '2a01:4f9:6b:4755:';
-const HETZNER_SWITCH = new Date('2026-11-03T00:00:00Z');
-const HETZNER_UNTIL = new Date('2026-11-09T00:00:00Z');
 const SYNC_BUDGET_MS = 240000;
-const IMPORT_BUDGET_MS = 150000;
 
 export const hackatimeConfigured = hackatimeAdminConfigured;
 
@@ -212,86 +207,6 @@ export const syncSpacesActivity = async ({ lookbackMs = 3 * HOUR_MS, budgetMs = 
   return summary;
 };
 
-const isHetznerIp = (ip) => {
-  const value = String(ip ?? '').toLowerCase();
-  return value === HETZNER_IPV4 || value.startsWith(HETZNER_IPV6_PREFIX);
-};
-
-export const hetznerImportProgress = async () => {
-  const rows = await pg('hackatime_imports').select('status').count('* as n').groupBy('status');
-  const counts = Object.fromEntries(rows.map((row) => [row.status, Number(row.n)]));
-  const lastError = await pg('hackatime_imports').where('status', 'failed').orderBy('updated_at', 'desc').first('error');
-  return {
-    pending: counts.pending ?? 0,
-    done: counts.done ?? 0,
-    failed: counts.failed ?? 0,
-    noKey: counts.no_key ?? 0,
-    lastError: lastError?.error ?? null,
-    started: rows.length > 0
-  };
-};
-
-export const startHetznerImport = async () => {
-  const userIds = await pg('spaces').where('created_at', '<', HETZNER_SWITCH).distinct('user_id').pluck('user_id');
-  if (userIds.length) {
-    await pg('hackatime_imports').insert(userIds.map((userId) => ({ user_id: userId }))).onConflict('user_id').ignore();
-  }
-  return userIds.length;
-};
-
-export const continueHetznerImport = async ({ budgetMs = IMPORT_BUDGET_MS } = {}) => {
-  const deadline = Date.now() + budgetMs;
-
-  while (Date.now() < deadline) {
-    const job = await pg('hackatime_imports').where('status', 'pending').orderBy('updated_at').first();
-    if (!job) break;
-
-    const finish = (status, error = null) => pg('hackatime_imports')
-      .where('user_id', job.user_id)
-      .update({ status, error: error ? error.slice(0, 500) : null, updated_at: pg.fn.now() });
-
-    try {
-      const user = await pg('users').where('id', job.user_id).first('id', 'hackatime_api_key', 'hackatime_user_id');
-      const hackatimeUserId = user ? await resolveHackatimeUserId(user) : null;
-      if (!hackatimeUserId) {
-        await finish('no_key');
-        continue;
-      }
-
-      const { first } = await pg('spaces').where('user_id', job.user_id).min('created_at as first').first();
-      const start = first ? new Date(first).getTime() - DAY_MS : undefined;
-      const heartbeats = (await fetchHeartbeats({ hackatimeUserId, start, end: HETZNER_UNTIL.getTime() }))
-        .filter((heartbeat) => isHetznerIp(heartbeat.ip_address));
-
-      const byMachine = new Map();
-      for (const heartbeat of heartbeats) {
-        const machine = heartbeat.machine ?? '';
-        if (!byMachine.has(machine)) byMachine.set(machine, []);
-        byMachine.get(machine).push(heartbeat.time);
-      }
-      for (const [machine, times] of byMachine) {
-        await saveBuckets({ source: 'hetzner', machine, hackatimeUserId, userId: job.user_id, spaceType: FALLBACK_TYPE, buckets: bucketize(times) });
-      }
-
-      await finish('done');
-    } catch (err) {
-      console.error(`Failed to import old server Hackatime time for user ${job.user_id}:`, err.message);
-      await finish('failed', err.message);
-    }
-  }
-
-  return hetznerImportProgress();
-};
-
-export const restartHetznerImport = () => pg('hackatime_imports')
-  .whereIn('status', ['done', 'failed'])
-  .update({ status: 'pending', error: null, updated_at: pg.fn.now() });
-
-export const retryFailedHetznerImports = () => pg('hackatime_imports')
-  .where('status', 'failed')
-  .update({ status: 'pending', error: null, updated_at: pg.fn.now() });
-
-
 const ACTIVITY_SQL = `
   with activity as (
     select a.id, a.source, a.machine, a.hackatime_user_id, a.space_id, a.user_id, a.hour, a.seconds, a.heartbeats, a.first_at, a.last_at,
@@ -375,7 +290,7 @@ export const getHackatimeReport = async ({ days = 30, type = null } = {}) => {
   const since = days ? new Date(Math.floor((Date.now() - days * DAY_MS) / DAY_MS) * DAY_MS) : new Date(0);
   const params = [since, type, type];
 
-  const [totals, daily, users, spaces, tracked, progress, byType, excluded] = await Promise.all([
+  const [totals, daily, users, spaces, tracked, byType, excluded] = await Promise.all([
     pg.raw(`${ACTIVITY_SQL}
       select source, sum(seconds)::bigint as seconds, min(first_at) as first_at, max(last_at) as last_at
       from activity group by source`, params),
@@ -394,7 +309,6 @@ export const getHackatimeReport = async ({ days = 30, type = null } = {}) => {
       from activity left join spaces s on s.id = activity.effective_space_id
       group by 1, 2, 3, 4, 5, 6, 7 order by seconds desc`, params),
     pg('hackatime_activity').where('source', 'spaces').min('hour as since').first(),
-    hetznerImportProgress(),
     summarizeTypes(since),
     pg('spaces').where('hackatime_excluded', true).count('* as count').first()
   ]);
@@ -450,7 +364,6 @@ export const getHackatimeReport = async ({ days = 30, type = null } = {}) => {
       lastAt: row.last_at,
       spaces: spacesByUser.get(`${row.user_id ?? ''}|${row.hackatime_user_id}`) ?? []
     })),
-    hetznerImport: progress,
     excludedSpaces: Number(excluded?.count ?? 0)
   };
 };

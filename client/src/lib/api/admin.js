@@ -26,8 +26,6 @@ export const roleInviteAction = (path, body = {}) => post(`/role-invites${path}`
 
 export const getHackatimeReport = (filters) => post('/hackatime', filters, 'Failed to load Hackatime time');
 
-export const importHackatime = (retryFailed) => post('/hackatime/import', { retryFailed }, 'Import failed');
-
 export const recalculateHackatime = (body) => post('/hackatime/recalculate', body, 'Something went wrong');
 
 export const getLogs = (filters) => post('/logs', filters);

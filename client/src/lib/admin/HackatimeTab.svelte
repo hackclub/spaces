@@ -1,5 +1,5 @@
 <script>
-  import { getHackatimeReport, importHackatime, recalculateHackatime } from '../api/admin.js';
+  import { getHackatimeReport, recalculateHackatime } from '../api/admin.js';
   import StatChart from '../components/StatChart.svelte';
 
   export let canImport = false;
@@ -43,31 +43,6 @@
     expanded = expanded;
   }
 
-  function describeImport(progress) {
-    const parts = [`${progress.done} people done`, `${progress.pending} left`];
-    if (progress.noKey) parts.push(`${progress.noKey} without a Hackatime key`);
-    if (progress.failed) parts.push(`${progress.failed} failed (${progress.lastError ?? 'unknown error'})`);
-    return parts.join(', ');
-  }
-
-  async function runImport(retryFailed = false) {
-    importing = true;
-    importMessage = '';
-    try {
-      let progress;
-      do {
-        progress = (await importHackatime(retryFailed)).data.progress;
-        retryFailed = false;
-        importMessage = describeImport(progress);
-      } while (progress.pending > 0);
-      await load();
-    } catch (err) {
-      importMessage = err.message;
-    } finally {
-      importing = false;
-    }
-  }
-
   async function recalculate() {
     importing = true;
     importMessage = '';
@@ -81,15 +56,6 @@
         failed += result.failed;
         importMessage = `Recounting spaces, ${result.remaining} left${failed ? `, ${failed} failed` : ''}`;
       } while (result.remaining > 0);
-      if (report?.hetznerImport.started) {
-        let restart = true;
-        let progress;
-        do {
-          progress = (await recalculateHackatime({ phase: 'hetzner', restart })).data.progress;
-          restart = false;
-          importMessage = `Recounting old server time: ${describeImport(progress)}`;
-        } while (progress.pending > 0);
-      }
       importMessage = failed ? `Recounted, but ${failed} spaces failed. Try again later.` : "Recounted every space with Hackatime's rule.";
       await load();
     } catch (err) {
@@ -213,18 +179,10 @@
 
     {#if canImport && !type}
       <div class="import">
-        <button class="btn" on:click={() => runImport(false)} disabled={importing || !report.configured}>
-          {importing ? 'Importing...' : report.hetznerImport.started ? 'Continue old server import' : 'Import old server time'}
-        </button>
-        {#if report.hetznerImport.failed && !importing}
-          <button class="btn" on:click={() => runImport(true)}>Retry failed</button>
-        {/if}
         <button class="btn" on:click={recalculate} disabled={importing || !report.configured} title="Recounts every space's time from Hackatime, counting each gap between heartbeats up to 2 minutes like Hackatime does">Recalculate time</button>
-        <span class="note">
-          {importMessage || (report.hetznerImport.started
-            ? describeImport(report.hetznerImport)
-            : "Goes through everyone who had a space on the old server and adds the time their Hackatime heartbeats came from it. People without a Hackatime key in Settings can't be included.")}
-        </span>
+        {#if importMessage}
+          <span class="note">{importMessage}</span>
+        {/if}
       </div>
     {/if}
 

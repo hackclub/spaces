@@ -5,7 +5,7 @@ import { adminDeleteSpace, adminStopSpace } from '../spaces/lifecycle.service.js
 import { spaceConfigs } from '../spaces/catalog.js';
 import { findSpaceById } from '../spaces/spaces.repo.js';
 import { listTemplates, rebuildTemplates, listSpaceTypes } from '../spaces/templates.service.js';
-import { getHackatimeReport, hackatimeReportTypes, hackatimeConfigured, startHetznerImport, continueHetznerImport, hetznerImportProgress, retryFailedHetznerImports, recalculateSpacesActivity, restartHetznerImport } from '../hackatime/activity.service.js';
+import { getHackatimeReport, hackatimeReportTypes, hackatimeConfigured, recalculateSpacesActivity } from '../hackatime/activity.service.js';
 import { getSandboxStats } from '../../integrations/vercel-sandbox.js';
 import { getUsage } from '../spaces/space-runs.repo.js';
 import { getStats } from './stats.repo.js';
@@ -427,36 +427,14 @@ router.post('/hackatime', requirePermission('hackatime.view'), async (req, res) 
   res.status(200).json({ success: true, data: await getHackatimeReport({ days, type }) });
 });
 
-router.post('/hackatime/import', requireSuperadmin, async (req, res) => {
-  if (!hackatimeConfigured()) {
-    throw new BadRequest('Add HACKATIME_ADMIN_KEY in Vercel first');
-  }
-
-  const before = await hetznerImportProgress();
-  if (!before.started) {
-    const users = await startHetznerImport();
-    await logAdminAction(req.user, 'hackatime.import', { details: { users } });
-  } else if (req.body?.retryFailed === true) {
-    await retryFailedHetznerImports();
-  }
-
-  const progress = await continueHetznerImport();
-  res.status(200).json({ success: true, data: { progress } });
-});
-
 router.post('/hackatime/recalculate', requireSuperadmin, async (req, res) => {
   if (!hackatimeConfigured()) {
     throw new BadRequest('Add HACKATIME_ADMIN_KEY in Vercel first');
   }
 
-  if (req.body?.phase === 'hetzner') {
-    if (req.body?.restart === true) await restartHetznerImport();
-    return res.status(200).json({ success: true, data: { phase: 'hetzner', progress: await continueHetznerImport() } });
-  }
-
   const afterId = Number.parseInt(req.body?.afterId, 10) || 0;
   if (afterId === 0) await logAdminAction(req.user, 'hackatime.recalculate', {});
-  res.status(200).json({ success: true, data: { phase: 'spaces', ...(await recalculateSpacesActivity({ afterId })) } });
+  res.status(200).json({ success: true, data: await recalculateSpacesActivity({ afterId }) });
 });
 
 router.post('/templates', requirePermission('templates.manage'), async (req, res) => {
