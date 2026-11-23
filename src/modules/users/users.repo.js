@@ -1,7 +1,7 @@
 import pg from '../../lib/db.js';
 import { Conflict } from '../../lib/errors.js';
 
-export const NEW_USER_FIELDS = ['id', 'email', 'username', 'is_admin', 'hackatime_api_key', 'hackclub_id', 'hackclub_verification_status'];
+export const NEW_USER_FIELDS = ['id', 'email', 'username', 'hackatime_api_key', 'hackclub_id', 'hackclub_verification_status'];
 
 export const findUserById = (id) => pg('users').where({ id }).first();
 

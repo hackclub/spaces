@@ -116,7 +116,6 @@ const updateProfile = async (req, res) => {
     data: {
       username: updatedUser.username,
       email: updatedUser.email,
-      is_admin: updatedUser.is_admin,
       has_hackatime_key: Boolean(updatedUser.hackatime_api_key),
       vscode_extensions: updatedUser.vscode_extensions
     }

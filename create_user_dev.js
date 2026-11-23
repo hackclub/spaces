@@ -27,10 +27,10 @@ async function main() {
         .insert({
             email,
             username: "supercool",
-            is_admin: true,
+            is_superadmin: true,
             hackclub_verification_status: "verified_eligible"
         })
-        .returning(['id', 'email', 'username', 'is_admin', 'hackatime_api_key', 'hackclub_id', 'hackclub_verification_status']);
+        .returning(['id', 'email', 'username', 'is_superadmin', 'hackatime_api_key', 'hackclub_id', 'hackclub_verification_status']);
 
     await pg('sessions').insert({
         user_id: newUser.id,
