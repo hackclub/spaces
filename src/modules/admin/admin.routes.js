@@ -10,6 +10,8 @@ import { getSandboxStats } from '../../integrations/vercel-sandbox.js';
 import { getUsage } from '../spaces/space-runs.repo.js';
 import { getStats } from './stats.repo.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-log.repo.js';
+import { pseudonymizeAuditTrail } from './retention.service.js';
+import { maskEmail } from '../../lib/validation.js';
 import { BadGateway, BadRequest, Forbidden, NotFound } from '../../lib/errors.js';
 import { validate, validateInput, idParam } from '../../lib/http/validate.js';
 import { z, emailField, integerId, flag } from '../../lib/schemas.js';
@@ -52,6 +54,8 @@ const read = (path) => route(['get', path], ['post', path]);
 
 const INACTIVE_DAYS = 90;
 
+const emailsFor = (req) => (req.permissions.has('users.view') ? (email) => email : maskEmail);
+
 const findTarget = async (req) => {
   const target = await findUserById(req.params.userId);
   if (!target) {
@@ -90,7 +94,7 @@ read('/usage')(requirePermission('usage.view'), validateInput(z.object({ days: d
     success: true,
     data: {
       days,
-      users: await getUsage(since)
+      users: (await getUsage(since)).map((user) => ({ ...user, email: emailsFor(req)(user.email) }))
     }
   });
 });
@@ -113,7 +117,8 @@ read('/sandbox-stats')(requirePermission('sandbox.view'), async (req, res) => {
 
 const page = z.object({
   cursor: z.coerce.number().int().positive().nullable().catch(null),
-  limit: z.coerce.number().int().min(1).max(500).catch(100)
+  limit: z.coerce.number().int().min(1).max(500).catch(100),
+  search: z.string().trim().max(254).transform((value) => value || null).catch(null)
 });
 
 const sendPage = (res, rows, limit) => {
@@ -125,13 +130,15 @@ const sendPage = (res, rows, limit) => {
 };
 
 read('/users')(requirePermission('users.view'), validateInput(page), async (req, res) => {
-  const { cursor, limit } = req.input;
-  sendPage(res, await listUsersWithActivity(STAFF_PERMISSION_KEYS, { before: cursor, limit }), limit);
+  const { cursor, limit, search } = req.input;
+  sendPage(res, await listUsersWithActivity(STAFF_PERMISSION_KEYS, { before: cursor, limit, search }), limit);
 });
 
 read('/spaces')(requirePermission('spaces.view'), validateInput(page), async (req, res) => {
-  const { cursor, limit } = req.input;
-  sendPage(res, await listSpacesWithOwners({ before: cursor, limit }), limit);
+  const { cursor, limit, search } = req.input;
+  const showEmail = emailsFor(req);
+  const spaces = await listSpacesWithOwners({ before: cursor, limit, search, searchEmails: req.permissions.has('users.view') });
+  sendPage(res, spaces.map((space) => ({ ...space, email: showEmail(space.email) })), limit);
 });
 
 const limit = (label, max) => {
@@ -420,6 +427,7 @@ route(['delete', '/users/:userId'], ['post', '/users/:userId/delete'])(requirePe
     throw new BadGateway(`Couldn't delete space${failed.length === 1 ? '' : 's'} ${failed.map((id) => `#${id}`).join(', ')}, so the account was kept. Try again.`);
   }
 
+  await pseudonymizeAuditTrail(target);
   await deleteUser(target.id);
 
   res.status(200).json({
@@ -435,7 +443,9 @@ const hackatimeFilters = z.object({
 
 read('/hackatime')(requirePermission('hackatime.view'), validateInput(hackatimeFilters), async (req, res) => {
   const { days, type } = req.input;
-  res.status(200).json({ success: true, data: await getHackatimeReport({ days, type }) });
+  const report = await getHackatimeReport({ days, type });
+  const showEmail = emailsFor(req);
+  res.status(200).json({ success: true, data: { ...report, users: report.users?.map((user) => ({ ...user, email: showEmail(user.email) })) } });
 });
 
 const recalculation = z.object({
@@ -493,10 +503,15 @@ read('/logs')(requirePermission('logs.view'), validateInput(logFilters), async (
     getAdminActions({ limit, before, action, search }),
     getAdminActionTypes()
   ]);
+  const showEmail = emailsFor(req);
 
   res.status(200).json({
     success: true,
-    data: { entries, actions, hasMore: entries.length === limit }
+    data: {
+      entries: entries.map((entry) => ({ ...entry, actor_email: showEmail(entry.actor_email), target_email: showEmail(entry.target_email) })),
+      actions,
+      hasMore: entries.length === limit
+    }
   });
 });
 

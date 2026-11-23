@@ -4,6 +4,15 @@ export const USERNAME_REGEX = /^[a-zA-Z0-9_-]{3,30}$/;
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 72;
 
+export const maskEmail = (email) => {
+  if (typeof email !== 'string') return email ?? null;
+  const at = email.lastIndexOf('@');
+  if (at < 1) return email;
+  return `${email[0]}***${email.slice(at)}`;
+};
+
+export const likePattern = (text) => `%${text.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+
 export function normalizeEmail(email) {
   if (!email || typeof email !== 'string') return null;
   return email.trim().toLowerCase();

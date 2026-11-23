@@ -1,4 +1,5 @@
 import pg from '../../lib/db.js';
+import { likePattern } from '../../lib/validation.js';
 
 export const countSpacesOverview = async (inactiveSince) => {
   const [userCount] = await pg('users').count('id as count');
@@ -14,7 +15,7 @@ export const countSpacesOverview = async (inactiveSince) => {
   return { userCount, spaceCount, activeSpaces, inactiveSpaces };
 };
 
-export const listUsersWithActivity = (staffPermissionKeys, { before = null, limit }) => pg('users')
+export const listUsersWithActivity = (staffPermissionKeys, { before = null, limit, search = null }) => pg('users')
   .leftJoin('spaces', 'spaces.user_id', 'users.id')
   .select(
     'users.id',
@@ -36,17 +37,34 @@ export const listUsersWithActivity = (staffPermissionKeys, { before = null, limi
   )
   .modify((query) => {
     if (before) query.where('users.id', '<', before);
+    if (search) {
+      query.where((match) => match
+        .whereRaw('lower(users.email) like ?', [likePattern(search)])
+        .orWhereRaw('lower(users.username) like ?', [likePattern(search)])
+        .orWhereRaw('users.id::text = ?', [search]));
+    }
   })
   .groupBy('users.id')
   .orderBy('users.id', 'desc')
   .limit(limit);
 
-export const listSpacesWithOwners = ({ before = null, limit }) => pg('spaces')
+export const listSpacesWithOwners = ({ before = null, limit, search = null, searchEmails = false }) => pg('spaces')
   .select('spaces.id', 'spaces.type', 'spaces.container_id', 'spaces.running', 'spaces.started_at', 'spaces.last_opened_at', 'spaces.created_at', 'spaces.name', 'spaces.is_favorite', 'spaces.locked_at', 'spaces.locked_reason', 'spaces.hackatime_excluded', 'spaces.user_id', 'users.username', 'users.email')
   .join('users', 'spaces.user_id', 'users.id')
   .where('spaces.creating', false)
   .modify((query) => {
     if (before) query.where('spaces.id', '<', before);
+    if (search) {
+      query.where((match) => {
+        match
+          .whereRaw('lower(spaces.name) like ?', [likePattern(search)])
+          .orWhereRaw('lower(spaces.type) like ?', [likePattern(search)])
+          .orWhereRaw('lower(users.username) like ?', [likePattern(search)])
+          .orWhereRaw('lower(spaces.container_id) like ?', [likePattern(search)])
+          .orWhereRaw('spaces.id::text = ?', [search]);
+        if (searchEmails) match.orWhereRaw('lower(users.email) like ?', [likePattern(search)]);
+      });
+    }
   })
   .orderBy('spaces.id', 'desc')
   .limit(limit);

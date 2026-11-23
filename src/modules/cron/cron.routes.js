@@ -5,6 +5,7 @@ import { safeEqual } from "../../lib/crypto.js";
 import { stopExpiredSpaces } from "../spaces/auto-stop.service.js";
 import { deleteExpiredSessions } from "../sessions/sessions.repo.js";
 import { purgeVerificationCodes } from "../auth/verification.service.js";
+import { applyRetention } from "../admin/retention.service.js";
 import { rebuildTemplates } from "../spaces/templates.service.js";
 import { spaceConfigs } from "../spaces/catalog.js";
 import { refreshSpacesGithub } from "../spaces/space-github.service.js";
@@ -49,6 +50,10 @@ router.get("/github", requireCronSecret, async (req, res) => {
   const summary = await refreshSpacesGithub();
   const ok = summary.failed === 0;
   res.status(ok ? 200 : 502).json({ success: ok, data: summary });
+});
+
+router.get("/retention", requireCronSecret, async (req, res) => {
+  res.status(200).json({ success: true, data: { deleted: await applyRetention() } });
 });
 
 export default router;

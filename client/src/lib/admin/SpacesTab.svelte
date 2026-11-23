@@ -59,7 +59,7 @@
     if (ids.length === 0) return;
     const chosen = spaces.filter(space => selectedSpaces.has(space.id));
     const running = chosen.filter(space => space.running).length;
-    const owners = new Set(chosen.map(space => space.email)).size;
+    const owners = new Set(chosen.map(space => space.user_id)).size;
 
     const confirmed = await confirmAction({
       icon: 'trash',

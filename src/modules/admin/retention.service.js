@@ -1,0 +1,23 @@
+import pg from '../../lib/db.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const RETENTION_DAYS = {
+  logins: 365,
+  spaceRuns: 365,
+  adminActions: 730
+};
+
+const before = (days) => new Date(Date.now() - days * DAY_MS);
+
+export const pseudonymizeAuditTrail = async (user) => {
+  const label = `deleted user #${user.id}`;
+  await pg('admin_actions').where('actor_id', user.id).update({ actor_email: label });
+  await pg('admin_actions').where('target_user_id', user.id).update({ target_email: label });
+};
+
+export const applyRetention = async () => ({
+  logins: await pg('logins').where('created_at', '<', before(RETENTION_DAYS.logins)).delete(),
+  spaceRuns: await pg('space_runs').whereNotNull('stopped_at').where('stopped_at', '<', before(RETENTION_DAYS.spaceRuns)).delete(),
+  adminActions: await pg('admin_actions').where('created_at', '<', before(RETENTION_DAYS.adminActions)).delete()
+});

@@ -1,4 +1,5 @@
 import pg from '../../lib/db.js';
+import { likePattern } from '../../lib/validation.js';
 
 export const logAdminAction = async (actor, action, { targetUser = null, targetSpaceId = null, details = null, reason = null } = {}) => {
   await pg('admin_actions').insert({
@@ -23,7 +24,7 @@ export const getAdminActions = async ({ limit = 100, before = null, action = nul
   if (before) query.where('admin_actions.id', '<', before);
   if (action) query.where('admin_actions.action', action);
   if (search) {
-    const term = `%${search.toLowerCase()}%`;
+    const term = likePattern(search);
     query.where((q) => q
       .whereRaw('lower(admin_actions.actor_email) like ?', [term])
       .orWhereRaw('lower(admin_actions.target_email) like ?', [term])
