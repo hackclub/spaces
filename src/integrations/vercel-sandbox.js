@@ -1,4 +1,7 @@
 import fs from "fs";
+import path from "path";
+import crypto from "crypto";
+import { fileURLToPath } from "url";
 import { Sandbox, Snapshot } from "@vercel/sandbox";
 import { createSpaceTicket } from "../lib/space-tickets.js";
 import { BadRequest } from "../lib/errors.js";
@@ -402,60 +405,110 @@ export const clearHackatimeKey = async (sandbox, { desktop = false } = {}) => {
 };
 
 const LOVE_APP_DIR = "/opt/spaces-love";
-const LOVE_APP_SOURCE = `https://codeload.github.com/hackclub/spaces/tar.gz/${config.vercel.gitCommitSha || "main"}`;
 const DESKTOP_APP_DIR = "/opt/spaces-desktop";
 const DESKTOP_TARGET_PORT = 3001;
+const RUNTIME_STAGE_DIR = "/tmp/spaces-runtime";
 
-const INSTALL_DESKTOP_APP = [
+const DESKTOP_APP_FILES = new URL("../../space-apps/desktop/", import.meta.url);
+const LOVE_APP_FILES = new URL("../../space-apps/love/", import.meta.url);
+const CUPID_FILES = new URL("../../client/public/love/", import.meta.url);
+
+const DESKTOP_APP_SOURCES = [[DESKTOP_APP_FILES, "app"]];
+const LOVE_APP_SOURCES = [[LOVE_APP_FILES, "app"], [CUPID_FILES, "cupid"]];
+
+const readRuntimeFiles = (root, prefix) => {
+  const base = fileURLToPath(root);
+  return fs.readdirSync(base, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => {
+      const full = path.join(entry.parentPath, entry.name);
+      return { path: `${prefix}/${path.relative(base, full).split(path.sep).join("/")}`, content: fs.readFileSync(full) };
+    });
+};
+
+const runtimeBundles = new Map();
+
+const runtimeBundle = (sources) => {
+  if (!runtimeBundles.has(sources)) {
+    const files = sources.flatMap(([root, prefix]) => readRuntimeFiles(root, prefix))
+      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    const hash = crypto.createHash("sha256");
+    for (const file of files) {
+      hash.update(`${file.path}\0`).update(file.content).update("\0");
+    }
+    runtimeBundles.set(sources, { files, version: hash.digest("hex") });
+  }
+  return runtimeBundles.get(sources);
+};
+
+const runtimeIsCurrent = (sandbox, dir, version) => sandbox.runCommand({
+  cmd: "bash",
+  args: ["-c", '[ "$(cat "$DIR/VERSION" 2>/dev/null)" = "$VERSION" ]'],
+  env: { DIR: dir, VERSION: version }
+}).then((result) => result.exitCode === 0);
+
+const STAGE_RUNTIME_DIRS = 'rm -rf "$STAGE" && printf "%s\\n" "$DIRS" | while IFS= read -r dir; do mkdir -p "$STAGE/$dir"; done';
+
+const INSTALL_RUNTIME = [
   'set -e',
-  '[ "$(cat "$DIR/SOURCE" 2>/dev/null)" = "$SOURCE" ] && exit 0',
-  'tmp=$(mktemp -d)',
-  'trap \'rm -rf "$tmp"\' EXIT',
-  'curl -fsSL --retry 3 --retry-all-errors "$SOURCE" | tar -xz -C "$tmp" --strip-components=1 --wildcards "*/space-apps/desktop/*"',
+  'trap \'rm -rf "$STAGE"\' EXIT',
   'rm -rf "$DIR.new" && mkdir -p "$DIR.new"',
-  'mv "$tmp/space-apps/desktop" "$DIR.new/app"',
-  'chmod -R a+rX "$DIR.new" && printf "%s" "$SOURCE" > "$DIR.new/SOURCE"',
+  'cp -R "$STAGE"/. "$DIR.new"/'
+];
+
+const FINISH_RUNTIME = [
+  'chmod -R a+rX "$DIR.new" && printf "%s" "$VERSION" > "$DIR.new/VERSION"',
   'rm -rf "$DIR" && mv "$DIR.new" "$DIR"'
-].join("\n");
+];
+
+const ADD_WAKATIME_CLI = [
+  'tmp="$DIR.new/.wakatime" && mkdir -p "$tmp"',
+  'curl -fsSL --retry 3 --retry-all-errors -o "$tmp/wakatime.zip" "https://github.com/wakatime/wakatime-cli/releases/download/$WAKATIME_VERSION/wakatime-cli-linux-amd64.zip"',
+  '{ unzip -q -o "$tmp/wakatime.zip" -d "$tmp" 2>/dev/null || python3 -m zipfile -e "$tmp/wakatime.zip" "$tmp"; }',
+  'mv "$tmp/wakatime-cli-linux-amd64" "$DIR.new/wakatime-cli" && rm -rf "$tmp"',
+  'chmod 755 "$DIR.new/wakatime-cli"'
+];
+
+const installRuntime = async (sandbox, { dir, sources, steps = [], env = {}, versionSuffix = "" }) => {
+  const bundle = runtimeBundle(sources);
+  const version = `${bundle.version}${versionSuffix}`;
+  if (await runtimeIsCurrent(sandbox, dir, version)) return;
+
+  const stage = `${RUNTIME_STAGE_DIR}${dir}`;
+  const dirs = [...new Set(bundle.files.map((file) => path.posix.dirname(file.path)))];
+  await run(sandbox, STAGE_RUNTIME_DIRS, { env: { STAGE: stage, DIRS: dirs.join("\n") } });
+  await sandbox.writeFiles(bundle.files.map((file) => ({ path: `${stage}/${file.path}`, content: file.content })));
+  await run(sandbox, [...INSTALL_RUNTIME, ...steps, ...FINISH_RUNTIME].join("\n"), {
+    sudo: true,
+    env: { ...env, DIR: dir, STAGE: stage, VERSION: version },
+    timeoutMs: 5 * MINUTE
+  });
+};
+
+const installedApp = (sandbox, dir) => sandbox.runCommand({ cmd: "test", args: ["-f", `${dir}/app/server.mjs`] })
+  .then((result) => result.exitCode === 0)
+  .catch(() => false);
 
 const installDesktopApp = async (sandbox) => {
   try {
-    await run(sandbox, INSTALL_DESKTOP_APP, {
-      sudo: true,
-      env: { DIR: DESKTOP_APP_DIR, SOURCE: LOVE_APP_SOURCE },
-      timeoutMs: 5 * MINUTE
-    });
+    await installRuntime(sandbox, { dir: DESKTOP_APP_DIR, sources: DESKTOP_APP_SOURCES });
   } catch (err) {
-    const installed = await sandbox.runCommand({ cmd: "test", args: ["-f", `${DESKTOP_APP_DIR}/app/server.mjs`] }).then((result) => result.exitCode === 0).catch(() => false);
-    if (!installed) throw err;
+    if (!(await installedApp(sandbox, DESKTOP_APP_DIR))) throw err;
     console.error("Failed to update the desktop login, using the installed one:", err.message);
   }
 };
 
-const INSTALL_LOVE_APP = [
-  'set -e',
-  '[ "$(cat "$DIR/SOURCE" 2>/dev/null)" = "$SOURCE" ] && exit 0',
-  'tmp=$(mktemp -d)',
-  'trap \'rm -rf "$tmp"\' EXIT',
-  'curl -fsSL --retry 3 --retry-all-errors "$SOURCE" | tar -xz -C "$tmp" --strip-components=1 --wildcards "*/client/public/love/*" "*/space-apps/love/*"',
-  'curl -fsSL --retry 3 --retry-all-errors -o "$tmp/wakatime.zip" "https://github.com/wakatime/wakatime-cli/releases/download/$WAKATIME_VERSION/wakatime-cli-linux-amd64.zip"',
-  'mkdir -p "$tmp/wakatime" && { unzip -q -o "$tmp/wakatime.zip" -d "$tmp/wakatime" 2>/dev/null || python3 -m zipfile -e "$tmp/wakatime.zip" "$tmp/wakatime"; }',
-  'rm -rf "$DIR.new" && mkdir -p "$DIR.new"',
-  'mv "$tmp/client/public/love" "$DIR.new/cupid" && mv "$tmp/space-apps/love" "$DIR.new/app" && mv "$tmp/wakatime/wakatime-cli-linux-amd64" "$DIR.new/wakatime-cli"',
-  'chmod -R a+rX "$DIR.new" && chmod 755 "$DIR.new/wakatime-cli" && printf "%s" "$SOURCE" > "$DIR.new/SOURCE"',
-  'rm -rf "$DIR" && mv "$DIR.new" "$DIR"'
-].join("\n");
-
 const installLoveApp = async (sandbox, wakatimeVersion) => {
   try {
-    await run(sandbox, INSTALL_LOVE_APP, {
-      sudo: true,
-      env: { DIR: LOVE_APP_DIR, SOURCE: LOVE_APP_SOURCE, WAKATIME_VERSION: wakatimeVersion },
-      timeoutMs: 5 * MINUTE
+    await installRuntime(sandbox, {
+      dir: LOVE_APP_DIR,
+      sources: LOVE_APP_SOURCES,
+      steps: ADD_WAKATIME_CLI,
+      env: { WAKATIME_VERSION: wakatimeVersion },
+      versionSuffix: `+wakatime-${wakatimeVersion}`
     });
   } catch (err) {
-    const installed = await sandbox.runCommand({ cmd: "test", args: ["-f", `${LOVE_APP_DIR}/app/server.mjs`] }).then((result) => result.exitCode === 0).catch(() => false);
-    if (!installed) throw err;
+    if (!(await installedApp(sandbox, LOVE_APP_DIR))) throw err;
     console.error("Failed to update the LÖVE editor, using the installed one:", err.message);
   }
 };
