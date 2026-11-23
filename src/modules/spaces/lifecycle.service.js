@@ -31,6 +31,7 @@ import { githubLoginFor, syncSpaceGithub, signSpaceOut } from "./space-github.se
 import { GUI_HOME_DIR, PROJECTS_DIR, editorWorkspaceDir, sanitizeSpaceName, parseGithubRepo, toSandboxPath } from "./workspace.js";
 import { lockedError, requireSpaceId, findOwnedSpace } from "./spaces.service.js";
 import { findSpaceById } from "./spaces.repo.js";
+import { RESERVATION_MS, lockUserSpaces, isBusy, busyError, claimSpace, releaseSpace } from "./transitions.js";
 
 export const startSpaceApp = (sandbox, space, password) => {
   const config = configFor(space.type);
@@ -75,10 +76,6 @@ const createGuiSandbox = async (sandboxName, type, config) => {
   return createSandbox(sandboxName, options);
 };
 
-const SPACE_LIMIT_LOCK = 7301;
-
-const RESERVATION_MS = 15 * 60 * 1000;
-
 const runningLimitError = (maxRunning) => new BadRequest(maxRunning === 1
   ? "You can only have one space running at a time. Please stop your other space first."
   : maxRunning === 0
@@ -103,12 +100,10 @@ const removeStalePlaceholders = async (user) => {
 };
 
 const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) => pg.transaction(async (trx) => {
-  await trx.raw('select pg_advisory_xact_lock(?, ?)', [SPACE_LIMIT_LOCK, user.id]);
+  await lockUserSpaces(trx, user.id);
 
-  const freshSince = new Date(Date.now() - RESERVATION_MS);
-  const spaces = await trx('spaces').where('user_id', user.id).select('id', 'running', 'reserved_at');
-  const active = spaces.filter((space) => space.id !== spaceId
-    && (space.running || (space.reserved_at && new Date(space.reserved_at) > freshSince)));
+  const spaces = await trx('spaces').where('user_id', user.id).select('id', 'running', 'reserved_at', 'creating', 'transition');
+  const active = spaces.filter((space) => space.id !== spaceId && (space.running || isBusy(space)));
 
   if (placeholder) {
     const maxSpaces = user.max_spaces ?? 3;
@@ -125,15 +120,15 @@ const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) => pg.tr
   let reservedId = spaceId;
   if (placeholder) {
     const [row] = await trx('spaces')
-      .insert({ ...placeholder, user_id: user.id, running: false, creating: true, reserved_at: new Date() })
+      .insert({ ...placeholder, user_id: user.id, running: false, creating: true, reserved_at: new Date(), transition: 'creating' })
       .returning(['id']);
     reservedId = row.id;
   } else {
     const current = spaces.find((space) => space.id === spaceId);
-    if (current?.reserved_at && new Date(current.reserved_at) > freshSince) {
-      throw new Conflict("This space is already starting. Give it a moment.");
+    if (current && isBusy(current)) {
+      throw busyError(current);
     }
-    await trx('spaces').where('id', spaceId).update({ reserved_at: new Date() });
+    await trx('spaces').where('id', spaceId).update({ reserved_at: new Date(), transition: 'starting' });
   }
 
   return reservedId;
@@ -246,6 +241,7 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
         running: true,
         creating: false,
         reserved_at: null,
+        transition: null,
         created_at: new Date(),
         started_at: new Date(),
         last_opened_at: new Date()
@@ -335,6 +331,7 @@ export const startContainer = async (actor, spaceId) => {
       .update({
         running: true,
         reserved_at: null,
+        transition: null,
         started_at: new Date(),
         last_opened_at: new Date(),
         access_url,
@@ -354,7 +351,7 @@ export const startContainer = async (actor, spaceId) => {
     console.error("Sandbox error:", err);
 
     if (reserved) {
-      await pg('spaces').where('id', spaceId).update({ reserved_at: null }).catch(() => {});
+      await releaseSpace(spaceId).catch(() => {});
     }
 
     if (err instanceof HttpError) {
@@ -366,22 +363,31 @@ export const startContainer = async (actor, spaceId) => {
 };
 
 const stopSpace = (findSpace, reason) => lifecycleStep("Failed to stop space", async () => {
-  const space = await findSpace();
+  const found = await findSpace();
 
-  if (!space) {
+  if (!found) {
     throw new NotFound("Space not found or not owned by user");
   }
 
-  const sandbox = await findSandbox(space.container_id);
-  if (sandbox) {
-    await sandbox.stop();
-  }
+  const space = await claimSpace(found, 'stopping');
 
-  await pg('spaces')
-    .where('id', space.id)
-    .update({
-      running: false
-    });
+  try {
+    const sandbox = await findSandbox(space.container_id);
+    if (sandbox) {
+      await sandbox.stop();
+    }
+
+    await pg('spaces')
+      .where('id', space.id)
+      .update({
+        running: false,
+        reserved_at: null,
+        transition: null
+      });
+  } catch (err) {
+    await releaseSpace(space.id).catch(() => {});
+    throw err;
+  }
 
   await recordRunStop(space.id, reason);
 
@@ -402,17 +408,24 @@ export const adminStopSpace = async (spaceId, { reason = 'admin' } = {}) => {
   return stopSpace(() => findSpaceById(spaceId), reason);
 };
 
-const removeSpace = async (space) => {
-  const sandbox = await findSandbox(space.container_id);
-  if (sandbox) {
-    await sandbox.delete();
+const removeSpace = async (found) => {
+  const space = await claimSpace(found, 'deleting');
+
+  try {
+    const sandbox = await findSandbox(space.container_id);
+    if (sandbox) {
+      await sandbox.delete();
+    }
+
+    await recordRunStop(space.id, 'deleted');
+
+    await pg('spaces')
+      .where('id', space.id)
+      .delete();
+  } catch (err) {
+    await releaseSpace(space.id).catch(() => {});
+    throw err;
   }
-
-  await recordRunStop(space.id, 'deleted');
-
-  await pg('spaces')
-    .where('id', space.id)
-    .delete();
 
   return {
     message: "Space deleted successfully",

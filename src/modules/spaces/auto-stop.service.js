@@ -1,11 +1,13 @@
 import pg from "../../lib/db.js";
 import { findSandbox } from "../../integrations/vercel-sandbox.js";
 import { recordRunStop } from "./space-runs.repo.js";
+import { claimSpace, releaseSpace } from "./transitions.js";
+import { Conflict } from "../../lib/errors.js";
 
 const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
 
 export const stopExpiredSpaces = async () => {
-  const summary = { stopped: 0, reconciled: 0, failed: 0 };
+  const summary = { stopped: 0, reconciled: 0, busy: 0, failed: 0 };
 
   try {
     const threeHoursAgo = new Date(Date.now() - THREE_HOURS_MS);
@@ -25,8 +27,25 @@ export const stopExpiredSpaces = async () => {
 
         const wasRunning = sandbox && sandbox.status === "running";
 
+        const current = await claimSpace(space, 'stopping');
+        if (!current.running) {
+          await releaseSpace(space.id);
+          continue;
+        }
+
+        try {
+          if (wasRunning) {
+            await sandbox.stop();
+          }
+          await pg('spaces')
+            .where('id', space.id)
+            .update({ running: false, reserved_at: null, transition: null });
+        } catch (err) {
+          await releaseSpace(space.id).catch(() => {});
+          throw err;
+        }
+
         if (wasRunning) {
-          await sandbox.stop();
           summary.stopped++;
           console.log(`[Auto-stop] Stopped space ${space.id} (sandbox ${space.container_id}) - runtime exceeded 3 hours`);
         } else {
@@ -34,12 +53,12 @@ export const stopExpiredSpaces = async () => {
           console.log(`[Auto-stop] Space ${space.id} was already stopped, updated database status`);
         }
 
-        await pg('spaces')
-          .where('id', space.id)
-          .update({ running: false });
-
         await recordRunStop(space.id, wasRunning ? 'auto-stop' : 'timed-out', { timedOut: !wasRunning });
       } catch (err) {
+        if (err instanceof Conflict) {
+          summary.busy++;
+          continue;
+        }
         summary.failed++;
         console.error(`[Auto-stop] Failed to stop space ${space.id}:`, err.message);
       }
