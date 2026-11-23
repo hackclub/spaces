@@ -5,7 +5,7 @@ import { requireAuth } from '../auth/auth.middleware.js';
 import { resolveAccess, isStaffPermissionList, grantableRoles } from '../roles/permissions.service.js';
 import { githubAppConfigured } from '../../integrations/github.js';
 import { githubStatus } from '../oauth/github.service.js';
-import { hackatimeOAuthConfigured, revokeHackatimeToken, decryptToken } from '../../integrations/hackatime.js';
+import { hackatimeOAuthConfigured, revokeHackatimeToken, decryptToken, readHackatimeKey, sealHackatimeKey } from '../../integrations/hackatime.js';
 import { Conflict } from '../../lib/errors.js';
 import { countUserSpaces, markHackatimePromptAnswered, findOtherUserByUsername, updateUser, findUserById } from './users.repo.js';
 
@@ -29,7 +29,7 @@ router.get("/me", requireAuth, async (req, res) => {
       permissions,
       grantable_roles: await grantableRoles(access.grants),
       viewing_as: access.viewingAs,
-      hackatime_api_key: user.hackatime_api_key,
+      has_hackatime_key: Boolean(user.hackatime_api_key),
       hackatime_available: hackatimeAvailable,
       hackatime_linked: hackatimeLinked,
       hackatime_prompt: hackatimeAvailable && !hackatimeLinked && !user.hackatime_api_key && !user.hackatime_prompt_answered_at,
@@ -90,9 +90,9 @@ const updateProfile = async (req, res) => {
   }
 
   let replacedHackatimeToken = null;
-  if (hackatime_api_key !== undefined && hackatime_api_key !== user.hackatime_api_key) {
+  if (hackatime_api_key !== undefined && hackatime_api_key !== readHackatimeKey(user.hackatime_api_key)) {
     replacedHackatimeToken = decryptToken(user.hackatime_token);
-    updates.hackatime_api_key = hackatime_api_key;
+    updates.hackatime_api_key = sealHackatimeKey(hackatime_api_key);
     updates.hackatime_user_id = null;
     updates.hackatime_linked_at = null;
     updates.hackatime_token = null;
@@ -117,7 +117,7 @@ const updateProfile = async (req, res) => {
       username: updatedUser.username,
       email: updatedUser.email,
       is_admin: updatedUser.is_admin,
-      hackatime_api_key: updatedUser.hackatime_api_key,
+      has_hackatime_key: Boolean(updatedUser.hackatime_api_key),
       vscode_extensions: updatedUser.vscode_extensions
     }
   });

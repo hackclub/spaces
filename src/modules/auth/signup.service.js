@@ -35,7 +35,7 @@ export const accountData = (user, extra = {}) => ({
   email: user.email,
   username: user.username,
   is_admin: user.is_admin,
-  hackatime_api_key: user.hackatime_api_key,
+  has_hackatime_key: Boolean(user.hackatime_api_key),
   hackclub_id: user.hackclub_id,
   hackclub_verification_status: user.hackclub_verification_status,
   ...extra

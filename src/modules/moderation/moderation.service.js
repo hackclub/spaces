@@ -1,7 +1,7 @@
 import path from 'path';
 import { findSandbox, SANDBOX_ROOT } from '../../integrations/vercel-sandbox.js';
 import { startSpaceApp, removeSpaceCredentials } from '../spaces/lifecycle.service.js';
-import { newSpaceSecret, spaceEnterUrl } from '../../lib/space-tickets.js';
+import { newSpaceSecret, sealSpaceSecret, spaceEnterUrl } from '../../lib/space-tickets.js';
 import { recordRunStop } from '../spaces/space-runs.repo.js';
 import { BadRequest, Forbidden, NotFound, PayloadTooLarge, ServiceUnavailable } from '../../lib/errors.js';
 import { updateSpace, clearSpaceLock } from './moderation.repo.js';
@@ -19,7 +19,7 @@ export const lockSpace = async (space, actor, reason) => {
   await updateSpace(space.id, {
     running: false,
     access_url: null,
-    password: newSpaceSecret(),
+    password: sealSpaceSecret(newSpaceSecret()),
     locked_at: new Date(),
     locked_reason: reason,
     locked_by: actor.id
@@ -144,7 +144,7 @@ export const openForModeration = async (space) => {
   const accessUrl = await startSpaceApp(sandbox, space, secret);
   await removeOwnerCredentials(sandbox, space);
 
-  await updateSpace(space.id, { access_url: space.locked_at ? null : accessUrl, password: secret, ticket_login: true });
+  await updateSpace(space.id, { access_url: space.locked_at ? null : accessUrl, password: sealSpaceSecret(secret), ticket_login: true });
 
   return { type: space.type, open_url: spaceEnterUrl(accessUrl, secret), started: true, credentials_removed: true };
 };

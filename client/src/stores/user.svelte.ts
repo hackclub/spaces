@@ -8,7 +8,7 @@ class UserData {
         is_superadmin: boolean,
         permissions: string[],
         viewing_as: { id: number, name: string }[] | null,
-        hackatime_api_key: string,
+        has_hackatime_key: boolean,
         hackatime_available: boolean,
         hackatime_linked: boolean,
         hackatime_prompt: boolean,

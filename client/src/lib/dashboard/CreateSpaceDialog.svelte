@@ -202,7 +202,7 @@
           <div class="warn-message">
             Connect Hackatime in Settings to track the time you spend in this space.
           </div>
-        {:else if selectedType.tracksHackatime && !userData.user.hackatime_api_key}
+        {:else if selectedType.tracksHackatime && !userData.user.has_hackatime_key}
           <div class="warn-message">
             Hackatime tracking isn't set up for your account yet.
           </div>

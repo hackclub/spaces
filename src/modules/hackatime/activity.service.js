@@ -1,6 +1,6 @@
 import pg from '../../lib/db.js';
 import { hackatimeMachineFor } from '../../integrations/vercel-sandbox.js';
-import { adminGet, fetchHeartbeats, fetchCurrentUserId, hackatimeAdminConfigured } from '../../integrations/hackatime.js';
+import { adminGet, fetchHeartbeats, fetchCurrentUserId, hackatimeAdminConfigured, readHackatimeKey } from '../../integrations/hackatime.js';
 import { spaceConfigs } from '../spaces/catalog.js';
 
 const GAP_SECONDS = 120;
@@ -65,7 +65,7 @@ const sanitizeKey = (key) => (key || '').replace(/[^a-zA-Z0-9\-_]/g, '');
 
 export const resolveHackatimeUserId = async (user) => {
   if (user.hackatime_user_id) return user.hackatime_user_id;
-  const key = sanitizeKey(user.hackatime_api_key);
+  const key = sanitizeKey(readHackatimeKey(user.hackatime_api_key));
   if (!key) return null;
 
   const id = await fetchCurrentUserId(key);

@@ -14,6 +14,7 @@ export const config = {
   get spacesCreationPaused() { return env('SPACES_CREATION_PAUSED') === 'true'; },
   get sandboxVcpus() { return Number.parseInt(env('SANDBOX_VCPUS'), 10) || 2; },
   get verificationCodePepper() { return env('VERIFICATION_CODE_PEPPER'); },
+  get spacesTicketKey() { return env('SPACES_TICKET_KEY'); },
 
   airtable: {
     get apiKey() { return env('AIRTABLE_API_KEY'); },

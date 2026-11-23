@@ -8,7 +8,8 @@ import {
   decryptToken,
   fetchHackatimeProfile,
   fetchHackatimeKey,
-  revokeHackatimeToken
+  revokeHackatimeToken,
+  sealHackatimeKey
 } from '../../integrations/hackatime.js';
 import { BadRequest, ServiceUnavailable } from '../../lib/errors.js';
 import { createPkcePair, randomHex, safeEqual } from '../../lib/crypto.js';
@@ -100,7 +101,7 @@ router.get('/callback', async (req, res) => {
 
     const previous = await findHackatimeToken(stateRow.user_id);
     await saveHackatimeLink(stateRow.user_id, {
-      hackatime_api_key: apiKey,
+      hackatime_api_key: sealHackatimeKey(apiKey),
       hackatime_user_id: profile?.id != null ? String(profile.id) : null,
       hackatime_token: encryptToken(accessToken),
       hackatime_linked_at: new Date()

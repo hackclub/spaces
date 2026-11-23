@@ -5,7 +5,7 @@ import { recordRunStart, recordRunStop } from "./space-runs.repo.js";
 import { findTemplate } from "./templates.service.js";
 import { hasPermission } from "../roles/permissions.service.js";
 import { currentHackatimeKey } from "../oauth/hackatime.service.js";
-import { newSpaceSecret } from "../../lib/space-tickets.js";
+import { newSpaceSecret, sealSpaceSecret } from "../../lib/space-tickets.js";
 import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailable } from "../../lib/errors.js";
 import crypto from "crypto";
 import { config as appConfig } from "../../lib/config.js";
@@ -198,7 +198,7 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
       name: spaceName ?? config.label,
       description: config.description,
       workspace_dir: workspaceDir,
-      password: secret,
+      password: sealSpaceSecret(secret),
       ticket_login: true,
       github_sign_in: githubSignIn
     }
@@ -335,7 +335,7 @@ export const startContainer = async (actor, spaceId) => {
         started_at: new Date(),
         last_opened_at: new Date(),
         access_url,
-        password: secret,
+        password: sealSpaceSecret(secret),
         ticket_login: true
       });
     reserved = false;

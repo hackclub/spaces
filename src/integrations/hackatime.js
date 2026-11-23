@@ -23,6 +23,10 @@ export const hackatimeOAuthConfigured = () => Boolean(
 export const encryptToken = hackatimeTokens.encrypt;
 export const decryptToken = hackatimeTokens.decrypt;
 
+export const sealHackatimeKey = (key) => (key && hackatimeTokens.configured() ? hackatimeTokens.encrypt(key) : key ?? null);
+
+export const readHackatimeKey = (stored) => (typeof stored === 'string' && stored.startsWith('v1.') ? hackatimeTokens.decrypt(stored) : stored ?? null);
+
 export const authorizeUrl = ({ state, codeChallenge }) => {
   const url = new URL(AUTHORIZE_URL);
   url.searchParams.set('client_id', config.hackatime.clientId);
