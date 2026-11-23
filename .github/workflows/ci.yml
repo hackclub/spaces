@@ -23,27 +23,15 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            client/package-lock.json
 
-      - name: Install API dependencies
+      - name: Install dependencies
         run: npm ci
 
-      - name: Install website dependencies
-        run: npm ci
-        working-directory: client
-
-      - name: Audit API dependencies
+      - name: Audit dependencies
         run: npm audit --audit-level=high
-
-      - name: Audit website dependencies
-        run: npm audit --audit-level=high
-        working-directory: client
 
       - name: Build website
-        run: npm run build
-        working-directory: client
+        run: npm run build -w @hackclub/spaces-web
 
       - name: Run tests
         run: npm test

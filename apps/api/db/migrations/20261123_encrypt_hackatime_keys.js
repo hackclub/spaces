@@ -1,5 +1,5 @@
-import { config } from '../src/lib/config.js';
-import { createTokenCrypto } from '../src/lib/crypto.js';
+import { config } from '../../src/lib/config.js';
+import { createTokenCrypto } from '../../src/lib/crypto.js';
 
 const keys = createTokenCrypto(() => config.hackatime.tokenKey);
 

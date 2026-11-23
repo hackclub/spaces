@@ -1,0 +1,31 @@
+{
+  "name": "@hackclub/spaces-api",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node --env-file-if-exists=../../.env src/index.js",
+    "serve": "nodemon --exec \"node --env-file-if-exists=../../.env src/index.js\"",
+    "migrate": "node --env-file-if-exists=../../.env ../../node_modules/knex/bin/cli.js migrate:latest",
+    "migrate:make": "node scripts/make-migration.js",
+    "db:seed": "node --env-file-if-exists=../../.env ../../node_modules/knex/bin/cli.js seed:run"
+  },
+  "dependencies": {
+    "@vercel/sandbox": "^3.9.1",
+    "airtable": "^0.12.2",
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.3",
+    "knex": "^3.3.0",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

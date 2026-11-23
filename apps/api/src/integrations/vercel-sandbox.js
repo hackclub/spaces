@@ -165,16 +165,16 @@ export const ensureHackatime = async (sandbox, apiKey, machine = "") => {
   }
 };
 
-const INSTALL_CODE_SERVER = fs.readFileSync(new URL("../../space-images/code-server/install-code-server.sh", import.meta.url), "utf8");
+const INSTALL_CODE_SERVER = fs.readFileSync(new URL("../../../space-runtime/images/code-server/install-code-server.sh", import.meta.url), "utf8");
 
-const INSTALL_TERMINAL_WAKATIME = fs.readFileSync(new URL("../../space-images/code-server/install-terminal-wakatime.sh", import.meta.url), "utf8");
+const INSTALL_TERMINAL_WAKATIME = fs.readFileSync(new URL("../../../space-runtime/images/code-server/install-terminal-wakatime.sh", import.meta.url), "utf8");
 
 const installCodeServer = (sandbox) => run(sandbox, INSTALL_CODE_SERVER, {
   sudo: true,
   env: { CODE_SERVER_VERSION: CODE_SERVER.version, CODE_SERVER_SHA256: CODE_SERVER.sha256 }
 });
 
-const WELCOME_FILE = new URL("../../space-images/code-server/in-space.md", import.meta.url);
+const WELCOME_FILE = new URL("../../../space-runtime/images/code-server/in-space.md", import.meta.url);
 
 export const writeWelcomeFile = async (sandbox, workspacePath, fileName) => {
   try {
@@ -421,10 +421,10 @@ const DESKTOP_APP_DIR = "/opt/spaces-desktop";
 const DESKTOP_TARGET_PORT = 3001;
 const RUNTIME_STAGE_DIR = "/tmp/spaces-runtime";
 
-const DESKTOP_APP_FILES = new URL("../../space-apps/desktop/", import.meta.url);
-const LOVE_APP_FILES = new URL("../../space-apps/love/", import.meta.url);
-const CUPID_FILES = new URL("../../client/public/love/", import.meta.url);
-const SHARED_APP_FILES = new URL("../../space-apps/shared/", import.meta.url);
+const DESKTOP_APP_FILES = new URL("../../../space-runtime/desktop/", import.meta.url);
+const LOVE_APP_FILES = new URL("../../../space-runtime/love/", import.meta.url);
+const CUPID_FILES = new URL("../../../web/public/love/", import.meta.url);
+const SHARED_APP_FILES = new URL("../../../space-runtime/shared/", import.meta.url);
 
 const DESKTOP_APP_SOURCES = [[DESKTOP_APP_FILES, "app"], [SHARED_APP_FILES, "shared"]];
 const LOVE_APP_SOURCES = [[LOVE_APP_FILES, "app"], [SHARED_APP_FILES, "shared"], [CUPID_FILES, "cupid"]];

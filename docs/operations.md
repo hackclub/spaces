@@ -20,7 +20,7 @@ Change the schema in two steps, in two separate deploys.
    - renaming anything;
    - adding `NOT NULL` without a default, tightening a constraint or changing a type.
 
-Write the contract migration along with the code change, but put it in `migrations/next-deploy/`. Knex doesn't read subfolders, so it doesn't run. Once the deploy with the code change is live and you won't roll back past it, move the file into `migrations/` unchanged, and deploy that on its own.
+Write the contract migration along with the code change, but put it in `apps/api/db/migrations/next-deploy/`. Knex doesn't read subfolders, so it doesn't run. Once the deploy with the code change is live and you won't roll back past it, move the file into `apps/api/db/migrations/` unchanged, and deploy that on its own.
 
 A rename is an expand and a contract: add the new column, keep both in sync with a trigger, switch the code to the new one, then drop the old one from `next-deploy/`. `20261124_add_sandbox_name_and_run_secret.js` and `next-deploy/20261202_drop_container_id_password_image_and_port.js` are an example.
 
@@ -29,8 +29,8 @@ A rename is an expand and a contract: add the new column, keep both in sync with
 Create every new migration with the script:
 
 ```bash
-npm run migrate:make -- add_space_tags                 # migrations/<timestamp>_add_space_tags.js
-npm run migrate:make -- drop_space_tags --next-deploy  # migrations/next-deploy/<timestamp>_drop_space_tags.js
+npm run migrate:make -- add_space_tags                 # apps/api/db/migrations/<timestamp>_add_space_tags.js
+npm run migrate:make -- drop_space_tags --next-deploy  # apps/api/db/migrations/next-deploy/<timestamp>_drop_space_tags.js
 ```
 
 - The name is lowercase snake_case and starts with what it does: `add_`, `drop_`, `rename_`, `backfill_`.
@@ -41,5 +41,5 @@ npm run migrate:make -- drop_space_tags --next-deploy  # migrations/next-deploy/
 ### Other rules
 
 - Keep migrations fast. They run inside the build, while live traffic uses the same tables. Backfill large tables in batches, or from a job after the deploy.
-- Every migration has a `down` that works. Check it locally: `npm run migrate`, then `node --env-file=.env node_modules/knex/bin/cli.js migrate:down`, then `npm run migrate` again. Never run `down` against production.
-- Put sample data in `seeds/`, not in migrations. A migration only inserts rows the app can't work without.
+- Every migration has a `down` that works. Check it locally: `npm run migrate`, then `node --env-file=../../.env ../../node_modules/knex/bin/cli.js migrate:down` in `apps/api`, then `npm run migrate` again. Never run `down` against production.
+- Put sample data in `apps/api/db/seeds/`, not in migrations. A migration only inserts rows the app can't work without.

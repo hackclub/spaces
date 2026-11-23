@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { ENTER_PATH, signSpaceTicket } from '../../space-apps/shared/space-login.mjs';
+import { ENTER_PATH, signSpaceTicket } from '../../../space-runtime/shared/space-login.mjs';
 import { config } from './config.js';
 import { createTokenCrypto } from './crypto.js';
 

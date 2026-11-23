@@ -10,4 +10,4 @@
 *.love binary
 *.woff binary
 *.woff2 binary
-client/public/love/** linguist-vendored
+apps/web/public/love/** linguist-vendored

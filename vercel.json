@@ -3,12 +3,12 @@
   "regions": ["arn1"],
   "services": {
     "app": {
-      "root": ".",
+      "root": "apps/api",
       "framework": "express",
       "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npx knex migrate:latest; fi"
     },
     "client": {
-      "root": "client",
+      "root": "apps/web",
       "framework": "vite",
       "rewrites": [
         { "source": "/((?!love/).*)", "destination": "/index.html" }

@@ -1,6 +1,6 @@
 import crypto from 'crypto';
-import { hashToken } from '../src/lib/crypto.js';
-import { SESSION_MAX_AGE } from '../src/modules/sessions/sessions.service.js';
+import { hashToken } from '../../src/lib/crypto.js';
+import { SESSION_MAX_AGE } from '../../src/modules/sessions/sessions.service.js';
 import { assertLocalDatabase } from './support/local-only.js';
 
 const USERS = [

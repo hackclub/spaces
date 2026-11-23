@@ -26,15 +26,15 @@ export default {
   ],
   build: {
     tag: "spaces-godot:4.7.2-10",
-    dockerfile: renderImageFile(new URL("../../../../space-images/godot/Dockerfile", import.meta.url), {
+    dockerfile: renderImageFile(new URL("../../../../../space-runtime/images/godot/Dockerfile", import.meta.url), {
       values: { BASE_IMAGE: SELKIES_IMAGE, GODOT_VERSION, GODOT_SHA512, WAKATIME_CLI_VERSION, WAKATIME_CLI_SHA256, GODOT_WAKATIME_COMMIT },
       files: {
-        run: new URL("../../../../space-images/godot/run.sh", import.meta.url),
-        moveUploads: new URL("../../../../space-images/godot/move-uploads.sh", import.meta.url),
-        addPlugins: new URL("../../../../space-images/godot/add-plugins.sh", import.meta.url),
-        terminal: new URL("../../../../space-images/godot/terminal.sh", import.meta.url),
-        pluginCfg: new URL("../../../../space-images/godot/spaces_uploads/plugin.cfg", import.meta.url),
-        pluginGd: new URL("../../../../space-images/godot/spaces_uploads/plugin.gd", import.meta.url),
+        run: new URL("../../../../../space-runtime/images/godot/run.sh", import.meta.url),
+        moveUploads: new URL("../../../../../space-runtime/images/godot/move-uploads.sh", import.meta.url),
+        addPlugins: new URL("../../../../../space-runtime/images/godot/add-plugins.sh", import.meta.url),
+        terminal: new URL("../../../../../space-runtime/images/godot/terminal.sh", import.meta.url),
+        pluginCfg: new URL("../../../../../space-runtime/images/godot/spaces_uploads/plugin.cfg", import.meta.url),
+        pluginGd: new URL("../../../../../space-runtime/images/godot/spaces_uploads/plugin.gd", import.meta.url),
         menu: OPENBOX_MENU
       }
     })

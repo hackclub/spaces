@@ -13,7 +13,7 @@ export default {
   hackatime: true,
   versions: [
     { name: "LÖVE", current: "12.0 dev", note: "in development, runs in the browser, built into Cupid", latestUrl: "https://github.com/love2d/love/releases" },
-    { name: "Cupid", current: CUPID_COMMIT.slice(0, 7), note: "the editor, updated by copying its build into client/public/love", latestUrl: "https://github.com/mostlime12195/cupid/commits" },
+    { name: "Cupid", current: CUPID_COMMIT.slice(0, 7), note: "the editor, updated by copying its build into apps/web/public/love", latestUrl: "https://github.com/mostlime12195/cupid/commits" },
     wakatimeCliVersion()
   ]
 };

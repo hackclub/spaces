@@ -22,10 +22,10 @@ export default {
   ],
   build: {
     tag: `spaces-blender-hackatime:${BLENDER_HACKATIME_VERSION}-4`,
-    dockerfile: renderImageFile(new URL("../../../../space-images/blender/Dockerfile", import.meta.url), {
+    dockerfile: renderImageFile(new URL("../../../../../space-runtime/images/blender/Dockerfile", import.meta.url), {
       values: { BASE_IMAGE: IMAGES.blender, WAKATIME_CLI_VERSION, WAKATIME_CLI_SHA256, BLENDER_HACKATIME_VERSION, BLENDER_HACKATIME_SHA256 },
       files: {
-        install: new URL("../../../../space-images/blender/hackatime-install.sh", import.meta.url)
+        install: new URL("../../../../../space-runtime/images/blender/hackatime-install.sh", import.meta.url)
       }
     })
   }

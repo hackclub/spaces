@@ -8,8 +8,7 @@ You need Node.js 24 (`nvm use` reads `.nvmrc`), PostgreSQL, and a separate Verce
 
 ```bash
 cp .env.example .env  # then fill it in
-npm install
-npm run client-install
+npm install           # installs every workspace from the one lockfile
 npm run migrate
 npm run db:seed       # sample users, spaces and roles
 npm run dev           # API on http://localhost:3000, website on http://localhost:5173
@@ -19,13 +18,26 @@ npm run dev           # API on http://localhost:3000, website on http://localhos
 
 `npm run serve:server` and `npm run serve:client` run the API and the website on their own.
 
+## Layout
+
+The repo is an npm workspace with one lockfile at the root.
+
+| Folder | What it is |
+| --- | --- |
+| `apps/api` | The Express API (`src/`), its tests (`test/`), and the database migrations and seeds (`db/`) |
+| `apps/web` | The website, Svelte 5 and Vite, with the LÖVE playground in `public/love` |
+| `apps/space-runtime` | What runs inside a space: the sign-in servers (`desktop/`, `love/`, `shared/`) and the files that build each space image (`images/`) |
+| `docs` | How Spaces is run |
+
+`.env` stays at the root; the API's scripts read it from there.
+
 ## Tests
 
 ```bash
 npm test
 ```
 
-Also make sure the website still builds: `npm run build` in `client/`.
+Also make sure the website still builds: `npm run build -w @hackclub/spaces-web`.
 
 ## Migrations
 

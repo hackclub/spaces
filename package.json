@@ -1,40 +1,25 @@
 {
-  "name": "spaces",
-  "version": "1.0.0",
-  "description": "Free web ide for teens",
-  "main": "src/app.js",
+  "name": "@hackclub/spaces",
+  "private": true,
   "type": "module",
-  "scripts": {
-    "client-install": "cd client && npm install",
-    "test": "node --test",
-    "start": "node --env-file-if-exists=.env src/index.js",
-    "serve:server": "nodemon --exec \"node --env-file-if-exists=.env src/index.js\"",
-    "serve:client": "cd client && npm run dev",
-    "dev": "npm run migrate && concurrently \"npm run serve:server\" \"npm run serve:client\"",
-    "migrate": "node --env-file-if-exists=.env node_modules/knex/bin/cli.js migrate:latest",
-    "migrate:make": "node scripts/make-migration.js",
-    "db:seed": "node --env-file-if-exists=.env node_modules/knex/bin/cli.js seed:run"
-  },
-  "author": "Charmunk",
-  "license": "MIT",
+  "workspaces": [
+    "apps/*"
+  ],
   "engines": {
     "node": "24.x"
   },
-  "dependencies": {
-    "@vercel/sandbox": "^3.9.1",
-    "airtable": "^0.12.2",
-    "bcrypt": "^6.0.0",
-    "cookie-parser": "^1.4.7",
-    "cors": "^2.8.6",
-    "express": "^5.3.0",
-    "express-rate-limit": "^8.7.3",
-    "knex": "^3.3.0",
-    "pg": "^8.23.1",
-    "zod": "^4.6.7"
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "start": "npm start -w @hackclub/spaces-api",
+    "serve:server": "npm run serve -w @hackclub/spaces-api",
+    "serve:client": "npm run dev -w @hackclub/spaces-web",
+    "dev": "npm run migrate && concurrently \"npm run serve:server\" \"npm run serve:client\"",
+    "migrate": "npm run migrate -w @hackclub/spaces-api",
+    "migrate:make": "npm run migrate:make -w @hackclub/spaces-api --",
+    "db:seed": "npm run db:seed -w @hackclub/spaces-api"
   },
   "devDependencies": {
-    "concurrently": "^10.0.6",
-    "nodemon": "^3.1.14"
+    "concurrently": "^10.0.6"
   },
   "overrides": {
     "qs": "^6.16.1",

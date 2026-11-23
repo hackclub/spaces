@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-const MIGRATIONS_DIR = path.join(import.meta.dirname, '..', 'migrations');
+const MIGRATIONS_DIR = path.join(import.meta.dirname, '..', 'db', 'migrations');
 const NEXT_DEPLOY_DIR = path.join(MIGRATIONS_DIR, 'next-deploy');
 const DAY_MS = 24 * 60 * 60 * 1000;
 

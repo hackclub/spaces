@@ -1,4 +1,4 @@
-import { GUI_HOME_DIR, editorWorkspaceDir } from '../src/modules/spaces/workspace.js';
+import { GUI_HOME_DIR, editorWorkspaceDir } from '../../src/modules/spaces/workspace.js';
 import { assertLocalDatabase } from './support/local-only.js';
 
 const SPACES = {

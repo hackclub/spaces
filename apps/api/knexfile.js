@@ -1,3 +1,4 @@
+import path from 'path';
 import { config } from './src/lib/config.js';
 
 export default {
@@ -5,9 +6,9 @@ export default {
   connection: config.pgConnectionString,
   searchPath: ['knex', 'public'],
   migrations: {
-    directory: './migrations',
+    directory: path.join(import.meta.dirname, 'db', 'migrations'),
   },
   seeds: {
-    directory: './seeds',
+    directory: path.join(import.meta.dirname, 'db', 'seeds'),
   },
 };

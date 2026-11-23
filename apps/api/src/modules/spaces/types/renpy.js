@@ -28,11 +28,11 @@ export default {
   ],
   build: {
     tag: `spaces-renpy:${RENPY_VERSION}-5`,
-    dockerfile: renderImageFile(new URL("../../../../space-images/renpy/Dockerfile", import.meta.url), {
+    dockerfile: renderImageFile(new URL("../../../../../space-runtime/images/renpy/Dockerfile", import.meta.url), {
       values: { BASE_IMAGE: SELKIES_IMAGE, RENPY_VERSION, RENPY_SHA256, VSCODIUM_VERSION, VSCODIUM_SHA256, WAKATIME_CLI_VERSION, WAKATIME_CLI_SHA256 },
       files: {
-        run: new URL("../../../../space-images/renpy/run.sh", import.meta.url),
-        editor: new URL("../../../../space-images/renpy/codium.edit.py", import.meta.url),
+        run: new URL("../../../../../space-runtime/images/renpy/run.sh", import.meta.url),
+        editor: new URL("../../../../../space-runtime/images/renpy/codium.edit.py", import.meta.url),
         menu: OPENBOX_MENU
       }
     })

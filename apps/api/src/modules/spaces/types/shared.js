@@ -6,7 +6,7 @@ export const WAKATIME_CLI_SHA256 = WAKATIME_CLI.sha256;
 
 export const SELKIES_IMAGE = IMAGES.selkies;
 
-export const OPENBOX_MENU = new URL("../../../../space-images/shared/openbox-menu.xml", import.meta.url);
+export const OPENBOX_MENU = new URL("../../../../../space-runtime/images/shared/openbox-menu.xml", import.meta.url);
 
 export const linuxserverVersions = (name, repo) => [
   { name, fromTemplate: true, note: "linuxserver image, updated when its template rebuilds", latestUrl: `https://github.com/linuxserver/${repo}/releases` }

@@ -8,9 +8,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSpaceTicket, newSpaceSecret, spaceEnterUrl } from '../src/lib/space-tickets.js';
-import { createTicketVerifier } from '../space-apps/shared/space-login.mjs';
+import { createTicketVerifier } from '../../space-runtime/shared/space-login.mjs';
 
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const apps = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 describe('space tickets', () => {
   test('a ticket from the API opens the space once', () => {
@@ -72,7 +72,7 @@ const waitForHealth = async (port) => {
 
 const startServer = async (script, env) => {
   const port = await freePort();
-  const child = spawn(process.execPath, [path.join(root, script)], {
+  const child = spawn(process.execPath, [path.join(apps, script)], {
     env: { ...process.env, ...env, PORT: String(port) },
     stdio: 'ignore'
   });
@@ -104,14 +104,14 @@ describe('in-space login servers', () => {
     await new Promise((resolve) => upstream.listen(upstreamPort, '127.0.0.1', resolve));
 
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spaces-love-'));
-    desktop = await startServer('space-apps/desktop/server.mjs', {
+    desktop = await startServer('space-runtime/desktop/server.mjs', {
       SPACE_PASSWORD: secret,
       TARGET_PORT: String(upstreamPort),
       UPSTREAM_BASIC_AUTH: '1'
     });
-    love = await startServer('space-apps/love/server.mjs', {
+    love = await startServer('space-runtime/love/server.mjs', {
       SPACE_PASSWORD: secret,
-      CUPID_DIR: path.join(root, 'client/public/love'),
+      CUPID_DIR: path.join(apps, 'web/public/love'),
       DATA_DIR: dataDir,
       WAKATIME_CLI: ''
     });
