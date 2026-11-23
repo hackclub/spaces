@@ -184,7 +184,7 @@
   <div class="space-actions">
     {#if space.locked}
       <p class="locked-note">
-        Paused by Hack Club moderators{space.locked_reason ? `: ${space.locked_reason}` : '.'}
+        Locked by Hack Club moderators{space.locked_reason ? `: ${space.locked_reason}` : '.'}
         Contact Hack Club if you think this is a mistake.
       </p>
     {:else if loading}

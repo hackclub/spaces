@@ -5,7 +5,7 @@ import { spaceNameFor } from "./workspace.js";
 import { findOwnedSpace as findOwnedSpaceRow, findOpenableSpace, touchLastOpened, listUserSpaceRows } from "./spaces.repo.js";
 
 export const lockedError = (space, action = "used") => new Forbidden(
-  `This space was paused by Hack Club moderators and can't be ${action}${space.locked_reason ? `. Reason: ${space.locked_reason}` : "."}`,
+  `This space was locked by Hack Club moderators and can't be ${action}${space.locked_reason ? `. Reason: ${space.locked_reason}` : "."}`,
   { code: "space_locked" }
 );
 
