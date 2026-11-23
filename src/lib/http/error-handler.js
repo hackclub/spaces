@@ -43,7 +43,7 @@ function requestId(req, res, next) {
 }
 
 function notFound(req, res, next) {
-  next(new NotFound(`🔍 - Not Found - ${req.originalUrl}`));
+  next(new NotFound(`No route for ${req.method} ${req.originalUrl.split('?')[0]}`));
 }
 
 function errorHandler(err, req, res, next) {
