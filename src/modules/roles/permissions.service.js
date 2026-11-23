@@ -68,7 +68,7 @@ export const resolveAccess = async (user, req) => {
 
 export const hasPermission = async (user, permission) => (await getPermissions(user)).has(permission);
 
-export const isStaff = async (user) => Boolean(user.is_superadmin)
+const isStaff = async (user) => Boolean(user.is_superadmin)
   || (await getUserRoles(user.id)).some(isStaffRole);
 
 export const canManageUser = async (actor, target) => !target || Boolean(actor.is_superadmin) || !(await isStaff(target));

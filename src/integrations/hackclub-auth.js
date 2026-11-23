@@ -5,7 +5,7 @@ const TOKEN_URL = 'https://auth.hackclub.com/oauth/token';
 const ME_URL = 'https://auth.hackclub.com/api/v1/me';
 const CHECK_URL = 'https://auth.hackclub.com/api/external/check';
 
-export const VERIFIED_STATUSES = ['verified', 'verified_eligible', 'verified_but_over_18'];
+const VERIFIED_STATUSES = ['verified', 'verified_eligible', 'verified_but_over_18'];
 
 export const isVerifiedStatus = (status) => VERIFIED_STATUSES.includes(status);
 

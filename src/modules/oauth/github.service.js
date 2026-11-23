@@ -14,7 +14,7 @@ export { clearGithubLink };
 
 const MINUTE = 60 * 1000;
 
-export const GITHUB_API_MARGIN_MS = 5 * MINUTE;
+const GITHUB_API_MARGIN_MS = 5 * MINUTE;
 export const GITHUB_SPACE_MARGIN_MS = 60 * MINUTE;
 
 const timeLeft = (stamp) => (stamp ? new Date(stamp).getTime() - Date.now() : -Infinity);

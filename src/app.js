@@ -1,12 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
 
 const app = express();
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 import api from './routes.js';
 import { requestId, notFound, errorHandler } from './lib/http/error-handler.js';

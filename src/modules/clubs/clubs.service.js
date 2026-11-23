@@ -1,8 +1,8 @@
 import pg from '../../lib/db.js';
 import { fetchClubByName, checkLeaderStatus, checkMemberStatus } from '../../integrations/clubs-api.js';
-import { getUserPrimaryMembership, getUserMemberships, getLeaderMemberships, unlinkUserFromClub } from './clubs.repo.js';
+import { getUserPrimaryMembership, getUserMemberships, unlinkUserFromClub } from './clubs.repo.js';
 
-export { getUserPrimaryMembership, getUserMemberships, getLeaderMemberships, unlinkUserFromClub };
+export { getUserPrimaryMembership, getUserMemberships, unlinkUserFromClub };
 
 export {
   checkLeaderStatus,
@@ -217,23 +217,4 @@ export async function refreshMembershipIfStale(userId, maxAgeHours = 24) {
   await reverifyMemberships(userId);
 
   return getUserPrimaryMembership(userId);
-}
-
-export async function getVerifiedLeaderMemberships(userId) {
-  const memberships = await getLeaderMemberships(userId);
-
-  if (memberships.length === 0) {
-    return { memberships: [], failed: false };
-  }
-
-  if (memberships.every(m => m.is_primary && isFresh(m, LEADER_RECHECK_MS))) {
-    return { memberships, failed: false };
-  }
-
-  const { failed } = await reverifyMemberships(userId);
-  if (failed) {
-    return { memberships: [], failed: true };
-  }
-
-  return { memberships: await getLeaderMemberships(userId), failed: false };
 }

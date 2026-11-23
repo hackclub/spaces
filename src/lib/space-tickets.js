@@ -3,7 +3,7 @@ import { ENTER_PATH, signSpaceTicket } from '../../space-apps/shared/space-login
 import { config } from './config.js';
 import { createTokenCrypto } from './crypto.js';
 
-export const TICKET_TTL_MS = 60 * 1000;
+const TICKET_TTL_MS = 60 * 1000;
 
 export const newSpaceSecret = () => crypto.randomBytes(24).toString('hex');
 
