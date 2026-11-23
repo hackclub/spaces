@@ -8,15 +8,12 @@
 
   const dispatch = createEventDispatcher();
 
-  let mode = 'login';
-  let authIntent = 'login';
+  let step = 'email';
   let email = '';
   let username = '';
   let verificationCode = '';
   let error = '';
   let loading = false;
-  let message = '';
-  let displayMode = 'login';
   let needsAccount = false;
   let resending = false;
   let resendNotice = '';
@@ -52,7 +49,7 @@
 
   async function requestCode() {
     try {
-      await requestLoginCode({ email, mode: authIntent });
+      await requestLoginCode({ email });
       return '';
     } catch (err) {
       return errorMessage(err, 'Failed to send verification code');
@@ -70,7 +67,6 @@
 
   async function sendVerificationCode() {
     error = '';
-    message = '';
     resendNotice = '';
     loading = true;
 
@@ -80,8 +76,7 @@
     if (failure) {
       error = failure;
     } else {
-      message = 'Verification code sent to your email!';
-      mode = 'verify';
+      step = 'verify';
       startResendCooldown();
     }
   }
@@ -104,8 +99,11 @@
   }
 
   function useDifferentEmail() {
+    step = 'email';
+    error = '';
     resendNotice = '';
-    switchMode(authIntent);
+    verificationCode = '';
+    needsAccount = false;
   }
 
   async function handleLogin() {
@@ -118,7 +116,6 @@
     } catch (err) {
       if (err.status === 404) {
         needsAccount = true;
-        error = errorMessage(err, 'No account uses this email yet. Choose a username to create one.');
       } else {
         error = errorMessage(err, 'Login failed');
       }
@@ -140,39 +137,23 @@
       loading = false;
     }
   }
-
-  function switchMode(newMode) {
-    error = '';
-    message = '';
-    verificationCode = '';
-    needsAccount = false;
-    authIntent = newMode; // Update the auth intent
-    setTimeout(() => {
-      mode = newMode;
-    }, 400);
-    setTimeout(() => {
-      displayMode = newMode;
-    }, 800);
-  }
 </script>
-
-
 
 <div class="auth-page">
 <a href="https://hackclub.com/">
   <img class="flag-banner" src="https://assets.hackclub.com/flag-orpheus-top.svg" alt="Hack Club"/>
 </a>
 
-<div class="auth-container" class:signup-mode={authIntent === 'signup'} class:verify-mode={mode === 'verify' && authIntent === 'login'}>
+<div class="auth-container" class:verify-mode={step === 'verify'}>
   <div class="auth-panel auth-form-panel">
     <div class="auth-form-content">
       <div class="auth-header">
         <div class="auth-logo" role="img" aria-label="Hack Club">{@html FlagIcon}</div>
-        <h2 class="auth-title">{displayMode === 'signup' ? 'Join Hack Club Spaces' : 'Welcome Back'}</h2>
-        <p class="auth-subtitle">Build amazing projects in the cloud</p>
+        <h2 class="auth-title">Sign in to Spaces</h2>
+        <p class="auth-subtitle">New here? Signing in creates your account.</p>
       </div>
 
-      {#if mode === 'login' || mode === 'signup'}
+      {#if step === 'email'}
         <form on:submit|preventDefault={sendVerificationCode}>
           <div class="form-group">
             <label class="form-label" for="email">
@@ -182,24 +163,10 @@
               class="form-input"
               id="email"
               type="email"
+              autocomplete="email"
               bind:value={email}
               required
               placeholder="your@email.com"
-            />
-          </div>
-
-          <div class="form-group username-field" class:show={mode === 'signup'}>
-            <label class="form-label" for="username">
-              Username
-            </label>
-            <input
-              class="form-input"
-              id="username"
-              type="text"
-              bind:value={username}
-              required={mode === 'signup'}
-              maxlength="100"
-              placeholder="Choose a username"
             />
           </div>
 
@@ -207,12 +174,8 @@
             <div class="error-message">{error}</div>
           {/if}
 
-          {#if message}
-            <div class="success-message">{message}</div>
-          {/if}
-
-          <button class="primary-button" type="submit" disabled={loading || !email || (mode === 'signup' && !username)}>
-            {loading ? 'Sending...' : 'Send Verification Code'}
+          <button class="primary-button" type="submit" disabled={loading || !email}>
+            {loading ? 'Sending code...' : 'Continue with email'}
           </button>
 
           <div class="divider">
@@ -234,89 +197,45 @@
             Log in as Club Member
           </button>
         </form>
-
-        <div class="auth-mode-switch">
-          {#if mode === 'login'}
-            Don't have an account? <button type="button" class="auth-mode-link" on:click={() => switchMode('signup')}>Sign up</button>
-          {:else}
-            Already have an account? <button type="button" class="auth-mode-link" on:click={() => switchMode('login')}>Log in</button>
-          {/if}
-        </div>
-      {/if}
-
-      {#if authIntent === 'signup'}
-        <div class="verification-code-section" class:show={mode === 'verify'}>
-            <div class="verification-notice">
-              <p class="verification-title">Check your email</p>
-              <p class="verification-text">We sent a verification code to <strong>{email}</strong></p>
-            </div>
-
-            <form on:submit|preventDefault={handleSignup}>
-              <div class="form-group">
-                <label class="form-label" for="code">
-                  Verification Code
-                </label>
-                <input
-                  class="form-input"
-                  id="code"
-                  type="text"
-                  bind:value={verificationCode}
-                  required
-                  placeholder="Enter code from email"
-                />
-              </div>
-
-              {#if error}
-                <div class="error-message">{error}</div>
-              {/if}
-
-              <button class="primary-button" type="submit" disabled={loading || !verificationCode}>
-                {loading ? 'Verifying...' : 'Complete Sign Up'}
-              </button>
-
-              <button class="secondary-button" type="button" on:click={resendCode} disabled={resending || resendCooldown > 0}>
-                {resending ? 'Sending...' : resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
-              </button>
-
-              <p class="resend-status" role="status">{resendNotice}</p>
-
-              <button class="quiet-button" type="button" on:click={useDifferentEmail}>
-                Use a different email
-              </button>
-            </form>
-        </div>
-      {/if}
-
-      {#if mode === 'verify' && authIntent === 'login'}
+      {:else}
         <div class="verification-notice">
-          <p class="verification-title">Check your email</p>
-          <p class="verification-text">We sent a verification code to <strong>{email}</strong></p>
+          {#if needsAccount}
+            <p class="verification-title">Create your account</p>
+            <p class="verification-text">No account uses <strong>{email}</strong> yet. Choose a username to finish.</p>
+          {:else}
+            <p class="verification-title">Check your email</p>
+            <p class="verification-text">We sent a verification code to <strong>{email}</strong></p>
+          {/if}
         </div>
 
         <form on:submit|preventDefault={needsAccount ? handleSignup : handleLogin}>
           <div class="form-group">
             <label class="form-label" for="code">
-              Verification Code
+              Verification code
             </label>
             <input
               class="form-input"
               id="code"
               type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
               bind:value={verificationCode}
               required
-              placeholder="Enter code from email"
+              maxlength="6"
+              placeholder="6-digit code"
             />
           </div>
 
           {#if needsAccount}
             <div class="form-group">
-              <label class="form-label" for="login-username">
+              <label class="form-label" for="username">
                 Username
               </label>
               <input
                 class="form-input"
-                id="login-username"
+                id="username"
                 type="text"
+                autocomplete="username"
                 bind:value={username}
                 required
                 maxlength="100"
@@ -331,11 +250,11 @@
 
           {#if needsAccount}
             <button class="primary-button" type="submit" disabled={loading || !verificationCode || !username}>
-              {loading ? 'Creating account...' : 'Create Account'}
+              {loading ? 'Creating account...' : 'Create account'}
             </button>
           {:else}
             <button class="primary-button" type="submit" disabled={loading || !verificationCode}>
-              {loading ? 'Verifying...' : 'Login'}
+              {loading ? 'Signing in...' : 'Sign in'}
             </button>
           {/if}
 
