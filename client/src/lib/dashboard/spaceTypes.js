@@ -15,4 +15,16 @@ export const isReadyType = (spaceTypes, type) => Boolean(spaceTypes.find((spaceT
 
 export const typeLabel = (spaceTypes, type) => logoFor(type)?.label || spaceTypes.find((t) => t.value === type)?.label || type;
 
+export function startSeconds(spaceTypes, type) {
+  const kind = kindOf(spaceTypes, type);
+  return kind === "gui" ? 30 : kind === "web" ? 8 : 15;
+}
+
+export function createSeconds(spaceTypes, type) {
+  const kind = kindOf(spaceTypes, type);
+  if (kind === "web") return 8;
+  if (kind === "editor") return 20;
+  return isReadyType(spaceTypes, type) ? 15 : 75;
+}
+
 export const spaceLabel = (space) => space.name || space.type;

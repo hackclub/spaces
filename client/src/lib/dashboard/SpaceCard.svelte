@@ -4,7 +4,7 @@
   import ProgressNotice from "../components/ProgressNotice.svelte";
   import SpaceRenameForm from "./SpaceRenameForm.svelte";
   import SpaceMenu from "./SpaceMenu.svelte";
-  import { isGuiType, kindOf, typeLabel } from "./spaceTypes.js";
+  import { isGuiType, kindOf, startSeconds, typeLabel } from "./spaceTypes.js";
 
   export let space;
   export let spaceTypes = [];
@@ -74,7 +74,6 @@
 
   $: label = typeLabel(spaceTypes, space.type);
   $: status = statusOf(space, loading, deleting, stoppingId);
-  $: startSeconds = isGuiType(spaceTypes, space.type) ? 30 : kindOf(spaceTypes, space.type) === "web" ? 8 : 15;
 </script>
 
 <div class="space-card" class:list-mode={listMode}>
@@ -176,10 +175,9 @@
 
   {#if loading === "starting"}
     <ProgressNotice
-      expectedSeconds={startSeconds}
+      expectedSeconds={startSeconds(spaceTypes, space.type)}
       steps={["Starting your machine...", isGuiType(spaceTypes, space.type) ? "Starting the desktop..." : kindOf(spaceTypes, space.type) === "web" ? "Starting the editor..." : "Starting VS Code..."]}
       done={started}
-      note={`Usually takes about ${startSeconds} seconds.`}
     />
   {/if}
 

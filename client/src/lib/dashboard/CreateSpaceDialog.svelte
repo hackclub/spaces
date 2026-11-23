@@ -9,7 +9,7 @@
   import RepoPicker from "../components/RepoPicker.svelte";
   import SpaceTypePicker from "./SpaceTypePicker.svelte";
   import RunningConflict from "./RunningConflict.svelte";
-  import { isGuiType, isReadyType, kindOf, spaceLabel } from "./spaceTypes.js";
+  import { createSeconds, isGuiType, isReadyType, kindOf, spaceLabel } from "./spaceTypes.js";
 
   export let open = false;
   export let spaceTypes = [];
@@ -68,7 +68,6 @@
 
   $: if (spaceTypes.length && !spaceTypes.some((spaceType) => spaceType.value === newSpaceType)) newSpaceType = spaceTypes[0].value;
 
-  $: createEstimate = kindOf(spaceTypes, newSpaceType) === "web" ? 5 : !isGuiType(spaceTypes, newSpaceType) ? 15 : isReadyType(spaceTypes, newSpaceType) ? 10 : 60;
   $: selectedType = spaceTypes.find((type) => type.value === newSpaceType) || spaceTypes[0];
   $: showGithubSignIn = Boolean(selectedType?.github && userData.user?.github_linked);
   $: if (!githubSignInChosen) githubSignIn = kindOf(spaceTypes, newSpaceType) === "editor" && Boolean(newSpaceRepo.trim());
@@ -279,10 +278,9 @@
 
         {#if loading}
           <ProgressNotice
-            expectedSeconds={isGuiType(spaceTypes, newSpaceType) ? (isReadyType(spaceTypes, newSpaceType) ? 15 : 90) : kindOf(spaceTypes, newSpaceType) === "web" ? 8 : 25}
+            expectedSeconds={createSeconds(spaceTypes, newSpaceType)}
             steps={createSteps(spaceTypes, newSpaceType)}
             done={createDone}
-            note={`~${createEstimate} seconds`}
           />
         {/if}
       </div>
