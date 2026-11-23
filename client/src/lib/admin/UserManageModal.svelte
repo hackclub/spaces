@@ -1,8 +1,8 @@
 <script>
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { createEventDispatcher } from 'svelte';
   import { confirmAction } from '../confirm.js';
   import Modal from '../components/Modal.svelte';
-  import { listAllRoles, manageUser } from '../api/admin.js';
+  import { manageUser } from '../api/admin.js';
 
   export let user;
   export let me;
@@ -15,38 +15,18 @@
   let busy = '';
   let message = '';
   let error = '';
-  let allRoles = [];
-  let chosenRoles = new Set((user.roles ?? []).map((role) => role.id));
 
   $: isSelf = me?.email === user.email;
   $: isStaff = user.is_superadmin || (user.roles ?? []).some((role) => role.staff);
   $: canManage = me?.is_superadmin || !isStaff;
-  $: currentRoleIds = (user.roles ?? []).map((role) => role.id);
-  $: rolesChanged = chosenRoles.size !== currentRoleIds.length || currentRoleIds.some((id) => !chosenRoles.has(id));
-  $: grantable = me?.is_superadmin ? [] : (me?.grantable_roles ?? []);
+  $: canGiveRoles = !me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && !isSelf;
   $: hasActions = can('users.sign_out') || (can('users.stop_spaces') && user.runningCount > 0) || (can('spaces.view') && user.spaceCount > 0);
-
-  onMount(async () => {
-    if (!me?.is_superadmin) return;
-    try {
-      allRoles = (await listAllRoles()).data.roles;
-    } catch (err) {
-      console.error('Failed to load roles:', err);
-    }
-  });
-
-  function toggleRole(id) {
-    if (chosenRoles.has(id)) chosenRoles.delete(id);
-    else chosenRoles.add(id);
-    chosenRoles = chosenRoles;
-  }
 
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
   function applyResult(path, data) {
     message = data.message || 'Saved.';
     if (data.data) user = { ...user, ...data.data };
-    if (path === 'roles') chosenRoles = new Set((user.roles ?? []).map((role) => role.id));
     dispatch('changed');
     if (path === 'delete') dispatch('close');
   }
@@ -160,29 +140,17 @@
       </section>
     {/if}
 
-    {#if me?.is_superadmin}
+    {#if me?.is_superadmin || canGiveRoles}
       <section>
         <h3>Roles</h3>
-        {#if allRoles.length}
-          <div class="role-list">
-            {#each allRoles as role}
-              <label class="role-option">
-                <input type="checkbox" checked={chosenRoles.has(role.id)} on:change={() => toggleRole(role.id)} />
-                <span>
-                  <strong>{role.name}</strong>
-                  {#if role.description}<span class="role-desc">{role.description}</span>{/if}
-                </span>
-              </label>
-            {/each}
-          </div>
-          <button class="btn" disabled={busy !== '' || !rolesChanged} on:click={() => act('roles', 'roles', { roleIds: [...chosenRoles] })}>
-            {busy === 'roles' ? 'Saving...' : 'Save roles'}
-          </button>
-        {:else}
-          <p class="note">Loading roles...</p>
-        {/if}
+        <div class="row">
+          <span class="role-names">{(user.roles ?? []).map((role) => role.name).join(', ') || 'No roles'}</span>
+          <button class="link" on:click={() => dispatch('openroles')}>Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}</button>
+        </div>
       </section>
+    {/if}
 
+    {#if me?.is_superadmin}
       <section>
         <h3>Superadmin</h3>
         {#if isSelf}
@@ -193,24 +161,6 @@
         {:else}
           <button class="btn" disabled={busy !== ''} on:click={() => act('superadmin', 'superadmin', { is_superadmin: true }, PROMPTS.makeSuperadmin())}>Make superadmin</button>
         {/if}
-      </section>
-    {/if}
-
-    {#if grantable.length && !isSelf}
-      <section>
-        <h3>Roles you can give</h3>
-        {#each grantable as role (role.id)}
-          {@const has = (user.roles ?? []).some((existing) => existing.id === role.id)}
-          <div class="row grant">
-            <span class="grant-name">
-              <strong>{role.name}</strong>
-              {#if role.description}<span class="role-desc">{role.description}</span>{/if}
-            </span>
-            <button class="btn" disabled={busy !== ''} on:click={() => act(`grant-${role.id}`, 'grant-role', { roleId: role.id, granted: !has })}>
-              {busy === `grant-${role.id}` ? 'Saving...' : has ? 'Remove' : 'Give'}
-            </button>
-          </div>
-        {/each}
       </section>
     {/if}
 
@@ -381,41 +331,30 @@
     background: var(--btn-red-hover);
   }
 
-  .grant .btn {
-    min-height: 32px;
-    padding: 0 12px;
+  .role-names {
     font-size: 14px;
+  }
+
+  .link {
+    min-height: 32px;
+    padding: 0 8px;
+    border: none;
     border-radius: 8px;
-  }
-
-  .role-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 10px;
-  }
-
-  .role-option {
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
-    font-size: 13px;
+    background: transparent;
+    color: var(--ui-accent);
+    font-family: Phantom Sans, sans-serif;
+    font-size: 14px;
+    font-weight: bold;
     cursor: pointer;
   }
 
-  .role-desc {
-    display: block;
-    color: var(--ui-text-muted);
+  .link:hover {
+    background: var(--ui-hover);
   }
 
-  .grant {
-    justify-content: space-between;
-    font-size: 13px;
-    padding: 4px 0;
-  }
-
-  .grant-name {
-    min-width: 0;
+  .link:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
   }
 
   .danger {

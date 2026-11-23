@@ -1,6 +1,6 @@
 <script>
   import { onMount, createEventDispatcher } from 'svelte';
-  import { roleAction } from '../api/admin.js';
+  import { roleAction, roleInviteAction } from '../api/admin.js';
   import { confirmAction } from '../confirm.js';
 
   export let users = [];
@@ -14,6 +14,7 @@
   let selectedId = null;
   let draft = null;
   let members = [];
+  let invites = [];
   let membersLoading = false;
   let memberSearch = '';
   let busy = '';
@@ -37,6 +38,13 @@
       .filter((user) => [user.username, user.email, String(user.id)].some((value) => value?.toLowerCase().includes(memberSearch.trim().toLowerCase())))
       .slice(0, 8)
     : [];
+  $: roleInvites = invites.filter((invite) => invite.role_id === selectedId);
+  $: searchEmail = memberSearch.trim().toLowerCase();
+  $: inviteEmail = searchEmail.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(searchEmail)
+    && !users.some((user) => user.email?.toLowerCase() === searchEmail)
+    && !roleInvites.some((invite) => invite.email === searchEmail)
+    ? searchEmail
+    : '';
 
   async function loadRoles() {
     try {
@@ -48,6 +56,14 @@
       loadError = err.message;
     } finally {
       loading = false;
+    }
+  }
+
+  async function loadInvites() {
+    try {
+      invites = (await roleInviteAction('')).data.invites;
+    } catch (err) {
+      error = err.message;
     }
   }
 
@@ -154,7 +170,17 @@
     dispatch('changed');
   });
 
-  onMount(loadRoles);
+  const changeInvite = (email, granted) => run(`invite-${email}`, async () => {
+    const result = await roleInviteAction('/set', { email, roleId: selectedId, granted });
+    invites = result.data.invites;
+    if (granted) memberSearch = '';
+    message = result.message;
+  });
+
+  onMount(() => {
+    loadRoles();
+    loadInvites();
+  });
 </script>
 
 <div class="roles">
@@ -210,7 +236,7 @@
         {#if givenBy.length}
           <p class="note">{givenBy.map((role) => role.name).join(', ')} can give this role, so it can't give roles itself.</p>
         {:else}
-          <p class="note">People with this role can give these roles to others, or take them away, from the Users tab. They can't change their own roles. They also need "See the users list, including emails" to find people. Only roles without staff permissions can be picked.</p>
+          <p class="note">People with this role can give these roles to others, or take them away, from the Give roles tab. They can't change their own roles. They also need "See the users list, including emails" to find people. Only roles without staff permissions can be picked.</p>
           {#if givable.length}
             <fieldset>
               {#each givable as role (role.id)}
@@ -242,7 +268,7 @@
 
         {#if !isNew}
           <h3>People with this role</h3>
-          <input type="text" class="search" bind:value={memberSearch} placeholder="Add someone: search by username, email or ID" />
+          <input type="text" class="search" bind:value={memberSearch} placeholder="Add someone: search by username, email or ID, or enter a new email" />
           {#if candidates.length}
             <ul class="people">
               {#each candidates as user (user.id)}
@@ -251,6 +277,13 @@
                   <button class="btn" disabled={busy !== ''} on:click={() => changeMember(user, true)}>Add</button>
                 </li>
               {/each}
+            </ul>
+          {:else if inviteEmail}
+            <ul class="people">
+              <li>
+                <span>{inviteEmail} <span class="role-meta">Nobody uses this email yet</span></span>
+                <button class="btn" disabled={busy !== ''} on:click={() => changeInvite(inviteEmail, true)}>Give when they log in</button>
+              </li>
             </ul>
           {:else if memberSearch.trim()}
             <p class="note">Nobody else matches.</p>
@@ -271,6 +304,23 @@
                   </span>
                   <button class="btn" disabled={busy !== ''} on:click={() => changeMember(member, false)}>
                     {busy === `member-${member.id}` ? 'Removing...' : 'Remove'}
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+
+          {#if roleInvites.length}
+            <h4>Waiting for their first login</h4>
+            <ul class="people">
+              {#each roleInvites as invite (invite.id)}
+                <li>
+                  <span>
+                    {invite.email}
+                    <span class="role-meta">{invite.granted_by ? `from ${invite.granted_by} · ` : ''}{new Date(invite.created_at).toLocaleDateString()}</span>
+                  </span>
+                  <button class="btn" disabled={busy !== ''} on:click={() => changeInvite(invite.email, false)}>
+                    {busy === `invite-${invite.email}` ? 'Removing...' : 'Remove'}
                   </button>
                 </li>
               {/each}
@@ -310,6 +360,12 @@
   h3 {
     margin: 20px 0 8px 0;
     font-size: 14px;
+    color: var(--ui-text-muted);
+  }
+
+  h4 {
+    margin: 16px 0 4px 0;
+    font-size: 13px;
     color: var(--ui-text-muted);
   }
 

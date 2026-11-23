@@ -1,6 +1,12 @@
 <script>
-  import { onMount } from 'svelte';
+  import { createEventDispatcher, onMount } from 'svelte';
   import { roleInviteAction } from '../api/admin.js';
+  import { userData } from '../../stores/user.svelte';
+
+  export let users = [];
+
+  const dispatch = createEventDispatcher();
+  const me = userData.user;
 
   let roles = [];
   let invites = [];
@@ -8,6 +14,8 @@
   let loadError = '';
   let email = '';
   let roleId = null;
+  let removeEmail = '';
+  let removeRoleId = null;
   let busy = '';
   let message = '';
   let error = '';
@@ -18,6 +26,7 @@
       roles = data.roles;
       invites = data.invites;
       if (roleId === null && roles.length) roleId = roles[0].id;
+      if (removeRoleId === null && roles.length) removeRoleId = roles[0].id;
       loadError = '';
     } catch (err) {
       loadError = err.message;
@@ -34,7 +43,9 @@
       const result = await roleInviteAction('/set', { email: targetEmail, roleId: targetRoleId, granted });
       invites = result.data.invites;
       message = result.message;
-      if (key === 'give' || key === 'remove') email = '';
+      if (key === 'give') email = '';
+      if (key === 'remove') removeEmail = '';
+      dispatch('changed');
     } catch (err) {
       error = err.message;
     } finally {
@@ -42,7 +53,12 @@
     }
   }
 
-  $: validEmail = email.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const isEmail = (value) => value.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+
+  $: givableIds = new Set(roles.map((role) => role.id));
+  $: holders = users
+    .filter((user) => user.email !== me?.email)
+    .flatMap((user) => (user.roles ?? []).filter((role) => givableIds.has(role.id)).map((role) => ({ user, role })));
 
   onMount(load);
 </script>
@@ -64,15 +80,46 @@
           <option value={role.id}>{role.name}</option>
         {/each}
       </select>
-      <button class="btn primary" type="submit" disabled={busy !== '' || !validEmail}>
+      <button class="btn primary" type="submit" disabled={busy !== '' || !isEmail(email)}>
         {busy === 'give' ? 'Giving...' : 'Give'}
       </button>
-      <button class="btn" type="button" disabled={busy !== '' || !validEmail} on:click={() => set(email.trim(), roleId, false, 'remove')}>
-        {busy === 'remove' ? 'Removing...' : 'Remove'}
-      </button>
     </form>
-    {#if message}<p class="result">{message}</p>{/if}
-    {#if error}<p class="result error">{error}</p>{/if}
+    {#if message}<p class="result" role="status">{message}</p>{/if}
+    {#if error}<p class="result error" role="alert">{error}</p>{/if}
+
+    {#if users.length}
+      <h3>People with these roles</h3>
+      {#if holders.length}
+        <ul class="people">
+          {#each holders as { user, role } (`${user.id}-${role.id}`)}
+            <li>
+              <span>
+                {user.username}
+                <span class="meta">{role.name} · {user.email}</span>
+              </span>
+              <button class="btn" disabled={busy !== ''} on:click={() => set(user.email, role.id, false, `user-${user.id}-${role.id}`)}>
+                {busy === `user-${user.id}-${role.id}` ? 'Removing...' : 'Remove'}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="note">Nobody has them yet.</p>
+      {/if}
+    {:else}
+      <h3>Take a role away</h3>
+      <form class="row" on:submit|preventDefault={() => set(removeEmail.trim(), removeRoleId, false, 'remove')}>
+        <input type="email" bind:value={removeEmail} placeholder="their@email.com" aria-label="Email to take a role from" autocomplete="off" />
+        <select bind:value={removeRoleId} aria-label="Role to take away">
+          {#each roles as role (role.id)}
+            <option value={role.id}>{role.name}</option>
+          {/each}
+        </select>
+        <button class="btn" type="submit" disabled={busy !== '' || !isEmail(removeEmail)}>
+          {busy === 'remove' ? 'Removing...' : 'Remove'}
+        </button>
+      </form>
+    {/if}
 
     <h3>Waiting for their first login</h3>
     {#if invites.length}

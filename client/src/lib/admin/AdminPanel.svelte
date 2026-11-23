@@ -51,7 +51,7 @@
     can('templates.manage') && 'types',
     can('logs.view') && 'logs',
     me?.is_superadmin && 'roles',
-    (me?.is_superadmin || (me?.grantable_roles ?? []).length > 0) && 'give'
+    !me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && 'give'
   ].filter(Boolean);
   const USAGE_PERIODS = [1, 7, 30];
   const STATS_PERIODS = [7, 30, 90];
@@ -301,7 +301,7 @@
   {/if}
 
   {#if activeTab === 'give'}
-    <GiveRolesTab />
+    <GiveRolesTab {users} on:changed={loadUsers} />
   {/if}
 
   {#if activeTab === 'roles' && me?.is_superadmin}
@@ -324,6 +324,7 @@
     on:close={() => (managing = null)}
     on:changed={userChanged}
     on:showspaces={(e) => { managing = null; showSpacesOf(e.detail); }}
+    on:openroles={() => { managing = null; navigate(tabPath(me?.is_superadmin ? 'roles' : 'give')); }}
   />
 {/if}
 
