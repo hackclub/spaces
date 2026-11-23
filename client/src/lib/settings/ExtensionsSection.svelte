@@ -1,17 +1,19 @@
 <script>
+  import { untrack } from "svelte";
   import ExtensionPicker from "../components/ExtensionPicker.svelte";
   import { errorMessage } from "../api/client.js";
   import * as usersApi from "../api/users.js";
 
-  export let user;
-  export let refreshUser;
+  let { user, refreshUser } = $props();
 
-  let vscodeExtensionsMessage = "";
-  let vscodeExtensionsError = "";
-  let savingExtensions = false;
-  let vscodeExtensions = user.vscode_extensions;
-  $: extensionsChanged = (vscodeExtensions || "") !== (user.vscode_extensions || "");
-  $: if (extensionsChanged) vscodeExtensionsMessage = "";
+  let vscodeExtensionsMessage = $state("");
+  let vscodeExtensionsError = $state("");
+  let savingExtensions = $state(false);
+  let vscodeExtensions = $state(untrack(() => user.vscode_extensions));
+  let extensionsChanged = $derived((vscodeExtensions || "") !== (user.vscode_extensions || ""));
+  $effect.pre(() => {
+    if (extensionsChanged) vscodeExtensionsMessage = "";
+  });
 
   async function updateVSCodeSettings() {
     vscodeExtensionsMessage = "";
@@ -48,7 +50,7 @@
         {#if vscodeExtensionsError}<span class="text-error" role="alert">{vscodeExtensionsError}</span>{/if}
         {#if extensionsChanged && !vscodeExtensionsError}<span class="text-muted">You have unsaved changes.</span>{/if}
       </div>
-      <button class="btn btn-primary" on:click={updateVSCodeSettings} disabled={!extensionsChanged || savingExtensions}>
+      <button class="btn btn-primary" onclick={updateVSCodeSettings} disabled={!extensionsChanged || savingExtensions}>
         {savingExtensions ? "Saving…" : "Save extensions"}
       </button>
     </div>

@@ -1,31 +1,22 @@
 <script>
   import { tick } from 'svelte';
-  import { confirmRequest } from '../confirm.js';
+  import { confirmState } from '../confirm.svelte.js';
   import Modal from './Modal.svelte';
 
-  let cancelButton;
-  let request = null;
-  let busy = false;
-  let error = '';
+  let cancelButton = $state();
+  let busy = $state(false);
+  let error = $state('');
+  let request = $derived(confirmState.request);
 
-  $: show($confirmRequest);
-
-  function show(next) {
-    if (next === request) return;
-    request = next;
-    busy = false;
-    error = '';
-  }
-
-  function finish(result) {
-    const current = request;
-    request = null;
-    confirmRequest.update((value) => (value === current ? null : value));
-    current?.resolve(result);
-  }
+  $effect.pre(() => {
+    if (request) {
+      busy = false;
+      error = '';
+    }
+  });
 
   function cancel() {
-    if (!busy) finish(false);
+    if (!busy) confirmState.settle(request, false);
   }
 
   async function confirm() {
@@ -48,13 +39,13 @@
       if (request !== current) return;
       busy = false;
     }
-    finish(true);
+    confirmState.settle(current, true);
   }
 </script>
 
 {#if request}
   {#key request}
-    <Modal size="sm" label={request.title} {busy} initialFocus={cancelButton} on:close={cancel}>
+    <Modal size="sm" label={request.title} {busy} initialFocus={cancelButton} onclose={cancel}>
       <div class="head">
         <span class="icon" aria-hidden="true">
           {#if request.icon === 'trash'}
@@ -72,8 +63,8 @@
       {#if request.warning}<p class="warn">{request.warning}</p>{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="dialog-actions">
-        <button type="button" class="btn btn-secondary" bind:this={cancelButton} on:click={cancel} disabled={busy}>Cancel</button>
-        <button type="button" class="btn btn-danger" on:click={confirm} disabled={busy}>
+        <button type="button" class="btn btn-secondary" bind:this={cancelButton} onclick={cancel} disabled={busy}>Cancel</button>
+        <button type="button" class="btn btn-danger" onclick={confirm} disabled={busy}>
           {#if busy}<span class="spinner" aria-hidden="true"></span>{request.busyLabel || request.confirmLabel}{:else}{request.confirmLabel}{/if}
         </button>
       </div>

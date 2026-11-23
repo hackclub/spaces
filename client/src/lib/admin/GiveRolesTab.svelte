@@ -1,25 +1,23 @@
 <script>
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { roleInviteAction } from '../api/admin.js';
   import { formatDate } from '../dates.js';
   import { userData } from '../../stores/user.svelte';
 
-  export let users = [];
-
-  const dispatch = createEventDispatcher();
+  let { users = [], onchanged } = $props();
   const me = userData.user;
 
-  let roles = [];
-  let invites = [];
-  let loading = true;
-  let loadError = '';
-  let email = '';
-  let roleId = null;
-  let removeEmail = '';
-  let removeRoleId = null;
-  let busy = '';
-  let message = '';
-  let error = '';
+  let roles = $state([]);
+  let invites = $state([]);
+  let loading = $state(true);
+  let loadError = $state('');
+  let email = $state('');
+  let roleId = $state(null);
+  let removeEmail = $state('');
+  let removeRoleId = $state(null);
+  let busy = $state('');
+  let message = $state('');
+  let error = $state('');
 
   async function load() {
     try {
@@ -46,7 +44,7 @@
       message = result.message;
       if (key === 'give') email = '';
       if (key === 'remove') removeEmail = '';
-      dispatch('changed');
+      onchanged?.();
     } catch (err) {
       error = err.message;
     } finally {
@@ -56,10 +54,10 @@
 
   const isEmail = (value) => value.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
-  $: givableIds = new Set(roles.map((role) => role.id));
-  $: holders = users
+  let givableIds = $derived(new Set(roles.map((role) => role.id)));
+  let holders = $derived(users
     .filter((user) => user.email !== me?.email)
-    .flatMap((user) => (user.roles ?? []).filter((role) => givableIds.has(role.id)).map((role) => ({ user, role })));
+    .flatMap((user) => (user.roles ?? []).filter((role) => givableIds.has(role.id)).map((role) => ({ user, role }))));
 
   onMount(load);
 </script>
@@ -74,7 +72,10 @@
     <p class="note">There are no roles you can give right now.</p>
   {:else}
     <p class="note">Works whether or not they've signed in to Spaces before. If nobody uses the email yet, they get the role the first time they sign in with it.</p>
-    <form class="row" on:submit|preventDefault={() => set(email.trim(), roleId, true, 'give')}>
+    <form class="row" onsubmit={(event) => {
+    event.preventDefault();
+    set(email.trim(), roleId, true, 'give');
+  }}>
       <input type="email" bind:value={email} placeholder="their@email.com" aria-label="Email" autocomplete="off" />
       <select bind:value={roleId} aria-label="Role">
         {#each roles as role (role.id)}
@@ -98,7 +99,7 @@
                 {user.username}
                 <span class="meta">{role.name} · {user.email}</span>
               </span>
-              <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => set(user.email, role.id, false, `user-${user.id}-${role.id}`)}>
+              <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => set(user.email, role.id, false, `user-${user.id}-${role.id}`)}>
                 {busy === `user-${user.id}-${role.id}` ? 'Removing...' : 'Remove'}
               </button>
             </li>
@@ -109,7 +110,10 @@
       {/if}
     {:else}
       <h3>Take a role away</h3>
-      <form class="row" on:submit|preventDefault={() => set(removeEmail.trim(), removeRoleId, false, 'remove')}>
+      <form class="row" onsubmit={(event) => {
+    event.preventDefault();
+    set(removeEmail.trim(), removeRoleId, false, 'remove');
+  }}>
         <input type="email" bind:value={removeEmail} placeholder="their@email.com" aria-label="Email to take a role from" autocomplete="off" />
         <select bind:value={removeRoleId} aria-label="Role to take away">
           {#each roles as role (role.id)}
@@ -131,7 +135,7 @@
               {invite.email}
               <span class="meta">{invite.role_name}{invite.granted_by ? ` · from ${invite.granted_by}` : ''} · {formatDate(invite.created_at)}</span>
             </span>
-            <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => set(invite.email, invite.role_id, false, `invite-${invite.id}`)}>
+            <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => set(invite.email, invite.role_id, false, `invite-${invite.id}`)}>
               {busy === `invite-${invite.id}` ? 'Removing...' : 'Remove'}
             </button>
           </li>

@@ -1,31 +1,30 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
+  let { onauthenticated, onback } = $props();
+
   import { errorMessage } from './api/client.js';
   import { hackClubLoginUrl } from './api/oauth.js';
   import { checkClubMember, clubMemberLogin, clubMemberSignup, requestLoginCode } from './api/users.js';
   import '../styles/auth.css';
   import FlagIcon from '../assets/flag.svg?raw';
 
-  const dispatch = createEventDispatcher();
+  let mode = $state('login');
+  let step = $state('email');
+  let email = $state('');
+  let username = $state('');
+  let password = $state('');
+  let confirmPassword = $state('');
+  let verificationCode = $state('');
+  let error = $state('');
+  let loading = $state(false);
 
-  let mode = 'login';
-  let step = 'email';
-  let email = '';
-  let username = '';
-  let password = '';
-  let confirmPassword = '';
-  let verificationCode = '';
-  let error = '';
-  let loading = false;
-
-  $: title = mode === 'login' ? 'Club member sign-in' : 'New club member';
-  $: subtitle = mode === 'login'
+  let title = $derived(mode === 'login' ? 'Club member sign-in' : 'New club member');
+  let subtitle = $derived(mode === 'login'
     ? 'Use the email and password you signed up with.'
     : step === 'email'
       ? "We'll check that your email is on a club's member list."
       : step === 'verify'
         ? 'Confirm your email to set up your account.'
-        : 'Choose a username and password to finish.';
+        : 'Choose a username and password to finish.');
 
   function chooseMode(newMode) {
     mode = newMode;
@@ -91,7 +90,7 @@
 
     try {
       await clubMemberSignup({ email, username, password, verificationCode: parseInt(verificationCode) });
-      dispatch('authenticated');
+      onauthenticated?.();
     } catch (err) {
       error = errorMessage(err, "Couldn't create your account.");
     } finally {
@@ -105,7 +104,7 @@
 
     try {
       await clubMemberLogin({ email, password });
-      dispatch('authenticated');
+      onauthenticated?.();
     } catch (err) {
       error = errorMessage(err, "Couldn't sign you in.");
     } finally {
@@ -118,7 +117,7 @@
   }
 
   function goBack() {
-    dispatch('back');
+    onback?.();
   }
 </script>
 
@@ -138,17 +137,20 @@
 
       {#if step === 'email'}
         <div class="method-tabs">
-          <button type="button" class="method-tab" aria-pressed={mode === 'login'} on:click={() => chooseMode('login')}>
+          <button type="button" class="method-tab" aria-pressed={mode === 'login'} onclick={() => chooseMode('login')}>
             I have a password
           </button>
-          <button type="button" class="method-tab" aria-pressed={mode === 'new'} on:click={() => chooseMode('new')}>
+          <button type="button" class="method-tab" aria-pressed={mode === 'new'} onclick={() => chooseMode('new')}>
             I'm new
           </button>
         </div>
       {/if}
 
       {#if mode === 'login'}
-        <form on:submit|preventDefault={handleLogin}>
+        <form onsubmit={(event) => {
+    event.preventDefault();
+    handleLogin();
+  }}>
           <div class="form-group">
             <label class="form-label" for="email">
               Email
@@ -188,7 +190,10 @@
           </button>
         </form>
       {:else if step === 'email'}
-        <form on:submit|preventDefault={sendCode}>
+        <form onsubmit={(event) => {
+    event.preventDefault();
+    sendCode();
+  }}>
           <div class="form-group">
             <label class="form-label" for="email">
               Club email
@@ -213,7 +218,7 @@
           </button>
 
           <p class="method-hint">
-            Club leader? <button type="button" class="link-button" on:click={loginWithHackClub}>Continue with Hack Club</button> instead.
+            Club leader? <button type="button" class="link-button" onclick={loginWithHackClub}>Continue with Hack Club</button> instead.
           </p>
         </form>
       {:else if step === 'verify'}
@@ -222,7 +227,10 @@
           <p class="verification-text">We emailed a code to <strong>{email}</strong>. It expires in 5 minutes.</p>
         </div>
 
-        <form on:submit|preventDefault={checkMembership}>
+        <form onsubmit={(event) => {
+    event.preventDefault();
+    checkMembership();
+  }}>
           <div class="form-group">
             <label class="form-label" for="verificationCode">
               Verification code
@@ -248,11 +256,11 @@
             {loading ? 'Checking...' : 'Continue'}
           </button>
 
-          <button class="btn btn-secondary btn-lg btn-block secondary-button" type="button" on:click={sendCode} disabled={loading}>
+          <button class="btn btn-secondary btn-lg btn-block secondary-button" type="button" onclick={sendCode} disabled={loading}>
             Resend code
           </button>
 
-          <button class="btn btn-quiet btn-block quiet-button" type="button" on:click={() => chooseMode('new')}>
+          <button class="btn btn-quiet btn-block quiet-button" type="button" onclick={() => chooseMode('new')}>
             Use a different email
           </button>
         </form>
@@ -262,7 +270,10 @@
           <p class="verification-text">Your email is on a Hack Club club's member list.</p>
         </div>
 
-        <form on:submit|preventDefault={handleSignup}>
+        <form onsubmit={(event) => {
+    event.preventDefault();
+    handleSignup();
+  }}>
           <div class="form-group">
             <label class="form-label" for="username">
               Username
@@ -318,14 +329,14 @@
             {loading ? 'Creating account...' : 'Create account'}
           </button>
 
-          <button class="btn btn-quiet btn-block quiet-button" type="button" on:click={() => chooseMode('new')}>
+          <button class="btn btn-quiet btn-block quiet-button" type="button" onclick={() => chooseMode('new')}>
             Use a different email
           </button>
         </form>
       {/if}
 
       <div class="auth-mode-switch">
-        <button type="button" class="link-button" on:click={goBack}>Back to sign-in options</button>
+        <button type="button" class="link-button" onclick={goBack}>Back to sign-in options</button>
       </div>
     </div>
   </div>

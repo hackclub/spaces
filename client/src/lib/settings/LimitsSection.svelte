@@ -2,8 +2,8 @@
   import { onMount } from "svelte";
   import * as usersApi from "../api/users.js";
 
-  let limits = null;
-  let limitsError = "";
+  let limits = $state(null);
+  let limitsError = $state("");
 
   async function loadLimits() {
     try {

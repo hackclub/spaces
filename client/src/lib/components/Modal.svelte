@@ -1,23 +1,27 @@
-<script context="module">
+<script module>
   let count = 0;
 </script>
 
 <script>
-  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
 
-  export let label = '';
-  export let size = 'md';
-  export let busy = false;
-  export let initialFocus = null;
-
-  const dispatch = createEventDispatcher();
+  let {
+    label = '',
+    size = 'md',
+    busy = false,
+    initialFocus = null,
+    title,
+    sub,
+    children,
+    onclose
+  } = $props();
   const titleId = `modal-title-${++count}`;
 
-  let dialog;
+  let dialog = $state();
   let pressedBackdrop = false;
 
   function close() {
-    if (!busy) dispatch('close');
+    if (!busy) onclose?.();
   }
 
   function handleCancel(event) {
@@ -49,26 +53,26 @@
   class="dialog dialog-{size}"
   bind:this={dialog}
   tabindex="-1"
-  aria-labelledby={$$slots.title ? titleId : undefined}
-  aria-label={$$slots.title ? undefined : label}
+  aria-labelledby={title ? titleId : undefined}
+  aria-label={title ? undefined : label}
   aria-busy={busy}
-  on:cancel={handleCancel}
-  on:mousedown={handleMousedown}
-  on:click={handleClick}
+  oncancel={handleCancel}
+  onmousedown={handleMousedown}
+  onclick={handleClick}
 >
   <div class="dialog-body">
-    {#if $$slots.title}
+    {#if title}
       <div class="dialog-head">
         <div class="dialog-titles">
-          <h2 class="dialog-title" id={titleId}><slot name="title" /></h2>
-          {#if $$slots.sub}<p class="dialog-sub"><slot name="sub" /></p>{/if}
+          <h2 class="dialog-title" id={titleId}>{@render title?.()}</h2>
+          {#if sub}<p class="dialog-sub">{@render sub?.()}</p>{/if}
         </div>
-        <button type="button" class="btn btn-icon" on:click={close} disabled={busy} aria-label="Close">
+        <button type="button" class="btn btn-icon" onclick={close} disabled={busy} aria-label="Close">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg>
         </button>
       </div>
     {/if}
 
-    <slot />
+    {@render children?.()}
   </div>
 </dialog>

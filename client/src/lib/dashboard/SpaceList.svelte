@@ -1,33 +1,43 @@
 <script>
-  import { createEventDispatcher, onDestroy } from "svelte";
+  import { onDestroy } from "svelte";
   import SpaceCard from "./SpaceCard.svelte";
   import { typeLabel } from "./spaceTypes.js";
 
-  export let spaces = [];
-  export let spaceTypes = [];
-  export let viewMode = "grid";
-  export let actionLoading = {};
-  export let actionError = {};
-  export let startDone = {};
-  export let deletingId = null;
-  export let stoppingId = null;
-  export let nameEditor = { spaceId: null };
-  export let searchQuery = "";
-  export let filterType = "all";
-  export let filterStatus = "all";
+  let {
+    spaces = [],
+    spaceTypes = [],
+    viewMode = "grid",
+    actionLoading = {},
+    actionError = {},
+    startDone = {},
+    deletingId = null,
+    stoppingId = null,
+    nameEditor = { spaceId: null },
+    searchQuery = "",
+    filterType = "all",
+    filterStatus = "all",
+    onopen,
+    onstart,
+    onstop,
+    onrestart,
+    onrefresh,
+    ondelete,
+    onfavorite,
+    onrenamestart,
+    onrenamecancel,
+    onrename
+  } = $props();
 
-  const dispatch = createEventDispatcher();
-
-  let now = Date.now();
+  let now = $state(Date.now());
   const clock = setInterval(() => (now = Date.now()), 60 * 1000);
   onDestroy(() => clearInterval(clock));
 
-  $: sortedSpaces = [...spaces].sort((a, b) => {
+  let sortedSpaces = $derived([...spaces].sort((a, b) => {
     if (a.is_favorite === b.is_favorite) return 0;
     return a.is_favorite ? -1 : 1;
-  });
+  }));
 
-  $: filteredSpaces = sortedSpaces.filter((space) => {
+  let filteredSpaces = $derived(sortedSpaces.filter((space) => {
     const q = searchQuery.trim().toLowerCase();
     const statusText = space.running ? "running" : "stopped";
 
@@ -44,7 +54,7 @@
     const matchesStatus = filterStatus === "all" || statusText === filterStatus;
 
     return matchesSearch && matchesType && matchesStatus;
-  });
+  }));
 </script>
 
 <div class="spaces-list">
@@ -70,16 +80,16 @@
           deleting={deletingId === space.id}
           {stoppingId}
           editor={nameEditor.spaceId === space.id ? nameEditor : null}
-          on:open={() => dispatch("open", space)}
-          on:start={() => dispatch("start", space)}
-          on:stop={() => dispatch("stop", space)}
-          on:restart={() => dispatch("restart", space)}
-          on:refresh={() => dispatch("refresh", space)}
-          on:delete={() => dispatch("delete", space)}
-          on:favorite={() => dispatch("favorite", space)}
-          on:renamestart={() => dispatch("renamestart", space)}
-          on:renamecancel={() => dispatch("renamecancel", space)}
-          on:rename={(e) => dispatch("rename", { space, name: e.detail })}
+          onopen={() => onopen?.(space)}
+          onstart={() => onstart?.(space)}
+          onstop={() => onstop?.(space)}
+          onrestart={() => onrestart?.(space)}
+          onrefresh={() => onrefresh?.(space)}
+          ondelete={() => ondelete?.(space)}
+          onfavorite={() => onfavorite?.(space)}
+          onrenamestart={() => onrenamestart?.(space)}
+          onrenamecancel={() => onrenamecancel?.(space)}
+          onrename={(detail) => onrename?.({ space, name: detail })}
         />
       {/each}
     </div>

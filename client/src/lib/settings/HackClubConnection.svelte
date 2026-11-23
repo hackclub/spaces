@@ -2,17 +2,16 @@
   import { errorMessage } from "../api/client.js";
   import * as oauthApi from "../api/oauth.js";
 
-  export let user;
-  export let refreshUser;
+  let { user, refreshUser } = $props();
 
   const VERIFIED_STATUSES = ["verified", "verified_eligible", "verified_but_over_18"];
 
-  let hackclubMessage = "";
-  let hackclubError = "";
-  let hackclubLoading = false;
+  let hackclubMessage = $state("");
+  let hackclubError = $state("");
+  let hackclubLoading = $state(false);
 
-  $: isHackclubLinked = !!user.hackclub_id;
-  $: verificationStatus = user.hackclub_verification_status;
+  let isHackclubLinked = $derived(!!user.hackclub_id);
+  let verificationStatus = $derived(user.hackclub_verification_status);
 
   async function linkHackClub() {
     hackclubError = "";
@@ -95,11 +94,11 @@
   </div>
   <div class="row-actions">
     {#if isHackclubLinked}
-      <button class="btn btn-secondary" on:click={refreshVerification} disabled={hackclubLoading}>
+      <button class="btn btn-secondary" onclick={refreshVerification} disabled={hackclubLoading}>
         {hackclubLoading ? "Refreshing…" : "Refresh status"}
       </button>
     {:else}
-      <button class="btn btn-primary" on:click={linkHackClub} disabled={hackclubLoading}>
+      <button class="btn btn-primary" onclick={linkHackClub} disabled={hackclubLoading}>
         {hackclubLoading ? "Redirecting…" : "Connect Hack Club"}
       </button>
     {/if}

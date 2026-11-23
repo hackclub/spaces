@@ -1,17 +1,19 @@
 <script>
+  import { untrack } from "svelte";
   import { errorMessage } from "../api/client.js";
   import * as usersApi from "../api/users.js";
 
-  export let user;
-  export let refreshUser;
+  let { user, refreshUser } = $props();
 
-  let message = "";
-  let error = "";
-  let username = user.username || "";
-  let savingProfile = false;
-  $: usernameChanged = username.trim() !== "" && username.trim() !== user.username;
-  $: if (usernameChanged) message = "";
-  $: isHackclubLinked = !!user.hackclub_id;
+  let message = $state("");
+  let error = $state("");
+  let username = $state(untrack(() => user.username) || "");
+  let savingProfile = $state(false);
+  let usernameChanged = $derived(username.trim() !== "" && username.trim() !== user.username);
+  $effect.pre(() => {
+    if (usernameChanged) message = "";
+  });
+  let isHackclubLinked = $derived(!!user.hackclub_id);
 
   async function saveProfile() {
     message = "";
@@ -38,7 +40,10 @@
   </div>
 
   <div class="settings-panel">
-    <form class="row" on:submit|preventDefault={saveProfile}>
+    <form class="row" onsubmit={(event) => {
+    event.preventDefault();
+    saveProfile();
+  }}>
       <label class="row-label" for="username">Username</label>
       <div class="field-inline">
         <input type="text" id="username" bind:value={username} autocomplete="username" spellcheck="false" />

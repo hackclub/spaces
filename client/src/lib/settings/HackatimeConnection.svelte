@@ -1,12 +1,15 @@
 <script>
-  import { confirmAction } from "../confirm.js";
+  import { untrack } from "svelte";
+  import { confirmAction } from "../confirm.svelte.js";
   import { errorMessage } from "../api/client.js";
   import * as oauthApi from "../api/oauth.js";
 
-  export let user;
-  export let refreshUser;
-  export let params;
-  export let primary = false;
+  let {
+    user,
+    refreshUser,
+    params,
+    primary = false
+  } = $props();
 
   const HACKATIME_ERRORS = {
     denied: "You cancelled connecting Hackatime.",
@@ -18,11 +21,11 @@
     failed: "Something went wrong connecting Hackatime. Please try again.",
   };
 
-  const errorCode = params.get("hackatime_error");
-  let hackatimeMessage = params.get("hackatime") === "linked" ? "Hackatime connected. New and restarted spaces will track your time." : "";
-  let hackatimeError = errorCode ? HACKATIME_ERRORS[errorCode] || HACKATIME_ERRORS.failed : "";
-  let hackatimeLoading = false;
-  $: isHackatimeLinked = !!user.hackatime_linked;
+  const errorCode = untrack(() => params.get("hackatime_error"));
+  let hackatimeMessage = $state(untrack(() => params.get("hackatime")) === "linked" ? "Hackatime connected. New and restarted spaces will track your time." : "");
+  let hackatimeError = $state(errorCode ? HACKATIME_ERRORS[errorCode] || HACKATIME_ERRORS.failed : "");
+  let hackatimeLoading = $state(false);
+  let isHackatimeLinked = $derived(!!user.hackatime_linked);
 
   async function connectHackatime() {
     hackatimeError = "";
@@ -81,9 +84,9 @@
   </div>
   <div class="row-actions">
     {#if isHackatimeLinked}
-      <button class="btn btn-quiet-danger" on:click={disconnectHackatime} disabled={hackatimeLoading}>Disconnect</button>
+      <button class="btn btn-quiet-danger" onclick={disconnectHackatime} disabled={hackatimeLoading}>Disconnect</button>
     {:else if user.hackatime_available}
-      <button class={primary ? "btn btn-primary" : "btn btn-secondary"} on:click={connectHackatime} disabled={hackatimeLoading}>
+      <button class={primary ? "btn btn-primary" : "btn btn-secondary"} onclick={connectHackatime} disabled={hackatimeLoading}>
         {hackatimeLoading ? "Redirecting…" : "Connect Hackatime"}
       </button>
     {/if}

@@ -1,15 +1,16 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
   import { PAGE_SIZE, VERIFIED_STATUSES, formatDate, matches, userFilters, userSorts } from './helpers.js';
 
-  export let users = [];
-  export let loadingUsers = true;
-  export let userSearch = '';
-  export let userFilter = 'all';
-  export let userSort = 'newest';
-  export let userLimit = PAGE_SIZE;
-
-  const dispatch = createEventDispatcher();
+  let {
+    users = [],
+    loadingUsers = true,
+    userSearch = $bindable(''),
+    userFilter = $bindable('all'),
+    userSort = $bindable('newest'),
+    userLimit = $bindable(PAGE_SIZE),
+    onshowspaces,
+    onmanage
+  } = $props();
 
   function hackClubLabel(user) {
     if (!user.hackclub_linked) return '—';
@@ -22,16 +23,16 @@
     return names.length ? names.join(', ') : '—';
   }
 
-  $: roleOptions = [...new Map(users.flatMap((user) => user.roles ?? []).map((role) => [role.id, role])).values()].sort((a, b) => a.name.localeCompare(b.name));
-  $: userFilterFn = userFilter.startsWith('role:')
+  let roleOptions = $derived([...new Map(users.flatMap((user) => user.roles ?? []).map((role) => [role.id, role])).values()].sort((a, b) => a.name.localeCompare(b.name)));
+  let userFilterFn = $derived(userFilter.startsWith('role:')
     ? (user) => (user.roles ?? []).some((role) => String(role.id) === userFilter.slice(5))
-    : userFilters[userFilter] ?? userFilters.all;
+    : userFilters[userFilter] ?? userFilters.all);
 
-  $: filteredUsers = users
+  let filteredUsers = $derived(users
     .filter(userFilterFn)
     .filter(user => matches(userSearch, [user.id, user.email, user.username]))
-    .sort(userSorts[userSort]);
-  $: shownUsers = filteredUsers.slice(0, userLimit);
+    .sort(userSorts[userSort]));
+  let shownUsers = $derived(filteredUsers.slice(0, userLimit));
 </script>
 
 <div class="spaces-controls">
@@ -97,7 +98,7 @@
             <td>{user.club_leader ? 'Leader' : user.in_club ? 'Member' : '—'}</td>
             <td>
               {#if user.spaceCount > 0}
-                <button class="btn btn-link btn-sm" on:click={() => dispatch('showspaces', user)}>{user.spaceCount}</button>
+                <button class="btn btn-link btn-sm" onclick={() => onshowspaces?.(user)}>{user.spaceCount}</button>
                 {#if user.runningCount > 0}<span class="stat-sub"> ({user.runningCount} running)</span>{/if}
               {:else}
                 0
@@ -107,7 +108,7 @@
             <td>{user.max_spaces}</td>
             <td>{roleLabel(user)}</td>
             <td>
-              <button class="btn btn-secondary btn-sm" on:click={() => dispatch('manage', user)}>Manage</button>
+              <button class="btn btn-secondary btn-sm" onclick={() => onmanage?.(user)}>Manage</button>
             </td>
           </tr>
         {/each}
@@ -115,7 +116,7 @@
     </table>
   </div>
   {#if filteredUsers.length > shownUsers.length}
-    <button class="btn btn-quiet show-more" on:click={() => (userLimit += PAGE_SIZE)}>
+    <button class="btn btn-quiet show-more" onclick={() => (userLimit += PAGE_SIZE)}>
       Show more ({filteredUsers.length - shownUsers.length} left)
     </button>
   {/if}

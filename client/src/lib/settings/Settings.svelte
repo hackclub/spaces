@@ -8,7 +8,7 @@
   import ExtensionsSection from "./ExtensionsSection.svelte";
   import ThemeSection from "./ThemeSection.svelte";
 
-  let user = userData.user;
+  let user = $state(userData.user);
 
   async function refreshUser() {
     await userData.refresh();

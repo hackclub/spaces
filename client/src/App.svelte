@@ -9,7 +9,7 @@
     import { onUnauthorized } from "./lib/api/client.js";
     import { signOut } from "./lib/api/users.js";
     import { url, navigate, matchRoute, handleOAuthReturn } from "./lib/router.js";
-    import "./stores/theme.js";
+    import "./stores/theme.svelte.js";
     import HackatimePrompt from "./lib/HackatimePrompt.svelte";
     import ConfirmDialog from "./lib/components/ConfirmDialog.svelte";
     import AppHeader from "./lib/components/AppHeader.svelte";
@@ -18,21 +18,23 @@
 
     const loadAdminPanel = () => import("./lib/admin/AdminPanel.svelte");
 
-    let ready = false;
-    let isAuthenticated = false;
-    let spaces = [];
-    let hackatimePromptClosed = false;
-    let sessionEnded = false;
+    let ready = $state(false);
+    let isAuthenticated = $state(false);
+    let spaces = $state([]);
+    let hackatimePromptClosed = $state(false);
+    let sessionEnded = $state(false);
 
-    $: signedIn = isAuthenticated && Boolean(userData.user);
-    $: route = matchRoute($url);
-    $: page = route?.page;
+    let signedIn = $derived(isAuthenticated && Boolean(userData.user));
+    let route = $derived(matchRoute($url));
+    let page = $derived(route?.page);
 
-    $: if (ready) {
-        if (!route) navigate("/", { replace: true });
-        else if (signedIn && route.access === "guest") navigate("/", { replace: true });
-        else if (signedIn && page === "admin" && !userData.user.is_admin) navigate("/", { replace: true });
-    }
+    $effect.pre(() => {
+        if (ready) {
+            if (!route) navigate("/", { replace: true });
+            else if (signedIn && route.access === "guest") navigate("/", { replace: true });
+            else if (signedIn && page === "admin" && !userData.user.is_admin) navigate("/", { replace: true });
+        }
+    });
 
     onMount(() =>
         onUnauthorized(() => {
@@ -69,24 +71,26 @@
         navigate("/signin");
     }
 
-    $: if (page === "home" && !signedIn) sessionEnded = false;
+    $effect.pre(() => {
+        if (page === "home" && !signedIn) sessionEnded = false;
+    });
 </script>
 
 <main>
     {#if ready && signedIn}
         {#if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== "settings"}
-            <HackatimePrompt on:close={() => (hackatimePromptClosed = true)} />
+            <HackatimePrompt onclose={() => (hackatimePromptClosed = true)} />
         {/if}
         <AppHeader
             {page}
             username={userData.user.username}
             isAdmin={userData.user.is_admin}
-            on:signout={handleSignOut}
+            onsignout={handleSignOut}
         />
         {#if page === "admin" && userData.user.is_admin}
             {#await loadAdminPanel() then { default: AdminPanel }}
                 {#key userData.user}
-                    <svelte:component this={AdminPanel} url={$url} {navigate} />
+                    <AdminPanel url={$url} {navigate} />
                 {/key}
             {/await}
         {:else if page === "settings"}
@@ -94,7 +98,7 @@
         {:else if page === "club"}
             <Clubs />
         {:else if page === "home"}
-            <Dashboard bind:spaces on:settings={() => navigate("/settings")} />
+            <Dashboard bind:spaces onsettings={() => navigate("/settings")} />
         {/if}
     {:else if ready}
         {#if sessionEnded}
@@ -102,15 +106,15 @@
         {/if}
         {#if page === "club-signin"}
             <ClubMemberAuth
-                on:authenticated={handleAuthenticated}
-                on:back={() => navigate("/signin")}
+                onauthenticated={handleAuthenticated}
+                onback={() => navigate("/signin")}
             />
         {:else if page === "home"}
-            <Landing on:getstarted={() => navigate("/signin")} />
+            <Landing ongetstarted={() => navigate("/signin")} />
         {:else if route}
             <Auth
-                on:authenticated={handleAuthenticated}
-                on:clubmember={() => navigate("/signin/club")}
+                onauthenticated={handleAuthenticated}
+                onclubmember={() => navigate("/signin/club")}
             />
         {/if}
     {/if}

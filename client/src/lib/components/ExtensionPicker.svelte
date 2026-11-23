@@ -2,19 +2,18 @@
   import { onMount, onDestroy } from "svelte";
   import { getExtension, searchExtensions } from "../api/openVsx.js";
 
-  export let value = null;
-  export let max = 30;
+  let { value = $bindable(null), max = 30 } = $props();
 
   const ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*\.[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
   const listId = `extension-results-${Math.random().toString(36).slice(2, 8)}`;
 
-  let items = [];
-  let query = "";
-  let results = [];
-  let searching = false;
-  let searchError = "";
-  let open = false;
-  let active = -1;
+  let items = $state([]);
+  let query = $state("");
+  let results = $state([]);
+  let searching = $state(false);
+  let searchError = $state("");
+  let open = $state(false);
+  let active = $state(-1);
   let timer;
   let controller;
 
@@ -22,8 +21,8 @@
   const key = (id) => id.toLowerCase();
   const idOf = (extension) => `${extension.namespace}.${extension.name}`;
 
-  $: added = new Set(items.map((item) => key(item.id)));
-  $: full = items.length >= max;
+  let added = $derived(new Set(items.map((item) => key(item.id))));
+  let full = $derived(items.length >= max);
 
   function commit() {
     value = items.length ? items.map((item) => item.id).join("\n") : null;
@@ -129,10 +128,10 @@
       aria-controls={listId}
       aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
       bind:value={query}
-      on:input={() => { open = true; search(); }}
-      on:focus={() => (open = true)}
-      on:blur={() => (open = false)}
-      on:keydown={onKeydown}
+      oninput={() => { open = true; search(); }}
+      onfocus={() => (open = true)}
+      onblur={() => (open = false)}
+      onkeydown={onKeydown}
     />
     {#if open && query.trim().length >= 2}
       <ul class="results" id={listId} role="listbox">
@@ -152,8 +151,11 @@
               aria-disabled={isAdded}
               class:active={index === active}
               class:added={isAdded}
-              on:mousedown|preventDefault={() => add(extension)}
-              on:mousemove={() => (active = index)}
+              onmousedown={(event) => {
+    event.preventDefault();
+    add(extension);
+  }}
+              onmousemove={() => (active = index)}
             >
               {#if extension.files?.icon}
                 <img src={extension.files.icon} alt="" loading="lazy" />
@@ -188,7 +190,7 @@
             <span class="chip-name">{item.name || item.id}</span>
             <span class="chip-id">{item.missing ? "Not on Open VSX" : item.id}</span>
           </span>
-          <button type="button" class="chip-remove" aria-label={`Remove ${item.name || item.id}`} on:click={() => remove(item.id)}>
+          <button type="button" class="chip-remove" aria-label={`Remove ${item.name || item.id}`} onclick={() => remove(item.id)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </li>

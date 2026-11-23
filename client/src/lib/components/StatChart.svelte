@@ -1,12 +1,14 @@
 <script>
   import { formatShortDay } from '../dates.js';
 
-  export let title = '';
-  export let rows = [];
-  export let key = '';
-  export let kind = 'bar';
-  export let format = (value) => String(value);
-  export let detail = null;
+  let {
+    title = '',
+    rows = [],
+    key = '',
+    kind = 'bar',
+    format = (value) => String(value),
+    detail = null
+  } = $props();
 
   const WIDTH = 360;
   const HEIGHT = 150;
@@ -17,7 +19,7 @@
   const plotWidth = WIDTH - LEFT - RIGHT;
   const plotHeight = HEIGHT - TOP - BOTTOM;
 
-  let hovered = null;
+  let hovered = $state(null);
 
   function niceStep(span) {
     if (span <= 0) return 1;
@@ -40,22 +42,22 @@
     return `M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`;
   }
 
-  $: values = rows.map((row) => row[key]);
-  $: recorded = values.filter((value) => value !== null);
-  $: [low, high] = scaleFor(recorded, kind !== 'line');
-  $: band = plotWidth / Math.max(rows.length, 1);
-  $: barWidth = Math.max(2, Math.min(24, band - 2));
-  $: xOf = (i) => LEFT + band * i + band / 2;
-  $: yOf = (value) => TOP + plotHeight - ((value - low) / (high - low)) * plotHeight;
-  $: firstRecorded = values.findIndex((value) => value !== null);
-  $: linePoints = values
+  let values = $derived(rows.map((row) => row[key]));
+  let recorded = $derived(values.filter((value) => value !== null));
+  let [low, high] = $derived(scaleFor(recorded, kind !== 'line'));
+  let band = $derived(plotWidth / Math.max(rows.length, 1));
+  let barWidth = $derived(Math.max(2, Math.min(24, band - 2)));
+  let xOf = $derived((i) => LEFT + band * i + band / 2);
+  let yOf = $derived((value) => TOP + plotHeight - ((value - low) / (high - low)) * plotHeight);
+  let firstRecorded = $derived(values.findIndex((value) => value !== null));
+  let linePoints = $derived(values
     .map((value, i) => (value === null ? null : `${xOf(i)},${yOf(value)}`))
     .filter(Boolean)
-    .join(' ');
-  $: labelDays = rows.length ? [...new Set([0, Math.floor((rows.length - 1) / 2), rows.length - 1])] : [];
-  $: hoveredRow = hovered === null ? null : rows[hovered];
-  $: tipLeft = hovered === null ? 0 : (xOf(hovered) / WIDTH) * 100;
-  $: tipShift = tipLeft < 15 ? '0%' : tipLeft > 85 ? '-100%' : '-50%';
+    .join(' '));
+  let labelDays = $derived(rows.length ? [...new Set([0, Math.floor((rows.length - 1) / 2), rows.length - 1])] : []);
+  let hoveredRow = $derived(hovered === null ? null : rows[hovered]);
+  let tipLeft = $derived(hovered === null ? 0 : (xOf(hovered) / WIDTH) * 100);
+  let tipShift = $derived(tipLeft < 15 ? '0%' : tipLeft > 85 ? '-100%' : '-50%');
 </script>
 
 <div class="chart">
@@ -105,8 +107,8 @@
             width={band}
             height={plotHeight}
             role="presentation"
-            on:mouseenter={() => (hovered = i)}
-            on:mouseleave={() => (hovered = null)}
+            onmouseenter={() => (hovered = i)}
+            onmouseleave={() => (hovered = null)}
           />
         {/each}
       </svg>

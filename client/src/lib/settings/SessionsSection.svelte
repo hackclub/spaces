@@ -10,12 +10,12 @@
     password: "a club password",
   };
 
-  let sessions = [];
-  let sessionsLoading = true;
-  let sessionsError = "";
-  let sessionsMessage = "";
-  let endingSession = null;
-  $: otherSessions = sessions.filter((session) => !session.current);
+  let sessions = $state([]);
+  let sessionsLoading = $state(true);
+  let sessionsError = $state("");
+  let sessionsMessage = $state("");
+  let endingSession = $state(null);
+  let otherSessions = $derived(sessions.filter((session) => !session.current));
 
   async function loadSessions() {
     try {
@@ -81,7 +81,7 @@
           </div>
           {#if !session.current}
             <div class="row-actions">
-              <button class="btn btn-quiet-danger" on:click={() => endSession(session.id)} disabled={endingSession !== null}>
+              <button class="btn btn-quiet-danger" onclick={() => endSession(session.id)} disabled={endingSession !== null}>
                 {endingSession === session.id ? "Signing out…" : "Sign out"}
               </button>
             </div>
@@ -96,7 +96,7 @@
           {#if sessionsError}<span class="text-error" role="alert">{sessionsError}</span>{/if}
         </div>
         {#if otherSessions.length}
-          <button class="btn btn-secondary" on:click={endOtherSessions} disabled={endingSession !== null}>
+          <button class="btn btn-secondary" onclick={endOtherSessions} disabled={endingSession !== null}>
             {endingSession === "others" ? "Signing out…" : "Sign out everywhere else"}
           </button>
         {/if}

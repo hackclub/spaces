@@ -1,5 +1,5 @@
 <script>
-  export let emojis;
+  let { emojis } = $props();
 </script>
 
 <section>

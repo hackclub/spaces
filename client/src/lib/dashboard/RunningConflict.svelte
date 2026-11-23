@@ -1,13 +1,13 @@
 <script>
-  import { createEventDispatcher } from "svelte";
   import { spaceLabel } from "./spaceTypes.js";
 
-  export let spaces = [];
-  export let title = "";
-  export let busy = false;
-  export let stoppingId = null;
-
-  const dispatch = createEventDispatcher();
+  let {
+    spaces = [],
+    title = "",
+    busy = false,
+    stoppingId = null,
+    onstop
+  } = $props();
 </script>
 
 <div class="running-conflict" role="alert">
@@ -17,7 +17,7 @@
   </p>
   <div class="running-conflict-actions">
     {#each spaces as space (space.id)}
-      <button type="button" class="btn btn-primary" on:click={() => dispatch("stop", space)} disabled={busy || stoppingId !== null}>
+      <button type="button" class="btn btn-primary" onclick={() => onstop?.(space)} disabled={busy || stoppingId !== null}>
         {stoppingId === space.id ? `Stopping ${spaceLabel(space)}…` : `Stop ${spaceLabel(space)} and create`}
       </button>
     {/each}

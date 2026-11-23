@@ -1,16 +1,13 @@
 <script>
-  import { createEventDispatcher, onDestroy, tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
 
-  export let space;
-  export let label = "";
+  let { space, label = "", ondelete } = $props();
 
-  const dispatch = createEventDispatcher();
-
-  let open = false;
-  let copied = false;
-  let root;
-  let button;
-  let firstItem;
+  let open = $state(false);
+  let copied = $state(false);
+  let root = $state();
+  let button = $state();
+  let firstItem = $state();
   let copiedTimer;
 
   async function toggle() {
@@ -41,15 +38,15 @@
 
   function remove() {
     close(true);
-    dispatch("delete");
+    ondelete?.();
   }
 
   onDestroy(() => clearTimeout(copiedTimer));
 </script>
 
 <svelte:window
-  on:click={(e) => open && !root.contains(e.target) && close()}
-  on:keydown={(e) => open && e.key === "Escape" && close(true)}
+  onclick={(e) => open && !root.contains(e.target) && close()}
+  onkeydown={(e) => open && e.key === "Escape" && close(true)}
 />
 
 <div class="space-menu" bind:this={root}>
@@ -60,17 +57,17 @@
     aria-haspopup="menu"
     aria-expanded={open}
     bind:this={button}
-    on:click={toggle}
+    onclick={toggle}
   >
     <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
   </button>
   {#if open}
     <div class="space-menu-list" role="menu" aria-label={`Actions for ${label}`}>
-      <button type="button" class="space-menu-item" role="menuitem" bind:this={firstItem} on:click={copyId}>
+      <button type="button" class="space-menu-item" role="menuitem" bind:this={firstItem} onclick={copyId}>
         <span>{copied ? "Copied" : "Copy space ID"}</span>
         <span class="space-menu-hint">{space.id}</span>
       </button>
-      <button type="button" class="space-menu-item danger" role="menuitem" on:click={remove}>Delete space</button>
+      <button type="button" class="space-menu-item danger" role="menuitem" onclick={remove}>Delete space</button>
     </div>
   {/if}
 </div>

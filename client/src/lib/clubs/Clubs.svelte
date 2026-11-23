@@ -1,6 +1,6 @@
 <script>
   import { onMount } from "svelte";
-  import { confirmAction } from "../confirm.js";
+  import { confirmAction } from "../confirm.svelte.js";
   import { errorMessage } from "../api/client.js";
   import * as clubsApi from "../api/clubs.js";
   import { userData } from "../../stores/user.svelte";
@@ -8,15 +8,15 @@
   import ClubInfo from "./ClubInfo.svelte";
   import ClubShips from "./ClubShips.svelte";
 
-  let clubData = null;
-  let ships = [];
-  let loading = true;
-  let linkLoading = false;
-  let shipsLoading = false;
-  let shipsError = "";
-  let error = "";
-  let message = "";
-  let activeTab = "info";
+  let clubData = $state(null);
+  let ships = $state([]);
+  let loading = $state(true);
+  let linkLoading = $state(false);
+  let shipsLoading = $state(false);
+  let shipsError = $state("");
+  let error = $state("");
+  let message = $state("");
+  let activeTab = $state("info");
 
   onMount(() => {
     loadClubData();
@@ -106,20 +106,20 @@
   {#if loading}
     <div class="loading">Loading club information...</div>
   {:else if !clubData}
-    <ClubLinkPrompt {error} {message} email={userData.user?.email} loading={linkLoading} on:connect={connectClub} />
+    <ClubLinkPrompt {error} {message} email={userData.user?.email} loading={linkLoading} onconnect={connectClub} />
   {:else}
     <div class="club-tabs">
       <button
         class="tab-btn"
         class:active={activeTab === "info"}
-        on:click={() => (activeTab = "info")}
+        onclick={() => (activeTab = "info")}
       >
         Club info
       </button>
       <button
         class="tab-btn"
         class:active={activeTab === "ships"}
-        on:click={() => (activeTab = "ships")}
+        onclick={() => (activeTab = "ships")}
       >
         Ships{shipsLoading || shipsError ? "" : ` (${ships.length})`}
       </button>
@@ -133,7 +133,7 @@
     {/if}
 
     {#if activeTab === "info"}
-      <ClubInfo club={clubData} {loading} busy={linkLoading} on:refresh={loadClubData} on:disconnect={disconnectClub} />
+      <ClubInfo club={clubData} {loading} busy={linkLoading} onrefresh={loadClubData} ondisconnect={disconnectClub} />
     {:else if activeTab === "ships"}
       <ClubShips {ships} loading={shipsLoading} error={shipsError} />
     {/if}

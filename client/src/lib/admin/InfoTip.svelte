@@ -1,23 +1,22 @@
 <script>
-  export let label = 'More info';
-  export let align = 'start';
+  let { label = 'More info', align = 'start', children } = $props();
 
-  let open = false;
-  let root;
+  let open = $state(false);
+  let root = $state();
 
   function closeOutside(event) {
     if (open && root && !root.contains(event.target)) open = false;
   }
 </script>
 
-<svelte:window on:click={closeOutside} on:keydown={(event) => event.key === 'Escape' && (open = false)} />
+<svelte:window onclick={closeOutside} onkeydown={(event) => event.key === 'Escape' && (open = false)} />
 
 <span class="info" bind:this={root}>
-  <button type="button" class="info-btn" aria-label={label} aria-expanded={open} on:click={() => (open = !open)}>
+  <button type="button" class="info-btn" aria-label={label} aria-expanded={open} onclick={() => (open = !open)}>
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
   </button>
   {#if open}
-    <span class="bubble" class:end={align === 'end'} role="note"><slot /></span>
+    <span class="bubble" class:end={align === 'end'} role="note">{@render children?.()}</span>
   {/if}
 </span>
 

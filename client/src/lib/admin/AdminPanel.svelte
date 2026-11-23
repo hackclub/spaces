@@ -15,29 +15,29 @@
   import { PAGE_SIZE, spaceSorts, spaceStatuses, userFilters, userSorts } from './helpers.js';
   import { userData } from '../../stores/user.svelte';
 
-  let analytics = {
+  let analytics = $state({
     totalUsers: 0,
     totalSpaces: 0,
     activeSpaces: 0,
     inactiveSpaces: 0,
     inactiveDays: 90
-  };
-  let sandboxStats = null;
-  let users = [];
-  let spaces = [];
-  let loadingAnalytics = true;
-  let loadingSandboxStats = true;
-  let loadingUsers = true;
-  let loadingSpaces = true;
-  let usage = null;
-  let usageDays = 7;
-  let stats = null;
-  let statsDays = 30;
-  let managing = null;
-  let moderating = null;
+  });
+  let sandboxStats = $state(null);
+  let users = $state([]);
+  let spaces = $state([]);
+  let loadingAnalytics = $state(true);
+  let loadingSandboxStats = $state(true);
+  let loadingUsers = $state(true);
+  let loadingSpaces = $state(true);
+  let usage = $state(null);
+  let usageDays = $state(7);
+  let stats = $state(null);
+  let statsDays = $state(30);
+  let managing = $state(null);
+  let moderating = $state(null);
   const me = userData.user;
-  export let url = '/admin';
-  export let navigate = () => {};
+
+  let { url = '/admin', navigate = () => {} } = $props();
 
   const can = (permission) => Boolean(me?.is_superadmin || me?.permissions?.includes(permission));
   const canModerate = can('moderation.lock') || can('moderation.files') || can('moderation.full_access');
@@ -55,17 +55,17 @@
   ].filter(Boolean);
   const USAGE_PERIODS = [1, 7, 30];
   const STATS_PERIODS = [7, 30, 90];
-  let activeTab = TABS[0];
-  let userSearch = '';
-  let userFilter = 'all';
-  let userSort = 'newest';
-  let userLimit = PAGE_SIZE;
-  let spaceSearch = '';
-  let spaceType = 'all';
-  let spaceStatus = 'all';
-  let spaceSort = 'newest';
-  let spaceLimit = PAGE_SIZE;
-  let selectedSpaces = new Set();
+  let activeTab = $state(TABS[0]);
+  let userSearch = $state('');
+  let userFilter = $state('all');
+  let userSort = $state('newest');
+  let userLimit = $state(PAGE_SIZE);
+  let spaceSearch = $state('');
+  let spaceType = $state('all');
+  let spaceStatus = $state('all');
+  let spaceSort = $state('newest');
+  let spaceLimit = $state(PAGE_SIZE);
+  let selectedSpaces = $state(new Set());
 
   function removeSpacesLocally(deletedIds) {
     const ids = new Set(deletedIds);
@@ -153,11 +153,19 @@
     }
   }
 
-  $: applyUrl(url);
-  $: activeTab, userSearch, userFilter, userSort, spaceSearch, spaceType, spaceStatus, spaceSort, usageDays, statsDays, syncUrl();
+  $effect.pre(() => {
+    applyUrl(url);
+  });
+  $effect.pre(() => {
+    activeTab, userSearch, userFilter, userSort, spaceSearch, spaceType, spaceStatus, spaceSort, usageDays, statsDays, syncUrl();
+  });
 
-  $: userSearch, userFilter, userSort, (userLimit = PAGE_SIZE);
-  $: spaceSearch, spaceType, spaceStatus, spaceSort, (spaceLimit = PAGE_SIZE);
+  $effect.pre(() => {
+    userSearch, userFilter, userSort, (userLimit = PAGE_SIZE);
+  });
+  $effect.pre(() => {
+    spaceSearch, spaceType, spaceStatus, spaceSort, (spaceLimit = PAGE_SIZE);
+  });
 
   onMount(() => {
     loadData();
@@ -246,13 +254,13 @@
         You're seeing the panel as <strong>{me.viewing_as.map((role) => role.name).join(', ')}</strong>.
         Anything you do here is real and logged as you, with only this role's permissions.
       </span>
-      <button class="btn btn-secondary" on:click={stopViewing}>Stop and go back to superadmin</button>
+      <button class="btn btn-secondary" onclick={stopViewing}>Stop and go back to superadmin</button>
     </div>
   {/if}
 
   <div class="tabs">
     {#each TABS as tab}
-      <button class:active={activeTab === tab} aria-current={activeTab === tab ? 'page' : undefined} use:reveal={activeTab === tab} on:click={() => navigate(tabPath(tab))}>{TAB_LABELS[tab]}</button>
+      <button class:active={activeTab === tab} aria-current={activeTab === tab ? 'page' : undefined} use:reveal={activeTab === tab} onclick={() => navigate(tabPath(tab))}>{TAB_LABELS[tab]}</button>
     {/each}
   </div>
 
@@ -265,7 +273,7 @@
   {/if}
 
   {#if activeTab === 'users'}
-    <UsersTab {users} {loadingUsers} bind:userSearch bind:userFilter bind:userSort bind:userLimit on:manage={(e) => (managing = e.detail)} on:showspaces={(e) => showSpacesOf(e.detail)} />
+    <UsersTab {users} {loadingUsers} bind:userSearch bind:userFilter bind:userSort bind:userLimit onmanage={(detail) => (managing = detail)} onshowspaces={(detail) => showSpacesOf(detail)} />
   {/if}
 
   {#if activeTab === 'spaces'}
@@ -281,13 +289,13 @@
       bind:spaceSort
       bind:spaceLimit
       bind:selectedSpaces
-      on:moderate={(e) => (moderating = e.detail)}
-      on:deleted={(e) => removeSpacesLocally(e.detail)}
+      onmoderate={(detail) => (moderating = detail)}
+      ondeleted={(detail) => removeSpacesLocally(detail)}
     />
   {/if}
 
   {#if activeTab === 'usage' && can('usage.view')}
-    <UsageTab bind:usage bind:usageDays on:showspaces={(e) => showSpacesOf(e.detail)} />
+    <UsageTab bind:usage bind:usageDays onshowspaces={(detail) => showSpacesOf(detail)} />
   {/if}
 
   {#if activeTab === 'hackatime' && can('hackatime.view')}
@@ -303,19 +311,19 @@
   {/if}
 
   {#if activeTab === 'give'}
-    <GiveRolesTab {users} on:changed={loadUsers} />
+    <GiveRolesTab {users} onchanged={loadUsers} />
   {/if}
 
   {#if activeTab === 'roles' && me?.is_superadmin}
-    <RolesTab {users} on:changed={loadUsers} on:viewas={(e) => viewAs(e.detail)} />
+    <RolesTab {users} onchanged={loadUsers} onviewas={(detail) => viewAs(detail)} />
   {/if}
 </div>
 
 {#if moderating}
   <SpaceModerationModal
     space={moderating}
-    on:close={() => (moderating = null)}
-    on:changed={loadSpaces}
+    onclose={() => (moderating = null)}
+    onchanged={loadSpaces}
   />
 {/if}
 
@@ -323,10 +331,10 @@
   <UserManageModal
     user={managing}
     {me}
-    on:close={() => (managing = null)}
-    on:changed={userChanged}
-    on:showspaces={(e) => { managing = null; showSpacesOf(e.detail); }}
-    on:openroles={() => { managing = null; navigate(tabPath(me?.is_superadmin ? 'roles' : 'give')); }}
+    onclose={() => (managing = null)}
+    onchanged={userChanged}
+    onshowspaces={(detail) => { managing = null; showSpacesOf(detail); }}
+    onopenroles={() => { managing = null; navigate(tabPath(me?.is_superadmin ? 'roles' : 'give')); }}
   />
 {/if}
 
@@ -387,7 +395,6 @@
     border: 1px solid var(--orange);
     font-size: var(--font-size-md);
   }
-
 
   .stat-sub {
     margin: 6px 0 0 0;

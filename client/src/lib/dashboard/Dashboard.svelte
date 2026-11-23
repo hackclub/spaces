@@ -5,31 +5,27 @@
   import * as spacesApi from "../api/spaces.js";
   import "../../styles/dashboard.css";
   import { userData } from "../../stores/user.svelte";
-  import { confirmAction } from "../confirm.js";
+  import { confirmAction } from "../confirm.svelte.js";
   import DashboardToolbar from "./DashboardToolbar.svelte";
   import CreateSpaceDialog from "./CreateSpaceDialog.svelte";
   import SpaceList from "./SpaceList.svelte";
   import HackatimeSwitchPrompt from "./HackatimeSwitchPrompt.svelte";
   import { typeLabel } from "./spaceTypes.js";
 
-  export let spaces = [];
+  let { spaces = $bindable([]), onsettings } = $props();
 
-  let showCreateForm = false;
-  let actionLoading = {};
-  let actionError = {};
-  let startDone = {};
-  let viewMode = "grid";
-  let stoppingForCreate = null;
-  let switchPromptSpace = null;
-  let deletingId = null;
-  let nameEditor = { spaceId: null, error: "", saving: false };
-  let searchQuery = "";
-  let filterType = "all";
-  let filterStatus = "all";
-
-  $: spaceTypeOptions = [...new Set(spaces.map((s) => s.type).filter(Boolean))]
-    .map((value) => ({ value, label: typeLabel(spaceTypes, value) }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+  let showCreateForm = $state(false);
+  let actionLoading = $state({});
+  let actionError = $state({});
+  let startDone = $state({});
+  let viewMode = $state("grid");
+  let stoppingForCreate = $state(null);
+  let switchPromptSpace = $state(null);
+  let deletingId = $state(null);
+  let nameEditor = $state({ spaceId: null, error: "", saving: false });
+  let searchQuery = $state("");
+  let filterType = $state("all");
+  let filterStatus = $state("all");
 
   const holdFinishedBar = () => new Promise((resolve) => setTimeout(resolve, 800));
 
@@ -38,12 +34,12 @@
     loadSpaceTypes();
   });
 
-  let spaceTypes = [
+  let spaceTypes = $state([
     { value: "code-server", label: "VS Code", description: "Web-based code editor", kind: "editor", category: "Code", tracksHackatime: true },
     { value: "blender", label: "Blender", description: "3D modeling and animation", kind: "gui", category: "CAD design" },
     { value: "kicad", label: "KiCad", description: "PCB design software", kind: "gui", category: "PCB design" },
     { value: "freecad", label: "FreeCAD", description: "CAD software", kind: "gui", category: "CAD design" },
-  ];
+  ]);
 
   async function loadSpaceTypes() {
     try {
@@ -90,7 +86,6 @@
 
   async function openSpace(space) {
     actionError[space.id] = "";
-    actionError = actionError;
     const tab = window.open("", "_blank");
     if (tab) tab.opener = null;
 
@@ -101,7 +96,6 @@
       if (err.network) {
         tab?.close();
         actionError[space.id] = ERROR_MESSAGES.NETWORK_ERROR;
-        actionError = actionError;
         return;
       }
       data = err.data;
@@ -111,16 +105,13 @@
       tab?.close();
       if (data.reason === "needs_restart") {
         space.needs_restart = true;
-        spaces = spaces;
         return;
       }
       actionError[space.id] = data.error || "Couldn't open this space. Please try again.";
-      actionError = actionError;
       return;
     }
 
     space.last_opened_at = new Date().toISOString();
-    spaces = spaces;
     if (tab) tab.location.href = data.url;
     else window.location.href = data.url;
   }
@@ -176,41 +167,31 @@
   async function startSpace(spaceId) {
     actionLoading[spaceId] = "starting";
     actionError[spaceId] = "";
-    actionLoading = actionLoading;
-    actionError = actionError;
 
     try {
       await spacesApi.startSpace(spaceId);
       startDone[spaceId] = true;
-      startDone = startDone;
       await holdFinishedBar();
       await loadSpaces();
     } catch (err) {
       actionError[spaceId] = errorMessage(err, ERROR_MESSAGES.START_FAILED);
-      actionError = actionError;
     } finally {
       delete actionLoading[spaceId];
-      actionLoading = actionLoading;
       delete startDone[spaceId];
-      startDone = startDone;
     }
   }
 
   async function stopSpace(spaceId) {
     actionLoading[spaceId] = "stopping";
     actionError[spaceId] = "";
-    actionLoading = actionLoading;
-    actionError = actionError;
 
     try {
       await spacesApi.stopSpace(spaceId);
       await loadSpaces();
     } catch (err) {
       actionError[spaceId] = errorMessage(err, ERROR_MESSAGES.STOP_FAILED);
-      actionError = actionError;
     } finally {
       delete actionLoading[spaceId];
-      actionLoading = actionLoading;
     }
   }
 
@@ -227,18 +208,14 @@
   async function refreshStatus(spaceId) {
     actionLoading[spaceId] = "refreshing";
     actionError[spaceId] = "";
-    actionLoading = actionLoading;
-    actionError = actionError;
 
     try {
       await spacesApi.getSpaceStatus(spaceId);
       await loadSpaces();
     } catch (err) {
       actionError[spaceId] = errorMessage(err, ERROR_MESSAGES.STATUS_FAILED);
-      actionError = actionError;
     } finally {
       delete actionLoading[spaceId];
-      actionLoading = actionLoading;
     }
   }
 
@@ -270,6 +247,9 @@
       throw err;
     }
   }
+  let spaceTypeOptions = $derived([...new Set(spaces.map((s) => s.type).filter(Boolean))]
+    .map((value) => ({ value, label: typeLabel(spaceTypes, value) }))
+    .sort((a, b) => a.label.localeCompare(b.label)));
 </script>
 
 <div class="page">
@@ -281,8 +261,8 @@
     bind:filterType
     bind:filterStatus
     types={spaceTypeOptions}
-    on:create={() => (showCreateForm = true)}
-    on:refresh={loadSpaces}
+    oncreate={() => (showCreateForm = true)}
+    onrefresh={loadSpaces}
   />
 
   <CreateSpaceDialog
@@ -292,7 +272,7 @@
     {spaces}
     {loadSpaces}
     stopSpace={stopForCreate}
-    on:settings
+    onsettings={onsettings}
   />
 
   <SpaceList
@@ -308,17 +288,17 @@
     {searchQuery}
     {filterType}
     {filterStatus}
-    on:open={(e) => handleOpen(e.detail)}
-    on:start={(e) => startSpace(e.detail.id)}
-    on:stop={(e) => stopSpace(e.detail.id)}
-    on:restart={(e) => restartSpace(e.detail.id)}
-    on:refresh={(e) => refreshStatus(e.detail.id)}
-    on:delete={(e) => askDelete(e.detail)}
-    on:favorite={(e) => toggleFavorite(e.detail.id)}
-    on:renamestart={(e) => openNameEditor(e.detail)}
-    on:renamecancel={closeNameEditor}
-    on:rename={(e) => submitRename(e.detail.space.id, e.detail.name)}
+    onopen={(detail) => handleOpen(detail)}
+    onstart={(detail) => startSpace(detail.id)}
+    onstop={(detail) => stopSpace(detail.id)}
+    onrestart={(detail) => restartSpace(detail.id)}
+    onrefresh={(detail) => refreshStatus(detail.id)}
+    ondelete={(detail) => askDelete(detail)}
+    onfavorite={(detail) => toggleFavorite(detail.id)}
+    onrenamestart={(detail) => openNameEditor(detail)}
+    onrenamecancel={closeNameEditor}
+    onrename={(detail) => submitRename(detail.space.id, detail.name)}
   />
 </div>
 
-<HackatimeSwitchPrompt bind:space={switchPromptSpace} on:continue={(e) => openSpace(e.detail)} />
+<HackatimeSwitchPrompt bind:space={switchPromptSpace} oncontinue={(detail) => openSpace(detail)} />

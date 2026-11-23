@@ -3,18 +3,17 @@
   import * as moderationApi from '../api/moderation.js';
   import { formatDate } from '../dates.js';
 
-  export let space;
-  export let explored = false;
+  let { space, explored = $bindable(false) } = $props();
 
   const SHORTCUTS = [
     { label: 'Workspace', path: '/vercel/sandbox' }
   ];
 
-  let explorer = null;
-  let pathInput = '/vercel/sandbox';
-  let filesLoading = false;
-  let filesError = '';
-  let preview = null;
+  let explorer = $state(null);
+  let pathInput = $state('/vercel/sandbox');
+  let filesLoading = $state(false);
+  let filesError = $state('');
+  let preview = $state(null);
 
   async function browse(dir) {
     filesLoading = true;
@@ -73,10 +72,13 @@
   {/if}
   <div class="row">
     {#each SHORTCUTS as shortcut}
-      <button class="btn btn-secondary" disabled={filesLoading} on:click={() => browse(shortcut.path)}>{shortcut.label}</button>
+      <button class="btn btn-secondary" disabled={filesLoading} onclick={() => browse(shortcut.path)}>{shortcut.label}</button>
     {/each}
   </div>
-  <form class="row path-row" on:submit|preventDefault={() => browse(pathInput)}>
+  <form class="row path-row" onsubmit={(event) => {
+    event.preventDefault();
+    browse(pathInput);
+  }}>
     <input type="text" bind:value={pathInput} aria-label="Folder path" />
     <button class="btn btn-secondary" type="submit" disabled={filesLoading}>Go</button>
   </form>
@@ -87,16 +89,16 @@
   {#if explorer}
     <div class="files">
       {#if explorer.parent}
-        <button class="file-row" on:click={() => browse(explorer.parent)}><span><svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>..</span><span></span></button>
+        <button class="file-row" onclick={() => browse(explorer.parent)}><span><svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>..</span><span></span></button>
       {/if}
       {#each explorer.entries as entry (entry.name)}
         {#if entry.type === 'folder'}
-          <button class="file-row" on:click={() => browse(childPath(entry.name))}><span><svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>{entry.name}</span><span class="muted">{formatDate(entry.modified)}</span></button>
+          <button class="file-row" onclick={() => browse(childPath(entry.name))}><span><svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>{entry.name}</span><span class="muted">{formatDate(entry.modified)}</span></button>
         {:else}
           <div class="file-row">
-            <button class="file-name" on:click={() => openFile(childPath(entry.name))}>{#if entry.type === 'link'}<svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>{:else}<svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>{/if}{entry.name}</button>
+            <button class="file-name" onclick={() => openFile(childPath(entry.name))}>{#if entry.type === 'link'}<svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>{:else}<svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>{/if}{entry.name}</button>
             <span class="muted">{formatSize(entry.size)} · {formatDate(entry.modified)}
-              <button class="btn btn-link btn-sm" on:click={() => download(childPath(entry.name))}>Download</button>
+              <button class="btn btn-link btn-sm" onclick={() => download(childPath(entry.name))}>Download</button>
             </span>
           </div>
         {/if}
@@ -110,8 +112,8 @@
       <div class="preview-head">
         <strong>{preview.path}</strong>
         <span>
-          <button class="btn btn-link btn-sm" on:click={() => download(preview.path)}>Download</button>
-          <button class="btn btn-link btn-sm" on:click={() => (preview = null)}>Close</button>
+          <button class="btn btn-link btn-sm" onclick={() => download(preview.path)}>Download</button>
+          <button class="btn btn-link btn-sm" onclick={() => (preview = null)}>Close</button>
         </span>
       </div>
       {#if preview.binary}

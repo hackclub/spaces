@@ -1,12 +1,7 @@
 <script>
-  import { createEventDispatcher } from "svelte";
   import { formatDate } from "../dates.js";
 
-  export let club;
-  export let loading = false;
-  export let busy = false;
-
-  const dispatch = createEventDispatcher();
+  let { club, loading = false, busy = false, onrefresh, ondisconnect } = $props();
 
   function getRoleBadgeClass(role) {
     return role === "leader" ? "role-leader" : "role-member";
@@ -68,14 +63,14 @@
   <div class="club-actions">
     <button
       class="btn btn-secondary"
-      on:click={() => dispatch("refresh")}
+      onclick={() => onrefresh?.()}
       disabled={loading}
     >
       Refresh
     </button>
     <button
       class="btn btn-quiet-danger"
-      on:click={() => dispatch("disconnect")}
+      onclick={() => ondisconnect?.()}
       disabled={busy}
     >
       Disconnect

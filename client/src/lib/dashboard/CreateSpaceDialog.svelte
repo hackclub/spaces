@@ -1,5 +1,4 @@
 <script>
-  import { createEventDispatcher } from "svelte";
   import { ERROR_MESSAGES } from "../../config.js";
   import { errorMessage } from "../api/client.js";
   import * as spacesApi from "../api/spaces.js";
@@ -12,31 +11,32 @@
   import RunningConflict from "./RunningConflict.svelte";
   import { createSeconds, isGuiType, isReadyType, kindOf, spaceLabel } from "./spaceTypes.js";
 
-  export let open = false;
-  export let spaceTypes = [];
-  export let spaces = [];
-  export let stoppingId = null;
-  export let loadSpaces;
-  export let stopSpace;
+  let {
+    open = $bindable(false),
+    spaceTypes = [],
+    spaces = [],
+    stoppingId = $bindable(null),
+    loadSpaces,
+    stopSpace,
+    onsettings
+  } = $props();
 
-  const dispatch = createEventDispatcher();
-
-  let newSpaceType = "code-server";
-  let newSpaceName = "";
-  let newSpaceRepo = "";
+  let newSpaceType = $state("code-server");
+  let newSpaceName = $state("");
+  let newSpaceRepo = $state("");
   let nameFromRepo = "";
   let nameFromType = "";
-  let githubRepos = [];
-  let githubReposFor = "";
-  let githubReposLoading = false;
-  let githubSignIn = false;
-  let githubSignInChosen = false;
-  let error = "";
-  let loading = false;
-  let createDone = false;
-  let typeSearch = "";
-  let typeCategory = "All";
-  let runningConflict = [];
+  let githubRepos = $state([]);
+  let githubReposFor = $state("");
+  let githubReposLoading = $state(false);
+  let githubSignIn = $state(false);
+  let githubSignInChosen = $state(false);
+  let error = $state("");
+  let loading = $state(false);
+  let createDone = $state(false);
+  let typeSearch = $state("");
+  let typeCategory = $state("All");
+  let runningConflict = $state([]);
 
   const holdFinishedBar = () => new Promise((resolve) => setTimeout(resolve, 800));
 
@@ -53,12 +53,6 @@
     if (!loading) open = false;
   }
 
-  $: if (spaceTypes.length && !spaceTypes.some((spaceType) => spaceType.value === newSpaceType)) newSpaceType = spaceTypes[0].value;
-
-  $: selectedType = spaceTypes.find((type) => type.value === newSpaceType) || spaceTypes[0];
-  $: showGithubSignIn = Boolean(selectedType?.github && userData.user?.github_linked);
-  $: if (!githubSignInChosen) githubSignIn = kindOf(spaceTypes, newSpaceType) === "editor" && Boolean(newSpaceRepo.trim());
-
   function defaultGuiName(type) {
     const label = spaceTypes.find((spaceType) => spaceType.value === type)?.label || type;
     const taken = new Set(spaces.map((space) => space.name));
@@ -67,8 +61,6 @@
     while (taken.has(`${label} ${number}`)) number++;
     return `${label} ${number}`;
   }
-
-  $: if (open) applyTypeName(newSpaceType);
 
   function applyTypeName(type) {
     const untouched = !newSpaceName.trim() || newSpaceName === nameFromType;
@@ -80,10 +72,6 @@
   function repoNameFrom(value) {
     const match = value.trim().match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?[A-Za-z0-9-]+\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?$/);
     return match ? match[1] : "";
-  }
-
-  $: if (open && userData.user?.github_linked && githubReposFor !== userData.user.github_username) {
-    loadGithubRepos(userData.user.github_username);
   }
 
   async function loadGithubRepos(login) {
@@ -105,8 +93,6 @@
       nameFromRepo = repoName;
     }
   }
-
-  $: if (!open) runningConflict = [];
 
   async function stopAndCreate(space) {
     stoppingId = space.id;
@@ -161,11 +147,32 @@
       createDone = false;
     }
   }
+  $effect.pre(() => {
+    if (spaceTypes.length && !spaceTypes.some((spaceType) => spaceType.value === newSpaceType)) newSpaceType = spaceTypes[0].value;
+  });
+  let selectedType = $derived(spaceTypes.find((type) => type.value === newSpaceType) || spaceTypes[0]);
+  let showGithubSignIn = $derived(Boolean(selectedType?.github && userData.user?.github_linked));
+  $effect.pre(() => {
+    if (!githubSignInChosen) githubSignIn = kindOf(spaceTypes, newSpaceType) === "editor" && Boolean(newSpaceRepo.trim());
+  });
+  $effect.pre(() => {
+    if (open) applyTypeName(newSpaceType);
+  });
+  $effect.pre(() => {
+    if (open && userData.user?.github_linked && githubReposFor !== userData.user.github_username) {
+      loadGithubRepos(userData.user.github_username);
+    }
+  });
+  $effect.pre(() => {
+    if (!open) runningConflict = [];
+  });
 </script>
 
 {#if open}
-  <Modal size="xl" busy={loading} on:close={closeCreateDialog}>
-    <svelte:fragment slot="title">Create a new space</svelte:fragment>
+  <Modal size="xl" busy={loading} onclose={closeCreateDialog}>
+    {#snippet title()}
+        Create a new space
+      {/snippet}
 
     <div class="create-layout">
       <SpaceTypePicker bind:value={newSpaceType} bind:search={typeSearch} bind:chosen={typeCategory} {spaceTypes} disabled={loading} />
@@ -223,15 +230,15 @@
               loading={userData.user.github_linked && githubReposLoading}
               disabled={loading}
               placeholder={userData.user.github_linked ? `Search your repos or paste a link` : "https://github.com/you/project"}
-              on:input={handleRepoInput}
+              oninput={handleRepoInput}
             />
             <p class="form-hint" id="spaceRepoHint">
               {#if userData.user.github_linked}
                 Pick a repo you gave the Spaces app on GitHub, private ones too, or paste a link to any public repo.
               {:else if userData.user.github_reconnect && userData.user.github_available}
-                Public repos only. <button type="button" class="link-button" on:click={() => dispatch("settings")}>Reconnect GitHub in Settings</button> to use private repos and push your work.
+                Public repos only. <button type="button" class="link-button" onclick={() => onsettings?.()}>Reconnect GitHub in Settings</button> to use private repos and push your work.
               {:else if userData.user.github_available}
-                Public repos only. <button type="button" class="link-button" on:click={() => dispatch("settings")}>Connect GitHub in Settings</button> to use private repos and push your work.
+                Public repos only. <button type="button" class="link-button" onclick={() => onsettings?.()}>Connect GitHub in Settings</button> to use private repos and push your work.
               {:else}
                 Public repos only. It's copied into your space so you can keep working on it.
               {/if}
@@ -242,7 +249,7 @@
         {#if showGithubSignIn}
           <div class="form-group">
             <label class="github-sign-in">
-              <input type="checkbox" bind:checked={githubSignIn} on:change={() => (githubSignInChosen = true)} disabled={loading} aria-describedby="githubSignInHint" />
+              <input type="checkbox" bind:checked={githubSignIn} onchange={() => (githubSignInChosen = true)} disabled={loading} aria-describedby="githubSignInHint" />
               <span>Sign this space in to GitHub</span>
             </label>
             <p class="form-hint" id="githubSignInHint">
@@ -255,7 +262,7 @@
 
     <div class="create-footer">
       {#if runningConflict.length}
-        <RunningConflict spaces={runningConflict} title={error} busy={loading} {stoppingId} on:stop={(e) => stopAndCreate(e.detail)} />
+        <RunningConflict spaces={runningConflict} title={error} busy={loading} {stoppingId} onstop={(detail) => stopAndCreate(detail)} />
       {:else if error}
         <div class="error-message">{error}</div>
       {/if}
@@ -268,7 +275,7 @@
         />
       {/if}
 
-      <button class="btn btn-primary type-create" on:click={createSpace} disabled={loading}>
+      <button class="btn btn-primary type-create" onclick={createSpace} disabled={loading}>
         {loading ? "Creating..." : `Create ${selectedType.label} space`}
       </button>
     </div>

@@ -1,13 +1,11 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
+  let { ongetstarted } = $props();
   import '../styles/landing.css';
   import FlagIcon from '../assets/flag.svg?raw';
   import { SPACE_TYPE_LOGOS } from './spaceTypeIcons.js';
 
-  const dispatch = createEventDispatcher();
-
   function handleGetStarted() {
-    dispatch('getstarted');
+    ongetstarted?.();
   }
 
   const typeSummaries = {
@@ -65,7 +63,7 @@
         Cloud workspaces for Hack Clubbers: code in VS Code, model in Blender and FreeCAD, design circuits in KiCad, and make games in Godot, LÖVE and Ren'Py.
       </p>
       <div class="hero-actions">
-        <button class="btn btn-primary btn-hero" on:click={handleGetStarted}>
+        <button class="btn btn-primary btn-hero" onclick={handleGetStarted}>
           Get started
         </button>
         <a href="https://hackclub.com" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-hero">
@@ -159,7 +157,7 @@
     <div class="cta-container">
       <h2 class="cta-title">Ready to start building?</h2>
       <p class="cta-subtitle">Join thousands of teen hackers creating amazing projects.</p>
-      <button class="btn btn-primary btn-hero large" on:click={handleGetStarted}>
+      <button class="btn btn-primary btn-hero large" onclick={handleGetStarted}>
         Launch your space
       </button>
     </div>

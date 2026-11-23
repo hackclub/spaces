@@ -1,27 +1,30 @@
 <script>
-  export let text = "";
-  export let placement = "bottom";
-  export let align = "center";
-  export let open = false;
-  export let labelled = false;
+  let {
+    text = "",
+    placement = "bottom",
+    align = "center",
+    open = false,
+    labelled = false,
+    children
+  } = $props();
 
-  let dismissed = false;
+  let dismissed = $state(false);
 
   function handleKeydown(event) {
     if (event.key === "Escape") dismissed = true;
   }
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} />
 
 <span
   class="tooltip-anchor"
   class:dismissed
   role="presentation"
-  on:mouseleave={() => (dismissed = false)}
-  on:focusout={() => (dismissed = false)}
+  onmouseleave={() => (dismissed = false)}
+  onfocusout={() => (dismissed = false)}
 >
-  <slot />
+  {@render children?.()}
   {#if text}
     <span class="tooltip placement-{placement} align-{align}" class:open aria-hidden={labelled ? "true" : undefined}>{text}</span>
   {/if}

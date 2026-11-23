@@ -1,11 +1,9 @@
 <script>
   import { onMount, onDestroy } from "svelte";
 
-  export let expectedSeconds = 60;
-  export let steps = [];
-  export let done = false;
+  let { expectedSeconds = 60, steps = [], done = false } = $props();
 
-  let elapsed = 0;
+  let elapsed = $state(0);
   let timer;
 
   onMount(() => {
@@ -17,12 +15,12 @@
 
   onDestroy(() => clearInterval(timer));
 
-  $: progress = Math.min(1, elapsed / expectedSeconds);
-  $: overdue = !done && elapsed > expectedSeconds;
-  $: percent = done ? 100 : Math.round(90 * (1 - (1 - progress) ** 2));
-  $: stepIndex = Math.min(steps.length - 1, Math.floor(progress * steps.length));
-  $: label = done ? "Ready!" : steps[stepIndex] || "";
-  $: note = done ? "" : overdue ? "Taking longer than usual, but it's still going." : `Usually takes about ${expectedSeconds} seconds.`;
+  let progress = $derived(Math.min(1, elapsed / expectedSeconds));
+  let overdue = $derived(!done && elapsed > expectedSeconds);
+  let percent = $derived(done ? 100 : Math.round(90 * (1 - (1 - progress) ** 2)));
+  let stepIndex = $derived(Math.min(steps.length - 1, Math.floor(progress * steps.length)));
+  let label = $derived(done ? "Ready!" : steps[stepIndex] || "");
+  let note = $derived(done ? "" : overdue ? "Taking longer than usual, but it's still going." : `Usually takes about ${expectedSeconds} seconds.`);
 </script>
 
 <div class="progress-notice" role="status" aria-live="polite">

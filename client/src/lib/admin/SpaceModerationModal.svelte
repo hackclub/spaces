@@ -1,6 +1,5 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
-  import { confirmAction } from '../confirm.js';
+  import { confirmAction } from '../confirm.svelte.js';
   import { errorMessage } from '../api/client.js';
   import * as moderationApi from '../api/moderation.js';
   import Modal from '../components/Modal.svelte';
@@ -8,23 +7,21 @@
   import ModerationFiles from './ModerationFiles.svelte';
   import { userData } from '../../stores/user.svelte';
 
-  export let space;
+  let { space = $bindable(), onchanged, onclose } = $props();
 
   const me = userData.user;
   const can = (permission) => Boolean(me?.is_superadmin || me?.permissions?.includes(permission));
 
-  const dispatch = createEventDispatcher();
-
-  let explored = false;
-  let accessReason = '';
-  let access = null;
-  let opening = false;
-  let accessError = '';
-  let lockReason = '';
-  let unlockNote = '';
-  let busy = '';
-  let message = '';
-  let error = '';
+  let explored = $state(false);
+  let accessReason = $state('');
+  let access = $state(null);
+  let opening = $state(false);
+  let accessError = $state('');
+  let lockReason = $state('');
+  let unlockNote = $state('');
+  let busy = $state('');
+  let message = $state('');
+  let error = $state('');
 
   async function moderate(name, path, body = {}) {
     busy = name;
@@ -64,7 +61,7 @@
   async function setHackatimeExcluded(excluded) {
     if (await moderate('hackatime', 'hackatime-stats', { excluded })) {
       space = { ...space, hackatime_excluded: excluded };
-      dispatch('changed');
+      onchanged?.();
     }
   }
 
@@ -85,7 +82,7 @@
     if (!locked) return;
     space = { ...space, running: false, locked_at: new Date().toISOString(), locked_reason: reason };
     lockReason = '';
-    dispatch('changed');
+    onchanged?.();
   }
 
   async function unlock() {
@@ -99,7 +96,7 @@
     if (!unlocked) return;
     space = { ...space, locked_at: null, locked_reason: null };
     unlockNote = '';
-    dispatch('changed');
+    onchanged?.();
   }
 
   async function fullAccess() {
@@ -131,13 +128,17 @@
     if (explored && !space.running) {
       moderationApi.release(space.id).catch(() => {});
     }
-    dispatch('close');
+    onclose?.();
   }
 </script>
 
-<Modal label="Moderate space {space.id}" size="lg" busy={busy !== '' || opening} on:close={close}>
-  <svelte:fragment slot="title">{space.name ?? space.type} <span class="muted">#{space.id}</span></svelte:fragment>
-  <svelte:fragment slot="sub">{space.type} · {space.username} ({space.email})</svelte:fragment>
+<Modal label="Moderate space {space.id}" size="lg" busy={busy !== '' || opening} onclose={close}>
+  {#snippet title()}
+    {space.name ?? space.type} <span class="muted">#{space.id}</span>
+  {/snippet}
+  {#snippet sub()}
+    {space.type} · {space.username} ({space.email})
+  {/snippet}
 
   <div class="badges">
     {#if space.locked_at}
@@ -156,13 +157,13 @@
       <p class="note">Locked {formatDateTime(space.locked_at)}{space.locked_reason ? `: ${space.locked_reason}` : ''}</p>
       <div class="row">
         <input type="text" placeholder="Note for the log (optional)" bind:value={unlockNote} maxlength="1000" />
-        <button class="btn btn-secondary" disabled={busy !== ''} on:click={unlock}>{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}</button>
+        <button class="btn btn-secondary" disabled={busy !== ''} onclick={unlock}>{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}</button>
       </div>
     {:else}
       <p class="note">Stops the space and signs everyone out of it. The owner can't start, delete or change it, and sees this reason on their dashboard.</p>
       <div class="row">
         <input type="text" placeholder="Reason (the owner sees this)" bind:value={lockReason} maxlength="1000" />
-        <button class="btn btn-warning" disabled={busy !== ''} on:click={lock}>{busy === 'lock' ? 'Locking...' : 'Lock space'}</button>
+        <button class="btn btn-warning" disabled={busy !== ''} onclick={lock}>{busy === 'lock' ? 'Locking...' : 'Lock space'}</button>
       </div>
     {/if}
   </section>
@@ -173,10 +174,10 @@
     <h3>Hackatime stats</h3>
     {#if space.hackatime_excluded}
       <p class="note">This space's time is left out of the Hackatime tab. Hackatime itself still has it.</p>
-      <button class="btn btn-secondary" disabled={busy !== ''} on:click={() => setHackatimeExcluded(false)}>{busy === 'hackatime' ? 'Saving...' : 'Count it again'}</button>
+      <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => setHackatimeExcluded(false)}>{busy === 'hackatime' ? 'Saving...' : 'Count it again'}</button>
     {:else}
       <p class="note">Leave this space's time out of the Hackatime tab, for test spaces. Hackatime itself still keeps it.</p>
-      <button class="btn btn-secondary" disabled={busy !== ''} on:click={() => setHackatimeExcluded(true)}>{busy === 'hackatime' ? 'Saving...' : 'Leave out of stats'}</button>
+      <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => setHackatimeExcluded(true)}>{busy === 'hackatime' ? 'Saving...' : 'Leave out of stats'}</button>
     {/if}
   </section>
   {/if}
@@ -191,7 +192,7 @@
     <p class="note">Opens the space as if you were its owner, in a new tab. You can change anything, so use this only when the file explorer isn't enough. If the space is stopped or locked, only its app starts, for you, and it's stopped again when you close this window.</p>
     <div class="row">
       <input type="text" placeholder="Reason (for the log)" bind:value={accessReason} maxlength="1000" />
-      <button class="btn btn-secondary" disabled={opening} on:click={fullAccess}>{opening ? 'Opening...' : 'Open space'}</button>
+      <button class="btn btn-secondary" disabled={opening} onclick={fullAccess}>{opening ? 'Opening...' : 'Open space'}</button>
     </div>
     {#if opening}<p class="note">Starting the space if needed, this can take up to a minute...</p>{/if}
     {#if accessError}<p class="result error">{accessError}</p>{/if}

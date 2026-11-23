@@ -1,12 +1,15 @@
 <script>
-  import { confirmAction } from "../confirm.js";
+  import { untrack } from "svelte";
+  import { confirmAction } from "../confirm.svelte.js";
   import { errorMessage } from "../api/client.js";
   import * as oauthApi from "../api/oauth.js";
 
-  export let user;
-  export let refreshUser;
-  export let params;
-  export let primary = false;
+  let {
+    user,
+    refreshUser,
+    params,
+    primary = false
+  } = $props();
 
   const GITHUB_ERRORS = {
     denied: "You cancelled connecting GitHub.",
@@ -26,21 +29,13 @@
 
   const PREVIEW_COUNT = 5;
 
-  const errorCode = params.get("github_error");
-  let githubMessage = GITHUB_MESSAGES[params.get("github")] || "";
-  let githubError = errorCode ? GITHUB_ERRORS[errorCode] || GITHUB_ERRORS.failed : "";
-  let githubLoading = false;
-  let access = null;
-  let accessLoading = false;
-  let accessFor = "";
-
-  $: isGithubLinked = !!user.github_linked;
-  $: needsReconnect = !isGithubLinked && !!user.github_reconnect;
-  $: if (isGithubLinked && accessFor !== user.github_username) loadAccess(user.github_username);
-  $: if (!isGithubLinked) {
-    access = null;
-    accessFor = "";
-  }
+  const errorCode = untrack(() => params.get("github_error"));
+  let githubMessage = $state(untrack(() => GITHUB_MESSAGES[params.get("github")]) || "");
+  let githubError = $state(errorCode ? GITHUB_ERRORS[errorCode] || GITHUB_ERRORS.failed : "");
+  let githubLoading = $state(false);
+  let access = $state(null);
+  let accessLoading = $state(false);
+  let accessFor = $state("");
 
   async function loadAccess(login) {
     accessFor = login;
@@ -103,6 +98,17 @@
     githubMessage = "GitHub disconnected.";
     await refreshUser();
   }
+  let isGithubLinked = $derived(!!user.github_linked);
+  let needsReconnect = $derived(!isGithubLinked && !!user.github_reconnect);
+  $effect.pre(() => {
+    if (!isGithubLinked) {
+      access = null;
+      accessFor = "";
+    }
+  });
+  $effect.pre(() => {
+    if (isGithubLinked && accessFor !== user.github_username) loadAccess(user.github_username);
+  });
 </script>
 
 <div class="row">
@@ -134,14 +140,14 @@
   </div>
   <div class="row-actions">
     {#if needsReconnect && user.github_available}
-      <button class={primary ? "btn btn-primary" : "btn btn-secondary"} on:click={connectGithub} disabled={githubLoading}>
+      <button class={primary ? "btn btn-primary" : "btn btn-secondary"} onclick={connectGithub} disabled={githubLoading}>
         {githubLoading ? "Redirecting…" : "Reconnect GitHub"}
       </button>
     {/if}
     {#if isGithubLinked || needsReconnect}
-      <button class="btn btn-quiet-danger" on:click={disconnectGithub} disabled={githubLoading}>Disconnect</button>
+      <button class="btn btn-quiet-danger" onclick={disconnectGithub} disabled={githubLoading}>Disconnect</button>
     {:else if user.github_available}
-      <button class={primary ? "btn btn-primary" : "btn btn-secondary"} on:click={connectGithub} disabled={githubLoading}>
+      <button class={primary ? "btn btn-primary" : "btn btn-secondary"} onclick={connectGithub} disabled={githubLoading}>
         {githubLoading ? "Redirecting…" : "Connect GitHub"}
       </button>
     {/if}

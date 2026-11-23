@@ -1,23 +1,24 @@
 <script>
-  import { createEventDispatcher, onDestroy, onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { timeAgo } from "../dates.js";
 
-  export let value = "";
-  export let repos = [];
-  export let loading = false;
-  export let disabled = false;
-  export let placeholder = "";
-  export let id = "spaceRepo";
-  export let describedby = "";
+  let {
+    value = $bindable(""),
+    repos = [],
+    loading = false,
+    disabled = false,
+    placeholder = "",
+    id = "spaceRepo",
+    describedby = "",
+    oninput
+  } = $props();
+  const listId = untrack(() => `${id}-options`);
 
-  const dispatch = createEventDispatcher();
-  const listId = `${id}-options`;
-
-  let open = false;
-  let active = -1;
-  let input;
-  let listEl;
-  let listStyle = "";
+  let open = $state(false);
+  let active = $state(-1);
+  let input = $state();
+  let listEl = $state();
+  let listStyle = $state("");
 
   const portal = (node) => {
     (node.closest("dialog") || document.body).appendChild(node);
@@ -60,14 +61,16 @@
     return (fromLink ? fromLink[1] : trimmed).replace(/\.git$/, "");
   };
 
-  $: query = searchText(value);
-  $: exact = repos.some((repo) => repo.name.toLowerCase() === query);
-  $: matches = !query || exact
+  let query = $derived(searchText(value));
+  let exact = $derived(repos.some((repo) => repo.name.toLowerCase() === query));
+  let matches = $derived(!query || exact
     ? repos
-    : repos.filter((repo) => repo.name.toLowerCase().includes(query) || repo.description.toLowerCase().includes(query));
-  $: hasList = repos.length > 0 || loading;
-  $: showList = open && hasList && !disabled;
-  $: if (active >= matches.length) active = matches.length - 1;
+    : repos.filter((repo) => repo.name.toLowerCase().includes(query) || repo.description.toLowerCase().includes(query)));
+  let hasList = $derived(repos.length > 0 || loading);
+  let showList = $derived(open && hasList && !disabled);
+  $effect.pre(() => {
+    if (active >= matches.length) active = matches.length - 1;
+  });
 
   async function openList() {
     if (!hasList || disabled) return;
@@ -84,7 +87,7 @@
 
   function choose(repo) {
     value = repo.name;
-    dispatch("input");
+    oninput?.();
     close();
   }
 
@@ -115,7 +118,7 @@
   function onInput() {
     active = -1;
     openList();
-    dispatch("input");
+    oninput?.();
   }
 
   function toggle() {
@@ -148,11 +151,11 @@
     {disabled}
     {placeholder}
     bind:value
-    on:input={onInput}
-    on:focus={openList}
-    on:click={openList}
-    on:blur={close}
-    on:keydown={onKeydown}
+    oninput={onInput}
+    onfocus={openList}
+    onclick={openList}
+    onblur={close}
+    onkeydown={onKeydown}
   />
 
   {#if hasList}
@@ -162,14 +165,17 @@
       tabindex="-1"
       aria-label={showList ? "Hide your repos" : "Show your repos"}
       {disabled}
-      on:mousedown|preventDefault={toggle}
+      onmousedown={(event) => {
+    event.preventDefault();
+    toggle();
+  }}
     >
       <svg class:flipped={showList} viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4.427 7.427l3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z" /></svg>
     </button>
   {/if}
 
   {#if showList}
-    <ul class="repo-list" id={listId} role="listbox" aria-label="Your GitHub repos" style={listStyle} bind:this={listEl} use:portal on:mousedown|preventDefault>
+    <ul class="repo-list" id={listId} role="listbox" aria-label="Your GitHub repos" style={listStyle} bind:this={listEl} use:portal onmousedown={(event) => event.preventDefault()}>
       {#if loading && !repos.length}
         <li class="repo-note">Loading your repos…</li>
       {:else if !matches.length}
@@ -182,8 +188,11 @@
             class:active={index === active}
             role="option"
             aria-selected={index === active}
-            on:mousedown|preventDefault={() => choose(repo)}
-            on:mousemove={() => (active = index)}
+            onmousedown={(event) => {
+    event.preventDefault();
+    choose(repo);
+  }}
+            onmousemove={() => (active = index)}
           >
             <span class="repo-icon" aria-hidden="true">
               {#if repo.private}

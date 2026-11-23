@@ -1,8 +1,10 @@
 <script>
-  export let types = [];
-  export let searchQuery = "";
-  export let filterType = "all";
-  export let filterStatus = "all";
+  let {
+    types = [],
+    searchQuery = $bindable(""),
+    filterType = $bindable("all"),
+    filterStatus = $bindable("all")
+  } = $props();
 </script>
 
 <input
@@ -29,7 +31,7 @@
 {#if searchQuery || filterType !== "all" || filterStatus !== "all"}
   <button
     class="btn btn-secondary"
-    on:click={() => {
+    onclick={() => {
       searchQuery = "";
       filterType = "all";
       filterStatus = "all";

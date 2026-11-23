@@ -1,7 +1,5 @@
 <script>
-  export let ships = [];
-  export let loading = false;
-  export let error = "";
+  let { ships = [], loading = false, error = "" } = $props();
 
   function projectName(ship) {
     try {

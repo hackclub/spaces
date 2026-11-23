@@ -1,18 +1,14 @@
 <script>
-  import { createEventDispatcher, tick } from "svelte";
+  import { tick } from "svelte";
   import FlagIcon from "../../assets/flag.svg?raw";
   import { navigate } from "../router.js";
 
-  export let username = "";
-  export let isAdmin = false;
-  export let page = "home";
+  let { username = "", isAdmin = false, page = "home", onsignout } = $props();
 
-  const dispatch = createEventDispatcher();
-
-  let menuOpen = false;
-  let menuRoot;
-  let menuButton;
-  let firstItem;
+  let menuOpen = $state(false);
+  let menuRoot = $state();
+  let menuButton = $state();
+  let firstItem = $state();
 
   async function toggleMenu() {
     menuOpen = !menuOpen;
@@ -35,12 +31,12 @@
     if (menuOpen && event.key === "Escape") closeMenu(true);
   }
 
-  $: links = [
+  let links = $derived([
     { page: "home", href: "/", label: "Spaces" },
     { page: "club", href: "/club", label: "My club" },
     { page: "settings", href: "/settings", label: "Settings" },
     isAdmin && { page: "admin", href: "/admin", label: "Admin" },
-  ].filter(Boolean);
+  ].filter(Boolean));
 
   function follow(event, href) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -50,15 +46,15 @@
 
   function signOut() {
     closeMenu();
-    dispatch("signout");
+    onsignout?.();
   }
 </script>
 
-<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} />
+<svelte:window onclick={handleWindowClick} onkeydown={handleKeydown} />
 
 <header class="app-header">
   <div class="app-header-inner">
-    <a class="brand" href="/" on:click={(e) => follow(e, "/")}>
+    <a class="brand" href="/" onclick={(e) => follow(e, "/")}>
       <span class="brand-logo" aria-hidden="true">
         {@html FlagIcon}
       </span>
@@ -66,7 +62,7 @@
     </a>
     <nav class="header-nav" aria-label="Main">
       {#each links as link (link.page)}
-        <a class="nav-link" href={link.href} aria-current={link.page === page ? "page" : undefined} on:click={(e) => follow(e, link.href)}>{link.label}</a>
+        <a class="nav-link" href={link.href} aria-current={link.page === page ? "page" : undefined} onclick={(e) => follow(e, link.href)}>{link.label}</a>
       {/each}
       <div class="account" bind:this={menuRoot}>
         <button
@@ -76,7 +72,7 @@
           aria-expanded={menuOpen}
           aria-controls="account-menu"
           bind:this={menuButton}
-          on:click={toggleMenu}
+          onclick={toggleMenu}
         >
           <span class="account-avatar" aria-hidden="true">{(username || "?").slice(0, 1)}</span>
           <span class="account-name">{username}</span>
@@ -85,7 +81,7 @@
         {#if menuOpen}
           <div class="account-menu" id="account-menu" role="menu" aria-label="Account">
             <p class="account-menu-label">Signed in as <strong>{username}</strong></p>
-            <button type="button" class="account-menu-item" role="menuitem" bind:this={firstItem} on:click={signOut}>Sign out</button>
+            <button type="button" class="account-menu-item" role="menuitem" bind:this={firstItem} onclick={signOut}>Sign out</button>
           </div>
         {/if}
       </div>

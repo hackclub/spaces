@@ -30,13 +30,13 @@
     'rebuild_templates': 'Rebuilt space type templates'
   };
 
-  let entries = [];
-  let actions = [];
-  let action = '';
-  let search = '';
-  let hasMore = false;
-  let loading = false;
-  let error = '';
+  let entries = $state([]);
+  let actions = $state([]);
+  let action = $state('');
+  let search = $state('');
+  let hasMore = $state(false);
+  let loading = $state(false);
+  let error = $state('');
   let searchTimer;
 
   const label = (name) => LABELS[name] || name;
@@ -119,8 +119,8 @@
 </script>
 
 <div class="spaces-controls">
-  <input type="text" class="search-input" placeholder="Search by email or space ID..." bind:value={search} on:input={searchChanged} />
-  <select class="sort-select" bind:value={action} on:change={() => load()}>
+  <input type="text" class="search-input" placeholder="Search by email or space ID..." bind:value={search} oninput={searchChanged} />
+  <select class="sort-select" bind:value={action} onchange={() => load()}>
     <option value="">All actions</option>
     {#each actions as name}
       <option value={name}>{label(name)}</option>
@@ -163,7 +163,7 @@
     </table>
   </div>
   {#if hasMore}
-    <button class="btn btn-quiet show-more" disabled={loading} on:click={() => load(true)}>{loading ? 'Loading...' : 'Show older'}</button>
+    <button class="btn btn-quiet show-more" disabled={loading} onclick={() => load(true)}>{loading ? 'Loading...' : 'Show older'}</button>
   {/if}
 {/if}
 

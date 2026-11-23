@@ -4,7 +4,7 @@
   import InfoTip from './InfoTip.svelte';
   import { formatDate, formatDateTime } from '../dates.js';
 
-  export let canImport = false;
+  let { canImport = false } = $props();
 
   const PERIODS = [
     { value: 7, label: 'Last 7 days' },
@@ -13,14 +13,14 @@
     { value: null, label: 'All time' }
   ];
 
-  let days = null;
-  let type = '';
-  let report = null;
-  let loading = true;
-  let error = '';
-  let expanded = new Set();
-  let importing = false;
-  let importMessage = '';
+  let days = $state(null);
+  let type = $state('');
+  let report = $state(null);
+  let loading = $state(true);
+  let error = $state('');
+  let expanded = $state(new Set());
+  let importing = $state(false);
+  let importMessage = $state('');
 
   const hours = (seconds) => `${(seconds / 3600).toFixed(1)} h`;
   const percent = (share) => `${(share * 100).toFixed(share > 0 && share < 0.01 ? 1 : 0)}%`;
@@ -40,7 +40,7 @@
   function toggle(key) {
     if (expanded.has(key)) expanded.delete(key);
     else expanded.add(key);
-    expanded = expanded;
+    expanded = new Set(expanded);
   }
 
   async function recalculate() {
@@ -69,9 +69,11 @@
     type = type === value ? '' : value;
   }
 
-  $: days, type, load();
-  $: typeOptions = (report?.byType ?? []).map((item) => ({ value: item.type, label: item.label }));
-  $: maxTypeSeconds = Math.max(1, ...(report?.byType ?? []).map((item) => item.seconds));
+  $effect.pre(() => {
+    days, type, load();
+  });
+  let typeOptions = $derived((report?.byType ?? []).map((item) => ({ value: item.type, label: item.label })));
+  let maxTypeSeconds = $derived(Math.max(1, ...(report?.byType ?? []).map((item) => item.seconds)));
 
 </script>
 
@@ -144,7 +146,7 @@
           {#each report.byType as item (item.type)}
             <tr class:selected={type === item.type}>
               <td>
-                <button class="type-pick" aria-pressed={type === item.type} on:click={() => pickType(item.type)}>{item.label}</button>
+                <button class="type-pick" aria-pressed={type === item.type} onclick={() => pickType(item.type)}>{item.label}</button>
                 {#if item.tracksHackatime === false}<span class="tag" title="No Hackatime plugin, so it never shows time">doesn't track</span>{/if}
               </td>
               <td>
@@ -171,7 +173,7 @@
       <details class="maintenance">
         <summary>Maintenance</summary>
         <div class="import">
-          <button class="btn btn-secondary" on:click={recalculate} disabled={importing} title="Recounts every space's time from Hackatime, counting each gap between heartbeats up to 2 minutes like Hackatime does">Recalculate time</button>
+          <button class="btn btn-secondary" onclick={recalculate} disabled={importing} title="Recounts every space's time from Hackatime, counting each gap between heartbeats up to 2 minutes like Hackatime does">Recalculate time</button>
         </div>
         {#if importMessage}<p class="note" role="status">{importMessage}</p>{/if}
       </details>
@@ -194,7 +196,7 @@
               {@const key = `${person.userId}|${person.hackatimeUserId}`}
               <tr>
                 <td>
-                  <button class="btn btn-quiet btn-sm expand" aria-expanded={expanded.has(key)} on:click={() => toggle(key)}>
+                  <button class="btn btn-quiet btn-sm expand" aria-expanded={expanded.has(key)} onclick={() => toggle(key)}>
                     <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
                     {#if person.username}
                       <strong>{person.username}</strong> <span class="sub">{person.email}</span>

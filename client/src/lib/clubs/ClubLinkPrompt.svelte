@@ -1,12 +1,13 @@
 <script>
-  import { createEventDispatcher } from "svelte";
+  
 
-  export let error = "";
-  export let message = "";
-  export let loading = false;
-  export let email = "";
-
-  const dispatch = createEventDispatcher();
+  let {
+    error = "",
+    message = "",
+    loading = false,
+    email = "",
+    onconnect
+  } = $props();
 </script>
 
 <div class="no-club">
@@ -16,7 +17,7 @@
       <p>Connect your club to see its details and ships here. Club members can also create spaces without a verified Hack Club account.</p>
       <p class="hint">We'll look for <strong>{email}</strong> on club leader and member lists. <a href="/settings">Change email</a></p>
     </div>
-    <button class="btn btn-primary" on:click={() => dispatch("connect")} disabled={loading}>
+    <button class="btn btn-primary" onclick={() => onconnect?.()} disabled={loading}>
       {loading ? "Connecting…" : "Connect club"}
     </button>
   </div>

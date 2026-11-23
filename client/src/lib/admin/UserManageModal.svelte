@@ -1,35 +1,31 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
-  import { confirmAction } from '../confirm.js';
+  import { confirmAction } from '../confirm.svelte.js';
   import Modal from '../components/Modal.svelte';
   import { manageUser } from '../api/admin.js';
 
-  export let user;
-  export let me;
-
-  const dispatch = createEventDispatcher();
+  let { user = $bindable(), me, onchanged, onclose, onopenroles, onshowspaces } = $props();
   const can = (permission) => Boolean(me?.is_superadmin || me?.permissions?.includes(permission));
 
-  let maxSpaces = user.max_spaces;
-  let maxRunning = user.max_running;
-  let busy = '';
-  let result = null;
+  let maxSpaces = $state(user.max_spaces);
+  let maxRunning = $state(user.max_running);
+  let busy = $state('');
+  let result = $state(null);
 
   const SECTIONS = { limits: 'limits', superadmin: 'superadmin', beta: 'beta', signout: 'actions', stop: 'actions', delete: 'delete' };
 
-  $: isSelf = me?.email === user.email;
-  $: isStaff = user.is_superadmin || (user.roles ?? []).some((role) => role.staff);
-  $: canManage = me?.is_superadmin || !isStaff;
-  $: canGiveRoles = !me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && !isSelf;
-  $: hasActions = can('users.sign_out') || (can('users.stop_spaces') && user.runningCount > 0) || (can('spaces.view') && user.spaceCount > 0);
+  let isSelf = $derived(me?.email === user.email);
+  let isStaff = $derived(user.is_superadmin || (user.roles ?? []).some((role) => role.staff));
+  let canManage = $derived(me?.is_superadmin || !isStaff);
+  let canGiveRoles = $derived(!me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && !isSelf);
+  let hasActions = $derived(can('users.sign_out') || (can('users.stop_spaces') && user.runningCount > 0) || (can('spaces.view') && user.spaceCount > 0));
 
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
   function applyResult(name, path, data) {
     result = { section: SECTIONS[name], text: data.message || 'Saved.', error: false };
     if (data.data) user = { ...user, ...data.data };
-    dispatch('changed');
-    if (path === 'delete') dispatch('close');
+    onchanged?.();
+    if (path === 'delete') onclose?.();
   }
 
   async function act(name, path, body = {}, prompt = null) {
@@ -100,13 +96,17 @@
   };
 
   function close() {
-    dispatch('close');
+    onclose?.();
   }
 </script>
 
-<Modal label="Manage {user.username}" busy={busy !== ''} on:close={close}>
-  <svelte:fragment slot="title">{user.username}</svelte:fragment>
-  <svelte:fragment slot="sub">{user.email} · ID {user.id}</svelte:fragment>
+<Modal label="Manage {user.username}" busy={busy !== ''} onclose={close}>
+  {#snippet title()}
+    {user.username}
+  {/snippet}
+  {#snippet sub()}
+    {user.email} · ID {user.id}
+  {/snippet}
 
   <div class="badges">
     {#if user.is_superadmin}<span class="badge strong">Superadmin</span>{/if}
@@ -136,7 +136,7 @@
               Running at once
               <input type="number" min="0" max="10" bind:value={maxRunning} />
             </label>
-            <button class="btn btn-secondary" disabled={busy !== '' || (maxSpaces === user.max_spaces && maxRunning === user.max_running)} on:click={() => act('limits', 'update', { max_spaces: Number(maxSpaces), max_running: Number(maxRunning) })}>
+            <button class="btn btn-secondary" disabled={busy !== '' || (maxSpaces === user.max_spaces && maxRunning === user.max_running)} onclick={() => act('limits', 'update', { max_spaces: Number(maxSpaces), max_running: Number(maxRunning) })}>
               {busy === 'limits' ? 'Saving...' : 'Save'}
             </button>
           </div>
@@ -150,7 +150,7 @@
             <span class="setting-name">Roles</span>
             <span class="setting-desc">{(user.roles ?? []).map((role) => role.name).join(', ') || 'No roles'}</span>
           </div>
-          <button class="btn btn-link btn-sm" on:click={() => dispatch('openroles')}>Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}</button>
+          <button class="btn btn-link btn-sm" onclick={() => onopenroles?.()}>Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}</button>
         </div>
       {/if}
 
@@ -168,7 +168,7 @@
             aria-checked={Boolean(user.is_superadmin)}
             aria-labelledby="superadmin-label"
             disabled={busy !== '' || isSelf}
-            on:click={() => act('superadmin', 'superadmin', { is_superadmin: !user.is_superadmin }, user.is_superadmin ? PROMPTS.removeSuperadmin() : PROMPTS.makeSuperadmin())}
+            onclick={() => act('superadmin', 'superadmin', { is_superadmin: !user.is_superadmin }, user.is_superadmin ? PROMPTS.removeSuperadmin() : PROMPTS.makeSuperadmin())}
           ></button>
           {#if result?.section === 'superadmin'}<p class="result" class:error={result.error} role={result.error ? 'alert' : 'status'}>{result.text}</p>{/if}
         </div>
@@ -192,7 +192,7 @@
             aria-checked={Boolean(user.beta_access || user.is_superadmin)}
             aria-labelledby="beta-label"
             disabled={busy !== '' || user.is_superadmin}
-            on:click={() => act('beta', 'beta', { beta_access: !user.beta_access })}
+            onclick={() => act('beta', 'beta', { beta_access: !user.beta_access })}
           ></button>
           {#if result?.section === 'beta'}<p class="result" class:error={result.error} role={result.error ? 'alert' : 'status'}>{result.text}</p>{/if}
         </div>
@@ -202,15 +202,15 @@
     {#if hasActions}
       <div class="row actions">
         {#if can('spaces.view') && user.spaceCount > 0}
-          <button class="btn btn-secondary" on:click={() => dispatch('showspaces', user)}>Show their spaces</button>
+          <button class="btn btn-secondary" onclick={() => onshowspaces?.(user)}>Show their spaces</button>
         {/if}
         {#if can('users.sign_out')}
-          <button class="btn btn-secondary" disabled={busy !== ''} on:click={() => act('signout', 'sign-out', {}, PROMPTS.signOut())}>
+          <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => act('signout', 'sign-out', {}, PROMPTS.signOut())}>
             {busy === 'signout' ? 'Signing out...' : 'Sign out everywhere'}
           </button>
         {/if}
         {#if can('users.stop_spaces') && user.runningCount > 0}
-          <button class="btn btn-secondary" disabled={busy !== ''} on:click={() => act('stop', 'stop-spaces', {}, PROMPTS.stop())}>
+          <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => act('stop', 'stop-spaces', {}, PROMPTS.stop())}>
             {busy === 'stop' ? 'Stopping...' : 'Stop running spaces'}
           </button>
         {/if}
@@ -224,7 +224,7 @@
           <span class="setting-name">Delete account</span>
           <span class="setting-desc">With {user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`} and files. Can't be undone.</span>
         </span>
-        <button class="btn btn-danger" disabled={busy !== ''} on:click={() => act('delete', 'delete', {}, PROMPTS.remove())}>
+        <button class="btn btn-danger" disabled={busy !== ''} onclick={() => act('delete', 'delete', {}, PROMPTS.remove())}>
           {busy === 'delete' ? 'Deleting...' : 'Delete user'}
         </button>
       </div>

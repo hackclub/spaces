@@ -1,24 +1,23 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
-  import { confirmAction } from '../confirm.js';
+  import { confirmAction } from '../confirm.svelte.js';
   import * as adminApi from '../api/admin.js';
   import { PAGE_SIZE, formatDate, formatDateTime, lastOpened, matches, spaceSorts, spaceStatuses } from './helpers.js';
 
-  export let can;
-  export let canModerate = false;
-  export let spaces = [];
-  export let loadingSpaces = true;
-  export let inactiveDays = 90;
-  export let spaceSearch = '';
-  export let spaceType = 'all';
-  export let spaceStatus = 'all';
-  export let spaceSort = 'newest';
-  export let spaceLimit = PAGE_SIZE;
-  export let selectedSpaces = new Set();
-
-  const dispatch = createEventDispatcher();
-
-  $: allSelected = shownSpaces.length > 0 && shownSpaces.every(s => selectedSpaces.has(s.id));
+  let {
+    can,
+    canModerate = false,
+    spaces = [],
+    loadingSpaces = true,
+    inactiveDays = 90,
+    spaceSearch = $bindable(''),
+    spaceType = $bindable('all'),
+    spaceStatus = $bindable('all'),
+    spaceSort = $bindable('newest'),
+    spaceLimit = $bindable(PAGE_SIZE),
+    selectedSpaces = $bindable(new Set()),
+    ondeleted,
+    onmoderate
+  } = $props();
 
   function toggleSpaceSelection(spaceId) {
     if (selectedSpaces.has(spaceId)) {
@@ -26,7 +25,7 @@
     } else {
       selectedSpaces.add(spaceId);
     }
-    selectedSpaces = selectedSpaces;
+    selectedSpaces = new Set(selectedSpaces);
   }
 
   function toggleSelectAll() {
@@ -37,8 +36,8 @@
     }
   }
 
-  let bulk = null;
-  let copiedId = null;
+  let bulk = $state(null);
+  let copiedId = $state(null);
   let copiedTimer;
 
   async function copySandbox(space) {
@@ -83,23 +82,9 @@
       bulk.done += 1;
     }
     bulk.running = false;
-    dispatch('deleted', bulk.deleted);
+    ondeleted?.(bulk.deleted);
     selectedSpaces = new Set(bulk.failed);
   }
-
-  $: bulkSummary = !bulk || bulk.running ? '' : [
-    bulk.deleted.length ? `Deleted ${plural(bulk.deleted.length, 'space')}.` : '',
-    bulk.failed.length ? `Couldn't delete ${bulk.failed.map(id => `#${id}`).join(', ')}: ${bulk.reason} ${bulk.failed.length === 1 ? "It's" : "They're"} still selected.` : ''
-  ].filter(Boolean).join(' ');
-
-  $: spaceTypes = [...new Set(spaces.map(space => space.type).filter(Boolean))].sort();
-
-  $: filteredSpaces = spaces
-    .filter(space => spaceType === 'all' || space.type === spaceType)
-    .filter((space) => spaceStatuses[spaceStatus](space, inactiveDays))
-    .filter(space => matches(spaceSearch, [space.id, space.name, space.type, space.username, space.email, space.sandbox_name]))
-    .sort(spaceSorts[spaceSort]);
-  $: shownSpaces = filteredSpaces.slice(0, spaceLimit);
 
   function deleteSpace(space) {
     return confirmAction({
@@ -112,11 +97,23 @@
       busyLabel: 'Deleting…',
       action: async () => {
         await adminApi.deleteSpace(space.id);
-        dispatch('deleted', [space.id]);
-        if (selectedSpaces.delete(space.id)) selectedSpaces = selectedSpaces;
+        ondeleted?.([space.id]);
+        if (selectedSpaces.delete(space.id)) selectedSpaces = new Set(selectedSpaces);
       }
     });
   }
+  let filteredSpaces = $derived(spaces
+    .filter(space => spaceType === 'all' || space.type === spaceType)
+    .filter((space) => spaceStatuses[spaceStatus](space, inactiveDays))
+    .filter(space => matches(spaceSearch, [space.id, space.name, space.type, space.username, space.email, space.sandbox_name]))
+    .sort(spaceSorts[spaceSort]));
+  let shownSpaces = $derived(filteredSpaces.slice(0, spaceLimit));
+  let allSelected = $derived(shownSpaces.length > 0 && shownSpaces.every(s => selectedSpaces.has(s.id)));
+  let bulkSummary = $derived(!bulk || bulk.running ? '' : [
+    bulk.deleted.length ? `Deleted ${plural(bulk.deleted.length, 'space')}.` : '',
+    bulk.failed.length ? `Couldn't delete ${bulk.failed.map(id => `#${id}`).join(', ')}: ${bulk.reason} ${bulk.failed.length === 1 ? "It's" : "They're"} still selected.` : ''
+  ].filter(Boolean).join(' '));
+  let spaceTypes = $derived([...new Set(spaces.map(space => space.type).filter(Boolean))].sort());
 </script>
 
 <div class="spaces-controls">
@@ -152,7 +149,7 @@
 </div>
 <div class="spaces-controls">
   {#if can('spaces.delete') && selectedSpaces.size > 0 && !bulk?.running}
-    <button on:click={deleteSelectedSpaces} class="btn btn-danger">
+    <button onclick={deleteSelectedSpaces} class="btn btn-danger">
       Delete selected ({selectedSpaces.size})
     </button>
   {/if}
@@ -165,7 +162,7 @@
     {:else if bulkSummary}
       <span class="bulk-result" class:error={bulk.failed.length > 0}>
         {bulkSummary}
-        <button class="btn btn-icon btn-sm dismiss-btn" aria-label="Dismiss" on:click={() => (bulk = null)}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg></button>
+        <button class="btn btn-icon btn-sm dismiss-btn" aria-label="Dismiss" onclick={() => (bulk = null)}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg></button>
       </span>
     {/if}
   </div>
@@ -177,7 +174,7 @@
     <table>
       <thead>
         <tr>
-          {#if can('spaces.delete')}<th><input type="checkbox" aria-label="Select all shown spaces" checked={allSelected} disabled={bulk?.running} on:change={toggleSelectAll} /></th>{/if}
+          {#if can('spaces.delete')}<th><input type="checkbox" aria-label="Select all shown spaces" checked={allSelected} disabled={bulk?.running} onchange={toggleSelectAll} /></th>{/if}
           <th>ID</th>
           <th>Name</th>
           <th>Type</th>
@@ -193,7 +190,7 @@
       <tbody>
         {#each shownSpaces as space (space.id)}
           <tr>
-            {#if can('spaces.delete')}<td><input type="checkbox" aria-label="Select space #{space.id}" checked={selectedSpaces.has(space.id)} disabled={bulk?.running} on:change={() => toggleSpaceSelection(space.id)} /></td>{/if}
+            {#if can('spaces.delete')}<td><input type="checkbox" aria-label="Select space #{space.id}" checked={selectedSpaces.has(space.id)} disabled={bulk?.running} onchange={() => toggleSpaceSelection(space.id)} /></td>{/if}
             <td>{space.id}</td>
             <td>{space.name ?? '—'}</td>
             <td class="nowrap">{space.type}</td>
@@ -209,7 +206,7 @@
               {#if space.sandbox_name}
                 <span class="sandbox">
                   <code class="sandbox-name" title={space.sandbox_name}>{space.sandbox_name}</code>
-                  <button class="btn btn-icon btn-sm copy-btn" aria-label="Copy sandbox ID {space.sandbox_name}" title={copiedId === space.id ? 'Copied' : 'Copy sandbox ID'} on:click={() => copySandbox(space)}>
+                  <button class="btn btn-icon btn-sm copy-btn" aria-label="Copy sandbox ID {space.sandbox_name}" title={copiedId === space.id ? 'Copied' : 'Copy sandbox ID'} onclick={() => copySandbox(space)}>
                     {#if copiedId === space.id}
                       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
                     {:else}
@@ -224,10 +221,10 @@
             {#if canModerate || can('spaces.delete')}
               <td class="row-actions">
                 {#if canModerate}
-                  <button class="btn btn-secondary btn-sm" on:click={() => dispatch('moderate', space)}>Moderate</button>
+                  <button class="btn btn-secondary btn-sm" onclick={() => onmoderate?.(space)}>Moderate</button>
                 {/if}
                 {#if can('spaces.delete')}
-                  <button on:click={() => deleteSpace(space)} class="btn btn-quiet-danger btn-sm" disabled={bulk?.running}>Delete</button>
+                  <button onclick={() => deleteSpace(space)} class="btn btn-quiet-danger btn-sm" disabled={bulk?.running}>Delete</button>
                 {/if}
               </td>
             {/if}
@@ -237,7 +234,7 @@
     </table>
   </div>
   {#if filteredSpaces.length > shownSpaces.length}
-    <button class="btn btn-quiet show-more" on:click={() => (spaceLimit += PAGE_SIZE)}>
+    <button class="btn btn-quiet show-more" onclick={() => (spaceLimit += PAGE_SIZE)}>
       Show more ({filteredSpaces.length - shownSpaces.length} left)
     </button>
   {/if}

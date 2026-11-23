@@ -1,6 +1,6 @@
 <script>
   import { themes } from "../../themes.js";
-  import { currentTheme, setTheme } from "../../stores/theme.js";
+  import { theme } from "../../stores/theme.svelte.js";
 
   const THEME_PREVIEWS = {
     darkGradient: "linear-gradient(135deg, #0a0f1a 0%, #1a2a3a 50%, #0f1a2a 100%)",
@@ -18,14 +18,14 @@
   <div class="settings-panel">
     <div class="row row-stack">
       <div class="theme-grid" role="radiogroup" aria-labelledby="appearance-heading">
-        {#each Object.entries(themes) as [key, theme] (key)}
+        {#each Object.entries(themes) as [key, option] (key)}
           <button
             type="button"
             class="theme-card"
-            class:selected={$currentTheme === key}
+            class:selected={theme.current === key}
             role="radio"
-            aria-checked={$currentTheme === key}
-            on:click={() => setTheme(key)}
+            aria-checked={theme.current === key}
+            onclick={() => theme.set(key)}
           >
             <span class="theme-preview" data-theme={key} style:background={THEME_PREVIEWS[key]}>
               <span class="theme-preview-panel">
@@ -35,8 +35,8 @@
               </span>
             </span>
             <span class="theme-name">
-              {theme.name}
-              {#if $currentTheme === key}
+              {option.name}
+              {#if theme.current === key}
                 <svg class="theme-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
               {/if}
             </span>

@@ -1,22 +1,21 @@
 <script>
-  import { createEventDispatcher } from "svelte";
   import { errorMessage } from "../api/client.js";
   import { linkHackatime } from "../api/oauth.js";
   import Modal from "../components/Modal.svelte";
 
-  export let space = null;
+  let { space = $bindable(null), oncontinue } = $props();
 
-  const dispatch = createEventDispatcher();
+  let switchConnecting = $state(false);
+  let switchError = $state("");
 
-  let switchConnecting = false;
-  let switchError = "";
-
-  $: if (space) switchError = "";
+  $effect.pre(() => {
+    if (space) switchError = "";
+  });
 
   function openWithoutSwitching() {
     const chosen = space;
     space = null;
-    if (chosen) dispatch("continue", chosen);
+    if (chosen) oncontinue?.(chosen);
   }
 
   async function connectHackatimeFromPrompt() {
@@ -38,16 +37,18 @@
 </script>
 
 {#if space}
-  <Modal size="sm" busy={switchConnecting} on:close={() => (space = null)}>
-    <svelte:fragment slot="title">Connect Hackatime to keep tracking your time</svelte:fragment>
+  <Modal size="sm" busy={switchConnecting} onclose={() => (space = null)}>
+    {#snippet title()}
+        Connect Hackatime to keep tracking your time
+      {/snippet}
     <p class="dialog-text">
       Spaces now connects to Hackatime directly instead of using a pasted API key.
       It takes one click, and your key stays up to date by itself.
     </p>
     {#if switchError}<p class="error-message small" role="alert">{switchError}</p>{/if}
     <div class="dialog-actions">
-      <button class="btn btn-secondary" on:click={openWithoutSwitching} disabled={switchConnecting}>Not now</button>
-      <button class="btn btn-primary" on:click={connectHackatimeFromPrompt} disabled={switchConnecting}>
+      <button class="btn btn-secondary" onclick={openWithoutSwitching} disabled={switchConnecting}>Not now</button>
+      <button class="btn btn-primary" onclick={connectHackatimeFromPrompt} disabled={switchConnecting}>
         {switchConnecting ? "Redirecting…" : "Connect Hackatime"}
       </button>
     </div>

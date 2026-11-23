@@ -1,24 +1,24 @@
 <script>
-  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
+  let { onauthenticated, onclubmember } = $props();
+
+  import { onMount, onDestroy } from 'svelte';
   import { errorMessage } from './api/client.js';
   import { hackClubLoginUrl } from './api/oauth.js';
   import { login, requestLoginCode, signup } from './api/users.js';
   import '../styles/auth.css';
   import FlagIcon from '../assets/flag.svg?raw';
 
-  const dispatch = createEventDispatcher();
-
-  let step = 'email';
-  let email = '';
-  let username = '';
-  let verificationCode = '';
-  let error = '';
-  let oauthError = '';
-  let loading = false;
-  let needsAccount = false;
-  let resending = false;
-  let resendNotice = '';
-  let resendCooldown = 0;
+  let step = $state('email');
+  let email = $state('');
+  let username = $state('');
+  let verificationCode = $state('');
+  let error = $state('');
+  let oauthError = $state('');
+  let loading = $state(false);
+  let needsAccount = $state(false);
+  let resending = $state(false);
+  let resendNotice = $state('');
+  let resendCooldown = $state(0);
   let resendTimer;
 
   const RESEND_COOLDOWN_SECONDS = 60;
@@ -113,7 +113,7 @@
 
     try {
       await login({ email, verificationCode: parseInt(verificationCode) });
-      dispatch('authenticated');
+      onauthenticated?.();
     } catch (err) {
       if (err.status === 404) {
         needsAccount = true;
@@ -131,7 +131,7 @@
 
     try {
       await signup({ email, username, verificationCode: parseInt(verificationCode) });
-      dispatch('authenticated');
+      onauthenticated?.();
     } catch (err) {
       error = errorMessage(err, "Couldn't create your account.");
     } finally {
@@ -159,7 +159,7 @@
           <div class="error-message">{oauthError}</div>
         {/if}
 
-        <button class="btn btn-primary btn-lg btn-block hackclub-button" type="button" on:click={loginWithHackClub}>
+        <button class="btn btn-primary btn-lg btn-block hackclub-button" type="button" onclick={loginWithHackClub}>
           <span class="hackclub-icon" aria-hidden="true">{@html FlagIcon}</span>
           Continue with Hack Club
         </button>
@@ -169,7 +169,10 @@
           <span>or</span>
         </div>
 
-        <form on:submit|preventDefault={sendVerificationCode}>
+        <form onsubmit={(event) => {
+    event.preventDefault();
+    sendVerificationCode();
+  }}>
           <div class="form-group">
             <label class="form-label" for="email">
               Email
@@ -195,7 +198,7 @@
         </form>
 
         <div class="auth-mode-switch">
-          Club member? <button type="button" class="link-button" on:click={() => dispatch('clubmember')}>Use club member sign-in</button>
+          Club member? <button type="button" class="link-button" onclick={() => onclubmember?.()}>Use club member sign-in</button>
         </div>
       {:else}
         <div class="verification-notice">
@@ -208,7 +211,10 @@
           {/if}
         </div>
 
-        <form on:submit|preventDefault={needsAccount ? handleSignup : handleLogin}>
+        <form onsubmit={(event) => {
+    event.preventDefault();
+    (needsAccount ? handleSignup : handleLogin)();
+  }}>
           <div class="form-group">
             <label class="form-label" for="code">
               Verification code
@@ -258,13 +264,13 @@
             </button>
           {/if}
 
-          <button class="btn btn-secondary btn-lg btn-block secondary-button" type="button" on:click={resendCode} disabled={resending || resendCooldown > 0}>
+          <button class="btn btn-secondary btn-lg btn-block secondary-button" type="button" onclick={resendCode} disabled={resending || resendCooldown > 0}>
             {resending ? 'Sending...' : resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
           </button>
 
           <p class="resend-status" role="status">{resendNotice}</p>
 
-          <button class="btn btn-quiet btn-block quiet-button" type="button" on:click={useDifferentEmail}>
+          <button class="btn btn-quiet btn-block quiet-button" type="button" onclick={useDifferentEmail}>
             Use a different email
           </button>
         </form>

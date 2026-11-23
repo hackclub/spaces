@@ -1,15 +1,14 @@
 <script>
-  import { createEventDispatcher, onDestroy } from "svelte";
+  let { onclose } = $props();
+  import { onDestroy } from "svelte";
   import { errorMessage } from "./api/client.js";
   import { linkHackatime } from "./api/oauth.js";
   import { answerHackatimePrompt } from "./api/users.js";
   import Modal from "./components/Modal.svelte";
 
-  const dispatch = createEventDispatcher();
-
-  let step = "ask";
-  let loading = false;
-  let error = "";
+  let step = $state("ask");
+  let loading = $state(false);
+  let error = $state("");
   let toastTimer;
 
   const markAnswered = () =>
@@ -37,23 +36,25 @@
     if (loading) return;
     step = "toast";
     markAnswered();
-    toastTimer = setTimeout(() => dispatch("close"), 5000);
+    toastTimer = setTimeout(() => onclose?.(), 5000);
   }
 
   onDestroy(() => clearTimeout(toastTimer));
 </script>
 
 {#if step === "ask"}
-  <Modal size="sm" busy={loading} on:close={() => dispatch("close")}>
-    <svelte:fragment slot="title">Track your time with Hackatime?</svelte:fragment>
+  <Modal size="sm" busy={loading} onclose={() => onclose?.()}>
+    {#snippet title()}
+        Track your time with Hackatime?
+      {/snippet}
     <p class="dialog-text">
       Connect Hackatime and your spaces will log your coding time automatically,
       so it counts toward Hack Club's You Ship, We Ship programs.
     </p>
     {#if error}<p class="error-message small" role="alert">{error}</p>{/if}
     <div class="dialog-actions">
-      <button class="btn btn-secondary" on:click={later} disabled={loading}>Maybe later</button>
-      <button class="btn btn-primary" on:click={connect} disabled={loading}>
+      <button class="btn btn-secondary" onclick={later} disabled={loading}>Maybe later</button>
+      <button class="btn btn-primary" onclick={connect} disabled={loading}>
         {loading ? "Redirecting…" : "Yes, connect Hackatime"}
       </button>
     </div>

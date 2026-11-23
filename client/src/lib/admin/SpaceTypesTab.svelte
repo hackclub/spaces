@@ -3,11 +3,11 @@
   import { listSpaceTypes, rebuildTemplates } from '../api/admin.js';
   import { formatDateTime } from '../dates.js';
 
-  let types = [];
-  let loading = true;
-  let error = '';
-  let rebuilding = '';
-  let message = '';
+  let types = $state([]);
+  let loading = $state(true);
+  let error = $state('');
+  let rebuilding = $state('');
+  let message = $state('');
 
   const KIND_LABELS = { editor: 'Code editor', gui: 'Desktop app', web: 'Web app' };
 
@@ -22,7 +22,6 @@
     }
     return `${value.toFixed(unit ? 1 : 0)} ${units[unit]}`;
   }
-
 
   function versionText(item, version) {
     if (version.current) return version.current;
@@ -86,7 +85,7 @@
         or within a day when a type's image changes. Rebuilding picks up the newest version of linuxserver images.
       </p>
     </div>
-    <button class="btn btn-secondary" on:click={() => rebuild()} disabled={rebuilding !== ''}>
+    <button class="btn btn-secondary" onclick={() => rebuild()} disabled={rebuilding !== ''}>
       {rebuilding === 'all' ? 'Rebuilding all, this takes a few minutes...' : 'Rebuild all templates'}
     </button>
   </div>
@@ -140,7 +139,7 @@
               </td>
               <td>
                 {#if item.template}
-                  <button class="btn btn-secondary btn-sm" on:click={() => rebuild(item.type)} disabled={rebuilding !== ''}>
+                  <button class="btn btn-secondary btn-sm" onclick={() => rebuild(item.type)} disabled={rebuilding !== ''}>
                     {rebuilding === item.type ? 'Rebuilding...' : 'Rebuild'}
                   </button>
                 {/if}

@@ -1,51 +1,24 @@
 <script>
-  import { onMount, createEventDispatcher } from 'svelte';
+  import { onMount } from 'svelte';
   import { roleAction, roleInviteAction } from '../api/admin.js';
-  import { confirmAction } from '../confirm.js';
+  import { confirmAction } from '../confirm.svelte.js';
   import { formatDate } from '../dates.js';
 
-  export let users = [];
+  let { users = [], onchanged, onviewas } = $props();
 
-  const dispatch = createEventDispatcher();
-
-  let roles = [];
-  let permissions = [];
-  let loading = true;
-  let loadError = '';
-  let selectedId = null;
-  let draft = null;
-  let members = [];
-  let invites = [];
-  let membersLoading = false;
-  let memberSearch = '';
-  let busy = '';
-  let message = '';
-  let error = '';
-
-  $: categories = [...new Set(permissions.map((permission) => permission.category))];
-  $: perkKeys = new Set(permissions.filter((permission) => permission.perk).map((permission) => permission.key));
-  $: isStaffRole = (role) => role.permissions.some((key) => !perkKeys.has(key)) || (role.grants ?? []).length > 0;
-  $: givable = draft ? roles.filter((role) => role.id !== draft.id && !isStaffRole(role)) : [];
-  $: givenBy = draft && !isNew ? roles.filter((role) => (role.grants ?? []).includes(draft.id)) : [];
-  $: grantsChanged = draft && selected && (draft.grants.length !== (selected.grants ?? []).length || draft.grants.some((id) => !(selected.grants ?? []).includes(id)));
-  $: selected = roles.find((role) => role.id === selectedId) ?? null;
-  $: isNew = draft && draft.id === null;
-  $: changed = draft && (isNew || !selected || draft.name !== selected.name || (draft.description ?? '') !== (selected.description ?? '')
-    || draft.permissions.length !== selected.permissions.length || draft.permissions.some((key) => !selected.permissions.includes(key)) || grantsChanged);
-  $: memberIds = new Set(members.map((member) => member.id));
-  $: candidates = memberSearch.trim()
-    ? users
-      .filter((user) => !memberIds.has(user.id))
-      .filter((user) => [user.username, user.email, String(user.id)].some((value) => value?.toLowerCase().includes(memberSearch.trim().toLowerCase())))
-      .slice(0, 8)
-    : [];
-  $: roleInvites = invites.filter((invite) => invite.role_id === selectedId);
-  $: searchEmail = memberSearch.trim().toLowerCase();
-  $: inviteEmail = searchEmail.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(searchEmail)
-    && !users.some((user) => user.email?.toLowerCase() === searchEmail)
-    && !roleInvites.some((invite) => invite.email === searchEmail)
-    ? searchEmail
-    : '';
+  let roles = $state([]);
+  let permissions = $state([]);
+  let loading = $state(true);
+  let loadError = $state('');
+  let selectedId = $state(null);
+  let draft = $state(null);
+  let members = $state([]);
+  let invites = $state([]);
+  let membersLoading = $state(false);
+  let memberSearch = $state('');
+  let busy = $state('');
+  let message = $state('');
+  let error = $state('');
 
   async function loadRoles() {
     try {
@@ -135,7 +108,7 @@
     const role = roles.find((existing) => existing.id === result.data.id);
     if (role) pick(role);
     message = result.message;
-    dispatch('changed');
+    onchanged?.();
   });
 
   async function remove() {
@@ -160,7 +133,7 @@
     }
     await loadRoles();
     message = result.message;
-    dispatch('changed');
+    onchanged?.();
   }
 
   const changeMember = (user, adding) => run(`member-${user.id}`, async () => {
@@ -168,7 +141,7 @@
     memberSearch = '';
     await Promise.all([loadMembers(selectedId), loadRoles()]);
     message = result.message;
-    dispatch('changed');
+    onchanged?.();
   });
 
   const changeInvite = (email, granted) => run(`invite-${email}`, async () => {
@@ -182,6 +155,30 @@
     loadRoles();
     loadInvites();
   });
+  let categories = $derived([...new Set(permissions.map((permission) => permission.category))]);
+  let perkKeys = $derived(new Set(permissions.filter((permission) => permission.perk).map((permission) => permission.key)));
+  let isStaffRole = $derived((role) => role.permissions.some((key) => !perkKeys.has(key)) || (role.grants ?? []).length > 0);
+  let givable = $derived(draft ? roles.filter((role) => role.id !== draft.id && !isStaffRole(role)) : []);
+  let isNew = $derived(draft && draft.id === null);
+  let givenBy = $derived(draft && !isNew ? roles.filter((role) => (role.grants ?? []).includes(draft.id)) : []);
+  let selected = $derived(roles.find((role) => role.id === selectedId) ?? null);
+  let grantsChanged = $derived(draft && selected && (draft.grants.length !== (selected.grants ?? []).length || draft.grants.some((id) => !(selected.grants ?? []).includes(id))));
+  let changed = $derived(draft && (isNew || !selected || draft.name !== selected.name || (draft.description ?? '') !== (selected.description ?? '')
+    || draft.permissions.length !== selected.permissions.length || draft.permissions.some((key) => !selected.permissions.includes(key)) || grantsChanged));
+  let memberIds = $derived(new Set(members.map((member) => member.id)));
+  let candidates = $derived(memberSearch.trim()
+    ? users
+      .filter((user) => !memberIds.has(user.id))
+      .filter((user) => [user.username, user.email, String(user.id)].some((value) => value?.toLowerCase().includes(memberSearch.trim().toLowerCase())))
+      .slice(0, 8)
+    : []);
+  let roleInvites = $derived(invites.filter((invite) => invite.role_id === selectedId));
+  let searchEmail = $derived(memberSearch.trim().toLowerCase());
+  let inviteEmail = $derived(searchEmail.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(searchEmail)
+    && !users.some((user) => user.email?.toLowerCase() === searchEmail)
+    && !roleInvites.some((invite) => invite.email === searchEmail)
+    ? searchEmail
+    : '');
 </script>
 
 <div class="roles">
@@ -193,11 +190,11 @@
     <div class="role-list">
       <div class="list-header">
         <h2>Roles</h2>
-        <button class="btn btn-secondary" on:click={startNew}>New role</button>
+        <button class="btn btn-secondary" onclick={startNew}>New role</button>
       </div>
       <p class="note">Someone's permissions are everything from all of their roles together. Superadmins have every permission.</p>
       {#each roles as role (role.id)}
-        <button class="role-row" class:active={role.id === selectedId} on:click={() => pick(role)}>
+        <button class="role-row" class:active={role.id === selectedId} onclick={() => pick(role)}>
           <span class="role-name">{role.name}</span>
           <span class="role-meta">{role.permissions.length} permission{role.permissions.length === 1 ? '' : 's'}{(role.grants ?? []).length ? ` · gives ${role.grants.length} role${role.grants.length === 1 ? '' : 's'}` : ''} · {role.memberCount} {role.memberCount === 1 ? 'person' : 'people'}</span>
           {#if role.description}<span class="role-meta">{role.description}</span>{/if}
@@ -222,11 +219,11 @@
         {#each categories as category}
           <fieldset>
             <legend>
-              <button class="btn btn-link btn-sm" on:click={() => toggleCategory(category)}>{category}</button>
+              <button class="btn btn-link btn-sm" onclick={() => toggleCategory(category)}>{category}</button>
             </legend>
             {#each permissions.filter((permission) => permission.category === category) as permission}
               <label class="permission">
-                <input type="checkbox" checked={draft.permissions.includes(permission.key)} on:change={() => togglePermission(permission.key)} />
+                <input type="checkbox" checked={draft.permissions.includes(permission.key)} onchange={() => togglePermission(permission.key)} />
                 <span>{permission.label} <code>{permission.key}</code></span>
               </label>
             {/each}
@@ -242,7 +239,7 @@
             <fieldset>
               {#each givable as role (role.id)}
                 <label class="permission">
-                  <input type="checkbox" checked={draft.grants.includes(role.id)} on:change={() => toggleGrant(role.id)} />
+                  <input type="checkbox" checked={draft.grants.includes(role.id)} onchange={() => toggleGrant(role.id)} />
                   <span>{role.name}{#if role.description} <code>{role.description}</code>{/if}</span>
                 </label>
               {/each}
@@ -253,14 +250,14 @@
         {/if}
 
         <div class="row">
-          <button class="btn btn-primary" disabled={busy !== '' || !changed || !draft.name.trim()} on:click={save}>
+          <button class="btn btn-primary" disabled={busy !== '' || !changed || !draft.name.trim()} onclick={save}>
             {busy === 'save' ? 'Saving...' : isNew ? 'Create role' : 'Save role'}
           </button>
           {#if !isNew}
-            <button class="btn btn-secondary" disabled={busy !== '' || changed} title={changed ? 'Save your changes first' : ''} on:click={() => dispatch('viewas', selected)}>
+            <button class="btn btn-secondary" disabled={busy !== '' || changed} title={changed ? 'Save your changes first' : ''} onclick={() => onviewas?.(selected)}>
               See the panel as this role
             </button>
-            <button class="btn btn-danger" disabled={busy !== '' || members.length > 0} title={members.length ? 'Remove everyone from this role first' : ''} on:click={remove}>
+            <button class="btn btn-danger" disabled={busy !== '' || members.length > 0} title={members.length ? 'Remove everyone from this role first' : ''} onclick={remove}>
               Delete role
             </button>
           {/if}
@@ -275,7 +272,7 @@
               {#each candidates as user (user.id)}
                 <li>
                   <span>{user.username} <span class="role-meta">{user.email}</span></span>
-                  <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => changeMember(user, true)}>Add</button>
+                  <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => changeMember(user, true)}>Add</button>
                 </li>
               {/each}
             </ul>
@@ -283,7 +280,7 @@
             <ul class="people">
               <li>
                 <span>{inviteEmail} <span class="role-meta">Nobody uses this email yet</span></span>
-                <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => changeInvite(inviteEmail, true)}>Give when they sign in</button>
+                <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => changeInvite(inviteEmail, true)}>Give when they sign in</button>
               </li>
             </ul>
           {:else if memberSearch.trim()}
@@ -303,7 +300,7 @@
                     {#if member.is_superadmin}<span class="tag">Superadmin</span>{/if}
                     <span class="role-meta">{member.email}</span>
                   </span>
-                  <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => changeMember(member, false)}>
+                  <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => changeMember(member, false)}>
                     {busy === `member-${member.id}` ? 'Removing...' : 'Remove'}
                   </button>
                 </li>
@@ -320,7 +317,7 @@
                     {invite.email}
                     <span class="role-meta">{invite.granted_by ? `from ${invite.granted_by} · ` : ''}{formatDate(invite.created_at)}</span>
                   </span>
-                  <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => changeInvite(invite.email, false)}>
+                  <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => changeInvite(invite.email, false)}>
                     {busy === `invite-${invite.email}` ? 'Removing...' : 'Remove'}
                   </button>
                 </li>

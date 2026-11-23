@@ -1,23 +1,27 @@
 <script>
-  export let spaceTypes = [];
-  export let value;
-  export let search = "";
-  export let chosen = "All";
-  export let disabled = false;
+  let {
+    spaceTypes = [],
+    value = $bindable(),
+    search = $bindable(""),
+    chosen = $bindable("All"),
+    disabled = false
+  } = $props();
 
   const SEARCH_THRESHOLD = 6;
 
-  $: typeCategories = [...new Set(spaceTypes.map((spaceType) => spaceType.category || "Other"))];
-  $: if (chosen !== "All" && !typeCategories.includes(chosen)) chosen = "All";
-  $: typeQuery = search.trim().toLowerCase();
-  $: visibleTypes = spaceTypes
+  let typeCategories = $derived([...new Set(spaceTypes.map((spaceType) => spaceType.category || "Other"))]);
+  $effect.pre(() => {
+    if (chosen !== "All" && !typeCategories.includes(chosen)) chosen = "All";
+  });
+  let typeQuery = $derived(search.trim().toLowerCase());
+  let visibleTypes = $derived(spaceTypes
     .filter((spaceType) => chosen === "All" || (spaceType.category || "Other") === chosen)
     .filter((spaceType) => !typeQuery || [spaceType.label, spaceType.description, spaceType.category, spaceType.details]
-      .some((text) => text?.toLowerCase().includes(typeQuery)));
-  $: typeGroups = typeCategories
+      .some((text) => text?.toLowerCase().includes(typeQuery))));
+  let typeGroups = $derived(typeCategories
     .map((category) => ({ category, types: visibleTypes.filter((spaceType) => (spaceType.category || "Other") === category) }))
-    .filter((group) => group.types.length);
-  $: showTypeGroups = chosen === "All" && typeCategories.length > 1;
+    .filter((group) => group.types.length));
+  let showTypeGroups = $derived(chosen === "All" && typeCategories.length > 1);
 </script>
 
 <fieldset class="type-picker" {disabled}>
@@ -42,7 +46,7 @@
               class="type-chip"
               class:active={category === chosen}
               aria-pressed={category === chosen}
-              on:click={() => (chosen = category)}
+              onclick={() => (chosen = category)}
             >
               {category}
             </button>
@@ -78,7 +82,7 @@
     {:else}
       <p class="type-empty">
         No space types match{search.trim() ? ` "${search.trim()}"` : ""}.
-        <button type="button" class="link-button" on:click={() => { search = ""; chosen = "All"; }}>Show all</button>
+        <button type="button" class="link-button" onclick={() => { search = ""; chosen = "All"; }}>Show all</button>
       </p>
     {/each}
   </div>

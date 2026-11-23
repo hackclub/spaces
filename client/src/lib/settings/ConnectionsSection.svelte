@@ -4,16 +4,15 @@
   import HackatimeConnection from "./HackatimeConnection.svelte";
   import GitHubConnection from "./GitHubConnection.svelte";
 
-  export let user;
-  export let refreshUser;
+  let { user, refreshUser } = $props();
 
   const params = new URLSearchParams(window.location.hash.slice(1));
 
-  $: primaryConnection = (!user.hackclub_id
+  let primaryConnection = ($derived(!user.hackclub_id
     ? "hackclub"
     : !user.hackatime_linked && user.hackatime_available
       ? "hackatime"
-      : "github");
+      : "github"));
 
   onMount(() => {
     if (params.has("hackatime") || params.get("hackatime_error") || params.has("github") || params.get("github_error")) {

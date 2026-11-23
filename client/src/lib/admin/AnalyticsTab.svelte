@@ -3,15 +3,17 @@
   import * as adminApi from '../api/admin.js';
   import { formatDate, formatHours } from './helpers.js';
 
-  export let can;
-  export let analytics;
-  export let loadingAnalytics = true;
-  export let sandboxStats = null;
-  export let loadingSandboxStats = true;
-  export let stats = null;
-  export let statsDays = 30;
+  let {
+    can,
+    analytics,
+    loadingAnalytics = true,
+    sandboxStats = null,
+    loadingSandboxStats = true,
+    stats = $bindable(null),
+    statsDays = $bindable(30)
+  } = $props();
 
-  let loadingStats = false;
+  let loadingStats = $state(false);
 
   function formatBytes(bytes = 0) {
     const value = Number(bytes) || 0;
@@ -40,8 +42,10 @@
     return rows.reduce((sum, row) => sum + (row[key] ?? 0), 0);
   }
 
-  $: if (can('stats.view')) loadStats(statsDays);
-  $: statRows = stats?.daily ?? [];
+  $effect.pre(() => {
+    if (can('stats.view')) loadStats(statsDays);
+  });
+  let statRows = $derived(stats?.daily ?? []);
 </script>
 
 {#if can('stats.view')}

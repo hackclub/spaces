@@ -1,15 +1,12 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
   import * as adminApi from '../api/admin.js';
   import { formatDateTime, formatHours } from './helpers.js';
 
-  export let usage = null;
-  export let usageDays = 7;
+  let { usage = $bindable(null), usageDays = $bindable(7), onshowspaces } = $props();
 
   const HEAVY_HOURS_PER_DAY = 8;
-  const dispatch = createEventDispatcher();
 
-  let loadingUsage = false;
+  let loadingUsage = $state(false);
 
   async function loadUsage(days) {
     loadingUsage = true;
@@ -25,8 +22,10 @@
     }
   }
 
-  $: loadUsage(usageDays);
-  $: usageTotal = (usage?.users ?? []).reduce((sum, user) => sum + user.hours, 0);
+  $effect.pre(() => {
+    loadUsage(usageDays);
+  });
+  let usageTotal = $derived((usage?.users ?? []).reduce((sum, user) => sum + user.hours, 0));
 </script>
 
 <div class="spaces-controls">
@@ -66,7 +65,7 @@
       <tbody>
         {#each usage.users as user (user.id)}
           <tr class:heavy={user.hours / usage.days > HEAVY_HOURS_PER_DAY}>
-            <td><button class="btn btn-link btn-sm" on:click={() => dispatch('showspaces', user)}>{user.username}</button></td>
+            <td><button class="btn btn-link btn-sm" onclick={() => onshowspaces?.(user)}>{user.username}</button></td>
             <td>{user.email}</td>
             <td>{formatHours(user.hours)}</td>
             <td>{formatHours(user.hours / usage.days)}</td>
