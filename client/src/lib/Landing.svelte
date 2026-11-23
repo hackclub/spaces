@@ -168,7 +168,7 @@
   <footer class="landing-footer">
     <div class="footer-content">
       <p>
-        Made with 💖 by <a href="https://hackclub.com" target="_blank" rel="noopener noreferrer">Hack Club</a>
+        Made with <svg class="footer-heart" viewBox="0 0 24 24" width="15" height="15" role="img" aria-label="love"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.3C1 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.2 4.3 2.4h2c.7-1.2 2.1-2.4 4.3-2.4 3.7 0 5.7 3.9 4.3 7.2C19.5 16.4 12 21 12 21z"/></svg> by <a href="https://hackclub.com" target="_blank" rel="noopener noreferrer">Hack Club</a>
       </p>
       <p class="footer-links">
         <a href="https://github.com/hackclub/spaces" target="_blank" rel="noopener noreferrer">GitHub</a>

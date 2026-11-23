@@ -440,6 +440,11 @@
     margin: 0 0 12px 0;
   }
 
+  .footer-heart {
+    color: var(--red);
+    vertical-align: -2px;
+  }
+
   .footer-content a {
     color: var(--white);
     text-decoration: none;
