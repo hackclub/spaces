@@ -16,6 +16,9 @@
   },
   "author": "Charmunk",
   "license": "MIT",
+  "engines": {
+    "node": "24.x"
+  },
   "dependencies": {
     "@vercel/sandbox": "^3.9.1",
     "airtable": "^0.12.2",

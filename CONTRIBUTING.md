@@ -4,7 +4,7 @@ Thanks for helping with Spaces. Everyone here follows the [code of conduct](CODE
 
 ## Running it locally
 
-You need Node.js 22.9 or newer, a PostgreSQL database, and a separate Vercel project to create sandboxes in (every space you start locally is a real sandbox).
+You need Node.js 24 (`nvm use` reads `.nvmrc`), a PostgreSQL database, and a separate Vercel project to create sandboxes in (every space you start locally is a real sandbox).
 
 ```bash
 cp .env.example .env  # then fill it in
