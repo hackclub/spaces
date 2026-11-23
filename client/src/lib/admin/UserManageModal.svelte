@@ -242,7 +242,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin: 14px 0 4px;
+    margin: 0 0 4px;
   }
 
   .badge {
@@ -371,14 +371,14 @@
 
   .danger {
     position: sticky;
-    bottom: -20px;
+    bottom: calc(-1 * var(--dialog-padding));
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px 16px;
-    margin: 16px 0 -20px;
-    padding: 14px 0 20px;
+    margin: 16px 0 calc(-1 * var(--dialog-padding));
+    padding: 14px 0 var(--dialog-padding);
     border-top: 1px solid var(--ui-border);
     background: var(--ui-surface);
   }

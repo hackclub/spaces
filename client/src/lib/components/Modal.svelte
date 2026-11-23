@@ -1,75 +1,68 @@
-<script>
-  import { createEventDispatcher } from 'svelte';
-
-  export let label;
-  export let wide = false;
-
-  const dispatch = createEventDispatcher();
-  const close = () => dispatch('close');
+<script context="module">
+  let count = 0;
 </script>
 
-<svelte:window on:keydown={(e) => e.key === 'Escape' && close()} />
+<script>
+  import { createEventDispatcher, onMount, tick } from 'svelte';
 
-<div class="overlay" role="presentation" on:click|self={close}>
-  <div class="modal" class:wide role="dialog" aria-modal="true" aria-label={label}>
-    <div class="modal-header">
-      <div>
-        <h2><slot name="title" /></h2>
-        <p class="sub"><slot name="sub" /></p>
+  export let label = '';
+  export let size = 'md';
+  export let busy = false;
+  export let initialFocus = null;
+
+  const dispatch = createEventDispatcher();
+  const titleId = `modal-title-${++count}`;
+
+  let dialog;
+  let pressedBackdrop = false;
+
+  function close() {
+    if (!busy) dispatch('close');
+  }
+
+  function handleCancel(event) {
+    event.preventDefault();
+    close();
+  }
+
+  function handleMousedown(event) {
+    pressedBackdrop = event.target === dialog;
+  }
+
+  function handleClick(event) {
+    if (event.target === dialog && pressedBackdrop) close();
+    pressedBackdrop = false;
+  }
+
+  onMount(() => {
+    dialog.showModal();
+    tick().then(() => initialFocus?.focus());
+  });
+</script>
+
+<dialog
+  class="dialog dialog-{size}"
+  bind:this={dialog}
+  aria-labelledby={$$slots.title ? titleId : undefined}
+  aria-label={$$slots.title ? undefined : label}
+  aria-busy={busy}
+  on:cancel={handleCancel}
+  on:mousedown={handleMousedown}
+  on:click={handleClick}
+>
+  <div class="dialog-body">
+    {#if $$slots.title}
+      <div class="dialog-head">
+        <div class="dialog-titles">
+          <h2 class="dialog-title" id={titleId}><slot name="title" /></h2>
+          {#if $$slots.sub}<p class="dialog-sub"><slot name="sub" /></p>{/if}
+        </div>
+        <button type="button" class="btn btn-icon" on:click={close} disabled={busy} aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg>
+        </button>
       </div>
-      <button class="btn btn-icon" on:click={close} aria-label="Close">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg>
-      </button>
-    </div>
+    {/if}
 
     <slot />
   </div>
-</div>
-
-<style>
-  .overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.4);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    z-index: 1000;
-  }
-
-  .modal {
-    background: var(--ui-surface);
-    color: var(--ui-text);
-    border-radius: 8px;
-    padding: 20px;
-    width: 100%;
-    max-width: 520px;
-    max-height: 90vh;
-    overflow-y: auto;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-  }
-
-  .modal.wide {
-    max-width: 720px;
-  }
-
-  .modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: var(--font-size-2xl);
-  }
-
-  .sub {
-    margin: 4px 0 0 0;
-    font-size: var(--font-size-sm);
-    color: var(--ui-text-muted);
-    word-break: break-all;
-  }
-</style>
+</dialog>

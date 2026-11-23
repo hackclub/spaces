@@ -1,32 +1,31 @@
 <script>
   import { tick } from 'svelte';
   import { confirmRequest } from '../confirm.js';
+  import Modal from './Modal.svelte';
 
-  let dialog;
   let cancelButton;
   let request = null;
   let busy = false;
   let error = '';
-  let confirmed = false;
-  let pressedBackdrop = false;
 
   $: show($confirmRequest);
 
-  async function show(next) {
-    if (!next || next === request) return;
+  function show(next) {
+    if (next === request) return;
     request = next;
     busy = false;
     error = '';
-    confirmed = false;
-    await tick();
-    if (!dialog.open) dialog.showModal();
-    cancelButton?.focus();
+  }
+
+  function finish(result) {
+    const current = request;
+    request = null;
+    confirmRequest.update((value) => (value === current ? null : value));
+    current?.resolve(result);
   }
 
   function cancel() {
-    if (busy || !dialog.open) return;
-    confirmed = false;
-    dialog.close();
+    if (!busy) finish(false);
   }
 
   async function confirm() {
@@ -49,56 +48,13 @@
       if (request !== current) return;
       busy = false;
     }
-    confirmed = true;
-    dialog.close();
-  }
-
-  function handleCancel(event) {
-    if (busy) event.preventDefault();
-    else confirmed = false;
-  }
-
-  function handleClose() {
-    if (busy) {
-      dialog.showModal();
-      return;
-    }
-    const current = request;
-    const result = confirmed;
-    request = null;
-    confirmed = false;
-    confirmRequest.update((value) => (value === current ? null : value));
-    current?.resolve(result);
-  }
-
-  function handleKeydown(event) {
-    if (event.key === 'Escape') event.stopPropagation();
-  }
-
-  function handleMousedown(event) {
-    pressedBackdrop = event.target === dialog;
-  }
-
-  function handleClick(event) {
-    if (event.target === dialog && pressedBackdrop) cancel();
-    pressedBackdrop = false;
+    finish(true);
   }
 </script>
 
-<dialog
-  class="confirm"
-  bind:this={dialog}
-  aria-labelledby="confirm-title"
-  aria-describedby={request?.message ? 'confirm-message' : undefined}
-  aria-busy={busy}
-  on:cancel={handleCancel}
-  on:close={handleClose}
-  on:keydown={handleKeydown}
-  on:mousedown={handleMousedown}
-  on:click={handleClick}
->
-  {#if request}
-    <div class="body">
+{#if request}
+  {#key request}
+    <Modal size="sm" label={request.title} {busy} initialFocus={cancelButton} on:close={cancel}>
       <div class="head">
         <span class="icon" aria-hidden="true">
           {#if request.icon === 'trash'}
@@ -108,54 +64,24 @@
           {/if}
         </span>
         <div class="titles">
-          <h2 id="confirm-title">{request.title}</h2>
-          {#if request.subtitle}<p class="sub">{request.subtitle}</p>{/if}
+          <h2 class="dialog-title">{request.title}</h2>
+          {#if request.subtitle}<p class="dialog-sub">{request.subtitle}</p>{/if}
         </div>
       </div>
-      {#if request.message}<p class="message" id="confirm-message">{request.message}</p>{/if}
+      {#if request.message}<p class="dialog-text">{request.message}</p>{/if}
       {#if request.warning}<p class="warn">{request.warning}</p>{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
-      <div class="actions">
+      <div class="dialog-actions">
         <button type="button" class="btn btn-secondary" bind:this={cancelButton} on:click={cancel} disabled={busy}>Cancel</button>
         <button type="button" class="btn btn-danger" on:click={confirm} disabled={busy}>
           {#if busy}<span class="spinner" aria-hidden="true"></span>{request.busyLabel || request.confirmLabel}{:else}{request.confirmLabel}{/if}
         </button>
       </div>
-    </div>
-  {/if}
-</dialog>
+    </Modal>
+  {/key}
+{/if}
 
 <style>
-  .confirm {
-    width: min(440px, calc(100vw - 32px));
-    max-width: none;
-    padding: 0;
-    border: none;
-    border-radius: 14px;
-    background: var(--white);
-    color: var(--black);
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3);
-  }
-
-  .confirm::backdrop {
-    background: rgba(18, 18, 23, 0.6);
-  }
-
-  .confirm[open] {
-    animation: confirm-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  @keyframes confirm-in {
-    from {
-      opacity: 0;
-      transform: translateY(12px) scale(0.98);
-    }
-  }
-
-  .body {
-    padding: 24px;
-  }
-
   .head {
     display: flex;
     align-items: center;
@@ -178,28 +104,8 @@
     color: var(--red);
   }
 
-  h2 {
-    margin: 0;
-    color: var(--black);
-    font-size: var(--font-size-2xl);
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-  }
-
-  p {
-    margin: 0 0 12px;
-    color: var(--ui-text-secondary);
-    font-size: var(--font-size-base);
-    line-height: 1.5;
-  }
-
-  .sub {
-    margin: 2px 0 0;
-    color: var(--ui-text-muted);
-    font-size: var(--font-size-md);
-  }
-
   .warn {
+    margin: 0 0 12px;
     padding: 8px 12px;
     border-left: 3px solid var(--orange);
     border-radius: 6px;
@@ -209,25 +115,12 @@
   }
 
   .error {
+    margin: 0 0 12px;
     padding: 8px 12px;
     border: 2px solid var(--red);
     border-radius: 8px;
     background: color-mix(in srgb, var(--red) 10%, transparent);
     color: var(--red);
     font-size: var(--font-size-md);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 20px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .confirm[open] {
-      animation: none;
-    }
   }
 </style>

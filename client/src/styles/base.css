@@ -136,7 +136,6 @@
   background: transparent !important;
 }
 
-[data-theme="lgbtq"] .create-form,
 [data-theme="lgbtq"] .space-card {
   background: rgba(15, 10, 21, 0.7) !important;
   backdrop-filter: blur(16px);

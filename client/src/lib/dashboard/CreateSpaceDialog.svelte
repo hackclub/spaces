@@ -5,6 +5,7 @@
   import * as spacesApi from "../api/spaces.js";
   import { listGithubRepos } from "../api/oauth.js";
   import { userData } from "../../stores/user.svelte";
+  import Modal from "../components/Modal.svelte";
   import ProgressNotice from "../components/ProgressNotice.svelte";
   import RepoPicker from "../components/RepoPicker.svelte";
   import SpaceTypePicker from "./SpaceTypePicker.svelte";
@@ -20,7 +21,6 @@
 
   const dispatch = createEventDispatcher();
 
-  let createDialog;
   let newSpaceType = "code-server";
   let newSpaceName = "";
   let newSpaceRepo = "";
@@ -49,22 +49,8 @@
           ? ["Creating your machine...", "Starting the desktop..."]
           : ["Creating your machine...", "Downloading the app, this is the slow part...", "Starting the desktop..."];
 
-  $: if (createDialog) {
-    if (open && !createDialog.open) createDialog.showModal();
-    else if (!open && createDialog.open) createDialog.close();
-  }
-
   function closeCreateDialog() {
     if (!loading) open = false;
-  }
-
-  function handleDialogCancel(event) {
-    event.preventDefault();
-    closeCreateDialog();
-  }
-
-  function handleDialogClick(event) {
-    if (event.target === createDialog) closeCreateDialog();
   }
 
   $: if (spaceTypes.length && !spaceTypes.some((spaceType) => spaceType.value === newSpaceType)) newSpaceType = spaceTypes[0].value;
@@ -177,35 +163,16 @@
   }
 </script>
 
-<dialog
-  class="create-dialog"
-  bind:this={createDialog}
-  aria-labelledby="create-dialog-title"
-  on:cancel={handleDialogCancel}
-  on:close={() => (open = false)}
-  on:click={handleDialogClick}
->
 {#if open}
-  <div class="create-form">
-    <div class="create-dialog-head">
-      <h3 class="create-form-title" id="create-dialog-title">Create a new space</h3>
-      <button
-        type="button"
-        class="btn btn-icon"
-        on:click={closeCreateDialog}
-        disabled={loading}
-        aria-label="Close"
-      >
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg>
-      </button>
-    </div>
+  <Modal size="xl" busy={loading} on:close={closeCreateDialog}>
+    <svelte:fragment slot="title">Create a new space</svelte:fragment>
 
     <div class="create-layout">
       <SpaceTypePicker bind:value={newSpaceType} bind:search={typeSearch} bind:chosen={typeCategory} {spaceTypes} disabled={loading} />
 
       <div class="type-summary" aria-live="polite">
         <div class="type-summary-head">
-          <h4 class="type-summary-title">{selectedType.label}</h4>
+          <h3 class="type-summary-title">{selectedType.label}</h3>
           {#if selectedType.version}<span class="type-version">v{selectedType.version.replace(/^v/, "")}</span>{/if}
           {#if selectedType.beta}<span class="beta-badge">Beta</span>{/if}
         </div>
@@ -305,9 +272,8 @@
         {loading ? "Creating..." : `Create ${selectedType.label} space`}
       </button>
     </div>
-  </div>
+  </Modal>
 {/if}
-</dialog>
 
 <style>
   .github-sign-in {

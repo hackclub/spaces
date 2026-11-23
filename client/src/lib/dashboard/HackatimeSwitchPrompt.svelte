@@ -2,6 +2,7 @@
   import { createEventDispatcher } from "svelte";
   import { errorMessage } from "../api/client.js";
   import { linkHackatime } from "../api/oauth.js";
+  import Modal from "../components/Modal.svelte";
 
   export let space = null;
 
@@ -36,23 +37,19 @@
   }
 </script>
 
-<svelte:window on:keydown={(e) => e.key === "Escape" && space && !switchConnecting && (space = null)} />
-
 {#if space}
-  <div class="switch-overlay" role="presentation" on:click|self={() => !switchConnecting && (space = null)}>
-    <div class="switch-modal" role="dialog" aria-modal="true" aria-labelledby="switch-title">
-      <h2 id="switch-title">Connect Hackatime to keep tracking your time</h2>
-      <p>
-        Spaces now connects to Hackatime directly instead of using a pasted API key.
-        It takes one click, and your key stays up to date by itself.
-      </p>
-      {#if switchError}<p class="error-message small">{switchError}</p>{/if}
-      <div class="switch-actions">
-        <button class="btn btn-secondary" on:click={openWithoutSwitching} disabled={switchConnecting}>Not now</button>
-        <button class="btn btn-primary" on:click={connectHackatimeFromPrompt} disabled={switchConnecting}>
-          {switchConnecting ? "Redirecting…" : "Connect Hackatime"}
-        </button>
-      </div>
+  <Modal size="sm" busy={switchConnecting} on:close={() => (space = null)}>
+    <svelte:fragment slot="title">Connect Hackatime to keep tracking your time</svelte:fragment>
+    <p class="dialog-text">
+      Spaces now connects to Hackatime directly instead of using a pasted API key.
+      It takes one click, and your key stays up to date by itself.
+    </p>
+    {#if switchError}<p class="error-message small" role="alert">{switchError}</p>{/if}
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" on:click={openWithoutSwitching} disabled={switchConnecting}>Not now</button>
+      <button class="btn btn-primary" on:click={connectHackatimeFromPrompt} disabled={switchConnecting}>
+        {switchConnecting ? "Redirecting…" : "Connect Hackatime"}
+      </button>
     </div>
-  </div>
+  </Modal>
 {/if}

@@ -134,7 +134,7 @@
   }
 </script>
 
-<Modal label="Moderate space {space.id}" wide on:close={close}>
+<Modal label="Moderate space {space.id}" size="lg" on:close={close}>
   <svelte:fragment slot="title">{space.name ?? space.type} <span class="muted">#{space.id}</span></svelte:fragment>
   <svelte:fragment slot="sub">{space.type} · {space.username} ({space.email})</svelte:fragment>
 
@@ -221,7 +221,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin: 14px 0 4px;
+    margin: 0 0 4px;
   }
 
   .badge {

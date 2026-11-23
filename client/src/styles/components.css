@@ -178,6 +178,115 @@
     outline-offset: 2px;
   }
 
+  .dialog {
+    --dialog-width: 520px;
+    --dialog-padding: 24px;
+    width: min(var(--dialog-width), calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 48px);
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-xl);
+    background: var(--ui-panel);
+    color: var(--ui-text);
+    box-shadow: var(--shadow-dialog);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dialog::backdrop {
+    background: rgba(18, 18, 23, 0.6);
+  }
+
+  .dialog[open] {
+    animation: dialog-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dialog-sm {
+    --dialog-width: 440px;
+  }
+
+  .dialog-lg {
+    --dialog-width: 720px;
+  }
+
+  .dialog-xl {
+    --dialog-width: 1040px;
+    --dialog-padding: 32px;
+  }
+
+  .dialog-body {
+    padding: var(--dialog-padding);
+  }
+
+  .dialog-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+  }
+
+  .dialog-head .btn-icon {
+    margin: -6px -8px 0 0;
+  }
+
+  .dialog-titles {
+    min-width: 0;
+  }
+
+  .dialog-title {
+    margin: 0;
+    font-size: var(--font-size-2xl);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-sub {
+    margin: 4px 0 0;
+    font-size: var(--font-size-md);
+    color: var(--ui-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-text {
+    margin: 0 0 12px;
+    color: var(--ui-text-secondary);
+    font-size: var(--font-size-base);
+    line-height: 1.5;
+  }
+
+  .dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-top: var(--space-5);
+  }
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+    }
+  }
+
+  @media (max-width: 520px) {
+    .dialog-xl {
+      --dialog-padding: 20px;
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dialog[open] {
+      animation: none;
+    }
+  }
+
   .spinner {
     width: 14px;
     height: 14px;

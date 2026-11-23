@@ -3,10 +3,11 @@
   import { errorMessage } from "./api/client.js";
   import { linkHackatime } from "./api/oauth.js";
   import { answerHackatimePrompt } from "./api/users.js";
+  import Modal from "./components/Modal.svelte";
 
   const dispatch = createEventDispatcher();
 
-  let step = "ask"; // "ask" while the popup is open, "toast" after "Maybe later"
+  let step = "ask";
   let loading = false;
   let error = "";
   let toastTimer;
@@ -39,32 +40,24 @@
     toastTimer = setTimeout(() => dispatch("close"), 5000);
   }
 
-  function dismiss() {
-    if (!loading) dispatch("close");
-  }
-
   onDestroy(() => clearTimeout(toastTimer));
 </script>
 
-<svelte:window on:keydown={(e) => e.key === "Escape" && step === "ask" && dismiss()} />
-
 {#if step === "ask"}
-  <div class="overlay" role="presentation" on:click|self={dismiss}>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hackatime-prompt-title">
-      <h2 id="hackatime-prompt-title">Track your time with Hackatime?</h2>
-      <p>
-        Connect Hackatime and your spaces will log your coding time automatically,
-        so it counts toward Hack Club's You Ship, We Ship programs.
-      </p>
-      {#if error}<p class="error">{error}</p>{/if}
-      <div class="actions">
-        <button class="btn btn-secondary" on:click={later} disabled={loading}>Maybe later</button>
-        <button class="btn btn-primary" on:click={connect} disabled={loading}>
-          {loading ? "Redirecting…" : "Yes, connect Hackatime"}
-        </button>
-      </div>
+  <Modal size="sm" busy={loading} on:close={() => dispatch("close")}>
+    <svelte:fragment slot="title">Track your time with Hackatime?</svelte:fragment>
+    <p class="dialog-text">
+      Connect Hackatime and your spaces will log your coding time automatically,
+      so it counts toward Hack Club's You Ship, We Ship programs.
+    </p>
+    {#if error}<p class="error-message small" role="alert">{error}</p>{/if}
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" on:click={later} disabled={loading}>Maybe later</button>
+      <button class="btn btn-primary" on:click={connect} disabled={loading}>
+        {loading ? "Redirecting…" : "Yes, connect Hackatime"}
+      </button>
     </div>
-  </div>
+  </Modal>
 {:else}
   <div class="toast" role="status">
     You can always set up your Hackatime connection in <strong>Settings</strong>.
@@ -72,49 +65,6 @@
 {/if}
 
 <style>
-  .overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    z-index: 1000;
-  }
-
-  .modal {
-    background: var(--white);
-    color: var(--ui-text);
-    border-radius: 12px;
-    padding: 24px;
-    width: 100%;
-    max-width: 440px;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
-  }
-
-  h2 {
-    margin: 0 0 8px;
-    font-size: 1.3rem;
-  }
-
-  p {
-    margin: 0 0 20px;
-    color: var(--muted);
-    line-height: 1.5;
-  }
-
-  .error {
-    color: var(--red);
-  }
-
-  .actions {
-    display: flex;
-    gap: 8px;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-  }
-
   .toast {
     position: fixed;
     bottom: 24px;
