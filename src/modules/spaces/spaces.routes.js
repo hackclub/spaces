@@ -17,20 +17,20 @@ router.use(requireAuth);
 
 const sendResult = (res, { message, ...data }) => res.json({ success: true, message, data });
 
-router.post("/create", containerOpsLimiter, async (req, res) => {
+router.post(["/", "/create"], containerOpsLimiter, async (req, res) => {
   const { type, name, repo, github } = req.body;
   sendResult(res, await createContainer(req.user, type, name, repo, { github }));
 });
 
-router.post("/start/:spaceId", containerOpsLimiter, async (req, res) => {
+router.post(["/:spaceId/start", "/start/:spaceId"], containerOpsLimiter, async (req, res) => {
   sendResult(res, await startContainer(req.user, req.params.spaceId));
 });
 
-router.post("/stop/:spaceId", containerOpsLimiter, async (req, res) => {
+router.post(["/:spaceId/stop", "/stop/:spaceId"], containerOpsLimiter, async (req, res) => {
   sendResult(res, await stopContainer(req.user, req.params.spaceId));
 });
 
-router.get("/status/:spaceId", containerOpsLimiter, async (req, res) => {
+router.get(["/:spaceId/status", "/status/:spaceId"], containerOpsLimiter, async (req, res) => {
   res.json({ success: true, data: await getContainerStatus(req.user, req.params.spaceId) });
 });
 
@@ -43,12 +43,12 @@ router.get("/types", async (req, res) => {
   res.json({ success: true, data: { types: availableSpaceTypes(user, readyTypes, versions) } });
 });
 
-router.get("/list", async (req, res) => {
+router.get(["/", "/list"], async (req, res) => {
   const spaces = await getUserSpaces(req.user);
   res.json({ success: true, data: { spaces } });
 });
 
-router.delete("/delete/:spaceId", containerOpsLimiter, async (req, res) => {
+router.delete(["/:spaceId", "/delete/:spaceId"], containerOpsLimiter, async (req, res) => {
   sendResult(res, await deleteSpace(req.user, req.params.spaceId));
 });
 
@@ -80,7 +80,7 @@ router.post("/:spaceId/open", containerOpsLimiter, async (req, res) => {
   res.json({ success: true, data: { url: result.url } });
 });
 
-router.post("/:spaceId/rename", async (req, res) => {
+const renameSpace = async (req, res) => {
   const { spaceId } = req.params;
   const { user } = req;
 
@@ -93,6 +93,9 @@ router.post("/:spaceId/rename", async (req, res) => {
   if (!updated) throw await unchangedSpaceError(user.id, spaceId, "renamed");
 
   res.json({ success: true, data: { name: updated.name } });
-});
+};
+
+router.patch("/:spaceId", renameSpace);
+router.post("/:spaceId/rename", renameSpace);
 
 export default router;

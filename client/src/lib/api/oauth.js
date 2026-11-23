@@ -4,7 +4,7 @@ export const hackClubLoginUrl = () => apiUrl('/oauth/hackclub/login');
 
 export const linkHackClub = () => requestData('/oauth/hackclub/link', { method: 'POST' });
 
-export const refreshVerification = () => request('/oauth/refresh-verification', { method: 'POST' });
+export const refreshVerification = () => request('/oauth/hackclub/refresh-verification', { method: 'POST' });
 
 export const linkHackatime = () => requestData('/oauth/hackatime/link', { method: 'POST' });
 

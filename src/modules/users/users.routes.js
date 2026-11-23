@@ -72,7 +72,7 @@ const profileUpdate = z.object({
   vscode_extensions: extensionList.optional()
 });
 
-router.put('/update', requireAuth, validate({ body: profileUpdate }), async (req, res) => {
+const updateProfile = async (req, res) => {
   const { user } = req;
   const { username, hackatime_api_key, vscode_extensions } = req.body;
 
@@ -118,6 +118,9 @@ router.put('/update', requireAuth, validate({ body: profileUpdate }), async (req
       vscode_extensions: updatedUser.vscode_extensions
     }
   });
-});
+};
+
+router.patch('/me', requireAuth, validate({ body: profileUpdate }), updateProfile);
+router.put('/update', requireAuth, validate({ body: profileUpdate }), updateProfile);
 
 export default router;

@@ -11,7 +11,7 @@ import { getUsage } from '../spaces/space-runs.repo.js';
 import { getStats } from './stats.repo.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-log.repo.js';
 import { BadRequest, Forbidden, NotFound } from '../../lib/errors.js';
-import { validate, idParam } from '../../lib/http/validate.js';
+import { validate, validateInput, idParam } from '../../lib/http/validate.js';
 import { z, emailField, integerId, flag } from '../../lib/schemas.js';
 import { findUserById } from '../users/users.repo.js';
 import { deleteAllUserSessions } from '../sessions/sessions.repo.js';
@@ -44,6 +44,12 @@ const router = express.Router();
 router.param('userId', idParam('Invalid user ID'));
 router.param('spaceId', idParam('Invalid space ID'));
 
+const route = (...endpoints) => (...handlers) => {
+  for (const [method, path] of endpoints) router[method](path, ...handlers);
+};
+
+const read = (path) => route(['get', path], ['post', path]);
+
 const INACTIVE_DAYS = 90;
 
 const findTarget = async (req) => {
@@ -57,7 +63,7 @@ const findTarget = async (req) => {
   return target;
 };
 
-router.post('/analytics', requirePermission('stats.view'), async (req, res) => {
+read('/analytics')(requirePermission('stats.view'), async (req, res) => {
   const { userCount, spaceCount, activeSpaces, inactiveSpaces } = await countSpacesOverview(
     new Date(Date.now() - INACTIVE_DAYS * 24 * 60 * 60 * 1000)
   );
@@ -76,8 +82,8 @@ router.post('/analytics', requirePermission('stats.view'), async (req, res) => {
 
 const dayRange = (allowed, fallback) => z.any().optional().transform((value) => (allowed.includes(Number(value)) ? Number(value) : fallback));
 
-router.post('/usage', requirePermission('usage.view'), validate({ body: z.object({ days: dayRange([1, 7, 30], 7) }) }), async (req, res) => {
-  const { days } = req.body;
+read('/usage')(requirePermission('usage.view'), validateInput(z.object({ days: dayRange([1, 7, 30], 7) })), async (req, res) => {
+  const { days } = req.input;
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
   res.status(200).json({
@@ -89,8 +95,8 @@ router.post('/usage', requirePermission('usage.view'), validate({ body: z.object
   });
 });
 
-router.post('/stats', requirePermission('stats.view'), validate({ body: z.object({ days: dayRange([7, 30, 90], 30) }) }), async (req, res) => {
-  const { days } = req.body;
+read('/stats')(requirePermission('stats.view'), validateInput(z.object({ days: dayRange([7, 30, 90], 30) })), async (req, res) => {
+  const { days } = req.input;
 
   res.status(200).json({
     success: true,
@@ -98,14 +104,14 @@ router.post('/stats', requirePermission('stats.view'), validate({ body: z.object
   });
 });
 
-router.post('/sandbox-stats', requirePermission('sandbox.view'), async (req, res) => {
+read('/sandbox-stats')(requirePermission('sandbox.view'), async (req, res) => {
   res.status(200).json({
     success: true,
     data: await getSandboxStats()
   });
 });
 
-router.post('/users', requirePermission('users.view'), async (req, res) => {
+read('/users')(requirePermission('users.view'), async (req, res) => {
   const users = await listUsersWithActivity(STAFF_PERMISSION_KEYS);
 
   res.status(200).json({
@@ -114,7 +120,7 @@ router.post('/users', requirePermission('users.view'), async (req, res) => {
   });
 });
 
-router.post('/spaces', requirePermission('spaces.view'), async (req, res) => {
+read('/spaces')(requirePermission('spaces.view'), async (req, res) => {
   const spaces = await listSpacesWithOwners();
 
   res.status(200).json({
@@ -133,7 +139,7 @@ const userLimits = z.object({
   max_running: limit('Max running spaces', 10)
 });
 
-router.post('/users/:userId/update', requirePermission('users.limits'), validate({ body: userLimits }), async (req, res) => {
+route(['patch', '/users/:userId'], ['post', '/users/:userId/update'])(requirePermission('users.limits'), validate({ body: userLimits }), async (req, res) => {
   const target = await findTarget(req);
 
   const updates = Object.fromEntries(Object.entries(req.body).filter(([, value]) => value !== undefined));
@@ -156,7 +162,7 @@ router.post('/users/:userId/update', requirePermission('users.limits'), validate
 
 const roleList = z.object({ roleIds: z.array(integerId('Pick roles from the list'), 'Pick roles from the list') });
 
-router.post('/users/:userId/roles', requireSuperadmin, validate({ body: roleList }), async (req, res) => {
+route(['put', '/users/:userId/roles'], ['post', '/users/:userId/roles'])(requireSuperadmin, validate({ body: roleList }), async (req, res) => {
   const target = await findTarget(req);
 
   const { roleIds } = req.body;
@@ -232,7 +238,7 @@ const givableRoles = async (req) => {
   return roles.filter((role) => canGiveRole(req, role)).map(({ id, name, description }) => ({ id, name, description }));
 };
 
-router.post('/role-invites', requireRoleGranting, async (req, res) => {
+read('/role-invites')(requireRoleGranting, async (req, res) => {
   const roles = await givableRoles(req);
   res.status(200).json({ success: true, data: { roles, invites: await listInvites(roles.map((role) => role.id)) } });
 });
@@ -242,7 +248,7 @@ const roleInvite = z.object({
   ...roleChange('Pick a role')
 });
 
-router.post('/role-invites/set', requireRoleGranting, validate({ body: roleInvite }), async (req, res) => {
+route(['put', '/role-invites'], ['post', '/role-invites/set'])(requireRoleGranting, validate({ body: roleInvite }), async (req, res) => {
   const { email, roleId, granted } = req.body;
 
   const role = await findRoleById(roleId);
@@ -378,7 +384,7 @@ router.post('/users/:userId/stop-spaces', requirePermission('users.stop_spaces')
   });
 });
 
-router.post('/users/:userId/delete', requirePermission('users.delete'), async (req, res) => {
+route(['delete', '/users/:userId'], ['post', '/users/:userId/delete'])(requirePermission('users.delete'), async (req, res) => {
   const target = await findTarget(req);
 
   if (target.id === req.user.id) {
@@ -416,8 +422,8 @@ const hackatimeFilters = z.object({
   type: z.any().optional().transform((value) => (hackatimeReportTypes().includes(value) ? value : null))
 });
 
-router.post('/hackatime', requirePermission('hackatime.view'), validate({ body: hackatimeFilters }), async (req, res) => {
-  const { days, type } = req.body;
+read('/hackatime')(requirePermission('hackatime.view'), validateInput(hackatimeFilters), async (req, res) => {
+  const { days, type } = req.input;
   res.status(200).json({ success: true, data: await getHackatimeReport({ days, type }) });
 });
 
@@ -435,11 +441,11 @@ router.post('/hackatime/recalculate', requireSuperadmin, validate({ body: recalc
   res.status(200).json({ success: true, data: await recalculateSpacesActivity({ afterId }) });
 });
 
-router.post('/templates', requirePermission('templates.manage'), async (req, res) => {
+read('/templates')(requirePermission('templates.manage'), async (req, res) => {
   res.status(200).json({ success: true, data: await listTemplates(spaceConfigs) });
 });
 
-router.post('/space-types', requirePermission('templates.manage'), async (req, res) => {
+read('/space-types')(requirePermission('templates.manage'), async (req, res) => {
   res.status(200).json({ success: true, data: await listSpaceTypes(spaceConfigs) });
 });
 
@@ -469,8 +475,8 @@ const logFilters = z.object({
   search: optionalFilter(254)
 });
 
-router.post('/logs', requirePermission('logs.view'), validate({ body: logFilters }), async (req, res) => {
-  const { limit, before, action, search } = req.body;
+read('/logs')(requirePermission('logs.view'), validateInput(logFilters), async (req, res) => {
+  const { limit, before, action, search } = req.input;
 
   const [entries, actions] = await Promise.all([
     getAdminActions({ limit, before, action, search }),
@@ -483,7 +489,7 @@ router.post('/logs', requirePermission('logs.view'), validate({ body: logFilters
   });
 });
 
-router.post('/spaces/:spaceId/delete', requirePermission('spaces.delete'), async (req, res) => {
+route(['delete', '/spaces/:spaceId'], ['post', '/spaces/:spaceId/delete'])(requirePermission('spaces.delete'), async (req, res) => {
   const space = await findSpaceById(req.params.spaceId);
   if (!space) {
     throw new NotFound('Space not found');

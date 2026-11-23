@@ -1,35 +1,72 @@
 import { request } from './client.js';
 
-const post = (path, body, fallback) => request(`/admin${path}`, { method: 'POST', body, fallback });
+const call = (method, path, body, fallback) => request(`/admin${path}`, { method, body, fallback });
 
-export const getAnalytics = () => post('/analytics');
+const post = (path, body, fallback) => call('POST', path, body, fallback);
 
-export const getSandboxStats = () => post('/sandbox-stats');
+const query = (params = {}) => {
+  const search = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''));
+  return search.size ? `?${search}` : '';
+};
 
-export const getStats = (days) => post('/stats', { days });
+const get = (path, params, fallback) => request(`/admin${path}${query(params)}`, { fallback });
 
-export const getUsage = (days) => post('/usage', { days });
+export const getAnalytics = () => get('/analytics');
 
-export const listUsers = () => post('/users');
+export const getSandboxStats = () => get('/sandbox-stats');
 
-export const listSpaces = () => post('/spaces');
+export const getStats = (days) => get('/stats', { days });
 
-export const deleteSpace = (spaceId) => post(`/spaces/${spaceId}/delete`, undefined, `Couldn't delete space #${spaceId}.`);
+export const getUsage = (days) => get('/usage', { days });
 
-export const manageUser = (userId, action, body) => post(`/users/${userId}/${action}`, body, 'Something went wrong.');
+export const listUsers = () => get('/users');
 
-export const listAllRoles = () => post('/roles');
+export const listSpaces = () => get('/spaces');
 
-export const roleAction = (path, body = {}) => post(`/roles${path}`, body, 'Something went wrong.');
+export const deleteSpace = (spaceId) => call('DELETE', `/spaces/${spaceId}`, undefined, `Couldn't delete space #${spaceId}.`);
 
-export const roleInviteAction = (path, body = {}) => post(`/role-invites${path}`, body, 'Something went wrong.');
+const USER_ACTIONS = {
+  update: (userId) => ['PATCH', `/users/${userId}`],
+  delete: (userId) => ['DELETE', `/users/${userId}`]
+};
 
-export const getHackatimeReport = (filters) => post('/hackatime', filters, 'Failed to load Hackatime time');
+export const manageUser = (userId, action, body) => {
+  const [method, path] = USER_ACTIONS[action]?.(userId) ?? ['POST', `/users/${userId}/${action}`];
+  return call(method, path, body, 'Something went wrong.');
+};
+
+export const listAllRoles = () => get('/roles');
+
+const ROLE_ACTIONS = [
+  [/^$/, () => ['GET', '/roles']],
+  [/^\/create$/, () => ['POST', '/roles']],
+  [/^\/(\d+)\/update$/, ([, id]) => ['PATCH', `/roles/${id}`]],
+  [/^\/(\d+)\/delete$/, ([, id]) => ['DELETE', `/roles/${id}`]],
+  [/^\/(\d+)\/members$/, ([, id]) => ['GET', `/roles/${id}/members`]],
+  [/^\/(\d+)\/members\/add$/, ([, id]) => ['POST', `/roles/${id}/members`]],
+  [/^\/(\d+)\/members\/remove$/, ([, id], body) => ['DELETE', `/roles/${id}/members/${body.userId}`]]
+];
+
+export const roleAction = (path, body = {}) => {
+  for (const [pattern, target] of ROLE_ACTIONS) {
+    const match = path.match(pattern);
+    if (!match) continue;
+    const [method, url] = target(match, body);
+    return call(method, url, method === 'GET' || method === 'DELETE' ? undefined : body, 'Something went wrong.');
+  }
+  return post(`/roles${path}`, body, 'Something went wrong.');
+};
+
+export const roleInviteAction = (path, body = {}) => (path === '/set'
+  ? call('PUT', '/role-invites', body, 'Something went wrong.')
+  : get('/role-invites', undefined, 'Something went wrong.'));
+
+export const getHackatimeReport = (filters = {}) => get('/hackatime', { ...filters, days: filters.days === null ? 'all' : filters.days }, 'Failed to load Hackatime time');
 
 export const recalculateHackatime = (body) => post('/hackatime/recalculate', body, 'Something went wrong');
 
-export const getLogs = (filters) => post('/logs', filters);
+export const getLogs = (filters) => get('/logs', filters);
 
-export const listSpaceTypes = () => post('/space-types', undefined, 'Failed to load space types');
+export const listSpaceTypes = () => get('/space-types', undefined, 'Failed to load space types');
 
 export const rebuildTemplates = (type) => post('/templates/rebuild', type ? { type } : {});

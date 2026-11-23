@@ -26,6 +26,7 @@ import {
 const router = express.Router();
 
 router.param('roleId', idParam('Invalid role ID'));
+router.param('userId', idParam('Invalid user ID'));
 
 router.use(requireSuperadmin);
 
@@ -87,20 +88,26 @@ const readFields = async (req, { roleId = null } = {}) => {
   return fields;
 };
 
-router.post('/', async (req, res) => {
+const sendRoles = async (req, res) => {
   res.status(200).json({ success: true, data: { roles: await listRolesWithMemberCounts(), permissions: PERMISSIONS } });
-});
+};
 
-router.post('/create', validate({ body: roleFields }), async (req, res) => {
+router.get('/', sendRoles);
+router.post('/', (req, res, next) => (Object.keys(req.body).length ? next() : sendRoles(req, res)));
+
+const createRole = [validate({ body: roleFields }), async (req, res) => {
   const fields = await readFields(req);
 
   const role = await insertRole(fields);
   await logAdminAction(req.user, 'role.create', { details: { name: role.name, permissions: role.permissions, grants: role.grants } });
 
-  res.status(200).json({ success: true, message: 'Role created', data: { ...role, memberCount: 0 } });
-});
+  res.status(201).json({ success: true, message: 'Role created', data: { ...role, memberCount: 0 } });
+}];
 
-router.post('/:roleId/update', validate({ body: roleFields.partial() }), async (req, res) => {
+router.post('/', createRole);
+router.post('/create', createRole);
+
+const updateRoleFields = [validate({ body: roleFields.partial() }), async (req, res) => {
   const role = await findRole(req);
   const fields = await readFields(req, { roleId: role.id });
 
@@ -119,9 +126,12 @@ router.post('/:roleId/update', validate({ body: roleFields.partial() }), async (
   });
 
   res.status(200).json({ success: true, message: 'Role saved', data: updated });
-});
+}];
 
-router.post('/:roleId/delete', async (req, res) => {
+router.patch('/:roleId', updateRoleFields);
+router.post('/:roleId/update', updateRoleFields);
+
+const removeRole = async (req, res) => {
   const role = await findRole(req);
 
   const member = await findAnyRoleMember(role.id);
@@ -133,15 +143,26 @@ router.post('/:roleId/delete', async (req, res) => {
   await logAdminAction(req.user, 'role.delete', { details: { name: role.name, permissions: role.permissions } });
 
   res.status(200).json({ success: true, message: 'Role deleted' });
-});
+};
 
-router.post('/:roleId/members', async (req, res) => {
+router.delete('/:roleId', removeRole);
+router.post('/:roleId/delete', removeRole);
+
+const sendMembers = async (req, res) => {
   const role = await findRole(req);
 
   res.status(200).json({ success: true, data: await listRoleMembers(role.id) });
-});
+};
+
+router.get('/:roleId/members', sendMembers);
+router.post('/:roleId/members', (req, res, next) => (req.body.userId === undefined ? sendMembers(req, res) : next()));
 
 const memberChange = validate({ body: z.object({ userId: integerId('User not found') }) });
+
+const memberFromPath = (req, res, next) => {
+  req.body = { userId: req.params.userId };
+  next();
+};
 
 const changeMember = (adding) => async (req, res) => {
   const role = await findRole(req);
@@ -170,7 +191,9 @@ const changeMember = (adding) => async (req, res) => {
   res.status(200).json({ success: true, message: adding ? `${target.username} added` : `${target.username} removed` });
 };
 
+router.post('/:roleId/members', memberChange, changeMember(true));
 router.post('/:roleId/members/add', memberChange, changeMember(true));
+router.delete('/:roleId/members/:userId', memberFromPath, changeMember(false));
 router.post('/:roleId/members/remove', memberChange, changeMember(false));
 
 export default router;

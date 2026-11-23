@@ -72,7 +72,7 @@ router.post('/hackclub/link', requireAuth, async (req, res) => {
   res.json({ success: true, data: { url } });
 });
 
-router.get('/callback', async (req, res) => {
+router.get(['/hackclub/callback', '/callback'], async (req, res) => {
   try {
     const { code, state, error: oauthError } = req.query;
 
@@ -162,7 +162,7 @@ router.get('/callback', async (req, res) => {
   }
 });
 
-router.get('/status', requireAuth, async (req, res) => {
+router.get(['/hackclub/status', '/status'], requireAuth, async (req, res) => {
   const { user } = req;
 
   res.json({
@@ -176,7 +176,7 @@ router.get('/status', requireAuth, async (req, res) => {
   });
 });
 
-router.post('/refresh-verification', requireAuth, async (req, res) => {
+router.post(['/hackclub/refresh-verification', '/refresh-verification'], requireAuth, async (req, res) => {
   const { user } = req;
 
   let status;

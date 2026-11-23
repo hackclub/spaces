@@ -24,6 +24,6 @@ export const endSession = (sessionId) => request(`/users/sessions/${sessionId}`,
 
 export const endOtherSessions = () => request('/users/sessions/sign-out-others', { method: 'POST' });
 
-export const updateUser = (fields) => request('/users/update', { method: 'PUT', body: fields });
+export const updateUser = (fields) => request('/users/me', { method: 'PATCH', body: fields });
 
 export const answerHackatimePrompt = () => request('/users/hackatime-prompt', { method: 'POST' });

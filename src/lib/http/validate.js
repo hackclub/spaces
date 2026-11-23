@@ -37,3 +37,8 @@ export const idParam = (message) => {
     }
   };
 };
+
+export const validateInput = (schema) => (req, res, next) => {
+  req.input = parse(schema, req.method === 'GET' || req.method === 'HEAD' ? req.query : req.body);
+  next();
+};
