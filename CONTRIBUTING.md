@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping with Spaces. Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). To report a vulnerability, see [SECURITY.md](SECURITY.md) instead of opening an issue.
+Thanks for helping with Spaces! Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). To report a vulnerability, see [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Running it locally
 
