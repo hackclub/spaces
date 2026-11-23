@@ -3,6 +3,8 @@ import { requireSuperadmin } from '../admin/admin.middleware.js';
 import { logAdminAction } from '../admin/admin-log.repo.js';
 import { PERMISSIONS, cleanPermissions, isStaffRole } from './permissions.service.js';
 import { BadRequest, NotFound } from '../../lib/errors.js';
+import { validate } from '../../lib/http/validate.js';
+import { z, integerId } from '../../lib/schemas.js';
 import { findUserById } from '../users/users.repo.js';
 import {
   listRolesWithMemberCounts,
@@ -36,37 +38,30 @@ const findRole = async (req) => {
   return role;
 };
 
-const readFields = async (req, { roleId = null, partial = false } = {}) => {
-  const fields = {};
+const NAME_MESSAGE = `Give the role a name, up to ${MAX_NAME_LENGTH} characters`;
+const GRANTS_MESSAGE = 'Pick the roles this role can give from the list';
 
-  if (!partial || req.body?.name !== undefined) {
-    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-    if (!name || name.length > MAX_NAME_LENGTH) {
-      throw new BadRequest(`Give the role a name, up to ${MAX_NAME_LENGTH} characters`);
-    }
-    const taken = await findOtherRoleByName(name, roleId);
+const roleFields = z.object({
+  name: z.string(NAME_MESSAGE).trim().min(1, NAME_MESSAGE).max(MAX_NAME_LENGTH, NAME_MESSAGE),
+  description: z.string().trim().max(MAX_DESCRIPTION_LENGTH, `Keep the description under ${MAX_DESCRIPTION_LENGTH} characters`).nullish().transform((value) => value || null),
+  permissions: z.any().optional().transform(cleanPermissions),
+  grants: z.array(integerId(GRANTS_MESSAGE), GRANTS_MESSAGE).nullish().transform((value) => [...new Set(value || [])])
+});
+
+const readFields = async (req, { roleId = null } = {}) => {
+  const fields = Object.fromEntries(Object.entries(req.body).filter(([, value]) => value !== undefined));
+
+  if (fields.name !== undefined) {
+    const taken = await findOtherRoleByName(fields.name, roleId);
     if (taken) {
       throw new BadRequest('Another role already has that name');
     }
-    fields.name = name;
   }
 
-  if (!partial || req.body?.description !== undefined) {
-    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
-    if (description.length > MAX_DESCRIPTION_LENGTH) {
-      throw new BadRequest(`Keep the description under ${MAX_DESCRIPTION_LENGTH} characters`);
-    }
-    fields.description = description || null;
-  }
-
-  if (!partial || req.body?.permissions !== undefined) {
-    fields.permissions = cleanPermissions(req.body?.permissions);
-  }
-
-  if (!partial || req.body?.grants !== undefined) {
-    const wanted = Array.isArray(req.body?.grants) ? [...new Set(req.body.grants)] : [];
-    if (!wanted.every(Number.isInteger) || (roleId !== null && wanted.includes(roleId))) {
-      throw new BadRequest('Pick the roles this role can give from the list');
+  if (fields.grants !== undefined) {
+    const wanted = fields.grants;
+    if (roleId !== null && wanted.includes(roleId)) {
+      throw new BadRequest(GRANTS_MESSAGE);
     }
     const found = wanted.length ? await findRolesByIds(wanted, ['id', 'name', 'permissions', 'grants']) : [];
     if (found.length !== wanted.length) {
@@ -94,7 +89,7 @@ router.post('/', async (req, res) => {
   res.status(200).json({ success: true, data: { roles: await listRolesWithMemberCounts(), permissions: PERMISSIONS } });
 });
 
-router.post('/create', async (req, res) => {
+router.post('/create', validate({ body: roleFields }), async (req, res) => {
   const fields = await readFields(req);
 
   const role = await insertRole(fields);
@@ -103,9 +98,9 @@ router.post('/create', async (req, res) => {
   res.status(200).json({ success: true, message: 'Role created', data: { ...role, memberCount: 0 } });
 });
 
-router.post('/:roleId/update', async (req, res) => {
+router.post('/:roleId/update', validate({ body: roleFields.partial() }), async (req, res) => {
   const role = await findRole(req);
-  const fields = await readFields(req, { roleId: role.id, partial: true });
+  const fields = await readFields(req, { roleId: role.id });
 
   const updated = await updateRole(role.id, fields);
 
@@ -144,10 +139,12 @@ router.post('/:roleId/members', async (req, res) => {
   res.status(200).json({ success: true, data: await listRoleMembers(role.id) });
 });
 
+const memberChange = validate({ body: z.object({ userId: integerId('User not found') }) });
+
 const changeMember = (adding) => async (req, res) => {
   const role = await findRole(req);
 
-  const target = await findUserById(req.body?.userId);
+  const target = await findUserById(req.body.userId);
   if (!target) {
     throw new NotFound('User not found');
   }
@@ -171,7 +168,7 @@ const changeMember = (adding) => async (req, res) => {
   res.status(200).json({ success: true, message: adding ? `${target.username} added` : `${target.username} removed` });
 };
 
-router.post('/:roleId/members/add', changeMember(true));
-router.post('/:roleId/members/remove', changeMember(false));
+router.post('/:roleId/members/add', memberChange, changeMember(true));
+router.post('/:roleId/members/remove', memberChange, changeMember(false));
 
 export default router;

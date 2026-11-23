@@ -11,6 +11,8 @@ import { getUsage } from '../spaces/space-runs.repo.js';
 import { getStats } from './stats.repo.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-log.repo.js';
 import { BadRequest, Forbidden, NotFound } from '../../lib/errors.js';
+import { validate } from '../../lib/http/validate.js';
+import { z, emailField, integerId, flag } from '../../lib/schemas.js';
 import { findUserById } from '../users/users.repo.js';
 import { deleteAllUserSessions } from '../sessions/sessions.repo.js';
 import {
@@ -69,8 +71,10 @@ router.post('/analytics', requirePermission('stats.view'), async (req, res) => {
   });
 });
 
-router.post('/usage', requirePermission('usage.view'), async (req, res) => {
-  const days = [1, 7, 30].includes(Number(req.body?.days)) ? Number(req.body.days) : 7;
+const dayRange = (allowed, fallback) => z.any().optional().transform((value) => (allowed.includes(Number(value)) ? Number(value) : fallback));
+
+router.post('/usage', requirePermission('usage.view'), validate({ body: z.object({ days: dayRange([1, 7, 30], 7) }) }), async (req, res) => {
+  const { days } = req.body;
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
   res.status(200).json({
@@ -82,8 +86,8 @@ router.post('/usage', requirePermission('usage.view'), async (req, res) => {
   });
 });
 
-router.post('/stats', requirePermission('stats.view'), async (req, res) => {
-  const days = [7, 30, 90].includes(Number(req.body?.days)) ? Number(req.body.days) : 30;
+router.post('/stats', requirePermission('stats.view'), validate({ body: z.object({ days: dayRange([7, 30, 90], 30) }) }), async (req, res) => {
+  const { days } = req.body;
 
   res.status(200).json({
     success: true,
@@ -116,22 +120,20 @@ router.post('/spaces', requirePermission('spaces.view'), async (req, res) => {
   });
 });
 
-router.post('/users/:userId/update', requirePermission('users.limits'), async (req, res) => {
+const limit = (label, max) => {
+  const message = `${label} must be a whole number from 0 to ${max}`;
+  return z.coerce.number(message).int(message).min(0, message).max(max, message).optional();
+};
+
+const userLimits = z.object({
+  max_spaces: limit('Max spaces', 100),
+  max_running: limit('Max running spaces', 10)
+});
+
+router.post('/users/:userId/update', requirePermission('users.limits'), validate({ body: userLimits }), async (req, res) => {
   const target = await findTarget(req);
 
-  const limits = {
-    max_spaces: { max: 100, label: 'Max spaces' },
-    max_running: { max: 10, label: 'Max running spaces' }
-  };
-  const updates = {};
-  for (const [field, { max, label }] of Object.entries(limits)) {
-    if (req.body[field] === undefined) continue;
-    const value = Number(req.body[field]);
-    if (!Number.isInteger(value) || value < 0 || value > max) {
-      throw new BadRequest(`${label} must be a whole number from 0 to ${max}`);
-    }
-    updates[field] = value;
-  }
+  const updates = Object.fromEntries(Object.entries(req.body).filter(([, value]) => value !== undefined));
   if (Object.keys(updates).length === 0) {
     throw new BadRequest('Nothing to update');
   }
@@ -149,13 +151,12 @@ router.post('/users/:userId/update', requirePermission('users.limits'), async (r
   });
 });
 
-router.post('/users/:userId/roles', requireSuperadmin, async (req, res) => {
+const roleList = z.object({ roleIds: z.array(integerId('Pick roles from the list'), 'Pick roles from the list') });
+
+router.post('/users/:userId/roles', requireSuperadmin, validate({ body: roleList }), async (req, res) => {
   const target = await findTarget(req);
 
-  const roleIds = req.body?.roleIds;
-  if (!Array.isArray(roleIds) || !roleIds.every(Number.isInteger)) {
-    throw new BadRequest('Pick roles from the list');
-  }
+  const { roleIds } = req.body;
 
   const wanted = await findRolesByIds(roleIds, ['id', 'name']);
   if (wanted.length !== new Set(roleIds).size) {
@@ -183,12 +184,10 @@ router.post('/users/:userId/roles', requireSuperadmin, async (req, res) => {
   res.status(200).json({ success: true, message: 'Roles saved', data: { roles } });
 });
 
-router.post('/users/:userId/grant-role', requireRoleGranting, async (req, res) => {
-  const roleId = req.body?.roleId;
-  const granted = req.body?.granted;
-  if (!Number.isInteger(roleId) || typeof granted !== 'boolean') {
-    throw new BadRequest('Pick a role to give or remove');
-  }
+const roleChange = (message) => ({ roleId: integerId(message), granted: flag(message) });
+
+router.post('/users/:userId/grant-role', requireRoleGranting, validate({ body: z.object(roleChange('Pick a role to give or remove')) }), async (req, res) => {
+  const { roleId, granted } = req.body;
 
   const role = await findRoleById(roleId);
   if (!role) {
@@ -223,8 +222,6 @@ router.post('/users/:userId/grant-role', requireRoleGranting, async (req, res) =
   res.status(200).json({ success: true, message: granted ? `Gave ${target.username} ${role.name}` : `Removed ${role.name} from ${target.username}`, data: { roles } });
 });
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 const canGiveRole = (req, role) => req.user.is_superadmin || (req.grants.includes(role.id) && !isStaffRole(role));
 
 const givableRoles = async (req) => {
@@ -237,16 +234,13 @@ router.post('/role-invites', requireRoleGranting, async (req, res) => {
   res.status(200).json({ success: true, data: { roles, invites: await listInvites(roles.map((role) => role.id)) } });
 });
 
-router.post('/role-invites/set', requireRoleGranting, async (req, res) => {
-  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  const roleId = req.body?.roleId;
-  const granted = req.body?.granted;
-  if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
-    throw new BadRequest('Enter a valid email');
-  }
-  if (!Number.isInteger(roleId) || typeof granted !== 'boolean') {
-    throw new BadRequest('Pick a role');
-  }
+const roleInvite = z.object({
+  email: emailField('Enter a valid email', 'Enter a valid email'),
+  ...roleChange('Pick a role')
+});
+
+router.post('/role-invites/set', requireRoleGranting, validate({ body: roleInvite }), async (req, res) => {
+  const { email, roleId, granted } = req.body;
 
   const role = await findRoleById(roleId);
   if (!role) {
@@ -305,14 +299,11 @@ router.post('/role-invites/set', requireRoleGranting, async (req, res) => {
   });
 });
 
-router.post('/users/:userId/superadmin', requireSuperadmin, async (req, res) => {
+router.post('/users/:userId/superadmin', requireSuperadmin, validate({ body: z.object({ is_superadmin: flag('Superadmin must be true or false') }) }), async (req, res) => {
   const target = await findTarget(req);
 
   if (target.id === req.user.id) {
     throw new BadRequest("You can't change your own superadmin");
-  }
-  if (typeof req.body?.is_superadmin !== 'boolean') {
-    throw new BadRequest('Superadmin must be true or false');
   }
   if (Boolean(target.is_superadmin) === req.body.is_superadmin) {
     throw new BadRequest('Nothing to change');
@@ -332,12 +323,8 @@ router.post('/users/:userId/superadmin', requireSuperadmin, async (req, res) => 
   });
 });
 
-router.post('/users/:userId/beta', requirePermission('beta.manage'), async (req, res) => {
+router.post('/users/:userId/beta', requirePermission('beta.manage'), validate({ body: z.object({ beta_access: flag('Beta access must be true or false') }) }), async (req, res) => {
   const target = await findTarget(req);
-
-  if (typeof req.body.beta_access !== 'boolean') {
-    throw new BadRequest('Beta access must be true or false');
-  }
 
   const updatedUser = await updateUserReturning(target.id, { beta_access: req.body.beta_access }, ['id', 'beta_access']);
 
@@ -421,18 +408,26 @@ router.post('/users/:userId/delete', requirePermission('users.delete'), async (r
   });
 });
 
-router.post('/hackatime', requirePermission('hackatime.view'), async (req, res) => {
-  const days = req.body?.days === null ? null : [7, 30, 90].includes(Number(req.body?.days)) ? Number(req.body.days) : 30;
-  const type = hackatimeReportTypes().includes(req.body?.type) ? req.body.type : null;
+const hackatimeFilters = z.object({
+  days: z.any().optional().transform((value) => (value === null || value === 'all' ? null : dayRange([7, 30, 90], 30).parse(value))),
+  type: z.any().optional().transform((value) => (hackatimeReportTypes().includes(value) ? value : null))
+});
+
+router.post('/hackatime', requirePermission('hackatime.view'), validate({ body: hackatimeFilters }), async (req, res) => {
+  const { days, type } = req.body;
   res.status(200).json({ success: true, data: await getHackatimeReport({ days, type }) });
 });
 
-router.post('/hackatime/recalculate', requireSuperadmin, async (req, res) => {
+const recalculation = z.object({
+  afterId: z.coerce.number().int().min(0).catch(0)
+});
+
+router.post('/hackatime/recalculate', requireSuperadmin, validate({ body: recalculation }), async (req, res) => {
   if (!hackatimeConfigured()) {
     throw new BadRequest('Add HACKATIME_ADMIN_KEY in Vercel first');
   }
 
-  const afterId = Number.parseInt(req.body?.afterId, 10) || 0;
+  const { afterId } = req.body;
   if (afterId === 0) await logAdminAction(req.user, 'hackatime.recalculate', {});
   res.status(200).json({ success: true, data: await recalculateSpacesActivity({ afterId }) });
 });
@@ -445,8 +440,8 @@ router.post('/space-types', requirePermission('templates.manage'), async (req, r
   res.status(200).json({ success: true, data: await listSpaceTypes(spaceConfigs) });
 });
 
-router.post('/templates/rebuild', requirePermission('templates.manage'), async (req, res) => {
-  const only = typeof req.body?.type === 'string' ? req.body.type : null;
+router.post('/templates/rebuild', requirePermission('templates.manage'), validate({ body: z.object({ type: z.string().nullable().catch(null) }) }), async (req, res) => {
+  const only = req.body.type || null;
   if (only && spaceConfigs[only]?.kind !== 'gui') {
     throw new BadRequest('Only desktop app types have templates');
   }
@@ -460,11 +455,17 @@ router.post('/templates/rebuild', requirePermission('templates.manage'), async (
   });
 });
 
-router.post('/logs', requirePermission('logs.view'), async (req, res) => {
-  const limit = Math.min(Math.max(Number(req.body?.limit) || 100, 1), 500);
-  const before = Number.isInteger(req.body?.before) ? req.body.before : null;
-  const action = typeof req.body?.action === 'string' && req.body.action ? req.body.action : null;
-  const search = typeof req.body?.search === 'string' && req.body.search.trim() ? req.body.search.trim() : null;
+const optionalFilter = (max) => z.string().trim().max(max).transform((value) => value || null).catch(null);
+
+const logFilters = z.object({
+  limit: z.any().optional().transform((value) => Math.min(Math.max(Math.trunc(Number(value)) || 100, 1), 500)),
+  before: z.coerce.number().int().positive().nullable().catch(null),
+  action: optionalFilter(100),
+  search: optionalFilter(254)
+});
+
+router.post('/logs', requirePermission('logs.view'), validate({ body: logFilters }), async (req, res) => {
+  const { limit, before, action, search } = req.body;
 
   const [entries, actions] = await Promise.all([
     getAdminActions({ limit, before, action, search }),

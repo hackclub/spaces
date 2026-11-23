@@ -1,0 +1,26 @@
+import { ValidationError } from '../errors.js';
+
+const PARTS = ['params', 'query', 'body'];
+
+const firstIssue = (error) => {
+  const [issue] = error.issues;
+  return { message: issue.message, field: issue.path.join('.') || null };
+};
+
+export const parse = (schema, value) => {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    const { message, field } = firstIssue(result.error);
+    throw new ValidationError(message, { code: 'invalid_input', data: { field } });
+  }
+  return result.data;
+};
+
+export const validate = (schemas) => (req, res, next) => {
+  for (const part of PARTS) {
+    if (!schemas[part]) continue;
+    const value = parse(schemas[part], req[part] ?? {});
+    Object.defineProperty(req, part, { value, writable: true, configurable: true, enumerable: true });
+  }
+  next();
+};

@@ -3,7 +3,8 @@ import bcrypt from 'bcrypt';
 import { checkMemberStatus, checkLeaderStatus, getOrCreateClubByName, linkUserToClub } from '../clubs/clubs.service.js';
 import { verifyCode, consumeCode } from './verification.service.js';
 import { authLimiter, accountIpLimiter } from '../../lib/http/rate-limit.js';
-import { validateEmail, validateUsername, validatePassword } from '../../lib/validation.js';
+import { validate } from '../../lib/http/validate.js';
+import { z, email, username, newPassword, password, verificationCode } from '../../lib/schemas.js';
 import { createSession, setSessionCookie } from '../sessions/sessions.service.js';
 import { BadRequest, Conflict, Forbidden, NotFound, ServiceUnavailable, Unauthorized } from '../../lib/errors.js';
 import { findUserByEmail, findUserByEmailOrUsername, insertUser } from '../users/users.repo.js';
@@ -12,31 +13,10 @@ const router = express.Router();
 
 const SALT_ROUNDS = 12;
 
-router.post('/club-member/signup', accountIpLimiter, authLimiter, async (req, res) => {
-  const { email: rawEmail, username: rawUsername, password, verificationCode } = req.body;
+router.post('/club-member/signup', accountIpLimiter, authLimiter, validate({ body: z.object({ email, username, password: newPassword, verificationCode }) }), async (req, res) => {
+  const { email, username, password, verificationCode } = req.body;
 
-  const emailValidation = validateEmail(rawEmail);
-  if (!emailValidation.valid) {
-    throw new BadRequest(emailValidation.message);
-  }
-  const email = emailValidation.normalized;
-
-  const usernameValidation = validateUsername(rawUsername);
-  if (!usernameValidation.valid) {
-    throw new BadRequest(usernameValidation.message);
-  }
-  const username = usernameValidation.normalized;
-
-  const passwordValidation = validatePassword(password);
-  if (!passwordValidation.valid) {
-    throw new BadRequest(passwordValidation.message);
-  }
-
-  if (!verificationCode) {
-    throw new BadRequest('Verification code is required');
-  }
-
-  const codeId = await verifyCode(email, Number.parseInt(verificationCode, 10));
+  const codeId = await verifyCode(email, verificationCode);
   if (!codeId) {
     throw new BadRequest('Invalid or expired verification code');
   }
@@ -108,18 +88,8 @@ router.post('/club-member/signup', accountIpLimiter, authLimiter, async (req, re
   });
 });
 
-router.post('/club-member/login', accountIpLimiter, authLimiter, async (req, res) => {
-  const { email: rawEmail, password } = req.body;
-
-  const emailValidation = validateEmail(rawEmail);
-  if (!emailValidation.valid) {
-    throw new BadRequest(emailValidation.message);
-  }
-  const email = emailValidation.normalized;
-
-  if (!password) {
-    throw new BadRequest('Password is required');
-  }
+router.post('/club-member/login', accountIpLimiter, authLimiter, validate({ body: z.object({ email, password }) }), async (req, res) => {
+  const { email, password } = req.body;
 
   const user = await findUserByEmail(email);
 
@@ -155,20 +125,10 @@ router.post('/club-member/login', accountIpLimiter, authLimiter, async (req, res
   });
 });
 
-router.post('/club-member/check', accountIpLimiter, authLimiter, async (req, res) => {
-  const { email: rawEmail, verificationCode } = req.body;
+router.post('/club-member/check', accountIpLimiter, authLimiter, validate({ body: z.object({ email, verificationCode }) }), async (req, res) => {
+  const { email, verificationCode } = req.body;
 
-  const emailValidation = validateEmail(rawEmail);
-  if (!emailValidation.valid) {
-    throw new BadRequest(emailValidation.message);
-  }
-  const email = emailValidation.normalized;
-
-  if (!verificationCode) {
-    throw new BadRequest('Verification code is required');
-  }
-
-  const codeId = await verifyCode(email, Number.parseInt(verificationCode, 10));
+  const codeId = await verifyCode(email, verificationCode);
   if (!codeId) {
     throw new BadRequest('Invalid or expired verification code');
   }

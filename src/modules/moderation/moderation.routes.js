@@ -17,13 +17,13 @@ import {
   MAX_DOWNLOAD_BYTES
 } from './moderation.service.js';
 import { BadRequest, Forbidden, NotFound } from '../../lib/errors.js';
+import { validate } from '../../lib/http/validate.js';
+import { z, reason as reasonField } from '../../lib/schemas.js';
 import { findSpaceById } from '../spaces/spaces.repo.js';
 import { findUserById } from '../users/users.repo.js';
 import { setHackatimeExcluded } from './moderation.repo.js';
 
 const router = express.Router();
-
-const MAX_REASON_LENGTH = 1000;
 
 const findSpace = async (req) => {
   const space = await findSpaceById(req.params.spaceId);
@@ -37,20 +37,13 @@ const findSpace = async (req) => {
   return { space, owner };
 };
 
-const reasonFrom = (req, { required }) => {
-  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
-  if (required && !reason) {
-    throw new BadRequest('Give a reason');
-  }
-  if (reason.length > MAX_REASON_LENGTH) {
-    throw new BadRequest(`Keep the reason under ${MAX_REASON_LENGTH} characters`);
-  }
-  return reason || null;
-};
+const withReason = validate({ body: z.object({ reason: reasonField.min(1, 'Give a reason') }) });
+const withOptionalReason = validate({ body: z.object({ reason: reasonField.nullable().optional().transform((value) => value || null) }) });
+const withPath = validate({ body: z.object({ path: z.string().nullable().optional(), download: z.boolean().catch(false) }) });
 
-router.post('/spaces/:spaceId/lock', requirePermission('moderation.lock'), async (req, res) => {
+router.post('/spaces/:spaceId/lock', requirePermission('moderation.lock'), withReason, async (req, res) => {
   const found = await findSpace(req);
-  const reason = reasonFrom(req, { required: true });
+  const { reason } = req.body;
 
   if (found.space.locked_at) {
     throw new BadRequest('This space is already locked');
@@ -67,9 +60,9 @@ router.post('/spaces/:spaceId/lock', requirePermission('moderation.lock'), async
   res.status(200).json({ success: true, message: 'Space locked' });
 });
 
-router.post('/spaces/:spaceId/unlock', requirePermission('moderation.lock'), async (req, res) => {
+router.post('/spaces/:spaceId/unlock', requirePermission('moderation.lock'), withOptionalReason, async (req, res) => {
   const found = await findSpace(req);
-  const reason = reasonFrom(req, { required: false });
+  const { reason } = req.body;
 
   if (!found.space.locked_at) {
     throw new BadRequest("This space isn't locked");
@@ -86,13 +79,9 @@ router.post('/spaces/:spaceId/unlock', requirePermission('moderation.lock'), asy
   res.status(200).json({ success: true, message: 'Space unlocked' });
 });
 
-router.post('/spaces/:spaceId/hackatime-stats', requireSuperadmin, async (req, res) => {
+router.post('/spaces/:spaceId/hackatime-stats', requireSuperadmin, validate({ body: z.object({ excluded: z.boolean('Say whether to exclude the space') }) }), async (req, res) => {
   const found = await findSpace(req);
-  if (typeof req.body?.excluded !== 'boolean') {
-    throw new BadRequest('Say whether to exclude the space');
-  }
-
-  const excluded = req.body.excluded;
+  const { excluded } = req.body;
   await setHackatimeExcluded(found.space.id, excluded);
   await logAdminAction(req.user, excluded ? 'space.hackatime_exclude' : 'space.hackatime_include', {
     targetUser: found.owner,
@@ -103,9 +92,9 @@ router.post('/spaces/:spaceId/hackatime-stats', requireSuperadmin, async (req, r
   res.status(200).json({ success: true, message: excluded ? "This space's time is left out of the Hackatime stats." : "This space's time counts in the Hackatime stats again." });
 });
 
-router.post('/spaces/:spaceId/files', requirePermission('moderation.files'), async (req, res) => {
+router.post('/spaces/:spaceId/files', requirePermission('moderation.files'), withPath, async (req, res) => {
   const found = await findSpace(req);
-  const dir = cleanPath(req.body?.path);
+  const dir = cleanPath(req.body.path);
 
   await logAdminAction(req.user, 'space.browse', {
     targetUser: found.owner,
@@ -120,10 +109,10 @@ router.post('/spaces/:spaceId/files', requirePermission('moderation.files'), asy
   });
 });
 
-router.post('/spaces/:spaceId/file', requirePermission('moderation.files'), async (req, res) => {
+router.post('/spaces/:spaceId/file', requirePermission('moderation.files'), withPath, async (req, res) => {
   const found = await findSpace(req);
-  const file = cleanPath(req.body?.path);
-  const download = req.body?.download === true;
+  const file = cleanPath(req.body.path);
+  const { download } = req.body;
 
   await logAdminAction(req.user, download ? 'space.download' : 'space.read', {
     targetUser: found.owner,
@@ -147,9 +136,9 @@ router.post('/spaces/:spaceId/file', requirePermission('moderation.files'), asyn
   });
 });
 
-router.post('/spaces/:spaceId/full-access', requirePermission('moderation.full_access'), async (req, res) => {
+router.post('/spaces/:spaceId/full-access', requirePermission('moderation.full_access'), withReason, async (req, res) => {
   const found = await findSpace(req);
-  const reason = reasonFrom(req, { required: true });
+  const { reason } = req.body;
 
   await logAdminAction(req.user, 'space.full_access', {
     targetUser: found.owner,

@@ -1,7 +1,8 @@
 import express from 'express';
 import { sendEmail, verifyCode, consumeCode } from './verification.service.js';
 import { sendCodeIpLimiter, sendCodeGlobalLimiter, authLimiter, accountIpLimiter } from '../../lib/http/rate-limit.js';
-import { validateEmail, validateUsername } from '../../lib/validation.js';
+import { validate } from '../../lib/http/validate.js';
+import { z, email, username, verificationCode } from '../../lib/schemas.js';
 import { getRequestToken } from './auth.middleware.js';
 import { createSession, deleteSession, setSessionCookie } from '../sessions/sessions.service.js';
 import { BadRequest, Conflict, NotFound } from '../../lib/errors.js';
@@ -9,14 +10,8 @@ import { findUserByEmail, findUserByEmailOrUsername, insertUser } from '../users
 
 const router = express.Router();
 
-router.post('/send', sendCodeIpLimiter, sendCodeGlobalLimiter, async (req, res) => {
-  const { email: rawEmail } = req.body;
-
-  const emailValidation = validateEmail(rawEmail);
-  if (!emailValidation.valid) {
-    throw new BadRequest(emailValidation.message);
-  }
-  const email = emailValidation.normalized;
+router.post('/send', sendCodeIpLimiter, sendCodeGlobalLimiter, validate({ body: z.object({ email }) }), async (req, res) => {
+  const { email } = req.body;
 
   const result = await sendEmail(email);
 
@@ -29,24 +24,8 @@ router.post('/send', sendCodeIpLimiter, sendCodeGlobalLimiter, async (req, res) 
   });
 });
 
-router.post('/signup', accountIpLimiter, authLimiter, async (req, res) => {
-  const { email: rawEmail, username: rawUsername, verificationCode } = req.body;
-
-  const emailValidation = validateEmail(rawEmail);
-  if (!emailValidation.valid) {
-    throw new BadRequest(emailValidation.message);
-  }
-  const email = emailValidation.normalized;
-
-  const usernameValidation = validateUsername(rawUsername);
-  if (!usernameValidation.valid) {
-    throw new BadRequest(usernameValidation.message);
-  }
-  const username = usernameValidation.normalized;
-
-  if (!verificationCode) {
-    throw new BadRequest('Verification code is required');
-  }
+router.post('/signup', accountIpLimiter, authLimiter, validate({ body: z.object({ email, username, verificationCode }) }), async (req, res) => {
+  const { email, username, verificationCode } = req.body;
 
   const codeId = await verifyCode(email, verificationCode);
   if (!codeId) {
@@ -87,18 +66,8 @@ router.post('/signup', accountIpLimiter, authLimiter, async (req, res) => {
   });
 });
 
-router.post('/login', accountIpLimiter, authLimiter, async (req, res) => {
-  const { email: rawEmail, verificationCode } = req.body;
-
-  const emailValidation = validateEmail(rawEmail);
-  if (!emailValidation.valid) {
-    throw new BadRequest(emailValidation.message);
-  }
-  const email = emailValidation.normalized;
-
-  if (!verificationCode) {
-    throw new BadRequest('Verification code is required');
-  }
+router.post('/login', accountIpLimiter, authLimiter, validate({ body: z.object({ email, verificationCode }) }), async (req, res) => {
+  const { email, verificationCode } = req.body;
 
   const codeId = await verifyCode(email, verificationCode);
   if (!codeId) {

@@ -1,11 +1,12 @@
 import express from 'express';
-import { validateUsername, validateExtensionList } from '../../lib/validation.js';
+import { validate, parse } from '../../lib/http/validate.js';
+import { z, username as usernameSchema, hackatimeKey, extensionList } from '../../lib/schemas.js';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { resolveAccess, isStaffPermissionList, grantableRoles } from '../roles/permissions.service.js';
 import { githubAppConfigured } from '../../integrations/github.js';
 import { githubStatus } from '../oauth/github.service.js';
 import { hackatimeOAuthConfigured, revokeHackatimeToken, decryptToken } from '../../integrations/hackatime.js';
-import { BadRequest, Conflict } from '../../lib/errors.js';
+import { Conflict } from '../../lib/errors.js';
 import { countUserSpaces, markHackatimePromptAnswered, findOtherUserByUsername, updateUser, findUserById } from './users.repo.js';
 
 const router = express.Router();
@@ -65,18 +66,20 @@ router.post('/hackatime-prompt', requireAuth, async (req, res) => {
   res.json({ success: true });
 });
 
-router.put('/update', requireAuth, async (req, res) => {
+const profileUpdate = z.object({
+  username: z.string().optional(),
+  hackatime_api_key: hackatimeKey.nullable().optional(),
+  vscode_extensions: extensionList.optional()
+});
+
+router.put('/update', requireAuth, validate({ body: profileUpdate }), async (req, res) => {
   const { user } = req;
   const { username, hackatime_api_key, vscode_extensions } = req.body;
 
   const updates = {};
 
-  if (username && username !== user.username) {
-    const usernameValidation = validateUsername(username);
-    if (!usernameValidation.valid) {
-      throw new BadRequest(usernameValidation.message);
-    }
-    const newUsername = usernameValidation.normalized;
+  if (username !== undefined && username.trim() !== user.username) {
+    const newUsername = parse(usernameSchema, username);
 
     const existingUser = await findOtherUserByUsername(newUsername, user.id);
 
@@ -95,11 +98,7 @@ router.put('/update', requireAuth, async (req, res) => {
   }
 
   if (vscode_extensions !== undefined) {
-    const extensionsValidation = validateExtensionList(vscode_extensions);
-    if (!extensionsValidation.valid) {
-      throw new BadRequest(extensionsValidation.message);
-    }
-    updates.vscode_extensions = extensionsValidation.normalized;
+    updates.vscode_extensions = vscode_extensions;
   }
 
   if (Object.keys(updates).length > 0) {
