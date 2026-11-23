@@ -1,0 +1,37 @@
+# Contributing
+
+Thanks for helping with Spaces. Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). To report a vulnerability, see [SECURITY.md](SECURITY.md) instead of opening an issue.
+
+## Running it locally
+
+You need Node.js 22.9 or newer, a PostgreSQL database, and a separate Vercel project to create sandboxes in (every space you start locally is a real sandbox).
+
+```bash
+cp example.env .env   # then fill it in
+npm install
+npm run client-install
+npm run migrate
+npm run dev           # API on http://localhost:3000, website on http://localhost:5173
+npm run create-fake-user
+```
+
+`npm run serve:server` and `npm run serve:client` run the API and the website on their own.
+
+## Tests
+
+```bash
+npm test
+```
+
+Also make sure the website still builds: `npm run build` in `client/`.
+
+## Commit messages
+
+One line, in the imperative, saying what the change does: `Stop spaces after 3 hours without a heartbeat`, not `fixed stuff` or `update lifecycle.service.js`. No body.
+
+## Pull requests
+
+- Keep each pull request to one change, and describe what it does and why.
+- Run the tests and build the website before opening it.
+- Add screenshots for anything that changes how the website looks.
+- Say so if it adds a migration or a new environment variable.
