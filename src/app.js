@@ -13,6 +13,7 @@ import { requestId, notFound, errorHandler } from './lib/http/error-handler.js';
 import { apiLimiter } from './lib/http/rate-limit.js';
 import { Forbidden } from './lib/errors.js';
 import { config } from './lib/config.js';
+import { pingDatabase } from './lib/db.js';
 
 app.set('trust proxy', 1);
 
@@ -59,6 +60,16 @@ app.get('/api/v1/up', (req, res) => {
 		status: 'up',
 		service: 'api',
 	});
+});
+
+app.get('/api/v1/health', async (req, res) => {
+	try {
+		await pingDatabase(2000);
+		res.status(200).json({ status: 'up', service: 'api', database: 'up' });
+	} catch (error) {
+		console.error('Health check failed:', error.message);
+		res.status(503).json({ status: 'down', service: 'api', database: 'down' });
+	}
 });
 
 app.use('/api/v1', apiLimiter, api);
