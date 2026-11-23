@@ -43,7 +43,7 @@
 
   async function copySandbox(space) {
     try {
-      await navigator.clipboard.writeText(space.container_id);
+      await navigator.clipboard.writeText(space.sandbox_name);
       copiedId = space.id;
       clearTimeout(copiedTimer);
       copiedTimer = setTimeout(() => (copiedId = null), 1500);
@@ -97,7 +97,7 @@
   $: filteredSpaces = spaces
     .filter(space => spaceType === 'all' || space.type === spaceType)
     .filter((space) => spaceStatuses[spaceStatus](space, inactiveDays))
-    .filter(space => matches(spaceSearch, [space.id, space.name, space.type, space.username, space.email, space.container_id]))
+    .filter(space => matches(spaceSearch, [space.id, space.name, space.type, space.username, space.email, space.sandbox_name]))
     .sort(spaceSorts[spaceSort]);
   $: shownSpaces = filteredSpaces.slice(0, spaceLimit);
 
@@ -206,10 +206,10 @@
             <td class="nowrap">{lastOpened(space) ? formatDateTime(lastOpened(space)) : 'Never'}</td>
             <td class="nowrap">{formatDate(space.created_at)}</td>
             <td>
-              {#if space.container_id}
+              {#if space.sandbox_name}
                 <span class="sandbox">
-                  <code class="sandbox-name" title={space.container_id}>{space.container_id}</code>
-                  <button class="copy-btn" aria-label="Copy sandbox ID {space.container_id}" title={copiedId === space.id ? 'Copied' : 'Copy sandbox ID'} on:click={() => copySandbox(space)}>
+                  <code class="sandbox-name" title={space.sandbox_name}>{space.sandbox_name}</code>
+                  <button class="copy-btn" aria-label="Copy sandbox ID {space.sandbox_name}" title={copiedId === space.id ? 'Copied' : 'Copy sandbox ID'} on:click={() => copySandbox(space)}>
                     {#if copiedId === space.id}
                       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
                     {:else}

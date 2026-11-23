@@ -529,7 +529,7 @@ route(['delete', '/spaces/:spaceId'], ['post', '/spaces/:spaceId/delete'])(requi
   await logAdminAction(req.user, 'space.delete', {
     targetUser: owner,
     targetSpaceId: space.id,
-    details: { name: space.name, type: space.type, sandbox: space.container_id }
+    details: { name: space.name, type: space.type, sandbox: space.sandbox_name }
   });
 
   await adminDeleteSpace(space.id);

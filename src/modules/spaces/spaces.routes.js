@@ -1,10 +1,10 @@
 import express from "express";
-import { createContainer, startContainer, stopContainer, deleteSpace } from "./lifecycle.service.js";
-import { getContainerStatus, getUserSpaces, spaceOpenLink, lockedError } from "./spaces.service.js";
+import { createSpace, startSpace, stopSpace, deleteSpace } from "./lifecycle.service.js";
+import { getSpaceStatus, getUserSpaces, spaceOpenLink, lockedError } from "./spaces.service.js";
 import { availableSpaceTypes, spaceConfigs } from "./catalog.js";
 import { readyTemplateTypes, templateVersions } from "./templates.service.js";
 import { findOwnedSpace, toggleOwnedFavorite, renameOwnedSpace } from "./spaces.repo.js";
-import { containerOpsLimiter } from "../../lib/http/rate-limit.js";
+import { spaceOpsLimiter } from "../../lib/http/rate-limit.js";
 import { requireAuth } from "../auth/auth.middleware.js";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors.js";
 import { idParam } from "../../lib/http/validate.js";
@@ -17,21 +17,21 @@ router.use(requireAuth);
 
 const sendResult = (res, { message, ...data }) => res.json({ success: true, message, data });
 
-router.post(["/", "/create"], containerOpsLimiter, async (req, res) => {
+router.post(["/", "/create"], spaceOpsLimiter, async (req, res) => {
   const { type, name, repo, github } = req.body;
-  sendResult(res, await createContainer(req.user, type, name, repo, { github }));
+  sendResult(res, await createSpace(req.user, type, name, repo, { github }));
 });
 
-router.post(["/:spaceId/start", "/start/:spaceId"], containerOpsLimiter, async (req, res) => {
-  sendResult(res, await startContainer(req.user, req.params.spaceId));
+router.post(["/:spaceId/start", "/start/:spaceId"], spaceOpsLimiter, async (req, res) => {
+  sendResult(res, await startSpace(req.user, req.params.spaceId));
 });
 
-router.post(["/:spaceId/stop", "/stop/:spaceId"], containerOpsLimiter, async (req, res) => {
-  sendResult(res, await stopContainer(req.user, req.params.spaceId));
+router.post(["/:spaceId/stop", "/stop/:spaceId"], spaceOpsLimiter, async (req, res) => {
+  sendResult(res, await stopSpace(req.user, req.params.spaceId));
 });
 
-router.get(["/:spaceId/status", "/status/:spaceId"], containerOpsLimiter, async (req, res) => {
-  res.json({ success: true, data: await getContainerStatus(req.user, req.params.spaceId) });
+router.get(["/:spaceId/status", "/status/:spaceId"], spaceOpsLimiter, async (req, res) => {
+  res.json({ success: true, data: await getSpaceStatus(req.user, req.params.spaceId) });
 });
 
 router.get("/types", async (req, res) => {
@@ -48,7 +48,7 @@ router.get(["/", "/list"], async (req, res) => {
   res.json({ success: true, data: { spaces } });
 });
 
-router.delete(["/:spaceId", "/delete/:spaceId"], containerOpsLimiter, async (req, res) => {
+router.delete(["/:spaceId", "/delete/:spaceId"], spaceOpsLimiter, async (req, res) => {
   sendResult(res, await deleteSpace(req.user, req.params.spaceId));
 });
 
@@ -67,7 +67,7 @@ router.post("/:spaceId/favorite", async (req, res) => {
   res.json({ success: true, data: { is_favorite: updated.is_favorite } });
 });
 
-router.post("/:spaceId/open", containerOpsLimiter, async (req, res) => {
+router.post("/:spaceId/open", spaceOpsLimiter, async (req, res) => {
   const { user } = req;
 
   const result = await spaceOpenLink(req.params.spaceId, user);

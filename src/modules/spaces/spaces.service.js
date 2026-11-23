@@ -43,13 +43,13 @@ export const spaceOpenLink = async (spaceId, user) => {
 
   await touchLastOpened(space.id);
 
-  if (!space.ticket_login || !space.password) {
+  if (!space.ticket_login || !space.run_secret) {
     return { needsRestart: true };
   }
-  return { url: spaceEnterUrl(space.access_url, space.password) };
+  return { url: spaceEnterUrl(space.access_url, space.run_secret) };
 };
 
-export const getContainerStatus = async (actor, spaceId) => {
+export const getSpaceStatus = async (actor, spaceId) => {
   requireSpaceId(spaceId);
 
   try {
@@ -59,14 +59,14 @@ export const getContainerStatus = async (actor, spaceId) => {
       throw new NotFound("Space not found or not owned by user");
     }
 
-    const sandbox = await findSandbox(space.container_id);
+    const sandbox = await findSandbox(space.sandbox_name);
     if (!sandbox) {
       throw new NotFound("This space's machine could not be found");
     }
 
     return {
       spaceId: space.id,
-      containerId: space.container_id,
+      sandboxName: space.sandbox_name,
       type: space.type,
       description: space.description,
       accessUrl: space.access_url,

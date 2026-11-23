@@ -7,7 +7,7 @@ import { BadRequest, Forbidden, NotFound, PayloadTooLarge, ServiceUnavailable } 
 import { updateSpace, clearSpaceLock } from './moderation.repo.js';
 
 export const stopSandbox = async (space) => {
-  const sandbox = await findSandbox(space.container_id);
+  const sandbox = await findSandbox(space.sandbox_name);
   if (sandbox && sandbox.status === 'running') {
     await sandbox.stop();
   }
@@ -19,7 +19,7 @@ export const lockSpace = async (space, actor, reason) => {
   await updateSpace(space.id, {
     running: false,
     access_url: null,
-    password: sealSpaceSecret(newSpaceSecret()),
+    run_secret: sealSpaceSecret(newSpaceSecret()),
     locked_at: new Date(),
     locked_reason: reason,
     locked_by: actor.id
@@ -64,7 +64,7 @@ const pathErrors = (exitCode) => {
 };
 
 const sandboxFor = async (space) => {
-  const sandbox = await findSandbox(space.container_id);
+  const sandbox = await findSandbox(space.sandbox_name);
   if (!sandbox) {
     throw new NotFound("This space's machine could not be found");
   }
@@ -135,16 +135,16 @@ const removeOwnerCredentials = async (sandbox, space) => {
 export const openForModeration = async (space) => {
   const sandbox = await sandboxFor(space);
 
-  if (space.running && space.access_url && space.password && space.ticket_login) {
+  if (space.running && space.access_url && space.run_secret && space.ticket_login) {
     await removeOwnerCredentials(sandbox, space);
-    return { type: space.type, open_url: spaceEnterUrl(space.access_url, space.password), started: false, credentials_removed: true };
+    return { type: space.type, open_url: spaceEnterUrl(space.access_url, space.run_secret), started: false, credentials_removed: true };
   }
 
   const secret = newSpaceSecret();
   const accessUrl = await startSpaceApp(sandbox, space, secret);
   await removeOwnerCredentials(sandbox, space);
 
-  await updateSpace(space.id, { access_url: space.locked_at ? null : accessUrl, password: sealSpaceSecret(secret), ticket_login: true });
+  await updateSpace(space.id, { access_url: space.locked_at ? null : accessUrl, run_secret: sealSpaceSecret(secret), ticket_login: true });
 
   return { type: space.type, open_url: spaceEnterUrl(accessUrl, secret), started: true, credentials_removed: true };
 };

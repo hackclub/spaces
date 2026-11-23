@@ -33,7 +33,7 @@ export const renameOwnedSpace = async (userId, spaceId, name) => {
 export const listUserSpaceRows = (userId) => pg('spaces')
   .where('user_id', userId)
   .where('creating', false)
-  .select(['id', 'container_id', 'type', 'description', 'access_url', 'ticket_login', 'created_at', 'running', 'is_favorite', 'last_opened_at', 'name', 'workspace_dir', 'locked_at', 'locked_reason']);
+  .select(['id', 'sandbox_name', 'type', 'description', 'access_url', 'ticket_login', 'created_at', 'running', 'is_favorite', 'last_opened_at', 'name', 'workspace_dir', 'locked_at', 'locked_reason']);
 
 export const setSpaceGithubExpiry = (spaceId, expiresAt) => pg('spaces')
   .where('id', spaceId)
@@ -45,12 +45,12 @@ const signedInSpaces = () => pg('spaces')
 
 export const listSignedInSpaces = (userId) => signedInSpaces()
   .where('user_id', userId)
-  .select(['id', 'container_id', 'type', 'github_token_expires_at']);
+  .select(['id', 'sandbox_name', 'type', 'github_token_expires_at']);
 
 export const listResignableSpaces = (userId) => signedInSpaces()
   .where({ user_id: userId, github_sign_in: true })
   .whereNull('locked_at')
-  .select(['id', 'container_id', 'type', 'github_token_expires_at']);
+  .select(['id', 'sandbox_name', 'type', 'github_token_expires_at']);
 
 export const listUsersWithExpiringGithub = async (before) => {
   const rows = await signedInSpaces()

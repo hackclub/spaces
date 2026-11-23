@@ -26,7 +26,7 @@ const forEachRunning = async (spaces, task) => {
   const summary = { done: 0, skipped: 0, failed: 0 };
   for (const space of spaces) {
     try {
-      const sandbox = await findSandbox(space.container_id);
+      const sandbox = await findSandbox(space.sandbox_name);
       if (sandbox?.status !== "running") {
         summary.skipped++;
       } else if (await task(sandbox, space)) {

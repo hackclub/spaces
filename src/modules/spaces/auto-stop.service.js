@@ -14,11 +14,11 @@ export const stopExpiredSpaces = async () => {
 
     const runningSpaces = await pg('spaces')
       .where('running', true)
-      .select(['id', 'container_id', 'user_id', 'type', 'started_at']);
+      .select(['id', 'sandbox_name', 'user_id', 'type', 'started_at']);
 
     for (const space of runningSpaces) {
       try {
-        const sandbox = await findSandbox(space.container_id);
+        const sandbox = await findSandbox(space.sandbox_name);
         const expired = space.started_at && new Date(space.started_at) < threeHoursAgo;
 
         if (sandbox && sandbox.status === "running" && !expired) {
@@ -47,7 +47,7 @@ export const stopExpiredSpaces = async () => {
 
         if (wasRunning) {
           summary.stopped++;
-          console.log(`[Auto-stop] Stopped space ${space.id} (sandbox ${space.container_id}) - runtime exceeded 3 hours`);
+          console.log(`[Auto-stop] Stopped space ${space.id} (sandbox ${space.sandbox_name}) - runtime exceeded 3 hours`);
         } else {
           summary.reconciled++;
           console.log(`[Auto-stop] Space ${space.id} was already stopped, updated database status`);

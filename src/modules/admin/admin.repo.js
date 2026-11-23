@@ -49,7 +49,7 @@ export const listUsersWithActivity = (staffPermissionKeys, { before = null, limi
   .limit(limit);
 
 export const listSpacesWithOwners = ({ before = null, limit, search = null, searchEmails = false }) => pg('spaces')
-  .select('spaces.id', 'spaces.type', 'spaces.container_id', 'spaces.running', 'spaces.started_at', 'spaces.last_opened_at', 'spaces.created_at', 'spaces.name', 'spaces.is_favorite', 'spaces.locked_at', 'spaces.locked_reason', 'spaces.hackatime_excluded', 'spaces.user_id', 'users.username', 'users.email')
+  .select('spaces.id', 'spaces.type', 'spaces.sandbox_name', 'spaces.running', 'spaces.started_at', 'spaces.last_opened_at', 'spaces.created_at', 'spaces.name', 'spaces.is_favorite', 'spaces.locked_at', 'spaces.locked_reason', 'spaces.hackatime_excluded', 'spaces.user_id', 'users.username', 'users.email')
   .join('users', 'spaces.user_id', 'users.id')
   .where('spaces.creating', false)
   .modify((query) => {
@@ -60,7 +60,7 @@ export const listSpacesWithOwners = ({ before = null, limit, search = null, sear
           .whereRaw('lower(spaces.name) like ?', [likePattern(search)])
           .orWhereRaw('lower(spaces.type) like ?', [likePattern(search)])
           .orWhereRaw('lower(users.username) like ?', [likePattern(search)])
-          .orWhereRaw('lower(spaces.container_id) like ?', [likePattern(search)])
+          .orWhereRaw('lower(spaces.sandbox_name) like ?', [likePattern(search)])
           .orWhereRaw('spaces.id::text = ?', [search]);
         if (searchEmails) match.orWhereRaw('lower(users.email) like ?', [likePattern(search)]);
       });

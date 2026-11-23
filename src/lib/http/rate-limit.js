@@ -86,7 +86,7 @@ export const oauthLoginLimiter = limiter({
   }
 });
 
-export const containerOpsLimiter = limiter({
+export const spaceOpsLimiter = limiter({
   name: 'space-ops',
   windowMs: 60 * 1000,
   max: 20,

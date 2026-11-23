@@ -144,7 +144,7 @@
     {:else}
       <span class="badge">{space.running ? 'Running' : 'Stopped'}</span>
     {/if}
-    <span class="badge">Sandbox {space.container_id ?? '—'}</span>
+    <span class="badge">Sandbox {space.sandbox_name ?? '—'}</span>
   </div>
   <p class="note">Only people with moderation permissions can see this. Everything here is written to the admin log, and owners aren't told.</p>
 

@@ -88,9 +88,9 @@ const removeStalePlaceholders = async (user) => {
     .where({ user_id: user.id, creating: true })
     .where((query) => query.whereNull('reserved_at').orWhere('reserved_at', '<', new Date(Date.now() - RESERVATION_MS)))
     .del()
-    .returning(['container_id']);
+    .returning(['sandbox_name']);
 
-  for (const { container_id: name } of stale) {
+  for (const { sandbox_name: name } of stale) {
     if (!name) continue;
     const leftover = await findSandbox(name).catch(() => null);
     await leftover?.delete().catch((err) => {
@@ -148,7 +148,7 @@ const lifecycleStep = async (failure, task) => {
   }
 };
 
-export const createContainer = async (actor, type, name, repo = null, { github: wantsGithub } = {}) => {
+export const createSpace = async (actor, type, name, repo = null, { github: wantsGithub } = {}) => {
   if (appConfig.spacesCreationPaused) {
     throw new ServiceUnavailable("Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.");
   }
@@ -194,12 +194,12 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
   await removeStalePlaceholders(user);
   const reservedId = await reserveSpaceSlot(user, {
     placeholder: {
-      container_id: sandboxName,
+      sandbox_name: sandboxName,
       type: typeLower,
       name: spaceName ?? (displayName || config.label),
       description: config.description,
       workspace_dir: workspaceDir,
-      password: sealSpaceSecret(secret),
+      run_secret: sealSpaceSecret(secret),
       ticket_login: true,
       github_sign_in: githubSignIn
     }
@@ -247,14 +247,14 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
         started_at: new Date(),
         last_opened_at: new Date()
       })
-      .returning(['id', 'container_id', 'type', 'description', 'access_url']);
+      .returning(['id', 'sandbox_name', 'type', 'description', 'access_url']);
 
     await recordRunStart({ id: newSpace.id, user_id: user.id, type: newSpace.type });
 
     return {
       message: "Space created successfully",
       spaceId: newSpace.id,
-      containerId: newSpace.container_id,
+      sandboxName: newSpace.sandbox_name,
       type: newSpace.type,
       description: newSpace.description,
       accessUrl: newSpace.access_url
@@ -280,7 +280,7 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
   }
 };
 
-export const startContainer = async (actor, spaceId) => {
+export const startSpace = async (actor, spaceId) => {
   requireSpaceId(spaceId);
 
   const user = { ...actor };
@@ -304,7 +304,7 @@ export const startContainer = async (actor, spaceId) => {
     await reserveSpaceSlot(user, { spaceId: space.id });
     reserved = true;
 
-    const sandbox = await findSandbox(space.container_id);
+    const sandbox = await findSandbox(space.sandbox_name);
     if (!sandbox) {
       throw new NotFound("This space's machine could not be found");
     }
@@ -336,7 +336,7 @@ export const startContainer = async (actor, spaceId) => {
         started_at: new Date(),
         last_opened_at: new Date(),
         access_url,
-        password: sealSpaceSecret(secret),
+        run_secret: sealSpaceSecret(secret),
         ticket_login: true
       });
     reserved = false;
@@ -346,7 +346,7 @@ export const startContainer = async (actor, spaceId) => {
     return {
       message: "Space started successfully",
       spaceId: space.id,
-      containerId: space.container_id,
+      sandboxName: space.sandbox_name,
     };
   } catch (err) {
     console.error("Sandbox error:", err);
@@ -363,7 +363,7 @@ export const startContainer = async (actor, spaceId) => {
   }
 };
 
-const stopSpace = (findSpace, reason) => lifecycleStep("Failed to stop space", async () => {
+const shutDownSpace = (findSpace, reason) => lifecycleStep("Failed to stop space", async () => {
   const found = await findSpace();
 
   if (!found) {
@@ -373,7 +373,7 @@ const stopSpace = (findSpace, reason) => lifecycleStep("Failed to stop space", a
   const space = await claimSpace(found, 'stopping');
 
   try {
-    const sandbox = await findSandbox(space.container_id);
+    const sandbox = await findSandbox(space.sandbox_name);
     if (sandbox) {
       await sandbox.stop();
     }
@@ -395,25 +395,25 @@ const stopSpace = (findSpace, reason) => lifecycleStep("Failed to stop space", a
   return {
     message: "Space stopped successfully",
     spaceId: space.id,
-    containerId: space.container_id,
+    sandboxName: space.sandbox_name,
   };
 });
 
-export const stopContainer = async (actor, spaceId) => {
+export const stopSpace = async (actor, spaceId) => {
   requireSpaceId(spaceId);
-  return stopSpace(() => findOwnedSpace(actor, spaceId), 'user');
+  return shutDownSpace(() => findOwnedSpace(actor, spaceId), 'user');
 };
 
 export const adminStopSpace = async (spaceId, { reason = 'admin' } = {}) => {
   requireSpaceId(spaceId);
-  return stopSpace(() => findSpaceById(spaceId), reason);
+  return shutDownSpace(() => findSpaceById(spaceId), reason);
 };
 
 const removeSpace = async (found) => {
   const space = await claimSpace(found, 'deleting');
 
   try {
-    const sandbox = await findSandbox(space.container_id);
+    const sandbox = await findSandbox(space.sandbox_name);
     if (sandbox) {
       await sandbox.delete();
     }
