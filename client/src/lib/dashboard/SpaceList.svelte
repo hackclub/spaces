@@ -32,7 +32,6 @@
 
     const matchesSearch =
       !q ||
-      String(space.id).includes(q) ||
       space.name?.toLowerCase().includes(q) ||
       space.type?.toLowerCase().includes(q) ||
       statusText.includes(q);

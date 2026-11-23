@@ -3,6 +3,7 @@
   import { logoFor } from "../spaceTypeIcons.js";
   import ProgressNotice from "../components/ProgressNotice.svelte";
   import SpaceRenameForm from "./SpaceRenameForm.svelte";
+  import SpaceMenu from "./SpaceMenu.svelte";
   import { isGuiType, kindOf, typeLabel } from "./spaceTypes.js";
 
   export let space;
@@ -160,8 +161,6 @@
     {:else}
       <span>Never opened</span>
     {/if}
-    <span class="meta-dot" aria-hidden="true">·</span>
-    <span title="Space ID">#{space.id}</span>
   </p>
 
   {#if space.needs_restart && !space.locked}
@@ -218,9 +217,7 @@
         <button type="button" class="icon-btn tool" on:click={() => dispatch("refresh")} title="Refresh status" aria-label="Refresh status">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
         </button>
-        <button type="button" class="icon-btn tool danger" on:click={() => dispatch("delete")} title="Delete space" aria-label={`Delete ${space.name || label}`}>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /></svg>
-        </button>
+        <SpaceMenu {space} label={space.name || label} on:delete />
       </div>
     {/if}
   </div>

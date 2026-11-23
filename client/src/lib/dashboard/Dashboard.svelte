@@ -220,7 +220,7 @@
     const deleted = await confirmAction({
       icon: "trash",
       title: `Delete ${space.name || typeLabel(spaceTypes, space.type)}?`,
-      subtitle: `${typeLabel(spaceTypes, space.type)} space #${space.id}`,
+      subtitle: `${typeLabel(spaceTypes, space.type)} space`,
       message: "This deletes the space and everything in it, including your files, settings and anything you installed. Deleted spaces can't be recovered.",
       warning: space.running || space.status?.toLowerCase() === "running" ? "It's running right now and will be shut down." : "",
       confirmLabel: "Delete space",
