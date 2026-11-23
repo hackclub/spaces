@@ -2,6 +2,25 @@
   export let ships = [];
   export let loading = false;
   export let error = "";
+
+  function projectName(ship) {
+    try {
+      if (ship.codeUrl) {
+        const url = new URL(ship.codeUrl);
+        const parts = url.pathname.split("/").filter(Boolean);
+        const cut = parts.indexOf("-");
+        const name = url.hostname === "github.com" ? parts[1] : (cut > 0 ? parts[cut - 1] : parts[parts.length - 1]);
+        if (name) return name.replace(/\.git$/, "");
+      }
+      if (ship.playUrl) {
+        const url = new URL(ship.playUrl);
+        const parts = url.pathname.split("/").filter(Boolean);
+        if (url.hostname.endsWith(".github.io") && parts[0]) return parts[0];
+        return url.hostname.replace(/^www\./, "");
+      }
+    } catch {}
+    return "Untitled project";
+  }
 </script>
 
 <div class="ships-section">
@@ -19,7 +38,10 @@
     <div class="ships-grid">
       {#each ships as ship (ship.id)}
         <div class="ship-card">
-          <div class="ship-name">{ship.ysws || "Project"}</div>
+          <div class="ship-head">
+            <span class="ship-name">{projectName(ship)}</span>
+            {#if ship.ysws}<span class="ship-tag">{ship.ysws}</span>{/if}
+          </div>
           <div class="ship-links">
             {#if ship.codeUrl}
               <a
@@ -83,10 +105,31 @@
     padding: 16px;
   }
 
+  .ship-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
   .ship-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-weight: 600;
     color: var(--text);
-    margin-bottom: 8px;
+  }
+
+  .ship-tag {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--blue) 14%, transparent);
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 600;
   }
 
   .ship-links {

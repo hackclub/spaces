@@ -119,7 +119,7 @@
         class:active={activeTab === "ships"}
         on:click={() => (activeTab = "ships")}
       >
-        Ships ({ships.length})
+        Ships{shipsLoading || shipsError ? "" : ` (${ships.length})`}
       </button>
     </div>
 
