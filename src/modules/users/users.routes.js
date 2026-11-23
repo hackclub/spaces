@@ -89,12 +89,13 @@ const updateProfile = async (req, res) => {
     updates.username = newUsername;
   }
 
+  let replacedHackatimeToken = null;
   if (hackatime_api_key !== undefined && hackatime_api_key !== user.hackatime_api_key) {
+    replacedHackatimeToken = decryptToken(user.hackatime_token);
     updates.hackatime_api_key = hackatime_api_key;
     updates.hackatime_user_id = null;
     updates.hackatime_linked_at = null;
     updates.hackatime_token = null;
-    revokeHackatimeToken(decryptToken(user.hackatime_token));
   }
 
   if (vscode_extensions !== undefined) {
@@ -104,6 +105,8 @@ const updateProfile = async (req, res) => {
   if (Object.keys(updates).length > 0) {
     await updateUser(user.id, updates);
   }
+
+  await revokeHackatimeToken(replacedHackatimeToken);
 
   const updatedUser = await findUserById(user.id);
 

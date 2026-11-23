@@ -4,16 +4,15 @@ const CLEANUP_INTERVAL_MS = 10 * 60 * 1000;
 
 let lastCleanup = 0;
 
-const cleanupExpired = () => {
+const cleanupExpired = async () => {
   if (Date.now() - lastCleanup < CLEANUP_INTERVAL_MS) return;
   lastCleanup = Date.now();
 
-  pg('rate_limits')
-    .where('reset_at', '<', pg.fn.now())
-    .delete()
-    .catch((error) => {
-      console.error('Failed to clean up expired rate limits:', error);
-    });
+  try {
+    await pg('rate_limits').where('reset_at', '<', pg.fn.now()).delete();
+  } catch (error) {
+    console.error('Failed to clean up expired rate limits:', error);
+  }
 };
 
 export const postgresStore = (prefix) => {
@@ -39,7 +38,7 @@ export const postgresStore = (prefix) => {
     },
 
     async increment(key) {
-      cleanupExpired();
+      await cleanupExpired();
 
       const { rows } = await pg.raw(`
         insert into rate_limits (key, hits, reset_at)

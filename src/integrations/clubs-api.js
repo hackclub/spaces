@@ -4,6 +4,15 @@ const CLUBS_API_BASE = 'https://clubapi.hackclub.com';
 
 const clubInfoCache = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_MAX_ENTRIES = 500;
+
+const remember = (key, data) => {
+  clubInfoCache.delete(key);
+  clubInfoCache.set(key, { data, timestamp: Date.now() });
+  if (clubInfoCache.size > CACHE_MAX_ENTRIES) {
+    clubInfoCache.delete(clubInfoCache.keys().next().value);
+  }
+};
 
 async function callClubsAPI(path, params = {}, requireAuth = true) {
   const url = new URL(`${CLUBS_API_BASE}${path}`);
@@ -127,10 +136,7 @@ export async function getClubShips(clubName) {
       throw new Error(`Clubs API sent ships that aren't a list: ${JSON.stringify(ships).slice(0, 200)}`);
     }
 
-    clubInfoCache.set(cacheKey, {
-      data: ships,
-      timestamp: Date.now()
-    });
+    remember(cacheKey, ships);
 
     return ships;
   } catch (error) {
@@ -154,10 +160,7 @@ export async function getClubInfo(clubName) {
     const info = await callClubsAPI('/club', { name: clubName }, true);
     
     if (info) {
-      clubInfoCache.set(cacheKey, {
-        data: info,
-        timestamp: Date.now()
-      });
+      remember(cacheKey, info);
     }
 
     return info;
