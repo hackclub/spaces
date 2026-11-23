@@ -89,10 +89,6 @@ document.cookie = "auth_token=w; path=/"
 
 Vercel deploys the production branch automatically on every push. Production builds run `npm run migrate` first, so new migrations apply before the new code goes live. Preview builds skip it: they have no database, and unmerged migrations must never touch production. Production environment variables are set in the Vercel project's settings.
 
-## Scripts
-
-- [scripts/migrate-to-sandboxes.js](scripts/migrate-to-sandboxes.js): one-time copy of spaces from the old Docker server into sandboxes. Run it on the old server. Flags: `--dry-run`, `--link`, `--concurrency`, `--limit`, `--id`, `--redo-since <ISO time>`, `--log`.
-
 ## API Documentation
 
 The API is served at `/api/v1`.
