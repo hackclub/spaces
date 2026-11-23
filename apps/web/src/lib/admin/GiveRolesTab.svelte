@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { roleInviteAction } from '../api/admin.js';
   import { formatDate } from '../dates.js';
-  import { userData } from '../../stores/user.svelte';
+  import { userData } from '../../stores/user.svelte.js';
 
   let { users = [], onchanged } = $props();
   const me = userData.user;

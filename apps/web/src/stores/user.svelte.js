@@ -1,0 +1,52 @@
+import { getMe } from '../lib/api/users.js';
+
+/**
+ * @typedef {object} User
+ * @property {string} username
+ * @property {string} email
+ * @property {boolean} is_admin
+ * @property {boolean} is_superadmin
+ * @property {string[]} permissions
+ * @property {{ id: number, name: string }[] | null} viewing_as
+ * @property {boolean} has_hackatime_key
+ * @property {boolean} hackatime_available
+ * @property {boolean} hackatime_linked
+ * @property {boolean} hackatime_prompt
+ * @property {boolean} hackatime_needs_switch
+ * @property {string} hackclub_id
+ * @property {string} hackclub_verification_status
+ * @property {string} vscode_extensions
+ * @property {string | null} github_username
+ * @property {boolean} github_available
+ * @property {boolean} github_linked
+ * @property {boolean} github_reconnect
+ */
+
+class UserData {
+  /** @type {User | undefined} */
+  user = $state();
+
+  async refresh() {
+    try {
+      const json = await getMe();
+      this.user = json.data;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** @param {number[]} roleIds */
+  async viewAs(roleIds) {
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `view_as=${roleIds.join(',')}; path=/; SameSite=Strict${secure}`;
+    return this.refresh();
+  }
+
+  async stopViewing() {
+    document.cookie = 'view_as=; path=/; max-age=0; SameSite=Strict';
+    return this.refresh();
+  }
+}
+
+export const userData = new UserData();

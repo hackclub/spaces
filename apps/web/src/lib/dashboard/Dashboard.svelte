@@ -4,7 +4,7 @@
   import { errorMessage } from '../api/client.js';
   import * as spacesApi from '../api/spaces.js';
   import '../../styles/dashboard.css';
-  import { userData } from '../../stores/user.svelte';
+  import { userData } from '../../stores/user.svelte.js';
   import { confirmAction } from '../confirm.svelte.js';
   import DashboardToolbar from './DashboardToolbar.svelte';
   import CreateSpaceDialog from './CreateSpaceDialog.svelte';

@@ -111,7 +111,7 @@ router.get('/me', async (req, res) => {
   if (typeof metadata === 'string') {
     try {
       metadata = JSON.parse(metadata);
-    } catch (e) {
+    } catch {
       metadata = null;
     }
   }

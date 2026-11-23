@@ -14,7 +14,7 @@
   import ConfirmDialog from './lib/components/ConfirmDialog.svelte';
   import AppHeader from './lib/components/AppHeader.svelte';
 
-  import { userData } from './stores/user.svelte';
+  import { userData } from './stores/user.svelte.js';
 
   const loadAdminPanel = () => import('./lib/admin/AdminPanel.svelte');
 

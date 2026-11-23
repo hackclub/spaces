@@ -69,7 +69,7 @@
           : failed.length
             ? `Couldn't rebuild ${failed.map((result) => result.type).join(', ')}: ${failed[0].error}`
             : data.message || 'Failed to rebuild';
-    } catch (err) {
+    } catch {
       message = 'Failed to rebuild';
     } finally {
       rebuilding = '';

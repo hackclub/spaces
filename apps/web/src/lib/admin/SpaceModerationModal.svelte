@@ -5,7 +5,7 @@
   import Modal from '../components/Modal.svelte';
   import { formatDateTime } from '../dates.js';
   import ModerationFiles from './ModerationFiles.svelte';
-  import { userData } from '../../stores/user.svelte';
+  import { userData } from '../../stores/user.svelte.js';
 
   let { space = $bindable(), onchanged, onclose } = $props();
 

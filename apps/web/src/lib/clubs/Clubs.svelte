@@ -3,7 +3,7 @@
   import { confirmAction } from '../confirm.svelte.js';
   import { errorMessage } from '../api/client.js';
   import * as clubsApi from '../api/clubs.js';
-  import { userData } from '../../stores/user.svelte';
+  import { userData } from '../../stores/user.svelte.js';
   import ClubLinkPrompt from './ClubLinkPrompt.svelte';
   import ClubInfo from './ClubInfo.svelte';
   import ClubShips from './ClubShips.svelte';

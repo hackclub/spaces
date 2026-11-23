@@ -37,7 +37,7 @@ export const toSandboxPath = (workspaceDir) => {
     return DEFAULT_WORKSPACE_PATH;
   }
 
-  let dir = workspaceDir.trim().replace(/[^a-zA-Z0-9/_.\-]/g, '');
+  let dir = workspaceDir.trim().replace(/[^a-zA-Z0-9/_.-]/g, '');
   if (!dir.startsWith('/')) {
     dir = `${LEGACY_ROOT}/${dir}`;
   }

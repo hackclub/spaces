@@ -1,12 +1,9 @@
-<script module>
-  let count = 0;
-</script>
-
 <script>
   import { onMount, tick } from 'svelte';
 
   let { label = '', size = 'md', busy = false, initialFocus = null, title, sub, children, onclose } = $props();
-  const titleId = `modal-title-${++count}`;
+  const uid = $props.id();
+  const titleId = `modal-title-${uid}`;
 
   let dialog = $state();
   let pressedBackdrop = false;

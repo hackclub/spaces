@@ -104,7 +104,7 @@
             <div class="code-line">
               <span class="keyword">&nbsp;&nbsp;return</span> <span class="variable">dream</span>;
             </div>
-            <div class="code-line">{'}'}</div>
+            <div class="code-line">}</div>
           </div>
         </div>
       </div>
@@ -179,7 +179,7 @@
               >);
             </div>
             <div class="code-line"><span class="keyword">return</span> <span class="variable">friends</span>;</div>
-            <div class="code-line">{'}'}</div>
+            <div class="code-line">}</div>
           </div>
         </div>
       </div>

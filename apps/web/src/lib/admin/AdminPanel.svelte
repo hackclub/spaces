@@ -13,7 +13,7 @@
   import UserManageModal from './UserManageModal.svelte';
   import SpaceModerationModal from './SpaceModerationModal.svelte';
   import { PAGE_SIZE, spaceSorts, spaceStatuses, userFilters, userSorts } from './helpers.js';
-  import { userData } from '../../stores/user.svelte';
+  import { userData } from '../../stores/user.svelte.js';
 
   let analytics = $state({
     totalUsers: 0,

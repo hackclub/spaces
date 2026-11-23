@@ -3,7 +3,7 @@
   import { errorMessage } from '../api/client.js';
   import * as spacesApi from '../api/spaces.js';
   import { listGithubRepos } from '../api/oauth.js';
-  import { userData } from '../../stores/user.svelte';
+  import { userData } from '../../stores/user.svelte.js';
   import Modal from '../components/Modal.svelte';
   import ProgressNotice from '../components/ProgressNotice.svelte';
   import RepoPicker from '../components/RepoPicker.svelte';
@@ -82,7 +82,7 @@
     try {
       const data = await listGithubRepos();
       githubRepos = Array.isArray(data.data) ? data.data : [];
-    } catch (err) {
+    } catch {
       githubRepos = [];
     }
     githubReposLoading = false;

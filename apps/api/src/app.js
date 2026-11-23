@@ -60,7 +60,7 @@ app.use((req, res, next) => {
   let originHost = null;
   try {
     originHost = new URL(origin).host;
-  } catch (_) {}
+  } catch {}
 
   if (origin === frontendOrigin || originHost === req.get('host')) return next();
 

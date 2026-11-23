@@ -1,5 +1,5 @@
 <script>
-  import { userData } from '../../stores/user.svelte';
+  import { userData } from '../../stores/user.svelte.js';
   import '../../styles/settings.css';
   import ConnectionsSection from './ConnectionsSection.svelte';
   import AccountSection from './AccountSection.svelte';

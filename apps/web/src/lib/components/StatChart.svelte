@@ -104,7 +104,7 @@
           {/each}
         {/if}
 
-        {#each rows as row, i}
+        {#each rows, i}
           <rect
             class="hit"
             x={LEFT + band * i}
