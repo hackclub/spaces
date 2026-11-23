@@ -3,9 +3,11 @@
   import { currentTheme } from "../../stores/theme.js";
   import { themes } from "../../themes.js";
   import FlagIcon from "../../assets/flag.svg?raw";
+  import { navigate } from "../router.js";
 
   export let username = "";
   export let isAdmin = false;
+  export let page = "home";
 
   const dispatch = createEventDispatcher();
 
@@ -43,6 +45,19 @@
     if (menuOpen && event.key === "Escape") closeMenu(true);
   }
 
+  $: links = [
+    { page: "home", href: "/", label: "Spaces" },
+    { page: "club", href: "/club", label: "My Club" },
+    { page: "settings", href: "/settings", label: "Settings" },
+    isAdmin && { page: "admin", href: "/admin", label: "Admin" },
+  ].filter(Boolean);
+
+  function follow(event, href) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate(href);
+  }
+
   function signOut() {
     closeMenu();
     dispatch("signout");
@@ -51,44 +66,91 @@
 
 <svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} />
 
-<header class="dashboard-header">
-  <div class="header-content">
-    <div class="dashboard-logo" style="color: {logoColor}">
-      {@html FlagIcon}
-    </div>
-    <h1 class="dashboard-title">Hack Club Spaces</h1>
+<header class="app-header">
+  <div class="app-header-inner">
+    <a class="brand" href="/" on:click={(e) => follow(e, "/")}>
+      <span class="brand-logo" style="color: {logoColor}" aria-hidden="true">
+        {@html FlagIcon}
+      </span>
+      <span class="brand-name">Hack Club Spaces</span>
+    </a>
+    <nav class="header-nav" aria-label="Main">
+      {#each links as link (link.page)}
+        <a class="nav-link" href={link.href} aria-current={link.page === page ? "page" : undefined} on:click={(e) => follow(e, link.href)}>{link.label}</a>
+      {/each}
+      <div class="account" bind:this={menuRoot}>
+        <button
+          type="button"
+          class="nav-link account-button"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls="account-menu"
+          bind:this={menuButton}
+          on:click={toggleMenu}
+        >
+          <span class="account-avatar" aria-hidden="true">{(username || "?").slice(0, 1)}</span>
+          <span class="account-name">{username}</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        {#if menuOpen}
+          <div class="account-menu" id="account-menu" role="menu" aria-label="Account">
+            <p class="account-menu-label">Signed in as <strong>{username}</strong></p>
+            <button type="button" class="account-menu-item" role="menuitem" bind:this={firstItem} on:click={signOut}>Sign out</button>
+          </div>
+        {/if}
+      </div>
+    </nav>
   </div>
-  <nav class="header-nav" aria-label="Main">
-    {#if isAdmin}
-      <button type="button" class="nav-link" on:click={() => dispatch("admin")}>Admin</button>
-    {/if}
-    <button type="button" class="nav-link" on:click={() => dispatch("clubs")}>My Club</button>
-    <button type="button" class="nav-link" on:click={() => dispatch("settings")}>Settings</button>
-    <div class="account" bind:this={menuRoot}>
-      <button
-        type="button"
-        class="nav-link account-button"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-controls="account-menu"
-        bind:this={menuButton}
-        on:click={toggleMenu}
-      >
-        <span class="account-avatar" aria-hidden="true">{(username || "?").slice(0, 1)}</span>
-        <span class="account-name">{username}</span>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-      </button>
-      {#if menuOpen}
-        <div class="account-menu" id="account-menu" role="menu" aria-label="Account">
-          <p class="account-menu-label">Signed in as <strong>{username}</strong></p>
-          <button type="button" class="account-menu-item" role="menuitem" bind:this={firstItem} on:click={signOut}>Sign out</button>
-        </div>
-      {/if}
-    </div>
-  </nav>
 </header>
 
 <style>
+  .app-header {
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--ui-border-soft);
+    background: var(--snow);
+  }
+
+  .app-header-inner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 24px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: 8px;
+    color: var(--ui-text);
+    text-decoration: none;
+  }
+
+  .brand:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 4px;
+  }
+
+  .brand-logo {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+  }
+
+  .brand-logo :global(svg) {
+    width: 100%;
+    height: 100%;
+    fill: currentColor !important;
+  }
+
+  .brand-name {
+    font-size: 20px;
+    font-weight: bold;
+  }
+
   .header-nav {
     display: flex;
     align-items: center;
@@ -109,6 +171,7 @@
     font-size: 15px;
     font-weight: bold;
     white-space: nowrap;
+    text-decoration: none;
     cursor: pointer;
     transition: background 0.15s ease-in-out, color 0.15s ease-in-out;
     -webkit-tap-highlight-color: transparent;
@@ -117,6 +180,12 @@
   .nav-link:hover {
     background: var(--ui-hover);
     color: var(--ui-text);
+  }
+
+  .nav-link[aria-current="page"] {
+    background: var(--ui-surface-alt);
+    color: var(--ui-text);
+    box-shadow: inset 0 -2px 0 var(--red);
   }
 
   .nav-link:focus-visible,
@@ -204,7 +273,17 @@
     color: var(--ui-danger);
   }
 
+  @media (max-width: 768px) {
+    .app-header {
+      padding: 12px 16px;
+    }
+  }
+
   @media (max-width: 520px) {
+    .header-nav {
+      margin-left: -10px;
+    }
+
     .account-name {
       display: none;
     }

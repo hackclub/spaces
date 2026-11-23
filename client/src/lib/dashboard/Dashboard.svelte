@@ -6,7 +6,6 @@
   import "../../styles/dashboard.css";
   import { userData } from "../../stores/user.svelte";
   import { confirmAction } from "../confirm.js";
-  import DashboardHeader from "./DashboardHeader.svelte";
   import DashboardToolbar from "./DashboardToolbar.svelte";
   import CreateSpaceDialog from "./CreateSpaceDialog.svelte";
   import SpaceList from "./SpaceList.svelte";
@@ -14,8 +13,6 @@
   import { typeLabel } from "./spaceTypes.js";
 
   export let spaces = [];
-  export let username = "";
-  export let isAdmin = false;
 
   let showCreateForm = false;
   let actionLoading = {};
@@ -245,8 +242,6 @@
 </script>
 
 <div class="dashboard">
-  <DashboardHeader {username} {isAdmin} on:admin on:clubs on:settings on:signout />
-
   <div class="dashboard-content">
     <DashboardToolbar bind:viewMode on:create={() => (showCreateForm = true)} on:refresh={loadSpaces} />
 

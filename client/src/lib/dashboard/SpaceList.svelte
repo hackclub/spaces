@@ -54,7 +54,7 @@
 </script>
 
 <div class="spaces-list">
-  <h3 class="section-title">Your Spaces</h3>
+  <h1 class="section-title">Your Spaces</h1>
 
   <SpaceFilters types={uniqueTypes} bind:searchQuery bind:filterType bind:filterStatus />
 

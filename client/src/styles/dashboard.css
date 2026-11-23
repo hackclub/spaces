@@ -1,40 +1,6 @@
 .dashboard {
-  min-height: 100vh;
-  padding: 32px;
+  padding: 24px 32px 32px;
   background: var(--snow);
-}
-
-.dashboard-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px 24px;
-  margin-bottom: 24px;
-}
-
-.header-content {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.dashboard-logo {
-  width: 36px;
-  height: 36px;
-}
-
-.dashboard-logo svg {
-  width: 100%;
-  height: 100%;
-  fill: currentColor !important;
-}
-
-.dashboard-title {
-  font-size: 24px;
-  font-weight: bold;
-  color: var(--black);
-  margin: 0;
 }
 
 .dashboard-content {

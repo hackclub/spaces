@@ -13,6 +13,7 @@
     import { get } from "svelte/store";
     import HackatimePrompt from "./lib/HackatimePrompt.svelte";
     import ConfirmDialog from "./lib/components/ConfirmDialog.svelte";
+    import AppHeader from "./lib/components/AppHeader.svelte";
 
     import { userData } from "./stores/user.svelte";
 
@@ -78,41 +79,24 @@
         {#if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== "settings"}
             <HackatimePrompt on:close={() => (hackatimePromptClosed = true)} />
         {/if}
+        <AppHeader
+            {page}
+            username={userData.user.username}
+            isAdmin={userData.user.is_admin}
+            on:signout={handleSignOut}
+        />
         {#if page === "admin" && userData.user.is_admin}
-            <div class="nav-header">
-                <button on:click={() => navigate("/")}
-                    >Dashboard</button
-                >
-            </div>
             {#await loadAdminPanel() then { default: AdminPanel }}
                 {#key userData.user}
                     <svelte:component this={AdminPanel} url={$url} {navigate} />
                 {/key}
             {/await}
         {:else if page === "settings"}
-            <div class="nav-header">
-                <button on:click={() => navigate("/")}
-                    >Dashboard</button
-                >
-            </div>
             <Settings />
         {:else if page === "club"}
-            <div class="nav-header">
-                <button on:click={() => navigate("/")}
-                    >Dashboard</button
-                >
-            </div>
             <Clubs />
         {:else if page === "home"}
-            <Dashboard
-                bind:spaces
-                username={userData.user.username}
-                isAdmin={userData.user.is_admin}
-                on:signout={handleSignOut}
-                on:settings={() => navigate("/settings")}
-                on:clubs={() => navigate("/club")}
-                on:admin={() => navigate("/admin")}
-            />
+            <Dashboard bind:spaces on:settings={() => navigate("/settings")} />
         {/if}
     {:else if ready}
         {#if sessionEnded}
@@ -169,40 +153,4 @@
             left: 50%;
         }
     }
-
-    .nav-header {
-        padding: 10px 20px;
-        background-color: var(--snow);
-        border-bottom: 1px solid var(--smoke);
-    }
-
-    .nav-header button {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 10px;
-        margin-left: -10px;
-        background: transparent;
-        color: var(--ui-text);
-        border: none;
-        border-radius: 8px;
-        font-size: 14px;
-        font-weight: 700;
-        cursor: pointer;
-        transition: background-color 0.15s ease;
-    }
-
-    .nav-header button::before {
-        content: "←";
-    }
-
-    .nav-header button:hover {
-        background: var(--ui-hover);
-    }
-
-    .nav-header button:focus-visible {
-        outline: 2px solid var(--blue);
-        outline-offset: 2px;
-    }
-
 </style>
