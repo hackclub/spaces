@@ -4,6 +4,7 @@
   import { errorMessage } from './api/client.js';
   import { hackClubLoginUrl } from './api/oauth.js';
   import { checkClubMember, clubMemberLogin, clubMemberSignup, requestLoginCode } from './api/users.js';
+  import AuthPhoto from './components/AuthPhoto.svelte';
   import '../styles/auth.css';
   import FlagIcon from '../assets/flag.svg?raw';
 
@@ -343,7 +344,7 @@
 
   <div class="auth-panel auth-image-panel">
     <div class="auth-image-content">
-      <img class="auth-image" src="/group-photo.jpg" alt="Hack Club Shipwrecked" />
+      <AuthPhoto />
       <div class="image-caption">
         Hackers at <a href="https://shipwrecked.hackclub.com" target="_blank" rel="noopener noreferrer">Shipwrecked</a>, 2025
       </div>

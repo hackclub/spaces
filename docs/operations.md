@@ -43,3 +43,19 @@ npm run db:make -- drop_space_tags --next-deploy  # apps/api/db/migrations/next-
 - Keep migrations fast. They run inside the build, while live traffic uses the same tables. Backfill large tables in batches, or from a job after the deploy.
 - Every migration has a `down` that works. Check it locally: `npm run db:migrate`, then `npm run db:rollback` (undoes the last batch), then `npm run db:migrate` again. Never run `down` against production.
 - Put sample data in `apps/api/db/seeds/`, not in migrations. A migration only inserts rows the app can't work without.
+
+## Cupid, the LÖVE editor
+
+`apps/web/public/love/` is the build of [Cupid](https://github.com/mostlime12195/cupid), committed as is. The website serves it as the playground at `/love/`, and the API uploads it into every LÖVE space. `CUPID_VERSION` records the source commit, the workflow run it came from and the SHA-256 of `love.wasm`.
+
+It stays in the repo instead of being fetched at build time: Cupid publishes no releases, only a GitHub Pages artifact that needs a GitHub token to download and expires after 90 days, so a fetching build would break on its own. `.gitattributes` marks the folder as vendored, so it doesn't count in the repo's language stats.
+
+To update it, find a successful "Deploy to GitHub Pages" run on Cupid's Actions page and run:
+
+```bash
+npm run cupid:update -w @hackclub/spaces-web -- <run-id>
+```
+
+It needs the GitHub CLI (`gh`), signed in. It replaces the folder, rewrites `CUPID_VERSION` and updates the commit shown for LÖVE spaces in `apps/api/src/modules/spaces/types/love2d.js`.
+
+Spaces changes Cupid only through files in `apps/space-runtime/love/`, which the space's server serves in place of Cupid's: `fs-store.js` stores projects in the space instead of the browser, `share.js` turns off share links, and `activity.js` reports coding time to Hackatime. After an update, check the playground and a LÖVE space.
