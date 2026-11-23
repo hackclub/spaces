@@ -13,8 +13,9 @@
   let maxSpaces = user.max_spaces;
   let maxRunning = user.max_running;
   let busy = '';
-  let message = '';
-  let error = '';
+  let result = null;
+
+  const SECTIONS = { limits: 'limits', superadmin: 'superadmin', beta: 'beta', signout: 'actions', stop: 'actions', delete: 'delete' };
 
   $: isSelf = me?.email === user.email;
   $: isStaff = user.is_superadmin || (user.roles ?? []).some((role) => role.staff);
@@ -24,16 +25,15 @@
 
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-  function applyResult(path, data) {
-    message = data.message || 'Saved.';
+  function applyResult(name, path, data) {
+    result = { section: SECTIONS[name], text: data.message || 'Saved.', error: false };
     if (data.data) user = { ...user, ...data.data };
     dispatch('changed');
     if (path === 'delete') dispatch('close');
   }
 
   async function act(name, path, body = {}, prompt = null) {
-    message = '';
-    error = '';
+    result = null;
     if (prompt) {
       let data;
       const done = await confirmAction({
@@ -47,14 +47,14 @@
           }
         }
       });
-      if (done) applyResult(path, data);
+      if (done) applyResult(name, path, data);
       return;
     }
     busy = name;
     try {
-      applyResult(path, await manageUser(user.id, path, body));
+      applyResult(name, path, await manageUser(user.id, path, body));
     } catch (err) {
-      error = err.message;
+      result = { section: SECTIONS[name], text: err.message, error: true };
     } finally {
       busy = '';
     }
@@ -141,6 +141,7 @@
               {busy === 'limits' ? 'Saving...' : 'Save'}
             </button>
           </div>
+          {#if result?.section === 'limits'}<p class="result" class:error={result.error} role={result.error ? 'alert' : 'status'}>{result.text}</p>{/if}
         </div>
       {/if}
 
@@ -170,6 +171,7 @@
             disabled={busy !== '' || isSelf}
             on:click={() => act('superadmin', 'superadmin', { is_superadmin: !user.is_superadmin }, user.is_superadmin ? PROMPTS.removeSuperadmin() : PROMPTS.makeSuperadmin())}
           ></button>
+          {#if result?.section === 'superadmin'}<p class="result" class:error={result.error} role={result.error ? 'alert' : 'status'}>{result.text}</p>{/if}
         </div>
       {/if}
 
@@ -193,6 +195,7 @@
             disabled={busy !== '' || user.is_superadmin}
             on:click={() => act('beta', 'beta', { beta_access: !user.beta_access })}
           ></button>
+          {#if result?.section === 'beta'}<p class="result" class:error={result.error} role={result.error ? 'alert' : 'status'}>{result.text}</p>{/if}
         </div>
       {/if}
     </div>
@@ -213,10 +216,8 @@
           </button>
         {/if}
       </div>
+      {#if result?.section === 'actions'}<p class="result" class:error={result.error} role={result.error ? 'alert' : 'status'}>{result.text}</p>{/if}
     {/if}
-
-    {#if message}<p class="result">{message}</p>{/if}
-    {#if error}<p class="result error">{error}</p>{/if}
 
     {#if can('users.delete') && !isSelf && !user.is_superadmin}
       <div class="danger">
@@ -427,6 +428,10 @@
     margin-top: 14px;
   }
 
+  .actions + .result {
+    margin-top: 8px;
+  }
+
   .link {
     flex-shrink: 0;
     min-height: 32px;
@@ -466,7 +471,8 @@
   }
 
   .result {
-    margin: 12px 0 0 0;
+    flex-basis: 100%;
+    margin: 0;
     font-size: 13px;
     color: var(--ui-success);
   }
