@@ -19,9 +19,20 @@ export const getStats = (days) => get('/stats', { days });
 
 export const getUsage = (days) => get('/usage', { days });
 
-export const listUsers = () => get('/users');
+const allPages = async (path) => {
+  const rows = [];
+  let cursor = null;
+  do {
+    const page = await get(path, { cursor, limit: 500 });
+    rows.push(...page.data);
+    cursor = page.next_cursor;
+  } while (cursor);
+  return { success: true, data: rows };
+};
 
-export const listSpaces = () => get('/spaces');
+export const listUsers = () => allPages('/users');
+
+export const listSpaces = () => allPages('/spaces');
 
 export const deleteSpace = (spaceId) => call('DELETE', `/spaces/${spaceId}`, undefined, `Couldn't delete space #${spaceId}.`);
 

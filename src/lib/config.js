@@ -10,6 +10,8 @@ export const config = {
   get port() { return env('PORT') || 3000; },
   get frontendUrl() { return env('FRONTEND_URL'); },
   get pgConnectionString() { return env('PG_CONNECTION_STRING'); },
+  get pgPoolMax() { return Number.parseInt(env('PG_POOL_MAX'), 10) || 5; },
+  get pgStatementTimeoutMs() { return Number.parseInt(env('PG_STATEMENT_TIMEOUT_MS'), 10) || 30000; },
   get cronSecret() { return env('CRON_SECRET'); },
   get spacesCreationPaused() { return env('SPACES_CREATION_PAUSED') === 'true'; },
   get sandboxVcpus() { return Number.parseInt(env('SANDBOX_VCPUS'), 10) || 2; },

@@ -111,22 +111,27 @@ read('/sandbox-stats')(requirePermission('sandbox.view'), async (req, res) => {
   });
 });
 
-read('/users')(requirePermission('users.view'), async (req, res) => {
-  const users = await listUsersWithActivity(STAFF_PERMISSION_KEYS);
-
-  res.status(200).json({
-    success: true,
-    data: users
-  });
+const page = z.object({
+  cursor: z.coerce.number().int().positive().nullable().catch(null),
+  limit: z.coerce.number().int().min(1).max(500).catch(100)
 });
 
-read('/spaces')(requirePermission('spaces.view'), async (req, res) => {
-  const spaces = await listSpacesWithOwners();
-
+const sendPage = (res, rows, limit) => {
   res.status(200).json({
     success: true,
-    data: spaces
+    data: rows,
+    next_cursor: rows.length === limit ? rows[rows.length - 1].id : null
   });
+};
+
+read('/users')(requirePermission('users.view'), validateInput(page), async (req, res) => {
+  const { cursor, limit } = req.input;
+  sendPage(res, await listUsersWithActivity(STAFF_PERMISSION_KEYS, { before: cursor, limit }), limit);
+});
+
+read('/spaces')(requirePermission('spaces.view'), validateInput(page), async (req, res) => {
+  const { cursor, limit } = req.input;
+  sendPage(res, await listSpacesWithOwners({ before: cursor, limit }), limit);
 });
 
 const limit = (label, max) => {

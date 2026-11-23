@@ -3,7 +3,12 @@ import { config } from './config.js';
 
 const pg = knex({
   client: 'pg',
-  connection: config.pgConnectionString,
+  connection: {
+    connectionString: config.pgConnectionString,
+    statement_timeout: config.pgStatementTimeoutMs
+  },
+  pool: { min: 0, max: config.pgPoolMax, idleTimeoutMillis: 10000 },
+  acquireConnectionTimeout: 10000,
   searchPath: ['knex', 'public'],
 });
 

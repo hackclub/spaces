@@ -14,7 +14,7 @@ export const countSpacesOverview = async (inactiveSince) => {
   return { userCount, spaceCount, activeSpaces, inactiveSpaces };
 };
 
-export const listUsersWithActivity = (staffPermissionKeys) => pg('users')
+export const listUsersWithActivity = (staffPermissionKeys, { before = null, limit }) => pg('users')
   .leftJoin('spaces', 'spaces.user_id', 'users.id')
   .select(
     'users.id',
@@ -34,14 +34,22 @@ export const listUsersWithActivity = (staffPermissionKeys) => pg('users')
     pg.raw('(count(spaces.id) filter (where spaces.running))::int as "runningCount"'),
     pg.raw('max(coalesce(spaces.last_opened_at, spaces.started_at)) as last_active')
   )
+  .modify((query) => {
+    if (before) query.where('users.id', '<', before);
+  })
   .groupBy('users.id')
-  .orderBy('users.id', 'desc');
+  .orderBy('users.id', 'desc')
+  .limit(limit);
 
-export const listSpacesWithOwners = () => pg('spaces')
+export const listSpacesWithOwners = ({ before = null, limit }) => pg('spaces')
   .select('spaces.id', 'spaces.type', 'spaces.container_id', 'spaces.running', 'spaces.started_at', 'spaces.last_opened_at', 'spaces.created_at', 'spaces.name', 'spaces.is_favorite', 'spaces.locked_at', 'spaces.locked_reason', 'spaces.hackatime_excluded', 'spaces.user_id', 'users.username', 'users.email')
   .join('users', 'spaces.user_id', 'users.id')
   .where('spaces.creating', false)
-  .orderBy('spaces.id', 'desc');
+  .modify((query) => {
+    if (before) query.where('spaces.id', '<', before);
+  })
+  .orderBy('spaces.id', 'desc')
+  .limit(limit);
 
 export const updateUserReturning = async (userId, updates, fields) => {
   const [updated] = await pg('users')

@@ -4,12 +4,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const utcDay = (date) => date.toISOString().slice(0, 10);
 
-const dayOf = (column) => pg.raw(`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD') as day`);
-
-const migrationTime = async (name) => {
-  const row = await pg('knex_migrations').where('name', name).first('migration_time');
-  return row ? new Date(row.migration_time) : null;
+const RECORDED_SINCE = {
+  users: new Date('2026-11-07T00:00:00Z'),
+  runs: new Date('2026-11-02T00:00:00Z')
 };
+
+const dayOf = (column) => pg.raw("to_char(?? at time zone 'UTC', 'YYYY-MM-DD') as day", [column]);
 
 const byDay = (rows) => Object.fromEntries(rows.map((row) => [row.day, row]));
 
@@ -20,10 +20,7 @@ export const getStats = async (days) => {
   const start = new Date(today.getTime() - (days - 1) * DAY_MS);
   const weekAgo = new Date(Date.now() - 7 * DAY_MS);
 
-  const [usersSince, runsSince] = await Promise.all([
-    migrationTime('20261107_add_signup_dates_and_logins.js'),
-    migrationTime('20261102_add_space_runs.js')
-  ]);
+  const { users: usersSince, runs: runsSince } = RECORDED_SINCE;
 
   const [
     totalUsers,
