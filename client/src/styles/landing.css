@@ -306,9 +306,11 @@
   }
 
   .feature-icon {
+    display: block;
     width: 48px;
     height: 48px;
     margin-bottom: 16px;
+    color: var(--red);
   }
 
   .feature-title {
