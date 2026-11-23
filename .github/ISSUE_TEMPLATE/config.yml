@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a vulnerability
-    url: https://github.com/hackclub/spaces/security/advisories/new
-    about: Report security problems privately, not in a public issue.
+    url: https://security.hackclub.com
+    about: Report security problems privately through Hack Club's security program, not in a public issue.
