@@ -188,26 +188,29 @@
 <style>
   .analytics {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 10px;
   }
 
   .stat-card {
-    padding: 20px;
+    min-width: 0;
+    padding: 10px 14px;
     border: 1px solid var(--ui-border);
     border-radius: 8px;
-    text-align: center;
   }
 
   .stat-card h3 {
-    margin: 0 0 10px 0;
-    font-size: 14px;
+    margin: 0 0 2px 0;
+    font-size: 13px;
+    font-weight: normal;
     color: var(--ui-text-muted);
   }
 
   .stat {
-    font-size: 32px;
+    font-size: 22px;
     font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
     margin: 0;
   }
 
@@ -215,6 +218,21 @@
     margin: 6px 0 0 0;
     font-size: 12px;
     color: var(--ui-text-muted);
+  }
+
+  .stat-card .stat-sub {
+    margin-top: 2px;
+  }
+
+  @media (max-width: 600px) {
+    .analytics {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-card {
+      padding: 8px 12px;
+    }
   }
 
   .growth-cards {
