@@ -17,17 +17,52 @@
   <div class="toolbar-end">
     <div class="view-switcher" role="group" aria-label="View">
       <button
+        type="button"
         class="view-tab"
         class:active={viewMode === 'grid'}
+        title="Grid"
+        aria-label="Grid"
         aria-pressed={viewMode === 'grid'}
-        onclick={() => (viewMode = 'grid')}>Grid</button
+        onclick={() => (viewMode = 'grid')}
       >
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          ><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect
+            x="4"
+            y="13"
+            width="7"
+            height="7"
+            rx="1.5"
+          /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg
+        >
+      </button>
       <button
+        type="button"
         class="view-tab"
         class:active={viewMode === 'list'}
+        title="List"
+        aria-label="List"
         aria-pressed={viewMode === 'list'}
-        onclick={() => (viewMode = 'list')}>List</button
+        onclick={() => (viewMode = 'list')}
       >
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg
+        >
+      </button>
     </div>
     <button
       type="button"
