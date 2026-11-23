@@ -7,7 +7,7 @@ Thanks for helping with Spaces. Everyone here follows the [code of conduct](CODE
 You need Node.js 22.9 or newer, a PostgreSQL database, and a separate Vercel project to create sandboxes in (every space you start locally is a real sandbox).
 
 ```bash
-cp example.env .env   # then fill it in
+cp .env.example .env  # then fill it in
 npm install
 npm run client-install
 npm run migrate
