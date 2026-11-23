@@ -9,12 +9,6 @@ import { findUserByEmail, findUserByEmailOrUsername, insertUser } from '../users
 
 const router = express.Router();
 
-router.get('/send', (req, res) => {
-  res.status(200).json({
-    message: 'Use Post to /send to send verification code',
-  });
-});
-
 router.post('/send', sendCodeIpLimiter, sendCodeGlobalLimiter, async (req, res) => {
   const { email: rawEmail } = req.body;
 

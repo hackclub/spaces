@@ -54,12 +54,6 @@ app.use((req, res, next) => {
 	next(new Forbidden('Requests from other websites are not allowed'));
 });
 
-app.get('/', (req, res) => {
-	res.status(200).json({
-		message: 'API is located at /api/v1',
-	});
-});
-
 app.get('/api/v1/up', (req, res) => {
 	res.status(200).json({
 		status: 'up',

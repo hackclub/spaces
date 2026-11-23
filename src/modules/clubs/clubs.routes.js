@@ -31,12 +31,6 @@ const toLink = (value) => {
   }
 };
 
-router.get('/', (req, res) => {
-  res.status(200).json({
-    message: 'Clubs API Route'
-  });
-});
-
 router.post('/link', requireAuth, async (req, res) => {
   const { user } = req;
 

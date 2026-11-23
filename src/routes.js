@@ -15,25 +15,6 @@ import cron from './modules/cron/cron.routes.js';
 
 const router = express.Router();
 
-router.get('/', (req, res) => {
-  res.status(200).json({
-    message: 'API :3',
-  });
-});
-
-router.get('/up', (req, res) => {
-  res.status(200).json({
-    status: 'up',
-    service: 'api',
-  });
-});
-
-router.get('/users/', (req, res) => {
-  res.status(200).json({
-    message: 'Users API Route',
-  });
-});
-
 router.use('/spaces/', spaces);
 router.use('/users/', users);
 router.use('/users/', sessions);
