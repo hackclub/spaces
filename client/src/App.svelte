@@ -8,8 +8,8 @@
     import Settings from "./lib/settings/Settings.svelte";
     import Clubs from "./lib/clubs/Clubs.svelte";
     import { onUnauthorized } from "./lib/api/client.js";
-    import { listSpaces } from "./lib/api/spaces.js";
     import { signOut } from "./lib/api/users.js";
+    import { url, navigate, matchRoute, handleOAuthReturn } from "./lib/router.js";
     import { applyTheme, currentTheme } from "./stores/theme.js";
     import { get } from "svelte/store";
     import HackatimePrompt from "./lib/HackatimePrompt.svelte";
@@ -17,22 +17,23 @@
 
     import { userData } from "./stores/user.svelte";
 
+    let ready = false;
     let isAuthenticated = false;
     let spaces = [];
-    let url = window.location.pathname + window.location.search;
-    $: showAdminPanel = url === "/admin" || url.startsWith("/admin/") || url.startsWith("/admin?");
-    $: showSettings = url === "/settings" || url.startsWith("/settings?");
-
-    function navigate(to) {
-        if (to !== window.location.pathname + window.location.search) {
-            history.pushState(null, "", to);
-        }
-        url = to;
-    }
     let showClubs = false;
-    let showAuth = false;
-    let showClubMemberAuth = false;
     let hackatimePromptClosed = false;
+
+    $: signedIn = isAuthenticated && Boolean(userData.user);
+    $: route = matchRoute($url);
+    $: page = route?.page;
+
+    $: if (ready) {
+        if (!route) navigate("/", { replace: true });
+        else if (signedIn && route.access === "guest") navigate("/", { replace: true });
+        else if (signedIn && page === "admin" && !userData.user.is_admin) navigate("/", { replace: true });
+    }
+
+    $: if (page !== "home") showClubs = false;
 
     onMount(() =>
         onUnauthorized(() => {
@@ -45,33 +46,14 @@
 
     onMount(async () => {
         applyTheme(get(currentTheme));
-
-        window.addEventListener("popstate", () => {
-            url = window.location.pathname + window.location.search;
-        });
-
         isAuthenticated = await userData.refresh();
-
-        if (isAuthenticated && !showSettings && /(^|[#&])(hackatime|github)(_error)?=/.test(window.location.hash)) {
-            history.replaceState(null, "", `/settings${window.location.hash}`);
-            url = "/settings";
-        }
+        handleOAuthReturn(isAuthenticated);
+        ready = true;
     });
 
-    async function handleAuthenticated(event) {
+    async function handleAuthenticated() {
         isAuthenticated = await userData.refresh();
-        loadSpaces();
-    }
-
-
-    async function loadSpaces() {
-        if (!userData.user) return;
-
-        try {
-            spaces = (await listSpaces()).spaces;
-        } catch (err) {
-            console.error("Failed to load spaces:", err);
-        }
+        if (isAuthenticated && route?.access === "guest") navigate("/", { replace: true });
     }
 
     async function handleSignOut() {
@@ -87,34 +69,34 @@
 </script>
 
 <main>
-    {#if isAuthenticated && userData.user}
-        {#if userData.user.hackatime_prompt && !hackatimePromptClosed && !showSettings}
+    {#if ready && signedIn}
+        {#if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== "settings"}
             <HackatimePrompt on:close={() => (hackatimePromptClosed = true)} />
         {/if}
-        {#if showAdminPanel && userData.user.is_admin}
+        {#if page === "admin" && userData.user.is_admin}
             <div class="nav-header">
                 <button on:click={() => navigate("/")}
                     >Dashboard</button
                 >
             </div>
             {#key userData.user}
-                <AdminPanel {url} {navigate} />
+                <AdminPanel url={$url} {navigate} />
             {/key}
-        {:else if showSettings}
+        {:else if page === "settings"}
             <div class="nav-header">
                 <button on:click={() => navigate("/")}
                     >Dashboard</button
                 >
             </div>
             <Settings />
-        {:else if showClubs}
+        {:else if page === "home" && showClubs}
             <div class="nav-header">
                 <button on:click={() => (showClubs = false)}
                     >Dashboard</button
                 >
             </div>
             <Clubs />
-        {:else}
+        {:else if page === "home"}
             <Dashboard
                 bind:spaces
                 username={userData.user.username}
@@ -125,24 +107,18 @@
                 on:admin={() => navigate("/admin")}
             />
         {/if}
-    {:else if showClubMemberAuth}
+    {:else if ready && page === "club-signin"}
         <ClubMemberAuth
             on:authenticated={handleAuthenticated}
-            on:back={() => {
-                showClubMemberAuth = false;
-                showAuth = true;
-            }}
+            on:back={() => navigate("/signin")}
         />
-    {:else if showAuth}
+    {:else if ready && page === "home"}
+        <Landing on:getstarted={() => navigate("/signin")} />
+    {:else if ready && route}
         <Auth
             on:authenticated={handleAuthenticated}
-            on:clubmember={() => {
-                showAuth = false;
-                showClubMemberAuth = true;
-            }}
+            on:clubmember={() => navigate("/signin/club")}
         />
-    {:else}
-        <Landing on:getstarted={() => (showAuth = true)} />
     {/if}
 </main>
 
