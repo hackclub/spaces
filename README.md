@@ -2,7 +2,7 @@
 
 Spaces gives Hack Clubbers a development environment in the browser, so anyone can build projects no matter what computer they have. Each space is its own cloud machine running one of seven tools: VS Code, Blender, KiCad, FreeCAD, Godot, LÖVE or Ren'Py. Files stay in the space between sessions.
 
-It runs at [spaces.hackclub.com](https://spaces.hackclub.com). Spaces was developed by [Ivie Fonner](https://github.com/charmunks/), [Arnav](https://github.com/arnavravinder) and [Hack Club](https://github.com/hackclub/).
+It runs at [spaces.hackclub.com](https://spaces.hackclub.com). Spaces is a [Hack Club](https://hackclub.com) project maintained by [Wally](https://github.com/wally-hc), and previously by [Ivie Fonner](https://github.com/charmunks/) and [Arnav](https://github.com/arnavravinder).
 
 ![The Spaces dashboard, with a VS Code, a Blender and a Godot space](docs/images/dashboard.png)
 
