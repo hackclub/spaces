@@ -2,7 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { confirmAction } from '../confirm.js';
   import * as adminApi from '../api/admin.js';
-  import { PAGE_SIZE, formatDate, lastOpened, matches, spaceSorts, spaceStatuses } from './helpers.js';
+  import { PAGE_SIZE, formatDate, formatDateTime, lastOpened, matches, spaceSorts, spaceStatuses } from './helpers.js';
 
   export let can;
   export let canModerate = false;
@@ -34,6 +34,20 @@
       selectedSpaces = new Set();
     } else {
       selectedSpaces = new Set(shownSpaces.map(s => s.id));
+    }
+  }
+
+  let copiedId = null;
+  let copiedTimer;
+
+  async function copySandbox(space) {
+    try {
+      await navigator.clipboard.writeText(space.container_id);
+      copiedId = space.id;
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => (copiedId = null), 1500);
+    } catch {
+      copiedId = null;
     }
   }
 
@@ -169,16 +183,31 @@
             {#if can('spaces.delete')}<td><input type="checkbox" checked={selectedSpaces.has(space.id)} on:change={() => toggleSpaceSelection(space.id)} /></td>{/if}
             <td>{space.id}</td>
             <td>{space.name ?? '—'}</td>
-            <td>{space.type}</td>
+            <td class="nowrap">{space.type}</td>
             <td>{space.username}</td>
             <td>{space.email}</td>
             <td>
               {space.locked_at ? 'Locked' : space.running ? 'Running' : 'Stopped'}
               {#if space.locked_at && space.locked_reason}<p class="stat-sub">{space.locked_reason}</p>{/if}
             </td>
-            <td>{lastOpened(space) ? new Date(lastOpened(space)).toLocaleString() : 'Never'}</td>
-            <td>{formatDate(space.created_at)}</td>
-            <td class="sandbox-name">{space.container_id ?? '—'}</td>
+            <td class="nowrap">{lastOpened(space) ? formatDateTime(lastOpened(space)) : 'Never'}</td>
+            <td class="nowrap">{formatDate(space.created_at)}</td>
+            <td>
+              {#if space.container_id}
+                <span class="sandbox">
+                  <code class="sandbox-name" title={space.container_id}>{space.container_id}</code>
+                  <button class="copy-btn" aria-label="Copy sandbox ID {space.container_id}" title={copiedId === space.id ? 'Copied' : 'Copy sandbox ID'} on:click={() => copySandbox(space)}>
+                    {#if copiedId === space.id}
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                    {:else}
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></svg>
+                    {/if}
+                  </button>
+                </span>
+              {:else}
+                —
+              {/if}
+            </td>
             {#if canModerate || can('spaces.delete')}
               <td class="row-actions">
                 {#if canModerate}
@@ -254,9 +283,49 @@
     color: var(--ui-text-muted);
   }
 
+  .nowrap {
+    white-space: nowrap;
+  }
+
+  .sandbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
   .sandbox-name {
+    display: inline-block;
+    max-width: 9em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
     font-family: monospace;
     font-size: 12px;
+  }
+
+  .copy-btn {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ui-text-muted);
+    cursor: pointer;
+  }
+
+  .copy-btn:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+  }
+
+  .copy-btn:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
   }
 
   .result-count {

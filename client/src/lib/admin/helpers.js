@@ -4,6 +4,7 @@ export const VERIFIED_STATUSES = ['verified', 'verified_eligible', 'verified_but
 export const time = (value) => (value ? new Date(value).getTime() : 0);
 export const lastOpened = (space) => space.last_opened_at || space.started_at;
 export const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
+export const formatDateTime = (value) => (value ? new Date(value).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
 export function formatHours(hours = 0) {
   return hours < 1 ? `${Math.round(hours * 60)} min` : `${hours.toFixed(1)} h`;
