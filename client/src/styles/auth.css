@@ -9,23 +9,20 @@
 
   .auth-panel {
     width: 50%;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
-    position: absolute;
-    height: 100%;
-    top: 0;
   }
 
   .auth-form-panel {
     background: var(--white);
-    left: 0;
-    padding: 64px;
+    padding: 136px 64px 64px;
   }
 
   .auth-image-panel {
+    position: relative;
     background: var(--snow);
-    right: 0;
     padding: 0;
   }
 
@@ -44,9 +41,8 @@
   }
 
   .auth-image-content {
-    width: 100%;
-    height: 100%;
-    position: relative;
+    position: absolute;
+    inset: 0;
   }
 
   .auth-image {
@@ -527,9 +523,7 @@
     }
 
     .auth-panel {
-      position: static;
       width: 100%;
-      height: auto;
     }
 
     .auth-form-panel {
