@@ -29,7 +29,7 @@ Also make sure the website still builds: `npm run build` in `client/`.
 
 ## Migrations
 
-Production migrates while the old code is still live, so every migration has to work with that code: add first, and drop or rename only in a later deploy. The rules are in [docs/operations.md](docs/operations.md#deploys-and-migrations).
+Create a migration with `npm run migrate:make -- <name_in_snake_case>`. Production migrates while the old code is still live, so every migration has to work with that code: add first, and drop or rename only in a later deploy. The rules are in [docs/operations.md](docs/operations.md#deploys-and-migrations).
 
 ## Commit messages
 

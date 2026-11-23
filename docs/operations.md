@@ -24,6 +24,20 @@ Write the contract migration along with the code change, but put it in `migratio
 
 A rename is an expand and a contract: add the new column, keep both in sync with a trigger, switch the code to the new one, then drop the old one from `next-deploy/`. `20261124_add_sandbox_name_and_run_secret.js` and `next-deploy/20261202_drop_container_id_password_image_and_port.js` are an example.
 
+### Writing a migration
+
+Create every new migration with the script:
+
+```bash
+npm run migrate:make -- add_space_tags                 # migrations/<timestamp>_add_space_tags.js
+npm run migrate:make -- drop_space_tags --next-deploy  # migrations/next-deploy/<timestamp>_drop_space_tags.js
+```
+
+- The name is lowercase snake_case and starts with what it does: `add_`, `drop_`, `rename_`, `backfill_`.
+- The prefix is a 14-digit UTC timestamp (`YYYYMMDDHHMMSS`). Knex runs migrations in filename order, so the script uses the current time, or one second after the newest existing migration if that's later. A new file always runs last.
+- Don't guard a new migration with `hasTable` or `hasColumn`. If the schema isn't what it expects, it should fail instead of hiding the difference.
+- Older files use other prefixes (`001_`, date-only `YYYYMMDD_`, a few timestamps). Leave them as they are: production's `knex_migrations` table records each filename, so renaming one breaks the next production migration.
+
 ### Other rules
 
 - Keep migrations fast. They run inside the build, while live traffic uses the same tables. Backfill large tables in batches, or from a job after the deploy.
