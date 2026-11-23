@@ -84,7 +84,7 @@ router.post('/link', requireConfigured, requireAuth, async (req, res) => {
   });
 
   res.cookie(STATE_COOKIE, state, STATE_COOKIE_OPTIONS);
-  res.json({ success: true, url: authorizeUrl({ state, codeChallenge }) });
+  res.json({ success: true, data: { url: authorizeUrl({ state, codeChallenge }) } });
 });
 
 router.get('/callback', async (req, res) => {

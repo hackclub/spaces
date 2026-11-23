@@ -15,21 +15,23 @@ router.param("spaceId", idParam("Invalid space ID"));
 
 router.use(requireAuth);
 
+const sendResult = (res, { message, ...data }) => res.json({ success: true, message, data });
+
 router.post("/create", containerOpsLimiter, async (req, res) => {
   const { type, name, repo, github } = req.body;
-  res.json(await createContainer(req.user, type, name, repo, { github }));
+  sendResult(res, await createContainer(req.user, type, name, repo, { github }));
 });
 
 router.post("/start/:spaceId", containerOpsLimiter, async (req, res) => {
-  res.json(await startContainer(req.user, req.params.spaceId));
+  sendResult(res, await startContainer(req.user, req.params.spaceId));
 });
 
 router.post("/stop/:spaceId", containerOpsLimiter, async (req, res) => {
-  res.json(await stopContainer(req.user, req.params.spaceId));
+  sendResult(res, await stopContainer(req.user, req.params.spaceId));
 });
 
 router.get("/status/:spaceId", containerOpsLimiter, async (req, res) => {
-  res.json(await getContainerStatus(req.user, req.params.spaceId));
+  res.json({ success: true, data: await getContainerStatus(req.user, req.params.spaceId) });
 });
 
 router.get("/types", async (req, res) => {
@@ -38,19 +40,16 @@ router.get("/types", async (req, res) => {
     readyTemplateTypes(spaceConfigs).catch(() => new Set()),
     templateVersions(spaceConfigs).catch(() => new Map())
   ]);
-  res.json({ types: availableSpaceTypes(user, readyTypes, versions) });
+  res.json({ success: true, data: { types: availableSpaceTypes(user, readyTypes, versions) } });
 });
 
 router.get("/list", async (req, res) => {
   const spaces = await getUserSpaces(req.user);
-  res.json({
-    message: "Spaces retrieved successfully",
-    spaces
-  });
+  res.json({ success: true, data: { spaces } });
 });
 
 router.delete("/delete/:spaceId", containerOpsLimiter, async (req, res) => {
-  res.json(await deleteSpace(req.user, req.params.spaceId));
+  sendResult(res, await deleteSpace(req.user, req.params.spaceId));
 });
 
 const unchangedSpaceError = async (userId, spaceId, action) => {
@@ -65,7 +64,7 @@ router.post("/:spaceId/favorite", async (req, res) => {
   const updated = await toggleOwnedFavorite(user.id, spaceId);
   if (!updated) throw await unchangedSpaceError(user.id, spaceId, "changed");
 
-  res.json({ success: true, is_favorite: updated.is_favorite });
+  res.json({ success: true, data: { is_favorite: updated.is_favorite } });
 });
 
 router.post("/:spaceId/open", containerOpsLimiter, async (req, res) => {
@@ -78,7 +77,7 @@ router.post("/:spaceId/open", containerOpsLimiter, async (req, res) => {
       data: { reason: "needs_restart" }
     });
   }
-  res.json({ url: result.url });
+  res.json({ success: true, data: { url: result.url } });
 });
 
 router.post("/:spaceId/rename", async (req, res) => {
@@ -93,7 +92,7 @@ router.post("/:spaceId/rename", async (req, res) => {
   const updated = await renameOwnedSpace(user.id, spaceId, name);
   if (!updated) throw await unchangedSpaceError(user.id, spaceId, "renamed");
 
-  res.json({ success: true, name: updated.name });
+  res.json({ success: true, data: { name: updated.name } });
 });
 
 export default router;

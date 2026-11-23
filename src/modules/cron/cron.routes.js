@@ -24,7 +24,7 @@ const requireCronSecret = (req, res, next) => {
 router.get("/auto-stop", requireCronSecret, async (req, res) => {
   const summary = await stopExpiredSpaces();
   const expiredSessions = await deleteExpiredSessions();
-  res.status(200).json({ success: true, ...summary, expiredSessions });
+  res.status(200).json({ success: true, data: { ...summary, expiredSessions } });
 });
 
 router.get("/templates", requireCronSecret, async (req, res) => {
@@ -32,19 +32,21 @@ router.get("/templates", requireCronSecret, async (req, res) => {
   for (const template of templates.filter((result) => !result.ok)) {
     console.error(`Failed to rebuild the ${template.type} template:`, template.error);
   }
-  res.status(200).json({ success: templates.every((result) => result.ok), templates });
+  const ok = templates.every((result) => result.ok);
+  res.status(ok ? 200 : 502).json({ success: ok, data: { templates } });
 });
 
 router.get("/hackatime", requireCronSecret, async (req, res) => {
   const lookbackHours = new Date().getUTCHours() === 4 ? 48 : 3;
   const summary = await syncSpacesActivity({ lookbackMs: lookbackHours * 60 * 60 * 1000 });
   const deletedSpaceTypes = await typeDeletedSpacesActivity({ budgetMs: 30 * 1000, limit: 200 });
-  res.status(200).json({ success: true, lookbackHours, ...summary, deletedSpaceTypes });
+  res.status(200).json({ success: true, data: { lookbackHours, ...summary, deletedSpaceTypes } });
 });
 
 router.get("/github", requireCronSecret, async (req, res) => {
   const summary = await refreshSpacesGithub();
-  res.status(200).json({ success: summary.failed === 0, ...summary });
+  const ok = summary.failed === 0;
+  res.status(ok ? 200 : 502).json({ success: ok, data: summary });
 });
 
 export default router;

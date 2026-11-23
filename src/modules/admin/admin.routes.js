@@ -452,8 +452,10 @@ router.post('/templates/rebuild', requirePermission('templates.manage'), validat
   await logAdminAction(req.user, 'rebuild_templates', {
     details: { templates: results.map(({ type, ok, error }) => (ok ? { type, ok } : { type, ok, error })) }
   });
-  res.status(200).json({
-    success: results.every((result) => result.ok),
+  const ok = results.every((result) => result.ok);
+  res.status(ok ? 200 : 502).json({
+    success: ok,
+    ...(ok ? {} : { message: 'Some templates failed to rebuild', error: 'Some templates failed to rebuild', requestId: req.id }),
     data: { results, templates: await listTemplates(spaceConfigs), types: await listSpaceTypes(spaceConfigs) }
   });
 });

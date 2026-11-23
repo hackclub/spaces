@@ -59,3 +59,8 @@ export function errorMessage(err, fallback, networkFallback) {
   if (err?.network) return networkFallback ?? err.message;
   return err?.data?.message || err?.data?.error || fallback;
 }
+
+export async function requestData(path, options = {}) {
+  const { data, ...rest } = await request(path, options);
+  return data && typeof data === 'object' && !Array.isArray(data) ? { ...rest, ...data } : { ...rest, data };
+}

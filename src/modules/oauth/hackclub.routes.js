@@ -69,7 +69,7 @@ router.post('/hackclub/link', requireAuth, async (req, res) => {
   const { state, url } = await startAuthorization('link', user.id);
 
   setStateCookie(res, state);
-  res.json({ success: true, url });
+  res.json({ success: true, data: { url } });
 });
 
 router.get('/callback', async (req, res) => {
