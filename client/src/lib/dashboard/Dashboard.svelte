@@ -195,6 +195,11 @@
     }
   }
 
+  async function restartSpace(spaceId) {
+    await stopSpace(spaceId);
+    if (!actionError[spaceId]) await startSpace(spaceId);
+  }
+
   async function stopForCreate(spaceId) {
     await stopSpace(spaceId);
     return actionError[spaceId];
@@ -288,6 +293,7 @@
       on:open={(e) => handleOpen(e.detail)}
       on:start={(e) => startSpace(e.detail.id)}
       on:stop={(e) => stopSpace(e.detail.id)}
+      on:restart={(e) => restartSpace(e.detail.id)}
       on:refresh={(e) => refreshStatus(e.detail.id)}
       on:delete={(e) => askDelete(e.detail)}
       on:favorite={(e) => toggleFavorite(e.detail.id)}

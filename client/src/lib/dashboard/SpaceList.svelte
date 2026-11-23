@@ -73,6 +73,7 @@
           on:open={() => dispatch("open", space)}
           on:start={() => dispatch("start", space)}
           on:stop={() => dispatch("stop", space)}
+          on:restart={() => dispatch("restart", space)}
           on:refresh={() => dispatch("refresh", space)}
           on:delete={() => dispatch("delete", space)}
           on:favorite={() => dispatch("favorite", space)}
