@@ -39,18 +39,22 @@
     toastTimer = setTimeout(() => dispatch("close"), 5000);
   }
 
+  function dismiss() {
+    if (!loading) dispatch("close");
+  }
+
   onDestroy(() => clearTimeout(toastTimer));
 </script>
 
-<svelte:window on:keydown={(e) => e.key === "Escape" && step === "ask" && later()} />
+<svelte:window on:keydown={(e) => e.key === "Escape" && step === "ask" && dismiss()} />
 
 {#if step === "ask"}
-  <div class="overlay" role="presentation" on:click|self={later}>
+  <div class="overlay" role="presentation" on:click|self={dismiss}>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hackatime-prompt-title">
       <h2 id="hackatime-prompt-title">Track your time with Hackatime?</h2>
       <p>
         Connect Hackatime and your spaces will log your coding time automatically,
-        so it counts toward YSWS programs.
+        so it counts toward Hack Club's You Ship, We Ship programs.
       </p>
       {#if error}<p class="error">{error}</p>{/if}
       <div class="actions">
