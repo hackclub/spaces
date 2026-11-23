@@ -1195,31 +1195,41 @@
   color: var(--red);
 }
 
-.space-header-right{
+.space-header-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
-.fav-btn{
-  background: none;
-  border: none;
-  padding: 2px;
-  cursor: pointer;
-  color: var(--smoke);
-  display: flex;
-  align-items: center;
+.fav-btn {
+  display: inline-grid;
+  place-items: center;
   flex-shrink: 0;
-  transition: color 0.15s ease-in-out,transform 0.15s ease-in-out; 
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--ui-text-muted);
+  cursor: pointer;
+  transition: color 0.15s ease-in-out, background 0.15s ease-in-out;
   -webkit-tap-highlight-color: transparent;
 }
-.fav-btn:hover{
-  color: var(--yellow);
-  transform: scale(1.2);
 
-}
-.fav-btn.active{
+.fav-btn:hover {
+  background: var(--ui-hover);
   color: var(--yellow);
 }
+
+.fav-btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.fav-btn.active {
+  color: var(--yellow);
+}
+
 .space-card.list-mode {
   display: flex;
   flex-wrap: wrap;
