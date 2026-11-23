@@ -18,10 +18,14 @@
     "db:migrate": "npm run db:migrate -w @hackclub/spaces-api",
     "db:rollback": "npm run db:rollback -w @hackclub/spaces-api",
     "db:make": "npm run db:make -w @hackclub/spaces-api --",
-    "db:seed": "npm run db:seed -w @hackclub/spaces-api"
+    "db:seed": "npm run db:seed -w @hackclub/spaces-api",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "concurrently": "^10.0.6"
+    "concurrently": "^10.0.6",
+    "prettier": "3.9.10",
+    "prettier-plugin-svelte": "4.1.1"
   },
   "overrides": {
     "qs": "^6.16.1",
