@@ -31,6 +31,17 @@ The repo is an npm workspace with one lockfile at the root.
 
 `.env` stays at the root; the API's scripts read it from there.
 
+## Style
+
+Prettier formats everything and ESLint catches mistakes:
+
+```bash
+npm run format  # rewrite files in the house style
+npm run lint    # npm run lint:fix fixes what it can
+```
+
+Source files have no comments: name things so they don't need one. The commit that first formatted the codebase is listed in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` so `git blame` skips it, as GitHub does.
+
 ## Tests
 
 ```bash

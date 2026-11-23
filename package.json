@@ -15,15 +15,23 @@
     "build": "npm run build -w @hackclub/spaces-web",
     "start": "npm start -w @hackclub/spaces-api",
     "test": "npm test --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "db:migrate": "npm run db:migrate -w @hackclub/spaces-api",
     "db:rollback": "npm run db:rollback -w @hackclub/spaces-api",
     "db:make": "npm run db:make -w @hackclub/spaces-api --",
-    "db:seed": "npm run db:seed -w @hackclub/spaces-api",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "db:seed": "npm run db:seed -w @hackclub/spaces-api"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "concurrently": "^10.0.6",
+    "eslint": "10.14.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-n": "18.5.0",
+    "eslint-plugin-svelte": "3.24.1",
+    "globals": "17.14.0",
     "prettier": "3.9.10",
     "prettier-plugin-svelte": "4.1.1"
   },
