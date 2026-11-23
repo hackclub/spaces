@@ -160,7 +160,12 @@
   }
 
   .auth-mode-link {
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
     color: var(--red);
+    font: inherit;
     font-weight: bold;
     cursor: pointer;
     transition: color 0.125s ease-in-out;
@@ -169,6 +174,11 @@
 
   .auth-mode-link:hover {
     color: var(--orange);
+  }
+
+  .auth-mode-link:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
   }
 
   .form-group {

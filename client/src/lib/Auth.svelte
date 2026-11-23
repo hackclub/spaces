@@ -237,9 +237,9 @@
 
         <div class="auth-mode-switch">
           {#if mode === 'login'}
-            Don't have an account? <span class="auth-mode-link" on:click={() => switchMode('signup')} on:keypress={(e) => e.key === 'Enter' && switchMode('signup')} role="button" tabindex="0">Sign up</span>
+            Don't have an account? <button type="button" class="auth-mode-link" on:click={() => switchMode('signup')}>Sign up</button>
           {:else}
-            Already have an account? <span class="auth-mode-link" on:click={() => switchMode('login')} on:keypress={(e) => e.key === 'Enter' && switchMode('login')} role="button" tabindex="0">Log in</span>
+            Already have an account? <button type="button" class="auth-mode-link" on:click={() => switchMode('login')}>Log in</button>
           {/if}
         </div>
       {/if}

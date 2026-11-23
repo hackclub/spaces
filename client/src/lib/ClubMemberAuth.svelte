@@ -202,7 +202,7 @@
         </form>
 
         <div class="auth-mode-switch">
-          <span class="auth-mode-link" on:click={goBack} on:keypress={(e) => e.key === 'Enter' && goBack()} role="button" tabindex="0">Back to login options</span>
+          <button type="button" class="auth-mode-link" on:click={goBack}>Back to login options</button>
         </div>
       {/if}
 
