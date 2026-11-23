@@ -18,7 +18,7 @@ import { BadGateway, BadRequest, Forbidden, HttpError, NotFound, ServiceUnavaila
 
 
 const router = express.Router();
-router.use(clubsLimiter);
+router.use(requireAuth, clubsLimiter);
 
 const toLink = (value) => {
   if (typeof value !== 'string' || !value.trim()) return null;
@@ -31,7 +31,7 @@ const toLink = (value) => {
   }
 };
 
-router.post('/link', requireAuth, async (req, res) => {
+router.post('/link', async (req, res) => {
   const { user } = req;
 
   const existingMembership = await getUserPrimaryMembership(user.id);
@@ -73,7 +73,7 @@ router.post('/link', requireAuth, async (req, res) => {
   });
 });
 
-router.post('/unlink', requireAuth, async (req, res) => {
+router.post('/unlink', async (req, res) => {
   const { user } = req;
 
   const memberships = await getUserMemberships(user.id);
@@ -91,7 +91,7 @@ router.post('/unlink', requireAuth, async (req, res) => {
   });
 });
 
-router.get('/me', requireAuth, async (req, res) => {
+router.get('/me', async (req, res) => {
   const { user } = req;
 
   const membership = await refreshMembershipIfStale(user.id, 24);
@@ -138,7 +138,7 @@ router.get('/me', requireAuth, async (req, res) => {
   });
 });
 
-router.get('/me/details', requireAuth, async (req, res) => {
+router.get('/me/details', async (req, res) => {
   const { user } = req;
 
   const membership = await getUserPrimaryMembership(user.id);
@@ -170,7 +170,7 @@ router.get('/me/details', requireAuth, async (req, res) => {
   });
 });
 
-router.get('/me/ships', requireAuth, async (req, res) => {
+router.get('/me/ships', async (req, res) => {
   const { user } = req;
 
   const membership = await getUserPrimaryMembership(user.id);
