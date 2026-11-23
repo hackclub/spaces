@@ -165,12 +165,12 @@
 
   h2 {
     margin: 0 0 6px 0;
-    font-size: 18px;
+    font-size: var(--font-size-xl);
   }
 
   .note {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     max-width: 70ch;
   }
@@ -194,7 +194,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -231,7 +231,7 @@
   td .btn {
     min-height: 32px;
     padding: 0 12px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     border-radius: 8px;
   }
 
@@ -243,7 +243,7 @@
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   th,
@@ -257,26 +257,26 @@
   .sub {
     display: block;
     margin-top: 2px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
   }
 
   code {
     display: block;
     margin-top: 4px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .tag {
     margin-left: 6px;
     padding: 1px 6px;
     border-radius: 4px;
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     font-weight: bold;
   }
 
   .tag.beta {
-    background: #a633d6;
+    background: var(--purple);
     color: #fff;
   }
 
@@ -306,7 +306,7 @@
 
   .versions a {
     color: var(--ui-accent);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     white-space: nowrap;
   }
 

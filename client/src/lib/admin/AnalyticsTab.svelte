@@ -201,13 +201,13 @@
 
   .stat-card h3 {
     margin: 0 0 2px 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     font-weight: normal;
     color: var(--ui-text-muted);
   }
 
   .stat {
-    font-size: 22px;
+    font-size: var(--font-size-3xl);
     font-weight: bold;
     font-variant-numeric: tabular-nums;
     line-height: 1.3;
@@ -216,7 +216,7 @@
 
   .stat-sub {
     margin: 6px 0 0 0;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
   }
 
@@ -252,13 +252,13 @@
 
   .stats-table summary {
     cursor: pointer;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     margin-bottom: 10px;
   }
 
   .section-heading {
     margin: 32px 0 16px 0;
-    font-size: 18px;
+    font-size: var(--font-size-xl);
   }
 
   .table-container {
@@ -298,7 +298,7 @@
     padding: 8px 12px;
     border: 1px solid var(--ui-border);
     border-radius: 4px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     cursor: pointer;
   }
 </style>

@@ -181,7 +181,7 @@
   h2 {
     margin: 0;
     color: var(--black);
-    font-size: 20px;
+    font-size: var(--font-size-2xl);
     line-height: 1.25;
     overflow-wrap: anywhere;
   }
@@ -189,14 +189,14 @@
   p {
     margin: 0 0 12px;
     color: var(--ui-text-secondary);
-    font-size: 15px;
+    font-size: var(--font-size-base);
     line-height: 1.5;
   }
 
   .sub {
     margin: 2px 0 0;
     color: var(--ui-text-muted);
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .warn {
@@ -205,7 +205,7 @@
     border-radius: 6px;
     background: color-mix(in srgb, var(--orange) 12%, transparent);
     color: var(--black);
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .error {
@@ -214,7 +214,7 @@
     border-radius: 8px;
     background: color-mix(in srgb, var(--red) 10%, transparent);
     color: var(--red);
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .actions {
@@ -235,7 +235,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;

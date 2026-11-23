@@ -27,11 +27,11 @@
             aria-checked={$currentTheme === key}
             on:click={() => setTheme(key)}
           >
-            <span class="theme-preview" style="background: {THEME_PREVIEWS[key] || theme.colors['--snow']}">
-              <span class="theme-preview-panel" style="background: {theme.colors['--white']}; border-color: {theme.colors['--smoke']}">
-                <span class="theme-preview-line" style="background: {theme.colors['--black']}"></span>
-                <span class="theme-preview-line short" style="background: {theme.colors['--muted']}"></span>
-                <span class="theme-preview-button" style="background: {theme.colors['--blue']}"></span>
+            <span class="theme-preview" data-theme={key} style:background={THEME_PREVIEWS[key]}>
+              <span class="theme-preview-panel">
+                <span class="theme-preview-line"></span>
+                <span class="theme-preview-line short"></span>
+                <span class="theme-preview-button"></span>
               </span>
             </span>
             <span class="theme-name">
@@ -64,7 +64,7 @@
     background: transparent;
     color: var(--ui-text);
     font-family: inherit;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: 700;
     text-align: left;
     cursor: pointer;
@@ -92,6 +92,7 @@
     height: 72px;
     padding: 16px 12px 0;
     border-radius: 6px;
+    background: var(--snow);
     overflow: hidden;
   }
 
@@ -102,8 +103,9 @@
     width: 72%;
     height: 100%;
     padding: 8px;
-    border: 1px solid;
+    border: 1px solid var(--smoke);
     border-bottom: none;
+    background: var(--white);
     border-radius: 5px 5px 0 0;
   }
 
@@ -112,10 +114,12 @@
     width: 70%;
     height: 5px;
     border-radius: 3px;
+    background: var(--black);
   }
 
   .theme-preview-line.short {
     width: 45%;
+    background: var(--muted);
     opacity: 0.8;
   }
 
@@ -126,6 +130,7 @@
     margin-top: auto;
     margin-bottom: 6px;
     border-radius: 3px;
+    background: var(--blue);
   }
 
   .theme-name {

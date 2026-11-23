@@ -245,7 +245,7 @@
 
   .section {
     margin: 24px 0 0 0;
-    font-size: 15px;
+    font-size: var(--font-size-base);
   }
 
   tr.selected td {
@@ -290,7 +290,7 @@
 
   .maintenance summary {
     cursor: pointer;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: bold;
     color: var(--ui-text-muted);
   }
@@ -312,7 +312,7 @@
     display: block;
     height: 100%;
     border-radius: 2px;
-    background: #ec3750;
+    background: var(--red);
   }
 
   .head {
@@ -323,7 +323,7 @@
     padding: 8px 12px;
     border: 1px solid var(--ui-border);
     border-radius: 4px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .cards {
@@ -344,31 +344,31 @@
     align-items: center;
     gap: 4px;
     margin: 0 0 8px 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--ui-text-muted);
   }
 
   .big {
     margin: 0;
-    font-size: 28px;
+    font-size: var(--font-size-4xl);
     font-weight: bold;
     font-variant-numeric: tabular-nums;
   }
 
   .range {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: bold;
   }
 
   .sub {
     margin: 4px 0 0 0;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
   }
 
   .note {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     margin: 8px 0;
   }
@@ -400,7 +400,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -445,7 +445,7 @@
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   th,
@@ -472,7 +472,7 @@
     background: transparent;
     border-color: transparent;
     color: var(--ui-text);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: normal;
   }
 
@@ -504,11 +504,11 @@
     margin-left: 6px;
     padding: 1px 6px;
     border-radius: 4px;
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     background: var(--ui-surface-alt);
   }
 
   code {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 </style>

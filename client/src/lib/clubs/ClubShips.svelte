@@ -119,7 +119,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-weight: 600;
-    color: var(--text);
+    color: var(--ui-text);
   }
 
   .ship-tag {
@@ -128,7 +128,7 @@
     border-radius: 999px;
     background: color-mix(in srgb, var(--blue) 14%, transparent);
     color: var(--blue);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 600;
   }
 
@@ -144,7 +144,7 @@
     gap: 4px;
     color: var(--blue);
     text-decoration: none;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .ship-link:hover {

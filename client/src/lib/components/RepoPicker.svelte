@@ -312,7 +312,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 0 6px;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     color: var(--ui-text);
     overflow-wrap: anywhere;
   }
@@ -330,13 +330,13 @@
     padding: 1px 8px;
     border: 1px solid var(--ui-border);
     border-radius: 999px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 700;
     color: var(--ui-text-secondary);
   }
 
   .repo-description {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 1.4;
     color: var(--ui-text-secondary);
     overflow: hidden;
@@ -345,7 +345,7 @@
   }
 
   .repo-pushed {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
   }
 
@@ -357,7 +357,7 @@
 
   .repo-note {
     padding: 12px 10px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--ui-text-secondary);
   }
 </style>

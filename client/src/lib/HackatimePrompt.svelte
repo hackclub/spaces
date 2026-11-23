@@ -85,7 +85,7 @@
 
   .modal {
     background: var(--white);
-    color: var(--text);
+    color: var(--ui-text);
     border-radius: 12px;
     padding: 24px;
     width: 100%;
@@ -125,7 +125,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     cursor: pointer;
@@ -172,7 +172,7 @@
     left: 50%;
     transform: translateX(-50%);
     background: var(--white);
-    color: var(--text);
+    color: var(--ui-text);
     border: 1px solid var(--muted);
     border-radius: 8px;
     padding: 12px 18px;

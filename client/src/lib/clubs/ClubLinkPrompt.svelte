@@ -50,25 +50,25 @@
 
   .no-club h3 {
     margin: 0 0 4px;
-    font-size: 17px;
-    color: var(--text);
+    font-size: var(--font-size-xl);
+    color: var(--ui-text);
   }
 
   .no-club p {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     line-height: 1.45;
     color: var(--muted);
   }
 
   .no-club .hint {
     margin-top: 4px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     overflow-wrap: anywhere;
   }
 
   .hint strong {
-    color: var(--text);
+    color: var(--ui-text);
     font-weight: 600;
   }
 
@@ -97,7 +97,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -132,7 +132,7 @@
   .error {
     color: var(--red);
     margin-top: 14px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     padding: 10px;
     background: rgba(236, 55, 80, 0.1);
     border-radius: 4px;
@@ -141,7 +141,7 @@
   .success {
     color: var(--green);
     margin-top: 14px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     padding: 10px;
     background: rgba(51, 214, 166, 0.1);
     border-radius: 4px;

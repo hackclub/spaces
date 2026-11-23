@@ -147,7 +147,7 @@
 
   h2 {
     margin-bottom: 20px;
-    color: var(--text);
+    color: var(--ui-text);
   }
 
   .loading {
@@ -175,7 +175,7 @@
     background: transparent;
     color: var(--ui-text-muted);
     font-family: Phantom Sans, sans-serif;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: bold;
     cursor: pointer;
     transition: background 0.15s ease-in-out, color 0.15s ease-in-out;

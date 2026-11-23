@@ -12,12 +12,12 @@
 
 .settings-page .section-intro h2 {
   margin: 0 0 8px;
-  font-size: 18px;
+  font-size: var(--font-size-xl);
 }
 
 .settings-page .section-intro p {
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 1.55;
   color: var(--ui-text-secondary);
 }
@@ -88,13 +88,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: var(--font-size-base);
   font-weight: 700;
 }
 
 .settings-page .row-detail {
   margin: 2px 0 0;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--ui-text-secondary);
   overflow-wrap: anywhere;
 }
@@ -108,7 +108,7 @@
 
 .settings-page .row-label {
   grid-column: 1 / -1;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 700;
 }
 
@@ -122,7 +122,7 @@
   border-radius: 10px;
   border: 2px solid transparent;
   font-family: inherit;
-  font-size: 15px;
+  font-size: var(--font-size-base);
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
@@ -180,7 +180,7 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   font-weight: 700;
 }
 
@@ -203,7 +203,7 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 1.5;
 }
 
@@ -242,7 +242,7 @@
 }
 
 .settings-page .footer-status {
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 
 .settings-page .text-success {

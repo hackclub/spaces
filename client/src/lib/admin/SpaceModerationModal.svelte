@@ -208,7 +208,7 @@
 <style>
   h3 {
     margin: 0 0 8px 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--ui-text-muted);
   }
 
@@ -228,7 +228,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -263,15 +263,15 @@
   }
 
   .badge {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     padding: 3px 8px;
     border-radius: 4px;
     background: var(--ui-surface-alt);
   }
 
   .badge.locked {
-    background: #e67e22;
-    color: #fff;
+    background: var(--btn-orange);
+    color: var(--on-orange);
   }
 
   section {
@@ -316,14 +316,14 @@
   }
 
   .note {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     margin: 8px 0;
   }
 
   .result {
     margin: 16px 0 0 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-success);
   }
 

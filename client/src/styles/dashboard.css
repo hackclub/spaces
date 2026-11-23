@@ -24,7 +24,7 @@
   border: none;
   border-radius: 8px;
   color: var(--ui-text-muted);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: bold;
   font-family: Phantom Sans, sans-serif;
   cursor: pointer;
@@ -81,7 +81,7 @@
 
 .create-form-title {
   margin: 0 0 24px 0;
-  font-size: 24px;
+  font-size: var(--font-size-3xl);
   font-weight: bold;
   color: var(--black);
 }
@@ -93,7 +93,7 @@
 .form-label {
   display: block;
   margin-bottom: 8px;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: bold;
   color: var(--black);
 }
@@ -105,7 +105,7 @@
   border-radius: 8px;
   background: var(--white);
   color: var(--black);
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-family: Phantom Sans, sans-serif;
   box-sizing: border-box;
   transition: border-color 0.125s ease-in-out, box-shadow 0.125s ease-in-out;
@@ -119,7 +119,7 @@
 
 .password-info {
   margin-bottom: 8px;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--muted);
   line-height: 1.5;
 }
@@ -167,7 +167,7 @@
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   font-weight: bold;
   color: var(--white);
   background: var(--purple);
@@ -305,7 +305,7 @@
   background: transparent;
   color: var(--ui-text-muted);
   font-family: Phantom Sans, sans-serif;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: bold;
   cursor: pointer;
   transition: border-color 0.15s ease-in-out, color 0.15s ease-in-out, background-color 0.15s ease-in-out;
@@ -342,7 +342,7 @@
 
 .type-group-label {
   margin: 8px 0 0 0;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: bold;
   color: var(--muted);
 }
@@ -390,13 +390,13 @@
 }
 
 .type-option-name {
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: bold;
   color: var(--black);
 }
 
 .type-option-summary {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--slate);
 }
 
@@ -415,7 +415,7 @@
 .type-empty {
   margin: 8px 0;
   color: var(--slate);
-  font-size: 15px;
+  font-size: var(--font-size-base);
 }
 
 .type-reset {
@@ -425,7 +425,7 @@
   background: none;
   color: var(--red);
   font-family: Phantom Sans, sans-serif;
-  font-size: 15px;
+  font-size: var(--font-size-base);
   font-weight: bold;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -454,7 +454,7 @@
 .type-version {
   padding: 2px 8px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   font-weight: bold;
   color: var(--slate);
   background: var(--smoke);
@@ -463,7 +463,7 @@
 
 .type-summary-title {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--font-size-2xl);
   font-weight: bold;
   color: var(--black);
   text-wrap: balance;
@@ -471,7 +471,7 @@
 
 .type-summary-text {
   margin: 0 0 20px 0;
-  font-size: 15px;
+  font-size: var(--font-size-base);
   line-height: 1.5;
   color: var(--slate);
   max-width: 65ch;
@@ -488,13 +488,13 @@
 
 .form-hint {
   margin: 6px 0 0 0;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--slate);
 }
 
 .type-summary-note {
   margin: -8px 0 20px 0;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--slate);
 }
 
@@ -520,18 +520,6 @@
 .type-create {
   align-self: flex-end;
   min-width: 240px;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
 }
 
 @media (max-width: 860px) {
@@ -593,12 +581,12 @@
   border: 2px solid var(--red);
   border-radius: 8px;
   color: var(--red);
-  font-size: 16px;
+  font-size: var(--font-size-lg);
 }
 
 .error-message.small {
   padding: 8px 12px;
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 
 .running-conflict {
@@ -612,13 +600,13 @@
 
 .running-conflict-title {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: bold;
 }
 
 .running-conflict-note {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 1.5;
   color: var(--ui-text-secondary);
 }
@@ -646,14 +634,14 @@
   border: 2px solid var(--orange);
   border-radius: 8px;
   color: var(--orange);
-  font-size: 16px;
+  font-size: var(--font-size-lg);
 }
 
 .empty-state {
   text-align: center;
   padding: 64px 32px;
   color: var(--muted);
-  font-size: 16px;
+  font-size: var(--font-size-lg);
 }
 
 .spaces-grid {
@@ -700,7 +688,7 @@
   border-radius: 8px;
   background: var(--ui-surface-alt);
   color: var(--ui-text-muted);
-  font-size: 18px;
+  font-size: var(--font-size-xl);
   font-weight: bold;
   text-transform: uppercase;
 }
@@ -708,7 +696,7 @@
 .space-name {
   margin: 0;
   min-width: 0;
-  font-size: 18px;
+  font-size: var(--font-size-xl);
   font-weight: bold;
   line-height: 1.25;
   color: var(--black);
@@ -795,7 +783,7 @@
   background: var(--white);
   color: var(--black);
   font-family: Phantom Sans, sans-serif;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: bold;
 }
 
@@ -812,13 +800,13 @@
 
 .rename-error {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--ui-danger);
 }
 
 .rename-note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--ui-text-muted);
 }
 
@@ -828,7 +816,7 @@
   align-items: center;
   gap: 2px 8px;
   margin: 0 0 16px;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--ui-text-muted);
 }
 
@@ -847,7 +835,7 @@
   flex-shrink: 0;
   padding: 3px 10px;
   border-radius: 99999px;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-weight: bold;
   color: var(--white);
   text-transform: capitalize;
@@ -939,7 +927,7 @@
 
 .locked-note {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--orange);
 }
 
@@ -949,7 +937,7 @@
   border-left: 3px solid var(--orange);
   border-radius: 6px;
   background: color-mix(in srgb, var(--orange) 12%, transparent);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--black);
 }
 
@@ -1007,7 +995,7 @@
   background: transparent;
   color: var(--ui-text);
   font-family: Phantom Sans, sans-serif;
-  font-size: 15px;
+  font-size: var(--font-size-base);
   font-weight: bold;
   text-align: left;
   cursor: pointer;
@@ -1032,7 +1020,7 @@
 
 .space-menu-hint {
   font-weight: normal;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--ui-text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1052,7 +1040,7 @@
   border-style: solid;
   border-radius: 10px;
   font-family: Phantom Sans, sans-serif;
-  font-size: 15px;
+  font-size: var(--font-size-base);
   font-weight: bold;
   line-height: 1.2;
   text-decoration: none;
@@ -1142,7 +1130,7 @@
 .stop-confirm-text {
   flex: 1 1 200px;
   margin: 0;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--ui-text);
 }
 
@@ -1204,7 +1192,7 @@
   border-radius: 10px;
   background: var(--white);
   color: var(--black);
-  font-size: 15px;
+  font-size: var(--font-size-base);
   font-family: Phantom Sans, sans-serif;
   transition: border-color 0.15s ease-in-out;
 }
@@ -1221,7 +1209,7 @@
   border: 2px solid var(--ui-border);
   border-radius: 10px;
   color: var(--ui-text);
-  font-size: 15px;
+  font-size: var(--font-size-base);
   font-family: Phantom Sans, sans-serif;
   cursor: pointer;
   transition: border-color 0.15s ease-in-out;
@@ -1386,7 +1374,7 @@
   border: none;
   padding: 0;
   font-size: inherit;
-  color: var(--accent, #ec3750);
+  color: var(--red);
   cursor: pointer;
   text-decoration: underline;
 }
@@ -1404,7 +1392,7 @@
 
 .switch-modal {
   background: var(--white);
-  color: var(--text);
+  color: var(--ui-text);
   border-radius: 12px;
   padding: 24px;
   width: 100%;

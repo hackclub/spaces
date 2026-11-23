@@ -125,7 +125,7 @@
 <style>
   h3 {
     margin: 0 0 8px 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--ui-text-muted);
   }
 
@@ -145,7 +145,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -226,7 +226,7 @@
     border: none;
     border-bottom: 1px solid var(--ui-border-soft);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     text-align: left;
     color: inherit;
   }
@@ -272,7 +272,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -298,7 +298,7 @@
     gap: 12px;
     padding: 6px 10px;
     border-bottom: 1px solid var(--ui-border-soft);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     word-break: break-all;
   }
 
@@ -307,20 +307,20 @@
     padding: 10px;
     max-height: 360px;
     overflow: auto;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     white-space: pre-wrap;
     word-break: break-word;
   }
 
   .note {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     margin: 8px 0;
   }
 
   .result {
     margin: 16px 0 0 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-success);
   }
 

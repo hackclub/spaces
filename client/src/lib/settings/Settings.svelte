@@ -44,12 +44,12 @@
 
   .page-head h1 {
     margin: 0;
-    font-size: 28px;
+    font-size: var(--font-size-4xl);
   }
 
   .page-head p {
     margin: 6px 0 0;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     color: var(--ui-text-secondary);
   }
 

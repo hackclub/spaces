@@ -1,7 +1,5 @@
 <script>
   import { createEventDispatcher, tick } from "svelte";
-  import { currentTheme } from "../../stores/theme.js";
-  import { themes } from "../../themes.js";
   import FlagIcon from "../../assets/flag.svg?raw";
   import { navigate } from "../router.js";
 
@@ -15,14 +13,6 @@
   let menuRoot;
   let menuButton;
   let firstItem;
-
-  $: logoColor = (() => {
-    const theme = themes[$currentTheme];
-    if (theme && theme.colors["--red"]) {
-      return theme.colors["--red"];
-    }
-    return "#ec3750";
-  })();
 
   async function toggleMenu() {
     menuOpen = !menuOpen;
@@ -69,7 +59,7 @@
 <header class="app-header">
   <div class="app-header-inner">
     <a class="brand" href="/" on:click={(e) => follow(e, "/")}>
-      <span class="brand-logo" style="color: {logoColor}" aria-hidden="true">
+      <span class="brand-logo" aria-hidden="true">
         {@html FlagIcon}
       </span>
       <span class="brand-name">Hack Club Spaces</span>
@@ -136,6 +126,7 @@
 
   .brand-logo {
     display: inline-flex;
+    color: var(--red);
     width: 32px;
     height: 32px;
   }
@@ -147,7 +138,7 @@
   }
 
   .brand-name {
-    font-size: 20px;
+    font-size: var(--font-size-2xl);
     font-weight: bold;
   }
 
@@ -168,7 +159,7 @@
     background: transparent;
     color: var(--ui-text-secondary);
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     white-space: nowrap;
     text-decoration: none;
@@ -216,7 +207,7 @@
     border-radius: 50%;
     background: var(--ui-surface-alt);
     border: 1px solid var(--ui-border-soft);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     text-transform: uppercase;
   }
 
@@ -242,7 +233,7 @@
   .account-menu-label {
     margin: 0;
     padding: 8px 10px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -262,7 +253,7 @@
     background: transparent;
     color: var(--ui-text);
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     text-align: left;
     cursor: pointer;

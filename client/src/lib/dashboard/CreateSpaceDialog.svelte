@@ -314,7 +314,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     font-weight: bold;
     color: var(--black);
     cursor: pointer;

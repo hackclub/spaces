@@ -65,7 +65,7 @@
     background: var(--ui-surface);
     color: var(--ui-text);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     font-weight: normal;
     line-height: 1.45;
     white-space: normal;

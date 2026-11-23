@@ -83,7 +83,7 @@
     flex: 1;
     min-width: 0;
     margin: 0;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     overflow-wrap: anywhere;
   }
 
@@ -94,7 +94,7 @@
     padding: 8px 12px;
     border: 1px solid var(--ui-border);
     border-radius: 6px;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     background: var(--ui-surface);
     color: var(--ui-text);
   }

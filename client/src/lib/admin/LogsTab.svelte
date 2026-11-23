@@ -191,7 +191,7 @@
 
   .stat-sub {
     margin: 6px 0 0 0;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
   }
 
@@ -221,7 +221,7 @@
   }
 
   .details {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     word-break: break-word;
   }
 
@@ -235,7 +235,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;

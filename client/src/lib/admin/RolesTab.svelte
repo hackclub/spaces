@@ -354,18 +354,18 @@
 
   h2 {
     margin: 0;
-    font-size: 18px;
+    font-size: var(--font-size-xl);
   }
 
   h3 {
     margin: 20px 0 8px 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--ui-text-muted);
   }
 
   h4 {
     margin: 16px 0 4px 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
   }
 
@@ -405,7 +405,7 @@
   }
 
   .role-meta {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
   }
 
@@ -421,14 +421,14 @@
     flex-direction: column;
     gap: 4px;
     margin-top: 12px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   input[type="text"] {
     padding: 8px;
     border: 1px solid var(--ui-border);
     border-radius: 4px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     width: 100%;
     box-sizing: border-box;
   }
@@ -452,13 +452,13 @@
     display: flex;
     gap: 8px;
     align-items: flex-start;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     padding: 3px 0;
     cursor: pointer;
   }
 
   code {
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     color: var(--ui-text-muted);
   }
 
@@ -480,7 +480,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -540,7 +540,7 @@
   .people .btn {
     min-height: 32px;
     padding: 0 12px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     border-radius: 8px;
   }
 
@@ -550,7 +550,7 @@
     border-color: transparent;
     color: var(--ui-accent);
     min-height: 32px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     border-radius: 8px;
   }
 
@@ -572,7 +572,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     padding: 6px 0;
     border-bottom: 1px solid var(--ui-border-soft);
   }
@@ -582,7 +582,7 @@
   }
 
   .tag {
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     padding: 1px 6px;
     border-radius: 4px;
     background: var(--ui-accent);
@@ -591,14 +591,14 @@
   }
 
   .note {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     margin: 4px 0;
   }
 
   .result {
     margin: 12px 0 0 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-success);
   }
 

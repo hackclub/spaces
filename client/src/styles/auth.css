@@ -79,7 +79,7 @@
     position: absolute;
     bottom: 32px;
     left: 32px;
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     font-weight: bold;
     color: #ffffff;
     z-index: 2;
@@ -123,7 +123,7 @@
   }
 
   .auth-title {
-    font-size: 36px;
+    font-size: var(--font-size-5xl);
     font-weight: bold;
     color: var(--black);
     margin: 0 0 8px 0;
@@ -131,7 +131,7 @@
   }
 
   .auth-subtitle {
-    font-size: 18px;
+    font-size: var(--font-size-xl);
     color: var(--muted);
     margin: 0;
     line-height: 1.5;
@@ -140,7 +140,7 @@
   .auth-mode-switch {
     text-align: center;
     margin-top: 24px;
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     color: var(--muted);
   }
 
@@ -175,7 +175,7 @@
     align-items: center;
     gap: 8px;
     margin-bottom: 8px;
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     font-weight: bold;
     color: var(--black);
   }
@@ -195,7 +195,7 @@
     border-radius: 8px;
     background: var(--white);
     color: var(--black);
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     font-family: Phantom Sans, sans-serif;
     box-sizing: border-box;
     transition: border-color 0.125s ease-in-out, box-shadow 0.125s ease-in-out;
@@ -222,7 +222,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     font-weight: bold;
     line-height: 1.2;
     cursor: pointer;
@@ -262,7 +262,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     font-weight: bold;
     line-height: 1.2;
     cursor: pointer;
@@ -299,7 +299,7 @@
     border: 2px solid var(--red);
     border-radius: 8px;
     color: var(--red);
-    font-size: 16px;
+    font-size: var(--font-size-lg);
   }
 
   .success-message {
@@ -309,14 +309,14 @@
     border: 2px solid var(--green);
     border-radius: 8px;
     color: var(--green);
-    font-size: 16px;
+    font-size: var(--font-size-lg);
   }
 
   .info-message {
     text-align: center;
     margin-bottom: 24px;
     color: var(--muted);
-    font-size: 16px;
+    font-size: var(--font-size-lg);
   }
 
   .verification-notice {
@@ -329,14 +329,14 @@
 
   .verification-title {
     margin: 0 0 8px 0;
-    font-size: 18px;
+    font-size: var(--font-size-xl);
     font-weight: bold;
     color: var(--black);
   }
 
   .verification-text {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     color: var(--muted);
     line-height: 1.5;
   }
@@ -363,7 +363,7 @@
   .divider span {
     padding: 0 16px;
     color: var(--muted);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     text-transform: uppercase;
     letter-spacing: 0.5px;
   }
@@ -379,7 +379,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     font-weight: bold;
     line-height: 1.2;
     cursor: pointer;
@@ -422,7 +422,7 @@
 
   .method-hint {
     margin: 8px 0 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--muted);
     text-align: center;
   }
@@ -449,7 +449,7 @@
     background: transparent;
     color: var(--ui-text-muted);
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     cursor: pointer;
     transition: background 0.15s ease-in-out, color 0.15s ease-in-out;
@@ -486,7 +486,7 @@
     background: transparent;
     color: var(--ui-text-muted);
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     cursor: pointer;
@@ -511,7 +511,7 @@
   .resend-status {
     min-height: 21px;
     margin: 8px 0 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: bold;
     text-align: center;
     color: var(--ui-success);
@@ -545,7 +545,7 @@
     }
 
     .auth-title {
-      font-size: 28px;
+      font-size: var(--font-size-4xl);
     }
   }
 }

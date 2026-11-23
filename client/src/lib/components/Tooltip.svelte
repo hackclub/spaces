@@ -44,7 +44,7 @@
     background: var(--ui-text);
     color: var(--ui-panel);
     font-family: Phantom Sans, sans-serif;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     font-weight: bold;
     line-height: 1.35;
     text-align: left;

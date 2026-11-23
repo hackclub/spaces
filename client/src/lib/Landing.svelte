@@ -47,7 +47,7 @@
   ];
 </script>
 
-<div class="landing">
+<div class="landing" data-theme="light">
   <a href="https://hackclub.com/">
     <img class="flag-banner" src="https://assets.hackclub.com/flag-orpheus-top.svg" alt="Hack Club"/>
   </a>

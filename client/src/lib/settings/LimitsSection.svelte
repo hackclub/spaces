@@ -65,7 +65,7 @@
   }
 
   .meter-count {
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--ui-text-secondary);
     font-variant-numeric: tabular-nums;
   }

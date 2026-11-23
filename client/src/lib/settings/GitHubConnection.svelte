@@ -200,19 +200,19 @@
 
   .access-title {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: 700;
   }
 
   .access-note {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     line-height: 1.5;
     color: var(--ui-text-secondary);
   }
 
   .access-note code {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   .access-list {
@@ -237,7 +237,7 @@
     flex-direction: column;
     gap: 2px;
     min-width: 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .access-head {
@@ -262,7 +262,7 @@
   }
 
   .access-link {
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: 700;
     color: var(--ui-text);
     text-decoration: underline;

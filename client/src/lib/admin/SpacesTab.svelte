@@ -257,7 +257,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -292,7 +292,7 @@
 
   .stat-sub {
     margin: 6px 0 0 0;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
   }
 
@@ -314,7 +314,7 @@
     white-space: nowrap;
     vertical-align: middle;
     font-family: monospace;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .copy-btn {
@@ -342,7 +342,7 @@
   }
 
   .result-count {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     white-space: nowrap;
   }
@@ -414,14 +414,14 @@
     padding: 8px 12px;
     border: 1px solid var(--ui-border);
     border-radius: 4px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .sort-select {
     padding: 8px 12px;
     border: 1px solid var(--ui-border);
     border-radius: 4px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     cursor: pointer;
   }
 
@@ -457,7 +457,7 @@
   .delete-btn {
     min-height: 32px;
     padding: 0 12px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     border-radius: 8px;
   }
 
@@ -470,7 +470,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .bulk-result {
@@ -496,7 +496,7 @@
     border-radius: 6px;
     background: transparent;
     color: var(--ui-text-muted);
-    font-size: 18px;
+    font-size: var(--font-size-xl);
     line-height: 1;
     cursor: pointer;
   }

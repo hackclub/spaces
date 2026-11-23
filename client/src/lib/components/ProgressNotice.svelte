@@ -54,7 +54,7 @@
   }
 
   .progress-label {
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: 600;
     color: var(--black);
   }
@@ -102,7 +102,7 @@
 
   .progress-note {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--muted);
   }
 </style>

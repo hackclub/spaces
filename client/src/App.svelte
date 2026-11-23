@@ -9,8 +9,7 @@
     import { onUnauthorized } from "./lib/api/client.js";
     import { signOut } from "./lib/api/users.js";
     import { url, navigate, matchRoute, handleOAuthReturn } from "./lib/router.js";
-    import { applyTheme, currentTheme } from "./stores/theme.js";
-    import { get } from "svelte/store";
+    import "./stores/theme.js";
     import HackatimePrompt from "./lib/HackatimePrompt.svelte";
     import ConfirmDialog from "./lib/components/ConfirmDialog.svelte";
     import AppHeader from "./lib/components/AppHeader.svelte";
@@ -47,7 +46,6 @@
     );
 
     onMount(async () => {
-        applyTheme(get(currentTheme));
         isAuthenticated = await userData.refresh();
         handleOAuthReturn(isAuthenticated);
         ready = true;
@@ -142,7 +140,7 @@
         border-radius: 10px;
         background: var(--ui-panel);
         color: var(--ui-text);
-        font-size: 15px;
+        font-size: var(--font-size-base);
         font-weight: bold;
         box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
     }

@@ -358,7 +358,7 @@
     background: none;
     border: none;
     cursor: pointer;
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     white-space: nowrap;
     border-bottom: 3px solid transparent;
   }
@@ -380,7 +380,7 @@
 
     .tabs button {
       padding: 10px 12px;
-      font-size: 15px;
+      font-size: var(--font-size-base);
     }
   }
 
@@ -401,7 +401,7 @@
     background: #fff3cd;
     color: #664d03;
     border: 1px solid #ffe69c;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .view-as-banner button {
@@ -414,7 +414,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -451,7 +451,7 @@
 
   .stat-sub {
     margin: 6px 0 0 0;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
   }
 

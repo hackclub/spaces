@@ -217,7 +217,7 @@
     padding: 8px 12px;
     border: 1px solid var(--ui-border);
     border-radius: 6px;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     background: var(--ui-surface);
     color: var(--ui-text);
   }
@@ -269,7 +269,7 @@
 
   .note {
     padding: 10px 8px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
   }
 
@@ -286,7 +286,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     font-weight: bold;
     text-transform: uppercase;
     color: var(--ui-text-muted);
@@ -303,7 +303,7 @@
 
   .result-name,
   .chip-name {
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: 500;
     color: var(--ui-text);
     overflow: hidden;
@@ -313,7 +313,7 @@
 
   .result-meta,
   .chip-id {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -322,7 +322,7 @@
 
   .result-description {
     margin-top: 2px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     line-height: 1.4;
     color: var(--ui-text-muted);
     display: -webkit-box;
@@ -335,7 +335,7 @@
   .result-action {
     flex-shrink: 0;
     align-self: center;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 500;
     color: var(--ui-accent);
   }
@@ -396,7 +396,7 @@
   .empty,
   .count {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-secondary);
   }
 

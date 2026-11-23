@@ -134,7 +134,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -166,12 +166,12 @@
 
   .stat-sub {
     margin: 6px 0 0 0;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
   }
 
   .result-count {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     white-space: nowrap;
   }
@@ -215,7 +215,7 @@
     border-color: transparent;
     color: var(--ui-accent);
     min-height: 32px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     border-radius: 8px;
   }
 
@@ -243,14 +243,14 @@
     padding: 8px 12px;
     border: 1px solid var(--ui-border);
     border-radius: 4px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .sort-select {
     padding: 8px 12px;
     border: 1px solid var(--ui-border);
     border-radius: 4px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     cursor: pointer;
   }
 
@@ -267,7 +267,7 @@
   .manage-btn {
     min-height: 32px;
     padding: 0 12px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     border-radius: 8px;
   }
 </style>

@@ -105,14 +105,14 @@
 
   .club-header h3 {
     margin: 0;
-    color: var(--text);
-    font-size: 24px;
+    color: var(--ui-text);
+    font-size: var(--font-size-3xl);
   }
 
   .role-badge {
     padding: 6px 16px;
     border-radius: 20px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 600;
     text-transform: uppercase;
   }
@@ -140,7 +140,7 @@
 
   .detail-row .label {
     font-weight: 500;
-    color: var(--text);
+    color: var(--ui-text);
     min-width: 120px;
   }
 
@@ -153,7 +153,7 @@
     background: rgba(246, 173, 85, 0.15);
     color: var(--orange);
     border-radius: 4px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .club-actions {
@@ -172,7 +172,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;

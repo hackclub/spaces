@@ -118,6 +118,6 @@
 <style>
   .mono {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 </style>

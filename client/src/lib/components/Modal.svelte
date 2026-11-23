@@ -61,12 +61,12 @@
 
   h2 {
     margin: 0;
-    font-size: 20px;
+    font-size: var(--font-size-2xl);
   }
 
   .sub {
     margin: 4px 0 0 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     word-break: break-all;
   }
@@ -81,7 +81,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -114,7 +114,7 @@
     background: transparent;
     border-color: transparent;
     color: var(--ui-text-muted);
-    font-size: 24px;
+    font-size: var(--font-size-3xl);
     line-height: 1;
   }
 

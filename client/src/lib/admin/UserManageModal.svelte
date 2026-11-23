@@ -245,7 +245,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -287,7 +287,7 @@
   .btn.small {
     min-height: 36px;
     padding: 0 14px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .delete-btn {
@@ -309,7 +309,7 @@
   }
 
   .badge {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     padding: 3px 8px;
     border-radius: 4px;
     background: var(--ui-surface-alt);
@@ -344,12 +344,12 @@
   }
 
   .setting-name {
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: bold;
   }
 
   .setting-desc {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
   }
 
@@ -364,7 +364,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-secondary);
   }
 
@@ -375,7 +375,7 @@
     padding: 6px 8px;
     border: 1px solid var(--ui-border);
     border-radius: 8px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .switch {
@@ -441,7 +441,7 @@
     background: transparent;
     color: var(--ui-accent);
     font-family: Phantom Sans, sans-serif;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: bold;
     cursor: pointer;
   }
@@ -465,7 +465,7 @@
   }
 
   .note {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     margin: 12px 0 0 0;
   }
@@ -473,7 +473,7 @@
   .result {
     flex-basis: 100%;
     margin: 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-success);
   }
 

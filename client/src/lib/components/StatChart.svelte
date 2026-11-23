@@ -137,7 +137,7 @@
 
   .chart h3 {
     margin: 0 0 8px 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--ui-text-muted);
   }
 
@@ -162,7 +162,7 @@
   }
 
   .axis {
-    font-size: 10px;
+    font-size: var(--font-size-2xs);
     fill: var(--ui-text-muted);
   }
 
@@ -207,7 +207,7 @@
     border: 1px solid var(--ui-border);
     border-radius: 6px;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     white-space: nowrap;
     pointer-events: none;
   }
@@ -218,7 +218,7 @@
 
   .chart-empty {
     margin: 24px 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     text-align: center;
   }

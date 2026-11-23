@@ -1,28 +1,4 @@
 .landing {
-  --red: #ec3750;
-  --orange: #ff8c37;
-  --yellow: #f1c40f;
-  --green: #33d6a6;
-  --cyan: #5bc0de;
-  --blue: #338eda;
-  --purple: #a633d6;
-  --muted: #8492a6;
-  --darker: #121217;
-  --dark: #17171d;
-  --darkless: #252429;
-  --black: #1f2d3d;
-  --steel: #273444;
-  --slate: #3c4858;
-  --smoke: #e0e6ed;
-  --snow: #f9fafc;
-  --white: #ffffff;
-  --ui-border: color-mix(in srgb, var(--muted) 40%, transparent);
-  --ui-text: var(--black);
-  --ui-on-accent: var(--white);
-  --btn-red: color-mix(in srgb, var(--red) 90%, var(--black));
-  --btn-red-hover: color-mix(in srgb, var(--btn-red) 88%, var(--black));
-  --on-red: var(--white);
-  color-scheme: light;
   min-height: 100vh;
   background: var(--snow);
   color: var(--black);
@@ -66,7 +42,7 @@
   }
 
   .hero-title {
-    font-size: 56px;
+    font-size: var(--font-size-7xl);
     font-weight: bold;
     color: var(--black);
     margin: 0 0 16px 0;
@@ -74,7 +50,7 @@
   }
 
   .hero-subtitle {
-    font-size: 24px;
+    font-size: var(--font-size-3xl);
     color: var(--slate);
     margin: 0 0 16px 0;
     line-height: 1.4;
@@ -82,7 +58,7 @@
   }
 
   .hero-description {
-    font-size: 18px;
+    font-size: var(--font-size-xl);
     color: var(--muted);
     margin: 0 0 32px 0;
     line-height: 1.6;
@@ -105,7 +81,7 @@
     border: 2px solid transparent;
     border-radius: 12px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 18px;
+    font-size: var(--font-size-xl);
     font-weight: bold;
     line-height: 1.2;
     text-decoration: none;
@@ -137,7 +113,7 @@
   .btn-cta.large {
     min-height: 60px;
     padding: 0 40px;
-    font-size: 20px;
+    font-size: var(--font-size-2xl);
   }
 
   .btn-outline {
@@ -194,7 +170,7 @@
     padding: 6px 12px;
     background: var(--white);
     border-radius: 6px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--muted);
     text-align: center;
   }
@@ -207,7 +183,7 @@
 
   .code-preview {
     font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     line-height: 1.6;
   }
 
@@ -234,14 +210,14 @@
   }
 
   .section-title {
-    font-size: 40px;
+    font-size: var(--font-size-6xl);
     font-weight: bold;
     color: var(--black);
     margin: 0 0 12px 0;
   }
 
   .section-subtitle {
-    font-size: 20px;
+    font-size: var(--font-size-2xl);
     color: var(--muted);
     margin: 0 0 48px 0;
   }
@@ -274,14 +250,14 @@
   }
 
   .kind-name {
-    font-size: 18px;
+    font-size: var(--font-size-xl);
     font-weight: bold;
     color: var(--black);
     margin: 0 0 4px 0;
   }
 
   .kind-summary {
-    font-size: 15px;
+    font-size: var(--font-size-base);
     color: var(--muted);
     margin: 0;
     line-height: 1.4;
@@ -314,14 +290,14 @@
   }
 
   .feature-title {
-    font-size: 20px;
+    font-size: var(--font-size-2xl);
     font-weight: bold;
     color: var(--black);
     margin: 0 0 8px 0;
   }
 
   .feature-description {
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     color: var(--muted);
     margin: 0;
     line-height: 1.5;
@@ -374,7 +350,7 @@
   }
 
   .code-filename {
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--muted);
     font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
   }
@@ -382,7 +358,7 @@
   .code-block-content {
     padding: 24px;
     font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     line-height: 1.6;
   }
 
@@ -406,14 +382,14 @@
   }
 
   .cta-title {
-    font-size: 40px;
+    font-size: var(--font-size-6xl);
     font-weight: bold;
     color: var(--white);
     margin: 0 0 12px 0;
   }
 
   .cta-subtitle {
-    font-size: 20px;
+    font-size: var(--font-size-2xl);
     color: rgba(255, 255, 255, 0.9);
     margin: 0 0 32px 0;
   }
@@ -436,7 +412,7 @@
 
   .footer-content p {
     color: var(--muted);
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     margin: 0 0 12px 0;
   }
 
@@ -520,11 +496,11 @@
     }
 
     .hero-title {
-      font-size: 36px;
+      font-size: var(--font-size-5xl);
     }
 
     .hero-subtitle {
-      font-size: 18px;
+      font-size: var(--font-size-xl);
     }
 
     .features {
@@ -542,13 +518,13 @@
 
     .section-title,
     .cta-title {
-      font-size: 28px;
+      font-size: var(--font-size-4xl);
     }
 
     .btn-cta.large {
       min-height: 52px;
       padding: 0 28px;
-      font-size: 18px;
+      font-size: var(--font-size-xl);
     }
   }
 }

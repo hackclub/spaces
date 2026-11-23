@@ -149,12 +149,12 @@
 
   h2 {
     margin: 0 0 6px 0;
-    font-size: 18px;
+    font-size: var(--font-size-xl);
   }
 
   h3 {
     margin: 24px 0 8px 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--ui-text-muted);
   }
 
@@ -171,14 +171,14 @@
     padding: 8px;
     border: 1px solid var(--ui-border);
     border-radius: 4px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   select {
     padding: 8px;
     border: 1px solid var(--ui-border);
     border-radius: 4px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     background: var(--ui-surface);
     color: var(--ui-text);
   }
@@ -193,7 +193,7 @@
     border: 2px solid transparent;
     border-radius: 10px;
     font-family: Phantom Sans, sans-serif;
-    font-size: 15px;
+    font-size: var(--font-size-base);
     font-weight: bold;
     line-height: 1.2;
     white-space: nowrap;
@@ -240,7 +240,7 @@
   .people .btn {
     min-height: 32px;
     padding: 0 12px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     border-radius: 8px;
   }
 
@@ -257,7 +257,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     padding: 8px 0;
     border-bottom: 1px solid var(--ui-border-soft);
     word-break: break-all;
@@ -265,19 +265,19 @@
 
   .meta {
     display: block;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
   }
 
   .note {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-text-muted);
     margin: 4px 0;
   }
 
   .result {
     margin: 12px 0 0 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--ui-success);
   }
 
