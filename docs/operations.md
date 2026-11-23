@@ -1,5 +1,24 @@
 # Operations
 
+How Spaces is deployed and run. [architecture.md](architecture.md) explains how the pieces fit together.
+
+## Deploys
+
+Spaces is one Vercel project. `vercel.json` defines two services and the routing between them:
+
+| Service  | Root       | What it is                                                                |
+| -------- | ---------- | ------------------------------------------------------------------------- |
+| `app`    | `apps/api` | The Express API as a function. Serves `/api/*`, including the cron routes |
+| `client` | `apps/web` | The website, built with Vite. Serves everything else, including `/love/`  |
+
+Vercel builds the production branch on every push, and a preview for other branches. Both services install from the root `package-lock.json` (npm workspaces). `.npmrc` keeps devDependencies installed even when `NODE_ENV=production`, because the website's build tools are devDependencies.
+
+After a deploy, `GET /api/v1/health` answers `{ "database": "up" }` when the API can reach Postgres. `GET /api/v1/up` answers without touching the database, so it also works on previews, which have no database.
+
+## Rolling back
+
+Use Vercel's Instant Rollback to promote the previous production deployment. It rolls back code only: the schema stays as the newer deploy left it, which is why migrations follow the rules below. Never roll back past a deploy whose contract migration has already run.
+
 ## Deploys and migrations
 
 Production builds on Vercel run `knex migrate:latest` (the `app` service's `buildCommand` in `vercel.json`) before the new code is promoted. Preview builds don't migrate.
@@ -43,6 +62,34 @@ npm run db:make -- drop_space_tags --next-deploy  # apps/api/db/migrations/next-
 - Keep migrations fast. They run inside the build, while live traffic uses the same tables. Backfill large tables in batches, or from a job after the deploy.
 - Every migration has a `down` that works. Check it locally: `npm run db:migrate`, then `npm run db:rollback` (undoes the last batch), then `npm run db:migrate` again. Never run `down` against production.
 - Put sample data in `apps/api/db/seeds/`, not in migrations. A migration only inserts rows the app can't work without.
+
+## Environment variables
+
+`apps/api/src/lib/config.js` is the only place that reads them, and `.env.example` lists every one with what it's for. Locally they come from `.env` at the repo root. On Vercel they're set in the project's settings and shared by both services.
+
+On start, the API logs a warning for each variable that's missing or malformed: some are required everywhere (`PG_CONNECTION_STRING`), some in production, and some only recommended. To add one, read it in `config.js` (and list it there as required or recommended if it is), document it in `.env.example`, and set it in Vercel before deploying the code that needs it.
+
+## Cron jobs
+
+Vercel Cron calls the routes under `/api/v1/cron/` on the schedules in `vercel.json` (UTC), sending `Authorization: Bearer $CRON_SECRET`. A request without that header gets a 401. What each job does is in [architecture.md](architecture.md#cron-jobs). Each answers with a JSON summary of what it did, which shows up in the cron's logs in Vercel.
+
+To run one by hand, for example after an outage:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://spaces.hackclub.com/api/v1/cron/auto-stop
+```
+
+## Moderation
+
+Moderators are people with a role that has the moderation permissions, given out by a superadmin in Admin > Roles:
+
+| Permission               | Lets them                                                                                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `moderation.lock`        | Lock a space, with a reason: it stops, gets a new secret so open links stop working, and its owner can't start it until it's unlocked                                                 |
+| `moderation.files`       | Browse a space's files and preview or download them                                                                                                                                   |
+| `moderation.full_access` | Open someone's space. It starts if it isn't running, and the owner's GitHub and Hackatime sign-ins are removed from it first. **Release** stops it again unless the owner is using it |
+
+Only superadmins can moderate the spaces of people who have a role themselves. Every moderation and admin action is written to the admin log (`admin_actions`), with who did it, to whom and the reason; people with `logs.view` read it in Admin > Logs. Entries are deleted after two years.
 
 ## Cupid, the LÖVE editor
 

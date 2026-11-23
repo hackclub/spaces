@@ -25,9 +25,9 @@ The repo is an npm workspace with one lockfile at the root.
 | Folder               | What it is                                                                                                                           |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/api`           | The Express API (`src/`), its tests (`test/`), and the database migrations and seeds (`db/`)                                         |
-| `apps/web`           | The website, Svelte 5 and Vite, with the L�VE playground in `public/love`                                                            |
+| `apps/web`           | The website, Svelte 5 and Vite, with the LÖVE playground in `public/love`                                                            |
 | `apps/space-runtime` | What runs inside a space: the sign-in servers (`desktop/`, `love/`, `shared/`) and the files that build each space image (`images/`) |
-| `docs`               | How Spaces is run                                                                                                                    |
+| `docs`               | [How it fits together](docs/architecture.md), the [API reference](docs/api/openapi.yaml) and [how it's run](docs/operations.md)      |
 
 `.env` stays at the root; the API's scripts read it from there.
 

@@ -1,0 +1,105 @@
+# Architecture
+
+Spaces is one Vercel project with two services, a Postgres database, and a Vercel Sandbox for every running space.
+
+```mermaid
+flowchart LR
+  browser([Browser])
+
+  subgraph vercel [Vercel project]
+    web[Website<br/>apps/web]
+    api[API<br/>apps/api]
+    cron[Vercel Cron]
+  end
+
+  db[(Postgres<br/>on Orchard)]
+
+  subgraph sandbox [Vercel Sandbox, one per running space]
+    login[Sign-in server<br/>apps/space-runtime]
+    tool[VS Code, the LÖVE editor<br/>or a desktop app]
+  end
+
+  hca[Hack Club Auth]
+  hackatime[Hackatime]
+  github[GitHub App]
+  clubs[Clubs API]
+  airtable[Airtable]
+
+  browser -- "pages and /love/" --> web
+  browser -- "/api/v1, auth_token cookie" --> api
+  cron -- "/api/v1/cron/*" --> api
+  api --> db
+  api -- "create, start, stop, snapshot,<br/>upload the runtime files" --> sandbox
+  browser -- "space URL with a one-time ticket" --> login
+  login --> tool
+  api -- "sign-in, verification" --> hca
+  api -- "connect, coding time" --> hackatime
+  api -- "connect, repos, tokens" --> github
+  api -- "club membership" --> clubs
+  api -- "sign-in code emails" --> airtable
+  tool -. "heartbeats" .-> hackatime
+```
+
+## The pieces
+
+| Folder               | What it is                                                                                                                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/api`           | Express 5 on Node 24. `src/modules/<feature>` holds routes, services and queries; `src/integrations` the clients for outside services; `src/lib` config, database, errors and HTTP helpers. Migrations and seeds are in `db/`. |
+| `apps/web`           | The website: Svelte 5 built with Vite into static files. It only talks to the API through `src/lib/api`. `public/love` is the vendored Cupid build, served as the LÖVE playground at `/love/`.                                 |
+| `apps/space-runtime` | What the API puts into a sandbox: the sign-in servers (`desktop/`, `love/`, `shared/`) and the scripts and Dockerfiles that set up each space type (`images/`).                                                                |
+
+`vercel.json` sends `/api/*` to the `app` service (the API) and everything else to the `client` service (the website). The API reads files from `apps/space-runtime` and `apps/web/public/love` at runtime with `new URL(..., import.meta.url)`, which is how Vercel's file tracing knows to include them in its function.
+
+`apps/api/src/lib/config.js` is the only place that reads environment variables. `.env.example` lists them all.
+
+## Space types
+
+| Kind    | Types                                  | What runs in the sandbox                                                                                                                                               |
+| ------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Editor  | VS Code                                | code-server behind the sign-in server                                                                                                                                  |
+| Web     | LÖVE                                   | The LÖVE server from `apps/space-runtime/love`, which serves Cupid and stores projects in the space                                                                    |
+| Desktop | Blender, Godot, KiCad, FreeCAD, Ren'Py | A linuxserver.io desktop image in Docker, streamed to the browser, behind the sign-in server. New spaces start from a snapshot template that a cron job keeps current. |
+
+Each type is a file in `apps/api/src/modules/spaces/types/`.
+
+## Opening a space
+
+A space's URL is public, so every space has its own secret and only opens with a ticket signed by it.
+
+1. Every time a space starts, the API makes a new random secret, stores it (encrypted when `SPACES_TICKET_KEY` is set) and hands it to the sign-in server in the sandbox.
+2. **Open** calls `POST /api/v1/spaces/{id}/open`. The API signs a ticket with the secret: an HMAC over an expiry one minute away and a random nonce.
+3. The browser goes to `/__spaces/enter?ticket=…` on the space. The sign-in server checks the signature, the expiry and that the nonce is new, then sets its own session cookie and redirects to the tool.
+4. Anything without that cookie gets a page that says to open the space from Spaces.
+
+`apps/space-runtime/shared/space-login.mjs` has both halves; the API signs with it and the sandbox verifies with it, so they can't drift apart.
+
+## Signing in to Spaces
+
+People sign in with Hack Club Auth, or with a 6-digit code sent by email. The API adds the code to the "Spaces Emails" table in Airtable, which sends the email, and deletes the record once the code is used. Club members without a Hack Club account can sign up with an email code and a password. Every sign-in creates a row in `sessions` (the token is stored hashed) and sets the `auth_token` cookie for 7 days.
+
+Admin access comes from roles: each role is a list of permissions, and superadmins have all of them. See `apps/api/src/modules/roles/permissions.service.js`.
+
+## Cron jobs
+
+Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are in `vercel.json`, in UTC).
+
+| Route                    | When             | What it does                                                                  |
+| ------------------------ | ---------------- | ----------------------------------------------------------------------------- |
+| `/api/v1/cron/auto-stop` | Every 5 minutes  | Stops spaces that ran for 3 hours, deletes expired sessions and sign-in codes |
+| `/api/v1/cron/templates` | Daily at 04:00   | Rebuilds out-of-date desktop snapshot templates                               |
+| `/api/v1/cron/hackatime` | Hourly at :20    | Imports coding time per space from Hackatime                                  |
+| `/api/v1/cron/github`    | Every 30 minutes | Refreshes GitHub sign-ins in running spaces before they expire                |
+| `/api/v1/cron/retention` | Daily at 04:40   | Deletes logins and space runs after a year, admin log entries after two       |
+
+## Outside services
+
+| Service        | Used for                                                              | Client                               |
+| -------------- | --------------------------------------------------------------------- | ------------------------------------ |
+| Vercel Sandbox | The machines spaces run on, and snapshot templates                    | `src/integrations/vercel-sandbox.js` |
+| Hack Club Auth | Signing in and the Hack Club verification status                      | `src/integrations/hackclub-auth.js`  |
+| Hackatime      | Connecting an account, and reading the coding time of each space      | `src/integrations/hackatime.js`      |
+| GitHub         | A GitHub App that lets spaces clone and push to the repos people pick | `src/integrations/github.js`         |
+| Clubs API      | Checking club membership and leadership                               | `src/integrations/clubs-api.js`      |
+| Airtable       | Sending sign-in codes by email                                        | `src/integrations/airtable.js`       |
+
+`.env.example` lists the variables each one needs. The API reference is [`api/openapi.yaml`](api/openapi.yaml), and deploys, migrations and the other runbooks are in [`operations.md`](operations.md).
