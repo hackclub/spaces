@@ -1130,6 +1130,36 @@
   color: var(--red);
 }
 
+.stop-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.stop-confirm-text {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--ui-text);
+}
+
+.stop-confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.action-btn.stop-confirm-yes {
+  background: var(--btn-red);
+  color: var(--on-red);
+}
+
+.action-btn.stop-confirm-yes:hover:not(:disabled) {
+  background: var(--btn-red-hover);
+}
+
 .action-btn.busy {
   color: var(--ui-text-muted);
   text-transform: capitalize;

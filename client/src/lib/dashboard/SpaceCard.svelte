@@ -21,6 +21,14 @@
   const dispatch = createEventDispatcher();
 
   let keyboardFocus = false;
+  let confirmingStop = false;
+
+  const focusOnMount = (node) => node.focus();
+
+  function confirmStop() {
+    confirmingStop = false;
+    dispatch("stop");
+  }
 
   const STATUS_LABELS = {
     running: "Running",
@@ -77,6 +85,7 @@
 
   $: label = typeLabel(spaceTypes, space.type);
   $: status = statusOf(space, loading, deleting, stoppingId);
+  $: if (status !== "running") confirmingStop = false;
   $: canOpen = status === "running" && Boolean(space.access_url) && !space.needs_restart;
 </script>
 
@@ -215,6 +224,14 @@
         Locked by Hack Club moderators{space.locked_reason ? `: ${space.locked_reason}` : '.'}
         Contact Hack Club if you think this is a mistake.
       </p>
+    {:else if confirmingStop}
+      <div class="stop-confirm" role="group" aria-label="Confirm stop">
+        <p class="stop-confirm-text">Stop this space? Anything you haven't saved in it will be lost.</p>
+        <div class="stop-confirm-actions">
+          <button type="button" class="action-btn stop-confirm-yes" on:click={confirmStop}>Stop</button>
+          <button type="button" class="action-btn stop" use:focusOnMount on:click={() => (confirmingStop = false)} on:keydown={(e) => e.key === "Escape" && (confirmingStop = false)}>Cancel</button>
+        </div>
+      </div>
     {:else if loading}
       <button disabled class="action-btn busy">
         <span class="btn-spinner" aria-hidden="true"></span>
@@ -229,7 +246,7 @@
               Open
             </button>
           {/if}
-          <button type="button" class="action-btn stop" on:click={() => dispatch("stop")}>
+          <button type="button" class="action-btn stop" on:click={() => (confirmingStop = true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none" /></svg>
             Stop
           </button>
