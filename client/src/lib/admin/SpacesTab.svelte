@@ -360,13 +360,13 @@
   }
 
   .delete-btn {
-    background: var(--btn-red);
+    background: transparent;
     border-color: transparent;
-    color: var(--on-red);
+    color: var(--ui-danger);
   }
 
   .delete-btn:hover:not(:disabled) {
-    background: var(--btn-red-hover);
+    background: color-mix(in srgb, var(--red) 10%, transparent);
   }
 
   .spaces-controls {
