@@ -1,6 +1,7 @@
 <script>
   import { getHackatimeReport, recalculateHackatime } from '../api/admin.js';
   import StatChart from '../components/StatChart.svelte';
+  import InfoTip from './InfoTip.svelte';
 
   export let canImport = false;
 
@@ -77,7 +78,6 @@
 
 <section class="hackatime">
   <div class="head">
-    <h2>Hackatime{report?.typeLabel ? `: ${report.typeLabel}` : ''}</h2>
     <div class="filters">
       <select bind:value={type} class="period" aria-label="Space type">
         <option value="">All space types</option>
@@ -104,7 +104,12 @@
 
     <div class="cards">
       <div class="card">
-        <h3>Total</h3>
+        <h3>
+          Total
+          <InfoTip label="What's counted">
+            Time from Nov 1, 2026 until spaces started tagging their Hackatime heartbeats{report.trackingSince ? ` on ${day(report.trackingSince)}` : ''} can't be told apart from other machines, so it isn't counted.
+          </InfoTip>
+        </h3>
         <p class="big">{hours(report.totalSeconds)}</p>
         <p class="sub">
           {report.users.length} {report.users.length === 1 ? 'person' : 'people'}{report.bySource.hetzner ? `, ${hours(report.bySource.hetzner)} from the old server` : ''}
@@ -117,7 +122,6 @@
       </div>
     </div>
 
-    <p class="note">Time from Nov 1, 2026 until spaces started tagging their Hackatime heartbeats{report.trackingSince ? ` on ${day(report.trackingSince)}` : ''} can't be told apart from other machines, so it isn't counted.</p>
     {#if report.excludedSpaces}
       <p class="note">{report.excludedSpaces} {report.excludedSpaces === 1 ? 'space is' : 'spaces are'} left out of these numbers. Change that in the space's moderation window.</p>
     {/if}
@@ -142,7 +146,7 @@
             <tr class:selected={type === item.type}>
               <td>
                 <button class="type-pick" aria-pressed={type === item.type} on:click={() => pickType(item.type)}>{item.label}</button>
-                {#if item.tracksHackatime === false}<span class="tag">doesn't track</span>{/if}
+                {#if item.tracksHackatime === false}<span class="tag" title="No Hackatime plugin, so it never shows time">doesn't track</span>{/if}
               </td>
               <td>
                 {hours(item.seconds)}
@@ -159,7 +163,6 @@
         </tbody>
       </table>
     </div>
-    <p class="note">Click a type to see only its time below. Types marked "doesn't track" have no Hackatime plugin, so they never show time.</p>
 
     {#if report.daily.length > 1}
       <StatChart title={`Hackatime hours per day${report.typeLabel ? ` in ${report.typeLabel}` : ''}`} rows={report.daily} key="hours" format={(value) => `${value} h`} />
@@ -313,17 +316,7 @@
   }
 
   .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
     margin-bottom: 16px;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 18px;
   }
 
   .period {
@@ -347,6 +340,9 @@
   }
 
   .card h3 {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     margin: 0 0 8px 0;
     font-size: 14px;
     color: var(--ui-text-muted);
