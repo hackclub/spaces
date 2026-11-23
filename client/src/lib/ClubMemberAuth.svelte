@@ -59,9 +59,9 @@
       const membershipInfo = (await checkClubMember({ email, verificationCode: parseInt(verificationCode) })).data;
       if (membershipInfo.hasExistingAccount && membershipInfo.hasPasswordAuth) {
         chooseMode('login');
-        error = 'You already have an account. Log in with your password.';
+        error = 'You already have an account. Sign in with your password.';
       } else if (membershipInfo.hasExistingAccount) {
-        error = 'This email already has an account using a different login method. Please use email verification or Hack Club OAuth.';
+        error = 'This email already has an account that signs in another way. Sign in with an email code or with Hack Club instead.';
       } else if (membershipInfo.isLeader) {
         error = 'Club leaders sign in with their Hack Club account. Go back and choose Continue with Hack Club.';
       } else {
@@ -93,7 +93,7 @@
       await clubMemberSignup({ email, username, password, verificationCode: parseInt(verificationCode) });
       dispatch('authenticated');
     } catch (err) {
-      error = errorMessage(err, 'Signup failed');
+      error = errorMessage(err, "Couldn't create your account.");
     } finally {
       loading = false;
     }
@@ -107,7 +107,7 @@
       await clubMemberLogin({ email, password });
       dispatch('authenticated');
     } catch (err) {
-      error = errorMessage(err, 'Login failed');
+      error = errorMessage(err, "Couldn't sign you in.");
     } finally {
       loading = false;
     }
@@ -184,7 +184,7 @@
           {/if}
 
           <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !email || !password}>
-            {loading ? 'Logging in...' : 'Log in'}
+            {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
       {:else if step === 'email'}

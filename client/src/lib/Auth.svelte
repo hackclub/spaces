@@ -33,7 +33,7 @@
         'oauth_state_expired': 'Session expired. Please try again.',
         'oauth_token_failed': 'Failed to complete authorization. Please try again.',
         'oauth_hackclub_already_linked': 'This Hack Club account is already linked to another user.',
-        'oauth_link_user_mismatch': 'You are logged into a different Spaces account than the one that started linking. Log in again and retry.',
+        'oauth_link_user_mismatch': 'You are signed in to a different Spaces account than the one that started linking. Sign in again and retry.',
         'oauth_callback_failed': 'Something went wrong. Please try again.',
         'oauth_rate_limited': 'Too many sign-in attempts from your network. Please try again in a few minutes.'
       };
@@ -118,7 +118,7 @@
       if (err.status === 404) {
         needsAccount = true;
       } else {
-        error = errorMessage(err, 'Login failed');
+        error = errorMessage(err, "Couldn't sign you in.");
       }
     } finally {
       loading = false;
@@ -133,7 +133,7 @@
       await signup({ email, username, verificationCode: parseInt(verificationCode) });
       dispatch('authenticated');
     } catch (err) {
-      error = errorMessage(err, 'Signup failed');
+      error = errorMessage(err, "Couldn't create your account.");
     } finally {
       loading = false;
     }

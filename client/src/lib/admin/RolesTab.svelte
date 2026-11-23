@@ -282,7 +282,7 @@
             <ul class="people">
               <li>
                 <span>{inviteEmail} <span class="role-meta">Nobody uses this email yet</span></span>
-                <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => changeInvite(inviteEmail, true)}>Give when they log in</button>
+                <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => changeInvite(inviteEmail, true)}>Give when they sign in</button>
               </li>
             </ul>
           {:else if memberSearch.trim()}
@@ -311,7 +311,7 @@
           {/if}
 
           {#if roleInvites.length}
-            <h4>Waiting for their first login</h4>
+            <h4>Waiting for their first sign-in</h4>
             <ul class="people">
               {#each roleInvites as invite (invite.id)}
                 <li>

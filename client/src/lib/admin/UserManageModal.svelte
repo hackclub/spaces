@@ -75,7 +75,7 @@
     }),
     signOut: () => ({
       title: `Sign ${user.username} out everywhere?`,
-      message: "Every login on every device ends, so they'll have to log in again. Their running spaces keep running.",
+      message: "They're signed out on every device and have to sign in again. Their running spaces keep running.",
       confirmLabel: 'Sign out everywhere',
       busyLabel: 'Signing out…'
     }),
@@ -113,7 +113,7 @@
     {#each user.roles ?? [] as role}<span class="badge strong">{role.name}</span>{/each}
     {#if user.club_leader}<span class="badge">Club leader</span>{:else if user.in_club}<span class="badge">Club member</span>{/if}
     <span class="badge">{user.hackclub_linked ? `Hack Club: ${user.hackclub_verification_status || 'linked'}` : 'No Hack Club account'}</span>
-    {#if user.has_password}<span class="badge">Club password login</span>{/if}
+    {#if user.has_password}<span class="badge">Signs in with a club password</span>{/if}
     {#if user.beta_access}<span class="badge">Beta tester</span>{/if}
     <span class="badge">{user.spaceCount} space{user.spaceCount === 1 ? '' : 's'}{user.runningCount ? `, ${user.runningCount} running` : ''}</span>
   </div>

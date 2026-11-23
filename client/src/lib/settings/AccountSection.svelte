@@ -34,7 +34,7 @@
 <section class="settings-section" aria-labelledby="account-heading">
   <div class="section-intro">
     <h2 id="account-heading">Account</h2>
-    <p>Your username shows on your spaces. Login codes go to your email.</p>
+    <p>Your username shows on your spaces. Sign-in codes go to your email.</p>
   </div>
 
   <div class="settings-panel">
@@ -57,7 +57,7 @@
         {#if isHackclubLinked}
           This comes from your Hack Club account. To change it, change it at
           <a href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer">auth.hackclub.com</a>,
-          then log in to Spaces with Hack Club.
+          then sign in to Spaces with Hack Club.
         {:else}
           Connect your Hack Club account above to use its email instead. You can change that email at
           <a href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer">auth.hackclub.com</a>.

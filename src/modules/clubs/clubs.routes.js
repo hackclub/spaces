@@ -36,7 +36,7 @@ router.post('/link', async (req, res) => {
 
   const existingMembership = await getUserPrimaryMembership(user.id);
   if (existingMembership) {
-    throw new BadRequest('You are already linked to a club. Unlink first to link to a different club.');
+    throw new BadRequest('Your club is already connected. Disconnect it first to connect a different club.');
   }
 
   const { affiliated, role, clubName, failed } = await checkClubAffiliation(user.email);
@@ -50,7 +50,7 @@ router.post('/link', async (req, res) => {
   }
 
   if (role === 'leader' && !user.hackclub_id) {
-    throw new Forbidden('Club leaders need a Hack Club account. Link it in Settings, then link your club again.');
+    throw new Forbidden('Club leaders need a Hack Club account. Connect it in Settings, then connect your club again.');
   }
 
   const club = await getOrCreateClubByName(clubName);
@@ -63,7 +63,7 @@ router.post('/link', async (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: `Successfully linked to club as ${role}`,
+    message: `Club connected as ${role}.`,
     data: {
       clubName: club.club_name,
       displayName: club.display_name,
@@ -78,7 +78,7 @@ router.post('/unlink', async (req, res) => {
 
   const memberships = await getUserMemberships(user.id);
   if (memberships.length === 0) {
-    throw new BadRequest('You are not linked to any club');
+    throw new BadRequest('No club is connected to your account.');
   }
 
   for (const membership of memberships) {
@@ -87,7 +87,7 @@ router.post('/unlink', async (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: 'Successfully unlinked from club'
+    message: 'Club disconnected.'
   });
 });
 
@@ -101,7 +101,7 @@ router.get('/me', async (req, res) => {
       success: true,
       data: {
         club: null,
-        message: 'No club linked to your account'
+        message: 'No club is connected to your account.'
       }
     });
   }
@@ -143,7 +143,7 @@ router.get('/me/details', async (req, res) => {
 
   const membership = await getUserPrimaryMembership(user.id);
   if (!membership) {
-    throw new NotFound('No club linked to your account');
+    throw new NotFound('No club is connected to your account.');
   }
 
   const [info, level, status] = await Promise.all([
@@ -175,7 +175,7 @@ router.get('/me/ships', async (req, res) => {
 
   const membership = await getUserPrimaryMembership(user.id);
   if (!membership) {
-    throw new NotFound('No club linked to your account');
+    throw new NotFound('No club is connected to your account.');
   }
 
   const ships = await getClubShips(membership.club_name);

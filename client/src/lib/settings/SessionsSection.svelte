@@ -24,7 +24,7 @@
       sessions = (await usersApi.listSessions()).data;
     } catch (err) {
       console.error(err);
-      sessionsError = "Couldn't load where you're logged in.";
+      sessionsError = "Couldn't load where you're signed in.";
     }
     sessionsLoading = false;
   }
@@ -63,7 +63,7 @@
 <section class="settings-section" aria-labelledby="sessions-heading">
   <div class="section-intro">
     <h2 id="sessions-heading">Sessions</h2>
-    <p>Everywhere you're logged in to Spaces. Each login lasts a week. If you don't recognise one, sign it out.</p>
+    <p>Everywhere you're signed in to Spaces. Each sign-in lasts a week. If you don't recognise one, sign it out.</p>
   </div>
 
   <div class="settings-panel">
@@ -78,7 +78,7 @@
               {#if session.current}<span class="badge status-verified">This device</span>{/if}
             </div>
             <p class="row-detail">
-              {#if session.method}Logged in with {LOGIN_METHODS[session.method] || session.method} · {/if}{formatDate(session.created_at)} · ends {formatDate(session.expires_at)}
+              {#if session.method}Signed in with {LOGIN_METHODS[session.method] || session.method} · {/if}{formatDate(session.created_at)} · ends {formatDate(session.expires_at)}
             </p>
           </div>
           {#if !session.current}

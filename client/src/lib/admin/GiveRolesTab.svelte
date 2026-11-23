@@ -72,7 +72,7 @@
   {:else if !roles.length}
     <p class="note">There are no roles you can give right now.</p>
   {:else}
-    <p class="note">Works whether or not they've logged in to Spaces before. If nobody uses the email yet, they get the role the first time they log in with it.</p>
+    <p class="note">Works whether or not they've signed in to Spaces before. If nobody uses the email yet, they get the role the first time they sign in with it.</p>
     <form class="row" on:submit|preventDefault={() => set(email.trim(), roleId, true, 'give')}>
       <input type="email" bind:value={email} placeholder="their@email.com" aria-label="Email" autocomplete="off" />
       <select bind:value={roleId} aria-label="Role">
@@ -121,7 +121,7 @@
       </form>
     {/if}
 
-    <h3>Waiting for their first login</h3>
+    <h3>Waiting for their first sign-in</h3>
     {#if invites.length}
       <ul class="people">
         {#each invites as invite (invite.id)}

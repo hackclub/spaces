@@ -12,8 +12,8 @@
     denied: "You cancelled connecting GitHub.",
     invalid_state: "That GitHub link didn't start in this browser. Please try again.",
     state_expired: "Connecting GitHub took too long. Please try again.",
-    user_mismatch: "You're logged into a different Spaces account than the one that started connecting. Log in again and retry.",
-    token_failed: "GitHub didn't accept the login. Please try again.",
+    user_mismatch: "You're signed in to a different Spaces account than the one that started connecting. Sign in again and retry.",
+    token_failed: "GitHub didn't accept the sign-in. Please try again.",
     account_failed: "Couldn't read your GitHub account. Please try again.",
     failed: "Something went wrong connecting GitHub. Please try again.",
   };

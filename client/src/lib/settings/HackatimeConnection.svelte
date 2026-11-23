@@ -12,8 +12,8 @@
     denied: "You cancelled connecting Hackatime.",
     invalid_state: "That Hackatime link didn't start in this browser. Please try again.",
     state_expired: "Connecting Hackatime took too long. Please try again.",
-    user_mismatch: "You're logged into a different Spaces account than the one that started connecting. Log in again and retry.",
-    token_failed: "Hackatime didn't accept the login. Please try again.",
+    user_mismatch: "You're signed in to a different Spaces account than the one that started connecting. Sign in again and retry.",
+    token_failed: "Hackatime didn't accept the sign-in. Please try again.",
     key_failed: "Couldn't get your API key from Hackatime. Please try again.",
     failed: "Something went wrong connecting Hackatime. Please try again.",
   };
