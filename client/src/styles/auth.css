@@ -435,6 +435,48 @@
     margin-top: 0;
   }
 
+  .method-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-bottom: 24px;
+    padding: 4px;
+    border: 2px solid var(--ui-border);
+    border-radius: 10px;
+  }
+
+  .method-tab {
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ui-text-muted);
+    font-family: Phantom Sans, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.15s ease-in-out, color 0.15s ease-in-out;
+  }
+
+  .method-tab:hover {
+    color: var(--ui-text);
+  }
+
+  .method-tab[aria-pressed="true"] {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+  }
+
+  .method-tab:active {
+    transform: translateY(1px);
+  }
+
+  .method-tab:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
   .quiet-button {
     display: inline-flex;
     align-items: center;

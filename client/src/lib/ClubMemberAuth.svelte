@@ -1,21 +1,55 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import { errorMessage } from './api/client.js';
+  import { hackClubLoginUrl } from './api/oauth.js';
   import { checkClubMember, clubMemberLogin, clubMemberSignup, requestLoginCode } from './api/users.js';
   import '../styles/auth.css';
   import FlagIcon from '../assets/flag.svg?raw';
 
   const dispatch = createEventDispatcher();
 
+  let mode = 'login';
   let step = 'email';
   let email = '';
   let username = '';
   let password = '';
   let confirmPassword = '';
   let verificationCode = '';
-  let codeSent = false;
   let error = '';
   let loading = false;
+
+  $: title = mode === 'login' ? 'Club member sign-in' : 'New club member';
+  $: subtitle = mode === 'login'
+    ? 'Use the email and password you signed up with.'
+    : step === 'email'
+      ? "We'll check that your email is on a club's member list."
+      : step === 'verify'
+        ? 'Confirm your email to set up your account.'
+        : 'Choose a username and password to finish.';
+
+  function chooseMode(newMode) {
+    mode = newMode;
+    step = 'email';
+    password = '';
+    confirmPassword = '';
+    verificationCode = '';
+    error = '';
+  }
+
+  async function sendCode() {
+    error = '';
+    loading = true;
+    verificationCode = '';
+
+    try {
+      await requestLoginCode({ email });
+      step = 'verify';
+    } catch (err) {
+      error = errorMessage(err, 'Failed to send verification code');
+    } finally {
+      loading = false;
+    }
+  }
 
   async function checkMembership() {
     error = '';
@@ -24,7 +58,7 @@
     try {
       const membershipInfo = (await checkClubMember({ email, verificationCode: parseInt(verificationCode) })).data;
       if (membershipInfo.hasExistingAccount && membershipInfo.hasPasswordAuth) {
-        resetToEmail();
+        chooseMode('login');
         error = 'You already have an account. Log in with your password.';
       } else if (membershipInfo.hasExistingAccount) {
         error = 'This email already has an account using a different login method. Please use email verification or Hack Club OAuth.';
@@ -37,43 +71,6 @@
       error = errorMessage(err, 'No club membership found for this email');
     } finally {
       loading = false;
-    }
-  }
-
-  async function startSignup() {
-    if (!email) {
-      error = 'Enter your club email first';
-      return;
-    }
-
-    loading = true;
-    password = '';
-    verificationCode = '';
-    await sendCode();
-    loading = false;
-
-    if (codeSent) {
-      step = 'verify';
-    }
-  }
-
-  async function resendCode() {
-    loading = true;
-    verificationCode = '';
-    await sendCode();
-    loading = false;
-    step = 'verify';
-  }
-
-  async function sendCode() {
-    error = '';
-    codeSent = false;
-
-    try {
-      await requestLoginCode({ email });
-      codeSent = true;
-    } catch (err) {
-      error = errorMessage(err, 'Failed to send verification code');
     }
   }
 
@@ -116,17 +113,12 @@
     }
   }
 
-  function goBack() {
-    dispatch('back');
+  function loginWithHackClub() {
+    window.location.href = hackClubLoginUrl();
   }
 
-  function resetToEmail() {
-    step = 'email';
-    password = '';
-    confirmPassword = '';
-    verificationCode = '';
-    codeSent = false;
-    error = '';
+  function goBack() {
+    dispatch('back');
   }
 </script>
 
@@ -140,25 +132,22 @@
     <div class="auth-form-content">
       <div class="auth-header">
         <div class="auth-logo" role="img" aria-label="Hack Club">{@html FlagIcon}</div>
-        <h2 class="auth-title">
-          {#if step === 'email'}
-            Club Member Login
-          {:else}
-            Create Account
-          {/if}
-        </h2>
-        <p class="auth-subtitle">
-          {#if step === 'email'}
-            Sign in with your club email and password
-          {:else if step === 'verify'}
-            Confirm your email to set up your account
-          {:else}
-            Set up your account as a club member
-          {/if}
-        </p>
+        <h2 class="auth-title">{title}</h2>
+        <p class="auth-subtitle">{subtitle}</p>
       </div>
 
       {#if step === 'email'}
+        <div class="method-tabs">
+          <button type="button" class="method-tab" aria-pressed={mode === 'login'} on:click={() => chooseMode('login')}>
+            I have a password
+          </button>
+          <button type="button" class="method-tab" aria-pressed={mode === 'new'} on:click={() => chooseMode('new')}>
+            I'm new
+          </button>
+        </div>
+      {/if}
+
+      {#if mode === 'login'}
         <form on:submit|preventDefault={handleLogin}>
           <div class="form-group">
             <label class="form-label" for="email">
@@ -168,6 +157,7 @@
               class="form-input"
               id="email"
               type="email"
+              autocomplete="email"
               bind:value={email}
               required
               placeholder="your-club@email.com"
@@ -182,6 +172,7 @@
               class="form-input"
               id="password"
               type="password"
+              autocomplete="current-password"
               bind:value={password}
               required
               placeholder="Enter your password"
@@ -193,20 +184,39 @@
           {/if}
 
           <button class="primary-button" type="submit" disabled={loading || !email || !password}>
-            {loading ? 'Logging in...' : 'Log In'}
-          </button>
-
-          <button class="secondary-button" type="button" on:click={startSignup} disabled={loading || !email}>
-            First time here? Create an account
+            {loading ? 'Logging in...' : 'Log in'}
           </button>
         </form>
+      {:else if step === 'email'}
+        <form on:submit|preventDefault={sendCode}>
+          <div class="form-group">
+            <label class="form-label" for="email">
+              Club email
+            </label>
+            <input
+              class="form-input"
+              id="email"
+              type="email"
+              autocomplete="email"
+              bind:value={email}
+              required
+              placeholder="your-club@email.com"
+            />
+          </div>
 
-        <div class="auth-mode-switch">
-          <button type="button" class="auth-mode-link" on:click={goBack}>Back to login options</button>
-        </div>
-      {/if}
+          {#if error}
+            <div class="error-message">{error}</div>
+          {/if}
 
-      {#if step === 'verify'}
+          <button class="primary-button" type="submit" disabled={loading || !email}>
+            {loading ? 'Sending code...' : 'Send code'}
+          </button>
+
+          <p class="method-hint">
+            Club leader? <button type="button" class="auth-mode-link" on:click={loginWithHackClub}>Continue with Hack Club</button> instead.
+          </p>
+        </form>
+      {:else if step === 'verify'}
         <div class="verification-notice">
           <p class="verification-title">Check your email</p>
           <p class="verification-text">We emailed a code to <strong>{email}</strong>. It expires in 5 minutes.</p>
@@ -238,20 +248,18 @@
             {loading ? 'Checking...' : 'Continue'}
           </button>
 
-          <button class="secondary-button" type="button" on:click={resendCode} disabled={loading}>
+          <button class="secondary-button" type="button" on:click={sendCode} disabled={loading}>
             Resend code
           </button>
 
-          <button class="secondary-button" type="button" on:click={resetToEmail}>
-            Use different email
+          <button class="quiet-button" type="button" on:click={() => chooseMode('new')}>
+            Use a different email
           </button>
         </form>
-      {/if}
-
-      {#if step === 'signup'}
+      {:else}
         <div class="verification-notice">
           <p class="verification-title">Club membership verified</p>
-          <p class="verification-text">Your email is on a Hack Club club's member list. Choose a username and password to finish signing up.</p>
+          <p class="verification-text">Your email is on a Hack Club club's member list.</p>
         </div>
 
         <form on:submit|preventDefault={handleSignup}>
@@ -263,6 +271,7 @@
               class="form-input"
               id="username"
               type="text"
+              autocomplete="username"
               bind:value={username}
               required
               maxlength="100"
@@ -278,6 +287,7 @@
               class="form-input"
               id="password"
               type="password"
+              autocomplete="new-password"
               bind:value={password}
               required
               minlength="8"
@@ -287,12 +297,13 @@
 
           <div class="form-group">
             <label class="form-label" for="confirmPassword">
-              Confirm Password
+              Confirm password
             </label>
             <input
               class="form-input"
               id="confirmPassword"
               type="password"
+              autocomplete="new-password"
               bind:value={confirmPassword}
               required
               placeholder="Confirm your password"
@@ -304,19 +315,18 @@
           {/if}
 
           <button class="primary-button" type="submit" disabled={loading || !verificationCode || !username || !password || !confirmPassword}>
-            {loading ? 'Creating Account...' : 'Create Account'}
+            {loading ? 'Creating account...' : 'Create account'}
           </button>
 
-          <button class="secondary-button" type="button" on:click={resendCode} disabled={loading}>
-            Resend code
-          </button>
-
-          <button class="secondary-button" type="button" on:click={resetToEmail}>
-            Use different email
+          <button class="quiet-button" type="button" on:click={() => chooseMode('new')}>
+            Use a different email
           </button>
         </form>
       {/if}
 
+      <div class="auth-mode-switch">
+        <button type="button" class="auth-mode-link" on:click={goBack}>Back to sign-in options</button>
+      </div>
     </div>
   </div>
 
