@@ -34,7 +34,7 @@
     {
       icon: 'private',
       title: 'Your Own Space',
-      description: 'Each space is isolated and secure, with your files saved automatically.'
+      description: 'Each space is isolated, and the files you save stay in it between sessions.'
     },
     {
       icon: 'github',
