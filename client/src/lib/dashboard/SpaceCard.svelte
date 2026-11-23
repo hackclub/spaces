@@ -25,7 +25,7 @@
     stopping: "Stopping",
     stopped: "Stopped",
     deleting: "Deleting",
-    locked: "Locked by Hack Club moderators",
+    locked: "Locked",
     unknown: "Status unknown",
   };
 
@@ -136,10 +136,13 @@
           >
         {/if}
       </button>
-      <span class="status-dot status-{status}" role="img" aria-label={STATUS_LABELS[status]} title={STATUS_LABELS[status]}>
-        {#if status === "locked"}
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-        {/if}
+      <span class="status">
+        <span class="status-dot status-{status}" aria-hidden="true">
+          {#if status === "locked"}
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+          {/if}
+        </span>
+        <span class="status-label">{STATUS_LABELS[status]}</span>
       </span>
     </div>
   </div>
