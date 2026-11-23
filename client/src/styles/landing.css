@@ -59,7 +59,7 @@
 
   .hero-description {
     font-size: var(--font-size-xl);
-    color: var(--muted);
+    color: var(--ui-text-muted);
     margin: 0 0 32px 0;
     line-height: 1.6;
   }
@@ -127,7 +127,7 @@
     background: var(--white);
     border-radius: 6px;
     font-size: var(--font-size-sm);
-    color: var(--muted);
+    color: var(--ui-text-muted);
     text-align: center;
   }
 
@@ -174,7 +174,7 @@
 
   .section-subtitle {
     font-size: var(--font-size-2xl);
-    color: var(--muted);
+    color: var(--ui-text-muted);
     margin: 0 0 48px 0;
   }
 
@@ -214,7 +214,7 @@
 
   .kind-summary {
     font-size: var(--font-size-base);
-    color: var(--muted);
+    color: var(--ui-text-muted);
     margin: 0;
     line-height: 1.4;
   }
@@ -254,7 +254,7 @@
 
   .feature-description {
     font-size: var(--font-size-lg);
-    color: var(--muted);
+    color: var(--ui-text-muted);
     margin: 0;
     line-height: 1.5;
   }

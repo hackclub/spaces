@@ -58,7 +58,7 @@
     margin: 0;
     font-size: var(--font-size-md);
     line-height: 1.45;
-    color: var(--muted);
+    color: var(--ui-text-muted);
   }
 
   .no-club .hint {
@@ -91,20 +91,20 @@
   }
 
   .error {
-    color: var(--red);
+    color: var(--ui-danger);
     margin-top: 14px;
     font-size: var(--font-size-md);
     padding: 10px;
-    background: rgba(236, 55, 80, 0.1);
+    background: color-mix(in srgb, var(--red) 10%, transparent);
     border-radius: 4px;
   }
 
   .success {
-    color: var(--green);
+    color: var(--ui-success);
     margin-top: 14px;
     font-size: var(--font-size-md);
     padding: 10px;
-    background: rgba(51, 214, 166, 0.1);
+    background: color-mix(in srgb, var(--green) 12%, transparent);
     border-radius: 4px;
   }
 </style>

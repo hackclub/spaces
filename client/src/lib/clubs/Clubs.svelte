@@ -144,7 +144,7 @@
   .loading {
     text-align: center;
     padding: 40px;
-    color: var(--muted);
+    color: var(--ui-text-muted);
   }
 
   .club-tabs {
@@ -188,18 +188,18 @@
   }
 
   .error {
-    color: var(--red);
+    color: var(--ui-danger);
     margin-bottom: 15px;
     padding: 10px;
-    background: rgba(236, 55, 80, 0.1);
+    background: color-mix(in srgb, var(--red) 10%, transparent);
     border-radius: 4px;
   }
 
   .success {
-    color: var(--green);
+    color: var(--ui-success);
     margin-bottom: 15px;
     padding: 10px;
-    background: rgba(51, 214, 166, 0.1);
+    background: color-mix(in srgb, var(--green) 12%, transparent);
     border-radius: 4px;
   }
 </style>

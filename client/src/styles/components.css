@@ -160,7 +160,7 @@
     border: 0;
     border-radius: 4px;
     background: none;
-    color: var(--red);
+    color: var(--btn-red);
     font: inherit;
     font-weight: bold;
     text-decoration: underline;

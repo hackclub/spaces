@@ -118,12 +118,12 @@
   }
 
   .role-leader {
-    background: rgba(51, 214, 166, 0.15);
-    color: var(--green);
+    background: color-mix(in srgb, var(--green) 15%, transparent);
+    color: var(--ui-success);
   }
 
   .role-member {
-    background: rgba(90, 95, 255, 0.15);
+    background: color-mix(in srgb, var(--ui-accent) 15%, transparent);
     color: var(--ui-accent);
   }
 
@@ -145,13 +145,13 @@
   }
 
   .detail-row .value {
-    color: var(--muted);
+    color: var(--ui-text-muted);
   }
 
   .status-badge {
     padding: 2px 8px;
-    background: rgba(246, 173, 85, 0.15);
-    color: var(--orange);
+    background: color-mix(in srgb, var(--orange) 15%, transparent);
+    color: var(--ui-warning);
     border-radius: 4px;
     font-size: var(--font-size-xs);
   }

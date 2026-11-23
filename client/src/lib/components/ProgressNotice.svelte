@@ -103,6 +103,6 @@
   .progress-note {
     margin: 0;
     font-size: var(--font-size-sm);
-    color: var(--muted);
+    color: var(--ui-text-muted);
   }
 </style>

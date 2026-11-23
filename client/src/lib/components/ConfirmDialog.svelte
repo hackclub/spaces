@@ -120,7 +120,7 @@
     border: 2px solid var(--red);
     border-radius: 8px;
     background: color-mix(in srgb, var(--red) 10%, transparent);
-    color: var(--red);
+    color: var(--ui-danger);
     font-size: var(--font-size-md);
   }
 </style>

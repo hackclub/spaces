@@ -83,13 +83,13 @@
   .loading {
     text-align: center;
     padding: 40px;
-    color: var(--muted);
+    color: var(--ui-text-muted);
   }
 
   .empty-state {
     text-align: center;
     padding: 40px;
-    color: var(--muted);
+    color: var(--ui-text-muted);
   }
 
   .ships-grid {

@@ -382,21 +382,12 @@
     padding: 12px 16px;
     margin-bottom: 16px;
     border-radius: 8px;
-    background: #fff3cd;
-    color: #664d03;
-    border: 1px solid #ffe69c;
+    background: color-mix(in srgb, var(--orange) 12%, transparent);
+    color: var(--ui-text);
+    border: 1px solid var(--orange);
     font-size: var(--font-size-md);
   }
 
-  .view-as-banner .btn {
-    border-color: color-mix(in srgb, #664d03 50%, transparent);
-    color: #664d03;
-  }
-
-  .view-as-banner .btn:hover:not(:disabled) {
-    border-color: color-mix(in srgb, #664d03 70%, transparent);
-    background: color-mix(in srgb, #664d03 8%, transparent);
-  }
 
   .stat-sub {
     margin: 6px 0 0 0;
