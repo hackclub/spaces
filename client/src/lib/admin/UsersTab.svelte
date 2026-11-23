@@ -97,7 +97,7 @@
             <td>{user.club_leader ? 'Leader' : user.in_club ? 'Member' : '—'}</td>
             <td>
               {#if user.spaceCount > 0}
-                <button class="link-btn" on:click={() => dispatch('showspaces', user)}>{user.spaceCount}</button>
+                <button class="btn btn-link btn-sm" on:click={() => dispatch('showspaces', user)}>{user.spaceCount}</button>
                 {#if user.runningCount > 0}<span class="stat-sub"> ({user.runningCount} running)</span>{/if}
               {:else}
                 0
@@ -107,7 +107,7 @@
             <td>{user.max_spaces}</td>
             <td>{roleLabel(user)}</td>
             <td>
-              <button class="manage-btn" on:click={() => dispatch('manage', user)}>Manage</button>
+              <button class="btn btn-secondary btn-sm" on:click={() => dispatch('manage', user)}>Manage</button>
             </td>
           </tr>
         {/each}
@@ -115,55 +115,13 @@
     </table>
   </div>
   {#if filteredUsers.length > shownUsers.length}
-    <button class="show-more-btn" on:click={() => (userLimit += PAGE_SIZE)}>
+    <button class="btn btn-quiet show-more" on:click={() => (userLimit += PAGE_SIZE)}>
       Show more ({filteredUsers.length - shownUsers.length} left)
     </button>
   {/if}
 {/if}
 
 <style>
-  .link-btn,
-  .show-more-btn,
-  .manage-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .link-btn:active:not(:disabled),
-  .show-more-btn:active:not(:disabled),
-  .manage-btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .link-btn:focus-visible,
-  .show-more-btn:focus-visible,
-  .manage-btn:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .link-btn:disabled,
-  .show-more-btn:disabled,
-  .manage-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
   .stat-sub {
     margin: 6px 0 0 0;
     font-size: var(--font-size-xs);
@@ -209,32 +167,9 @@
     color: var(--ui-text-muted);
   }
 
-  .link-btn {
-    padding: 0 12px;
-    background: transparent;
-    border-color: transparent;
-    color: var(--ui-accent);
-    min-height: 32px;
-    font-size: var(--font-size-md);
-    border-radius: 8px;
-  }
-
-  .link-btn:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  .show-more-btn {
-    padding: 0 12px;
-    background: transparent;
-    border-color: transparent;
-    color: var(--ui-text);
+  .show-more {
     display: flex;
-    width: fit-content;
     margin: 15px auto 0;
-  }
-
-  .show-more-btn:hover:not(:disabled) {
-    background: var(--ui-hover);
   }
 
   .search-input {
@@ -252,22 +187,5 @@
     border-radius: 4px;
     font-size: var(--font-size-md);
     cursor: pointer;
-  }
-
-  .manage-btn {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .manage-btn:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  .manage-btn {
-    min-height: 32px;
-    padding: 0 12px;
-    font-size: var(--font-size-md);
-    border-radius: 8px;
   }
 </style>

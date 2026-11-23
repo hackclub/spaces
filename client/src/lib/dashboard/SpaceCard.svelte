@@ -118,7 +118,7 @@
           {/if}
         </h4>
         <Tooltip text="Rename" labelled>
-          <button type="button" class="icon-btn rename-btn" aria-label={`Rename ${space.name || label}`} on:click={() => dispatch("renamestart")}>
+          <button type="button" class="btn btn-icon btn-sm" aria-label={`Rename ${space.name || label}`} on:click={() => dispatch("renamestart")}>
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
           </button>
         </Tooltip>
@@ -127,7 +127,7 @@
     <div class="space-header-right">
       <button
         type="button"
-        class="fav-btn"
+        class="btn btn-icon btn-sm fav-btn"
         class:active={space.is_favorite}
         aria-pressed={Boolean(space.is_favorite)}
         aria-label={`Favorite ${space.name || label}`}
@@ -229,35 +229,35 @@
       <div class="stop-confirm" role="group" aria-label={confirming === "restart" ? "Confirm restart" : "Confirm stop"}>
         <p class="stop-confirm-text">{confirming === "restart" ? "Restart" : "Stop"} this space? Anything you haven't saved in it will be lost.</p>
         <div class="stop-confirm-actions">
-          <button type="button" class="action-btn stop-confirm-yes" on:click={confirmAction}>{confirming === "restart" ? "Restart" : "Stop"}</button>
-          <button type="button" class="action-btn stop" use:focusOnMount on:click={() => (confirming = null)} on:keydown={(e) => e.key === "Escape" && (confirming = null)}>Cancel</button>
+          <button type="button" class="btn btn-danger action-btn" on:click={confirmAction}>{confirming === "restart" ? "Restart" : "Stop"}</button>
+          <button type="button" class="btn btn-secondary action-btn" use:focusOnMount on:click={() => (confirming = null)} on:keydown={(e) => e.key === "Escape" && (confirming = null)}>Cancel</button>
         </div>
       </div>
     {:else if loading}
-      <button disabled class="action-btn busy">
-        <span class="btn-spinner" aria-hidden="true"></span>
+      <button disabled class="btn action-btn busy">
+        <span class="spinner" aria-hidden="true"></span>
         {loading}…
       </button>
     {:else}
       <div class="primary-actions">
         {#if space.running || space.status?.toLowerCase() === "running"}
           {#if space.needs_restart}
-            <button type="button" class="action-btn open" on:click={() => (confirming = "restart")}>
+            <button type="button" class="btn btn-accent action-btn" on:click={() => (confirming = "restart")}>
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
               Restart
             </button>
           {:else if space.access_url}
-            <button type="button" class="action-btn open" on:click={() => dispatch("open")}>
+            <button type="button" class="btn btn-accent action-btn" on:click={() => dispatch("open")}>
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></svg>
               Open
             </button>
           {/if}
-          <button type="button" class="action-btn stop" on:click={() => (confirming = "stop")}>
+          <button type="button" class="btn btn-secondary action-btn" on:click={() => (confirming = "stop")}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none" /></svg>
             Stop
           </button>
         {:else}
-          <button type="button" class="action-btn start" on:click={() => dispatch("start")}>
+          <button type="button" class="btn btn-success action-btn" on:click={() => dispatch("start")}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z" fill="currentColor" stroke="none" /></svg>
             Start
           </button>
@@ -265,7 +265,7 @@
       </div>
       <div class="tool-actions">
         <Tooltip text="Refresh status" labelled>
-          <button type="button" class="icon-btn tool" on:click={() => dispatch("refresh")} aria-label="Refresh status">
+          <button type="button" class="btn btn-icon" on:click={() => dispatch("refresh")} aria-label="Refresh status">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
           </button>
         </Tooltip>

@@ -70,14 +70,14 @@
 
   <div class="club-actions">
     <button
-      class="btn-secondary"
+      class="btn btn-secondary"
       on:click={() => dispatch("refresh")}
       disabled={loading}
     >
       Refresh
     </button>
     <button
-      class="btn-danger"
+      class="btn btn-quiet-danger"
       on:click={() => dispatch("disconnect")}
       disabled={busy}
     >
@@ -159,64 +159,5 @@
   .club-actions {
     display: flex;
     gap: 12px;
-  }
-
-  .btn-secondary,
-  .btn-danger {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .btn-secondary:active:not(:disabled),
-  .btn-danger:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .btn-secondary:focus-visible,
-  .btn-danger:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .btn-secondary:disabled,
-  .btn-danger:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .btn-secondary {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .btn-secondary:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  .btn-danger {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .btn-danger:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--red) 70%, transparent);
-    background: color-mix(in srgb, var(--red) 8%, transparent);
-    color: var(--red);
   }
 </style>

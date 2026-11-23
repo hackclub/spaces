@@ -86,7 +86,7 @@
         or within a day when a type's image changes. Rebuilding picks up the newest version of linuxserver images.
       </p>
     </div>
-    <button class="btn" on:click={() => rebuild()} disabled={rebuilding !== ''}>
+    <button class="btn btn-secondary" on:click={() => rebuild()} disabled={rebuilding !== ''}>
       {rebuilding === 'all' ? 'Rebuilding all, this takes a few minutes...' : 'Rebuild all templates'}
     </button>
   </div>
@@ -140,7 +140,7 @@
               </td>
               <td>
                 {#if item.template}
-                  <button class="btn" on:click={() => rebuild(item.type)} disabled={rebuilding !== ''}>
+                  <button class="btn btn-secondary btn-sm" on:click={() => rebuild(item.type)} disabled={rebuilding !== ''}>
                     {rebuilding === item.type ? 'Rebuilding...' : 'Rebuild'}
                   </button>
                 {/if}
@@ -182,57 +182,6 @@
 
   .note.error {
     color: var(--ui-danger);
-  }
-
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .btn:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .btn {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .btn:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  td .btn {
-    min-height: 32px;
-    padding: 0 12px;
-    font-size: var(--font-size-md);
-    border-radius: 8px;
   }
 
   .table-wrap {

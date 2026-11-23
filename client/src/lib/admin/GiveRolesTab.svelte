@@ -80,7 +80,7 @@
           <option value={role.id}>{role.name}</option>
         {/each}
       </select>
-      <button class="btn primary" type="submit" disabled={busy !== '' || !isEmail(email)}>
+      <button class="btn btn-primary" type="submit" disabled={busy !== '' || !isEmail(email)}>
         {busy === 'give' ? 'Giving...' : 'Give'}
       </button>
     </form>
@@ -97,7 +97,7 @@
                 {user.username}
                 <span class="meta">{role.name} · {user.email}</span>
               </span>
-              <button class="btn" disabled={busy !== ''} on:click={() => set(user.email, role.id, false, `user-${user.id}-${role.id}`)}>
+              <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => set(user.email, role.id, false, `user-${user.id}-${role.id}`)}>
                 {busy === `user-${user.id}-${role.id}` ? 'Removing...' : 'Remove'}
               </button>
             </li>
@@ -115,7 +115,7 @@
             <option value={role.id}>{role.name}</option>
           {/each}
         </select>
-        <button class="btn" type="submit" disabled={busy !== '' || !isEmail(removeEmail)}>
+        <button class="btn btn-secondary" type="submit" disabled={busy !== '' || !isEmail(removeEmail)}>
           {busy === 'remove' ? 'Removing...' : 'Remove'}
         </button>
       </form>
@@ -130,7 +130,7 @@
               {invite.email}
               <span class="meta">{invite.role_name}{invite.granted_by ? ` · from ${invite.granted_by}` : ''} · {new Date(invite.created_at).toLocaleDateString()}</span>
             </span>
-            <button class="btn" disabled={busy !== ''} on:click={() => set(invite.email, invite.role_id, false, `invite-${invite.id}`)}>
+            <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => set(invite.email, invite.role_id, false, `invite-${invite.id}`)}>
               {busy === `invite-${invite.id}` ? 'Removing...' : 'Remove'}
             </button>
           </li>
@@ -181,67 +181,6 @@
     font-size: var(--font-size-md);
     background: var(--ui-surface);
     color: var(--ui-text);
-  }
-
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .btn:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .btn {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .btn:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  .btn.primary {
-    background: var(--btn-red);
-    border-color: transparent;
-    color: var(--on-red);
-  }
-
-  .btn.primary:hover:not(:disabled) {
-    background: var(--btn-red-hover);
-  }
-
-  .people .btn {
-    min-height: 32px;
-    padding: 0 12px;
-    font-size: var(--font-size-md);
-    border-radius: 8px;
   }
 
   .people {

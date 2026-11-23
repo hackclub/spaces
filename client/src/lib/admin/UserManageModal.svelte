@@ -118,7 +118,6 @@
     <span class="badge">{user.spaceCount} space{user.spaceCount === 1 ? '' : 's'}{user.runningCount ? `, ${user.runningCount} running` : ''}</span>
   </div>
 
-
   {#if !canManage}
     <p class="note">Only superadmins can manage people with roles.</p>
   {:else}
@@ -137,7 +136,7 @@
               Running at once
               <input type="number" min="0" max="10" bind:value={maxRunning} />
             </label>
-            <button class="btn small" disabled={busy !== '' || (maxSpaces === user.max_spaces && maxRunning === user.max_running)} on:click={() => act('limits', 'update', { max_spaces: Number(maxSpaces), max_running: Number(maxRunning) })}>
+            <button class="btn btn-secondary" disabled={busy !== '' || (maxSpaces === user.max_spaces && maxRunning === user.max_running)} on:click={() => act('limits', 'update', { max_spaces: Number(maxSpaces), max_running: Number(maxRunning) })}>
               {busy === 'limits' ? 'Saving...' : 'Save'}
             </button>
           </div>
@@ -151,7 +150,7 @@
             <span class="setting-name">Roles</span>
             <span class="setting-desc">{(user.roles ?? []).map((role) => role.name).join(', ') || 'No roles'}</span>
           </div>
-          <button class="link" on:click={() => dispatch('openroles')}>Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}</button>
+          <button class="btn btn-link btn-sm" on:click={() => dispatch('openroles')}>Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}</button>
         </div>
       {/if}
 
@@ -203,15 +202,15 @@
     {#if hasActions}
       <div class="row actions">
         {#if can('spaces.view') && user.spaceCount > 0}
-          <button class="btn small" on:click={() => dispatch('showspaces', user)}>Show their spaces</button>
+          <button class="btn btn-secondary" on:click={() => dispatch('showspaces', user)}>Show their spaces</button>
         {/if}
         {#if can('users.sign_out')}
-          <button class="btn small" disabled={busy !== ''} on:click={() => act('signout', 'sign-out', {}, PROMPTS.signOut())}>
+          <button class="btn btn-secondary" disabled={busy !== ''} on:click={() => act('signout', 'sign-out', {}, PROMPTS.signOut())}>
             {busy === 'signout' ? 'Signing out...' : 'Sign out everywhere'}
           </button>
         {/if}
         {#if can('users.stop_spaces') && user.runningCount > 0}
-          <button class="btn small" disabled={busy !== ''} on:click={() => act('stop', 'stop-spaces', {}, PROMPTS.stop())}>
+          <button class="btn btn-secondary" disabled={busy !== ''} on:click={() => act('stop', 'stop-spaces', {}, PROMPTS.stop())}>
             {busy === 'stop' ? 'Stopping...' : 'Stop running spaces'}
           </button>
         {/if}
@@ -225,7 +224,7 @@
           <span class="setting-name">Delete account</span>
           <span class="setting-desc">With {user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`} and files. Can't be undone.</span>
         </span>
-        <button class="delete-btn" disabled={busy !== ''} on:click={() => act('delete', 'delete', {}, PROMPTS.remove())}>
+        <button class="btn btn-danger" disabled={busy !== ''} on:click={() => act('delete', 'delete', {}, PROMPTS.remove())}>
           {busy === 'delete' ? 'Deleting...' : 'Delete user'}
         </button>
       </div>
@@ -234,71 +233,9 @@
 </Modal>
 
 <style>
-  .btn,
-  .delete-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .btn:active:not(:disabled),
-  .delete-btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .btn:focus-visible,
-  .delete-btn:focus-visible,
-  .switch:focus-visible,
-  .link:focus-visible {
+  .switch:focus-visible {
     outline: 2px solid var(--blue);
     outline-offset: 2px;
-  }
-
-  .btn:disabled,
-  .delete-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .btn {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .btn:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  .btn.small {
-    min-height: 36px;
-    padding: 0 14px;
-    font-size: var(--font-size-md);
-  }
-
-  .delete-btn {
-    flex-shrink: 0;
-    background: var(--btn-red);
-    border-color: transparent;
-    color: var(--on-red);
-  }
-
-  .delete-btn:hover:not(:disabled) {
-    background: var(--btn-red-hover);
   }
 
   .badges {
@@ -430,24 +367,6 @@
 
   .actions + .result {
     margin-top: 8px;
-  }
-
-  .link {
-    flex-shrink: 0;
-    min-height: 32px;
-    padding: 0 8px;
-    border: none;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--ui-accent);
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-md);
-    font-weight: bold;
-    cursor: pointer;
-  }
-
-  .link:hover {
-    background: var(--ui-hover);
   }
 
   .danger {

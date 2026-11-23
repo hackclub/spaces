@@ -66,7 +66,7 @@
       <tbody>
         {#each usage.users as user (user.id)}
           <tr class:heavy={user.hours / usage.days > HEAVY_HOURS_PER_DAY}>
-            <td><button class="link-btn" on:click={() => dispatch('showspaces', user)}>{user.username}</button></td>
+            <td><button class="btn btn-link btn-sm" on:click={() => dispatch('showspaces', user)}>{user.username}</button></td>
             <td>{user.email}</td>
             <td>{formatHours(user.hours)}</td>
             <td>{formatHours(user.hours / usage.days)}</td>
@@ -87,40 +87,6 @@
 {/if}
 
 <style>
-  .link-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .link-btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .link-btn:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .link-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
   .stat-sub {
     margin: 6px 0 0 0;
     font-size: var(--font-size-xs);
@@ -168,20 +134,6 @@
 
   .loading-note {
     color: var(--ui-text-muted);
-  }
-
-  .link-btn {
-    padding: 0 12px;
-    background: transparent;
-    border-color: transparent;
-    color: var(--ui-accent);
-    min-height: 32px;
-    font-size: var(--font-size-md);
-    border-radius: 8px;
-  }
-
-  .link-btn:hover:not(:disabled) {
-    background: var(--ui-hover);
   }
 
   .sort-select {

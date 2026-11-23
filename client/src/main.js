@@ -1,5 +1,6 @@
 import './styles/tokens.css'
 import './styles/base.css'
+import './styles/components.css'
 import App from './App.svelte'
 import { mount } from 'svelte';
 import { injectSpeedInsights } from '@vercel/speed-insights';

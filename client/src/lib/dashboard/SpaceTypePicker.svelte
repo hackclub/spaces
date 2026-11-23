@@ -78,7 +78,7 @@
     {:else}
       <p class="type-empty">
         No space types match{search.trim() ? ` "${search.trim()}"` : ""}.
-        <button type="button" class="type-reset" on:click={() => { search = ""; chosen = "All"; }}>Show all</button>
+        <button type="button" class="link-button" on:click={() => { search = ""; chosen = "All"; }}>Show all</button>
       </p>
     {/each}
   </div>

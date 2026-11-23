@@ -191,7 +191,7 @@
       <h3 class="create-form-title" id="create-dialog-title">Create a new space</h3>
       <button
         type="button"
-        class="create-dialog-close"
+        class="btn btn-icon"
         on:click={closeCreateDialog}
         disabled={loading}
         aria-label="Close"
@@ -301,7 +301,7 @@
         />
       {/if}
 
-      <button class="btn-primary type-create" on:click={createSpace} disabled={loading}>
+      <button class="btn btn-primary type-create" on:click={createSpace} disabled={loading}>
         {loading ? "Creating..." : `Create ${selectedType.label} space`}
       </button>
     </div>

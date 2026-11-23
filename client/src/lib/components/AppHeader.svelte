@@ -260,8 +260,7 @@
   }
 
   .account-menu-item:hover {
-    background: color-mix(in srgb, var(--red) 10%, transparent);
-    color: var(--ui-danger);
+    background: var(--ui-hover);
   }
 
   @media (max-width: 768px) {

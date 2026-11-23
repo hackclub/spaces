@@ -70,62 +70,18 @@
     flex-wrap: wrap;
   }
 
-  .btn-cta,
-  .btn-outline {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .btn-hero {
     gap: 10px;
     min-height: 52px;
     padding: 0 28px;
-    border: 2px solid transparent;
     border-radius: 12px;
-    font-family: Phantom Sans, sans-serif;
     font-size: var(--font-size-xl);
-    font-weight: bold;
-    line-height: 1.2;
-    text-decoration: none;
-    cursor: pointer;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
   }
 
-  .btn-cta:active,
-  .btn-outline:active {
-    transform: translateY(1px);
-  }
-
-  .btn-cta:focus-visible,
-  .btn-outline:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .btn-cta {
-    background: var(--btn-red);
-    color: var(--on-red);
-  }
-
-  .btn-cta:hover {
-    background: var(--btn-red-hover);
-  }
-
-  .btn-cta.large {
+  .btn-hero.large {
     min-height: 60px;
     padding: 0 40px;
     font-size: var(--font-size-2xl);
-  }
-
-  .btn-outline {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .btn-outline:hover {
-    border-color: color-mix(in srgb, var(--red) 70%, transparent);
-    background: color-mix(in srgb, var(--red) 8%, transparent);
-    color: var(--red);
   }
 
   /* Browser Mockup */
@@ -394,12 +350,12 @@
     margin: 0 0 32px 0;
   }
 
-  .cta-section .btn-cta {
+  .cta-section .btn-hero {
     background: var(--white);
     color: var(--red);
   }
 
-  .cta-section .btn-cta:hover {
+  .cta-section .btn-hero:hover:not(:disabled) {
     background: color-mix(in srgb, var(--white) 90%, var(--black));
   }
 
@@ -436,7 +392,6 @@
     justify-content: center;
     gap: 8px;
   }
-
 
   /* Responsive */
   @media (max-width: 900px) {
@@ -521,7 +476,7 @@
       font-size: var(--font-size-4xl);
     }
 
-    .btn-cta.large {
+    .btn-hero.large {
       min-height: 52px;
       padding: 0 28px;
       font-size: var(--font-size-xl);

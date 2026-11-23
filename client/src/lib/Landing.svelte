@@ -65,10 +65,10 @@
         Cloud workspaces for Hack Clubbers: code in VS Code, model in Blender and FreeCAD, design circuits in KiCad, and make games in Godot, LÖVE and Ren'Py.
       </p>
       <div class="hero-actions">
-        <button class="btn-cta" on:click={handleGetStarted}>
+        <button class="btn btn-primary btn-hero" on:click={handleGetStarted}>
           Get Started
         </button>
-        <a href="https://hackclub.com" target="_blank" rel="noopener noreferrer" class="btn-outline">
+        <a href="https://hackclub.com" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-hero">
           What is Hack Club?
         </a>
       </div>
@@ -134,7 +134,7 @@
       <div class="code-section-content">
         <h2 class="section-title">Join the community</h2>
         <p class="section-subtitle">Connect with thousands of teen hackers on Slack, share your projects, and get help when you're stuck.</p>
-        <a href="https://hackclub.com/slack" target="_blank" rel="noopener noreferrer" class="btn-cta">
+        <a href="https://hackclub.com/slack" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-hero">
           Join Hack Club Slack
         </a>
       </div>
@@ -159,7 +159,7 @@
     <div class="cta-container">
       <h2 class="cta-title">Ready to start building?</h2>
       <p class="cta-subtitle">Join thousands of teen hackers creating amazing projects.</p>
-      <button class="btn-cta large" on:click={handleGetStarted}>
+      <button class="btn btn-primary btn-hero large" on:click={handleGetStarted}>
         Launch Your Space
       </button>
     </div>

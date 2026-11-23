@@ -244,7 +244,7 @@
         You're seeing the panel as <strong>{me.viewing_as.map((role) => role.name).join(', ')}</strong>.
         Anything you do here is real and logged as you, with only this role's permissions.
       </span>
-      <button on:click={stopViewing}>Stop and go back to superadmin</button>
+      <button class="btn btn-secondary" on:click={stopViewing}>Stop and go back to superadmin</button>
     </div>
   {/if}
 
@@ -404,47 +404,12 @@
     font-size: var(--font-size-md);
   }
 
-  .view-as-banner button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .view-as-banner button:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .view-as-banner button:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .view-as-banner button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .view-as-banner button {
-    background: transparent;
+  .view-as-banner .btn {
     border-color: color-mix(in srgb, #664d03 50%, transparent);
     color: #664d03;
   }
 
-  .view-as-banner button:hover:not(:disabled) {
+  .view-as-banner .btn:hover:not(:disabled) {
     border-color: color-mix(in srgb, #664d03 70%, transparent);
     background: color-mix(in srgb, #664d03 8%, transparent);
   }
@@ -453,12 +418,5 @@
     margin: 6px 0 0 0;
     font-size: var(--font-size-xs);
     color: var(--ui-text-muted);
-  }
-
-  input[type="number"] {
-    width: 60px;
-    padding: 5px;
-    border: 1px solid var(--ui-border);
-    border-radius: 4px;
   }
 </style>

@@ -144,28 +144,6 @@
     color: var(--muted);
   }
 
-  .auth-mode-link {
-    padding: 0;
-    border: 0;
-    border-radius: 4px;
-    background: none;
-    color: var(--red);
-    font: inherit;
-    font-weight: bold;
-    cursor: pointer;
-    transition: color 0.125s ease-in-out;
-    text-decoration: underline;
-  }
-
-  .auth-mode-link:hover {
-    color: var(--orange);
-  }
-
-  .auth-mode-link:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
   .form-group {
     margin-bottom: 24px;
   }
@@ -211,85 +189,17 @@
     color: var(--muted);
   }
 
-  .primary-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 48px;
-    padding: 0 24px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-lg);
-    font-weight: bold;
-    line-height: 1.2;
-    cursor: pointer;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
+  .primary-button,
+  .quiet-button {
     margin-top: 8px;
-    background: var(--btn-red);
-    color: var(--on-red);
-  }
-
-  .primary-button:hover:not(:disabled) {
-    background: var(--btn-red-hover);
-  }
-
-  .primary-button:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .primary-button:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .primary-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
   }
 
   .secondary-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 48px;
-    padding: 0 24px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-lg);
-    font-weight: bold;
-    line-height: 1.2;
-    cursor: pointer;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
     margin-top: 16px;
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
   }
 
-  .secondary-button:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  .secondary-button:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .secondary-button:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .secondary-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+  .hackclub-button {
+    gap: 12px;
   }
 
   .error-message {
@@ -368,46 +278,6 @@
     letter-spacing: 0.5px;
   }
 
-  .hackclub-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 48px;
-    padding: 0 24px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-lg);
-    font-weight: bold;
-    line-height: 1.2;
-    cursor: pointer;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-    gap: 12px;
-    background: var(--btn-red);
-    color: var(--on-red);
-  }
-
-  .hackclub-button:hover:not(:disabled) {
-    background: var(--btn-red-hover);
-  }
-
-  .hackclub-button:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .hackclub-button:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .hackclub-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
   .hackclub-icon {
     display: inline-flex;
     width: 24px;
@@ -425,10 +295,6 @@
     font-size: var(--font-size-md);
     color: var(--muted);
     text-align: center;
-  }
-
-  .email-button {
-    margin-top: 0;
   }
 
   .method-tabs {
@@ -469,41 +335,6 @@
   }
 
   .method-tab:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .quiet-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    min-height: 40px;
-    margin-top: 8px;
-    padding: 0 16px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    background: transparent;
-    color: var(--ui-text-muted);
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    cursor: pointer;
-    transition: background 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .quiet-button:hover:not(:disabled) {
-    background: var(--ui-hover);
-    color: var(--ui-text);
-  }
-
-  .quiet-button:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .quiet-button:focus-visible {
     outline: 2px solid var(--blue);
     outline-offset: 2px;
   }

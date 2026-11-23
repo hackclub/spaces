@@ -183,7 +183,7 @@
             <div class="error-message">{error}</div>
           {/if}
 
-          <button class="primary-button" type="submit" disabled={loading || !email || !password}>
+          <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !email || !password}>
             {loading ? 'Logging in...' : 'Log in'}
           </button>
         </form>
@@ -208,12 +208,12 @@
             <div class="error-message">{error}</div>
           {/if}
 
-          <button class="primary-button" type="submit" disabled={loading || !email}>
+          <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !email}>
             {loading ? 'Sending code...' : 'Send code'}
           </button>
 
           <p class="method-hint">
-            Club leader? <button type="button" class="auth-mode-link" on:click={loginWithHackClub}>Continue with Hack Club</button> instead.
+            Club leader? <button type="button" class="link-button" on:click={loginWithHackClub}>Continue with Hack Club</button> instead.
           </p>
         </form>
       {:else if step === 'verify'}
@@ -244,15 +244,15 @@
             <div class="error-message">{error}</div>
           {/if}
 
-          <button class="primary-button" type="submit" disabled={loading || !verificationCode}>
+          <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !verificationCode}>
             {loading ? 'Checking...' : 'Continue'}
           </button>
 
-          <button class="secondary-button" type="button" on:click={sendCode} disabled={loading}>
+          <button class="btn btn-secondary btn-lg btn-block secondary-button" type="button" on:click={sendCode} disabled={loading}>
             Resend code
           </button>
 
-          <button class="quiet-button" type="button" on:click={() => chooseMode('new')}>
+          <button class="btn btn-quiet btn-block quiet-button" type="button" on:click={() => chooseMode('new')}>
             Use a different email
           </button>
         </form>
@@ -314,18 +314,18 @@
             <div class="error-message">{error}</div>
           {/if}
 
-          <button class="primary-button" type="submit" disabled={loading || !verificationCode || !username || !password || !confirmPassword}>
+          <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !verificationCode || !username || !password || !confirmPassword}>
             {loading ? 'Creating account...' : 'Create account'}
           </button>
 
-          <button class="quiet-button" type="button" on:click={() => chooseMode('new')}>
+          <button class="btn btn-quiet btn-block quiet-button" type="button" on:click={() => chooseMode('new')}>
             Use a different email
           </button>
         </form>
       {/if}
 
       <div class="auth-mode-switch">
-        <button type="button" class="auth-mode-link" on:click={goBack}>Back to sign-in options</button>
+        <button type="button" class="link-button" on:click={goBack}>Back to sign-in options</button>
       </div>
     </div>
   </div>

@@ -28,7 +28,7 @@
 
 {#if searchQuery || filterType !== "all" || filterStatus !== "all"}
   <button
-    class="clear-btn"
+    class="btn btn-secondary"
     on:click={() => {
       searchQuery = "";
       filterType = "all";

@@ -192,7 +192,7 @@
     <div class="role-list">
       <div class="list-header">
         <h2>Roles</h2>
-        <button class="btn" on:click={startNew}>New role</button>
+        <button class="btn btn-secondary" on:click={startNew}>New role</button>
       </div>
       <p class="note">Someone's permissions are everything from all of their roles together. Superadmins have every permission.</p>
       {#each roles as role (role.id)}
@@ -221,7 +221,7 @@
         {#each categories as category}
           <fieldset>
             <legend>
-              <button class="link" on:click={() => toggleCategory(category)}>{category}</button>
+              <button class="btn btn-link btn-sm" on:click={() => toggleCategory(category)}>{category}</button>
             </legend>
             {#each permissions.filter((permission) => permission.category === category) as permission}
               <label class="permission">
@@ -252,14 +252,14 @@
         {/if}
 
         <div class="row">
-          <button class="btn primary" disabled={busy !== '' || !changed || !draft.name.trim()} on:click={save}>
+          <button class="btn btn-primary" disabled={busy !== '' || !changed || !draft.name.trim()} on:click={save}>
             {busy === 'save' ? 'Saving...' : isNew ? 'Create role' : 'Save role'}
           </button>
           {#if !isNew}
-            <button class="btn" disabled={busy !== '' || changed} title={changed ? 'Save your changes first' : ''} on:click={() => dispatch('viewas', selected)}>
+            <button class="btn btn-secondary" disabled={busy !== '' || changed} title={changed ? 'Save your changes first' : ''} on:click={() => dispatch('viewas', selected)}>
               See the panel as this role
             </button>
-            <button class="btn danger" disabled={busy !== '' || members.length > 0} title={members.length ? 'Remove everyone from this role first' : ''} on:click={remove}>
+            <button class="btn btn-danger" disabled={busy !== '' || members.length > 0} title={members.length ? 'Remove everyone from this role first' : ''} on:click={remove}>
               Delete role
             </button>
           {/if}
@@ -274,7 +274,7 @@
               {#each candidates as user (user.id)}
                 <li>
                   <span>{user.username} <span class="role-meta">{user.email}</span></span>
-                  <button class="btn" disabled={busy !== ''} on:click={() => changeMember(user, true)}>Add</button>
+                  <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => changeMember(user, true)}>Add</button>
                 </li>
               {/each}
             </ul>
@@ -282,7 +282,7 @@
             <ul class="people">
               <li>
                 <span>{inviteEmail} <span class="role-meta">Nobody uses this email yet</span></span>
-                <button class="btn" disabled={busy !== ''} on:click={() => changeInvite(inviteEmail, true)}>Give when they log in</button>
+                <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => changeInvite(inviteEmail, true)}>Give when they log in</button>
               </li>
             </ul>
           {:else if memberSearch.trim()}
@@ -302,7 +302,7 @@
                     {#if member.is_superadmin}<span class="tag">Superadmin</span>{/if}
                     <span class="role-meta">{member.email}</span>
                   </span>
-                  <button class="btn" disabled={busy !== ''} on:click={() => changeMember(member, false)}>
+                  <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => changeMember(member, false)}>
                     {busy === `member-${member.id}` ? 'Removing...' : 'Remove'}
                   </button>
                 </li>
@@ -319,7 +319,7 @@
                     {invite.email}
                     <span class="role-meta">{invite.granted_by ? `from ${invite.granted_by} · ` : ''}{new Date(invite.created_at).toLocaleDateString()}</span>
                   </span>
-                  <button class="btn" disabled={busy !== ''} on:click={() => changeInvite(invite.email, false)}>
+                  <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => changeInvite(invite.email, false)}>
                     {busy === `invite-${invite.email}` ? 'Removing...' : 'Remove'}
                   </button>
                 </li>
@@ -467,95 +467,6 @@
     flex-wrap: wrap;
     gap: 8px;
     margin-top: 12px;
-  }
-
-  .btn,
-  .link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .btn:active:not(:disabled),
-  .link:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .btn:focus-visible,
-  .link:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .btn:disabled,
-  .link:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .btn {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .btn:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  .btn.primary {
-    background: var(--btn-red);
-    border-color: transparent;
-    color: var(--on-red);
-  }
-
-  .btn.primary:hover:not(:disabled) {
-    background: var(--btn-red-hover);
-  }
-
-  .btn.danger {
-    background: var(--btn-red);
-    border-color: transparent;
-    color: var(--on-red);
-  }
-
-  .btn.danger:hover:not(:disabled) {
-    background: var(--btn-red-hover);
-  }
-
-  .people .btn {
-    min-height: 32px;
-    padding: 0 12px;
-    font-size: var(--font-size-md);
-    border-radius: 8px;
-  }
-
-  .link {
-    padding: 0 12px;
-    background: transparent;
-    border-color: transparent;
-    color: var(--ui-accent);
-    min-height: 32px;
-    font-size: var(--font-size-md);
-    border-radius: 8px;
-  }
-
-  .link:hover:not(:disabled) {
-    background: var(--ui-hover);
   }
 
   .people {

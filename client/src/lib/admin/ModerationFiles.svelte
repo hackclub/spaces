@@ -72,12 +72,12 @@
   {/if}
   <div class="row">
     {#each SHORTCUTS as shortcut}
-      <button class="btn" disabled={filesLoading} on:click={() => browse(shortcut.path)}>{shortcut.label}</button>
+      <button class="btn btn-secondary" disabled={filesLoading} on:click={() => browse(shortcut.path)}>{shortcut.label}</button>
     {/each}
   </div>
   <form class="row path-row" on:submit|preventDefault={() => browse(pathInput)}>
     <input type="text" bind:value={pathInput} aria-label="Folder path" />
-    <button class="btn" type="submit" disabled={filesLoading}>Go</button>
+    <button class="btn btn-secondary" type="submit" disabled={filesLoading}>Go</button>
   </form>
   {#if filesLoading}
     <p class="note">{explorer ? 'Loading...' : 'Waking the space up, this can take a few seconds...'}</p>
@@ -95,7 +95,7 @@
           <div class="file-row">
             <button class="file-name" on:click={() => openFile(childPath(entry.name))}>{#if entry.type === 'link'}<svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>{:else}<svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>{/if}{entry.name}</button>
             <span class="muted">{formatSize(entry.size)} · {new Date(entry.modified).toLocaleDateString()}
-              <button class="link" on:click={() => download(childPath(entry.name))}>Download</button>
+              <button class="btn btn-link btn-sm" on:click={() => download(childPath(entry.name))}>Download</button>
             </span>
           </div>
         {/if}
@@ -109,8 +109,8 @@
       <div class="preview-head">
         <strong>{preview.path}</strong>
         <span>
-          <button class="link" on:click={() => download(preview.path)}>Download</button>
-          <button class="link" on:click={() => (preview = null)}>Close</button>
+          <button class="btn btn-link btn-sm" on:click={() => download(preview.path)}>Download</button>
+          <button class="btn btn-link btn-sm" on:click={() => (preview = null)}>Close</button>
         </span>
       </div>
       {#if preview.binary}
@@ -134,44 +134,6 @@
     font-weight: normal;
   }
 
-  .btn,
-  .link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .btn:active:not(:disabled),
-  .link:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .btn:focus-visible,
-  .link:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .btn:disabled,
-  .link:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
   section {
     margin-top: 18px;
     border-top: 1px solid var(--ui-border-soft);
@@ -191,16 +153,6 @@
     padding: 6px 8px;
     border: 1px solid var(--ui-border);
     border-radius: 4px;
-  }
-
-  .btn {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .btn:hover:not(:disabled) {
-    background: var(--ui-hover);
   }
 
   .path-row {
@@ -260,30 +212,6 @@
     text-align: left;
     color: inherit;
     cursor: pointer;
-  }
-
-  .link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .link:hover:not(:disabled) {
-    background: var(--ui-hover);
   }
 
   .preview {

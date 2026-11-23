@@ -152,7 +152,7 @@
 </div>
 <div class="spaces-controls">
   {#if can('spaces.delete') && selectedSpaces.size > 0 && !bulk?.running}
-    <button on:click={deleteSelectedSpaces} class="delete-selected-btn">
+    <button on:click={deleteSelectedSpaces} class="btn btn-danger">
       Delete Selected ({selectedSpaces.size})
     </button>
   {/if}
@@ -165,7 +165,7 @@
     {:else if bulkSummary}
       <span class="bulk-result" class:error={bulk.failed.length > 0}>
         {bulkSummary}
-        <button class="dismiss-btn" aria-label="Dismiss" on:click={() => (bulk = null)}>×</button>
+        <button class="btn btn-icon btn-sm dismiss-btn" aria-label="Dismiss" on:click={() => (bulk = null)}>×</button>
       </span>
     {/if}
   </div>
@@ -209,7 +209,7 @@
               {#if space.sandbox_name}
                 <span class="sandbox">
                   <code class="sandbox-name" title={space.sandbox_name}>{space.sandbox_name}</code>
-                  <button class="copy-btn" aria-label="Copy sandbox ID {space.sandbox_name}" title={copiedId === space.id ? 'Copied' : 'Copy sandbox ID'} on:click={() => copySandbox(space)}>
+                  <button class="btn btn-icon btn-sm copy-btn" aria-label="Copy sandbox ID {space.sandbox_name}" title={copiedId === space.id ? 'Copied' : 'Copy sandbox ID'} on:click={() => copySandbox(space)}>
                     {#if copiedId === space.id}
                       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
                     {:else}
@@ -224,10 +224,10 @@
             {#if canModerate || can('spaces.delete')}
               <td class="row-actions">
                 {#if canModerate}
-                  <button class="manage-btn" on:click={() => dispatch('moderate', space)}>Moderate</button>
+                  <button class="btn btn-secondary btn-sm" on:click={() => dispatch('moderate', space)}>Moderate</button>
                 {/if}
                 {#if can('spaces.delete')}
-                  <button on:click={() => deleteSpace(space)} class="delete-btn" disabled={bulk?.running}>Delete</button>
+                  <button on:click={() => deleteSpace(space)} class="btn btn-quiet-danger btn-sm" disabled={bulk?.running}>Delete</button>
                 {/if}
               </td>
             {/if}
@@ -237,59 +237,13 @@
     </table>
   </div>
   {#if filteredSpaces.length > shownSpaces.length}
-    <button class="show-more-btn" on:click={() => (spaceLimit += PAGE_SIZE)}>
+    <button class="btn btn-quiet show-more" on:click={() => (spaceLimit += PAGE_SIZE)}>
       Show more ({filteredSpaces.length - shownSpaces.length} left)
     </button>
   {/if}
 {/if}
 
 <style>
-  .delete-btn,
-  .show-more-btn,
-  .delete-selected-btn,
-  .manage-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .delete-btn:active:not(:disabled),
-  .show-more-btn:active:not(:disabled),
-  .delete-selected-btn:active:not(:disabled),
-  .manage-btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .delete-btn:focus-visible,
-  .show-more-btn:focus-visible,
-  .delete-selected-btn:focus-visible,
-  .manage-btn:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .delete-btn:disabled,
-  .show-more-btn:disabled,
-  .delete-selected-btn:disabled,
-  .manage-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
   .stat-sub {
     margin: 6px 0 0 0;
     font-size: var(--font-size-xs);
@@ -318,27 +272,10 @@
   }
 
   .copy-btn {
-    display: inline-grid;
-    place-items: center;
-    flex-shrink: 0;
     width: 28px;
+    min-height: 28px;
     height: 28px;
-    padding: 0;
-    border: none;
     border-radius: 6px;
-    background: transparent;
-    color: var(--ui-text-muted);
-    cursor: pointer;
-  }
-
-  .copy-btn:hover {
-    background: var(--ui-hover);
-    color: var(--ui-text);
-  }
-
-  .copy-btn:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
   }
 
   .result-count {
@@ -372,16 +309,6 @@
     cursor: pointer;
   }
 
-  .delete-btn {
-    background: transparent;
-    border-color: transparent;
-    color: var(--ui-danger);
-  }
-
-  .delete-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--red) 10%, transparent);
-  }
-
   .spaces-controls {
     display: flex;
     flex-wrap: wrap;
@@ -394,18 +321,9 @@
     color: var(--ui-text-muted);
   }
 
-  .show-more-btn {
-    padding: 0 12px;
-    background: transparent;
-    border-color: transparent;
-    color: var(--ui-text);
+  .show-more {
     display: flex;
-    width: fit-content;
     margin: 15px auto 0;
-  }
-
-  .show-more-btn:hover:not(:disabled) {
-    background: var(--ui-hover);
   }
 
   .search-input {
@@ -425,40 +343,12 @@
     cursor: pointer;
   }
 
-  .delete-selected-btn {
-    background: var(--btn-red);
-    border-color: transparent;
-    color: var(--on-red);
-  }
-
-  .delete-selected-btn:hover:not(:disabled) {
-    background: var(--btn-red-hover);
-  }
-
   .row-actions {
     white-space: nowrap;
   }
 
   .row-actions button + button {
     margin-left: 6px;
-  }
-
-  .manage-btn {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .manage-btn:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  .manage-btn,
-  .delete-btn {
-    min-height: 32px;
-    padding: 0 12px;
-    font-size: var(--font-size-md);
-    border-radius: 8px;
   }
 
   .bulk-status:empty {
@@ -486,43 +376,9 @@
   }
 
   .dismiss-btn {
-    display: inline-grid;
-    place-items: center;
-    flex-shrink: 0;
     width: 28px;
+    min-height: 28px;
     height: 28px;
-    padding: 0;
-    border: none;
     border-radius: 6px;
-    background: transparent;
-    color: var(--ui-text-muted);
-    font-size: var(--font-size-xl);
-    line-height: 1;
-    cursor: pointer;
-  }
-
-  .dismiss-btn:hover {
-    background: var(--ui-hover);
-    color: var(--ui-text);
-  }
-
-  .dismiss-btn:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .spinner {
-    width: 14px;
-    height: 14px;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    border-radius: 50%;
-    animation: bulk-spin 0.8s linear infinite;
-  }
-
-  @keyframes bulk-spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 </style>

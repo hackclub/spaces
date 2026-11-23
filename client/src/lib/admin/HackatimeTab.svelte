@@ -172,7 +172,7 @@
       <details class="maintenance">
         <summary>Maintenance</summary>
         <div class="import">
-          <button class="btn" on:click={recalculate} disabled={importing} title="Recounts every space's time from Hackatime, counting each gap between heartbeats up to 2 minutes like Hackatime does">Recalculate time</button>
+          <button class="btn btn-secondary" on:click={recalculate} disabled={importing} title="Recounts every space's time from Hackatime, counting each gap between heartbeats up to 2 minutes like Hackatime does">Recalculate time</button>
         </div>
         {#if importMessage}<p class="note" role="status">{importMessage}</p>{/if}
       </details>
@@ -195,7 +195,7 @@
               {@const key = `${person.userId}|${person.hackatimeUserId}`}
               <tr>
                 <td>
-                  <button class="expand" aria-expanded={expanded.has(key)} on:click={() => toggle(key)}>
+                  <button class="btn btn-quiet btn-sm expand" aria-expanded={expanded.has(key)} on:click={() => toggle(key)}>
                     <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
                     {#if person.username}
                       <strong>{person.username}</strong> <span class="sub">{person.email}</span>
@@ -389,54 +389,6 @@
     margin: 12px 0 0;
   }
 
-  .btn,
-  .expand {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .btn:active:not(:disabled),
-  .expand:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .btn:focus-visible,
-  .expand:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .btn:disabled,
-  .expand:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .btn {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .btn:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
   .table-wrap {
     overflow-x: auto;
     margin-top: 16px;
@@ -478,10 +430,6 @@
 
   .expand strong {
     color: var(--ui-accent);
-  }
-
-  .expand:hover:not(:disabled) {
-    background: var(--ui-hover);
   }
 
   .chevron {

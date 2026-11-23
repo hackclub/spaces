@@ -25,10 +25,10 @@
     use:focusOnMount
     on:keydown={(e) => e.key === "Escape" && dispatch("cancel")}
   />
-  <button type="submit" class="icon-btn save" title="Save name" aria-label="Save name" disabled={saving}>
+  <button type="submit" class="btn btn-icon btn-sm save" title="Save name" aria-label="Save name" disabled={saving}>
     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
   </button>
-  <button type="button" class="icon-btn" title="Cancel" aria-label="Cancel renaming" on:click={() => dispatch("cancel")} disabled={saving}>
+  <button type="button" class="btn btn-icon btn-sm" title="Cancel" aria-label="Cancel renaming" on:click={() => dispatch("cancel")} disabled={saving}>
     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
   </button>
 </form>

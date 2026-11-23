@@ -116,8 +116,8 @@
       {#if request.warning}<p class="warn">{request.warning}</p>{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="actions">
-        <button type="button" class="btn outlined" bind:this={cancelButton} on:click={cancel} disabled={busy}>Cancel</button>
-        <button type="button" class="btn danger" on:click={confirm} disabled={busy}>
+        <button type="button" class="btn btn-secondary" bind:this={cancelButton} on:click={cancel} disabled={busy}>Cancel</button>
+        <button type="button" class="btn btn-danger" on:click={confirm} disabled={busy}>
           {#if busy}<span class="spinner" aria-hidden="true"></span>{request.busyLabel || request.confirmLabel}{:else}{request.confirmLabel}{/if}
         </button>
       </div>
@@ -223,73 +223,6 @@
     justify-content: flex-end;
     gap: 8px;
     margin-top: 20px;
-  }
-
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .btn:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .outlined {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .outlined:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  .danger {
-    background: var(--btn-red);
-    color: var(--on-red);
-  }
-
-  .danger:hover:not(:disabled) {
-    background: var(--btn-red-hover);
-  }
-
-  .spinner {
-    width: 14px;
-    height: 14px;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    border-radius: 50%;
-    animation: confirm-spin 0.8s linear infinite;
-  }
-
-  @keyframes confirm-spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {

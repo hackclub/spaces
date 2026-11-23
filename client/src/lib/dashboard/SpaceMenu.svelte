@@ -55,7 +55,7 @@
 <div class="space-menu" bind:this={root}>
   <button
     type="button"
-    class="icon-btn tool"
+    class="btn btn-icon"
     aria-label={`More actions for ${label}`}
     aria-haspopup="menu"
     aria-expanded={open}

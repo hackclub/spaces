@@ -16,7 +16,7 @@
       <p>Connect your club to see its details and ships here. Club members can also create spaces without a verified Hack Club account.</p>
       <p class="hint">We'll look for <strong>{email}</strong> on club leader and member lists. <a href="/settings">Change email</a></p>
     </div>
-    <button class="btn-primary" on:click={() => dispatch("connect")} disabled={loading}>
+    <button class="btn btn-primary" on:click={() => dispatch("connect")} disabled={loading}>
       {loading ? "Connecting…" : "Connect club"}
     </button>
   </div>
@@ -86,47 +86,8 @@
     }
   }
 
-  .btn-primary {
+  .btn {
     flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .btn-primary:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .btn-primary:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .btn-primary:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .btn-primary {
-    background: var(--btn-red);
-    color: var(--on-red);
-  }
-
-  .btn-primary:hover:not(:disabled) {
-    background: var(--btn-red-hover);
   }
 
   .error {

@@ -155,13 +155,13 @@
       <p class="note">Locked {new Date(space.locked_at).toLocaleString()}{space.locked_reason ? `: ${space.locked_reason}` : ''}</p>
       <div class="row">
         <input type="text" placeholder="Note for the log (optional)" bind:value={unlockNote} maxlength="1000" />
-        <button class="btn" disabled={busy !== ''} on:click={unlock}>{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}</button>
+        <button class="btn btn-secondary" disabled={busy !== ''} on:click={unlock}>{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}</button>
       </div>
     {:else}
       <p class="note">Stops the space and signs everyone out of it. The owner can't start, delete or change it, and sees this reason on their dashboard.</p>
       <div class="row">
         <input type="text" placeholder="Reason (the owner sees this)" bind:value={lockReason} maxlength="1000" />
-        <button class="lock-btn" disabled={busy !== ''} on:click={lock}>{busy === 'lock' ? 'Locking...' : 'Lock space'}</button>
+        <button class="btn btn-warning" disabled={busy !== ''} on:click={lock}>{busy === 'lock' ? 'Locking...' : 'Lock space'}</button>
       </div>
     {/if}
   </section>
@@ -172,10 +172,10 @@
     <h3>Hackatime stats</h3>
     {#if space.hackatime_excluded}
       <p class="note">This space's time is left out of the Hackatime tab. Hackatime itself still has it.</p>
-      <button class="btn" disabled={busy !== ''} on:click={() => setHackatimeExcluded(false)}>{busy === 'hackatime' ? 'Saving...' : 'Count it again'}</button>
+      <button class="btn btn-secondary" disabled={busy !== ''} on:click={() => setHackatimeExcluded(false)}>{busy === 'hackatime' ? 'Saving...' : 'Count it again'}</button>
     {:else}
       <p class="note">Leave this space's time out of the Hackatime tab, for test spaces. Hackatime itself still keeps it.</p>
-      <button class="btn" disabled={busy !== ''} on:click={() => setHackatimeExcluded(true)}>{busy === 'hackatime' ? 'Saving...' : 'Leave out of stats'}</button>
+      <button class="btn btn-secondary" disabled={busy !== ''} on:click={() => setHackatimeExcluded(true)}>{busy === 'hackatime' ? 'Saving...' : 'Leave out of stats'}</button>
     {/if}
   </section>
   {/if}
@@ -190,7 +190,7 @@
     <p class="note">Opens the space as if you were its owner, in a new tab. You can change anything, so use this only when the file explorer isn't enough. If the space is stopped or locked, only its app starts, for you, and it's stopped again when you close this window.</p>
     <div class="row">
       <input type="text" placeholder="Reason (for the log)" bind:value={accessReason} maxlength="1000" />
-      <button class="btn" disabled={opening} on:click={fullAccess}>{opening ? 'Opening...' : 'Open space'}</button>
+      <button class="btn btn-secondary" disabled={opening} on:click={fullAccess}>{opening ? 'Opening...' : 'Open space'}</button>
     </div>
     {#if opening}<p class="note">Starting the space if needed, this can take up to a minute...</p>{/if}
     {#if accessError}<p class="result error">{accessError}</p>{/if}
@@ -215,44 +215,6 @@
   .muted {
     color: var(--ui-text-muted);
     font-weight: normal;
-  }
-
-  .btn,
-  .lock-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .btn:active:not(:disabled),
-  .lock-btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .btn:focus-visible,
-  .lock-btn:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .btn:disabled,
-  .lock-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
   }
 
   .badges {
@@ -293,26 +255,6 @@
     padding: 6px 8px;
     border: 1px solid var(--ui-border);
     border-radius: 4px;
-  }
-
-  .btn {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .btn:hover:not(:disabled) {
-    background: var(--ui-hover);
-  }
-
-  .lock-btn {
-    background: var(--btn-orange);
-    border-color: transparent;
-    color: var(--on-orange);
-  }
-
-  .lock-btn:hover:not(:disabled) {
-    background: var(--btn-orange-hover);
   }
 
   .note {

@@ -159,7 +159,7 @@
           <div class="error-message">{oauthError}</div>
         {/if}
 
-        <button class="hackclub-button" type="button" on:click={loginWithHackClub}>
+        <button class="btn btn-primary btn-lg btn-block hackclub-button" type="button" on:click={loginWithHackClub}>
           <span class="hackclub-icon" aria-hidden="true">{@html FlagIcon}</span>
           Continue with Hack Club
         </button>
@@ -189,13 +189,13 @@
             <div class="error-message">{error}</div>
           {/if}
 
-          <button class="secondary-button email-button" type="submit" disabled={loading || !email}>
+          <button class="btn btn-secondary btn-lg btn-block" type="submit" disabled={loading || !email}>
             {loading ? 'Sending code...' : 'Continue with email'}
           </button>
         </form>
 
         <div class="auth-mode-switch">
-          Club member? <button type="button" class="auth-mode-link" on:click={() => dispatch('clubmember')}>Use club member sign-in</button>
+          Club member? <button type="button" class="link-button" on:click={() => dispatch('clubmember')}>Use club member sign-in</button>
         </div>
       {:else}
         <div class="verification-notice">
@@ -249,22 +249,22 @@
           {/if}
 
           {#if needsAccount}
-            <button class="primary-button" type="submit" disabled={loading || !verificationCode || !username}>
+            <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !verificationCode || !username}>
               {loading ? 'Creating account...' : 'Create account'}
             </button>
           {:else}
-            <button class="primary-button" type="submit" disabled={loading || !verificationCode}>
+            <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !verificationCode}>
               {loading ? 'Signing in...' : 'Sign in'}
             </button>
           {/if}
 
-          <button class="secondary-button" type="button" on:click={resendCode} disabled={resending || resendCooldown > 0}>
+          <button class="btn btn-secondary btn-lg btn-block secondary-button" type="button" on:click={resendCode} disabled={resending || resendCooldown > 0}>
             {resending ? 'Sending...' : resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
           </button>
 
           <p class="resend-status" role="status">{resendNotice}</p>
 
-          <button class="quiet-button" type="button" on:click={useDifferentEmail}>
+          <button class="btn btn-quiet btn-block quiet-button" type="button" on:click={useDifferentEmail}>
             Use a different email
           </button>
         </form>

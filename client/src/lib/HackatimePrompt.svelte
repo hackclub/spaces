@@ -58,8 +58,8 @@
       </p>
       {#if error}<p class="error">{error}</p>{/if}
       <div class="actions">
-        <button class="secondary" on:click={later} disabled={loading}>Maybe later</button>
-        <button class="primary" on:click={connect} disabled={loading}>
+        <button class="btn btn-secondary" on:click={later} disabled={loading}>Maybe later</button>
+        <button class="btn btn-primary" on:click={connect} disabled={loading}>
           {loading ? "Redirecting…" : "Yes, connect Hackatime"}
         </button>
       </div>
@@ -113,57 +113,6 @@
     gap: 8px;
     justify-content: flex-end;
     flex-wrap: wrap;
-  }
-
-  .actions button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    font-family: Phantom Sans, sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    line-height: 1.2;
-    cursor: pointer;
-    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .actions button:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .actions button:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
-  .actions button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .primary {
-    background: var(--btn-red);
-    color: var(--on-red);
-  }
-
-  .primary:hover:not(:disabled) {
-    background: var(--btn-red-hover);
-  }
-
-  .secondary {
-    background: transparent;
-    border-color: var(--ui-border);
-    color: var(--ui-text);
-  }
-
-  .secondary:hover:not(:disabled) {
-    background: var(--ui-hover);
   }
 
   .toast {

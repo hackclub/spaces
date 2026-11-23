@@ -48,8 +48,8 @@
       </p>
       {#if switchError}<p class="error-message small">{switchError}</p>{/if}
       <div class="switch-actions">
-        <button class="btn-secondary" on:click={openWithoutSwitching} disabled={switchConnecting}>Not now</button>
-        <button class="btn-primary" on:click={connectHackatimeFromPrompt} disabled={switchConnecting}>
+        <button class="btn btn-secondary" on:click={openWithoutSwitching} disabled={switchConnecting}>Not now</button>
+        <button class="btn btn-primary" on:click={connectHackatimeFromPrompt} disabled={switchConnecting}>
           {switchConnecting ? "Redirecting…" : "Connect Hackatime"}
         </button>
       </div>
