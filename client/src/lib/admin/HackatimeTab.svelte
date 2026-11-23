@@ -2,6 +2,7 @@
   import { getHackatimeReport, recalculateHackatime } from '../api/admin.js';
   import StatChart from '../components/StatChart.svelte';
   import InfoTip from './InfoTip.svelte';
+  import { formatDate, formatDateTime } from '../dates.js';
 
   export let canImport = false;
 
@@ -22,8 +23,6 @@
   let importMessage = '';
 
   const hours = (seconds) => `${(seconds / 3600).toFixed(1)} h`;
-  const when = (value) => (value ? new Date(value).toLocaleString() : '—');
-  const day = (value) => (value ? new Date(value).toLocaleDateString() : '—');
   const percent = (share) => `${(share * 100).toFixed(share > 0 && share < 0.01 ? 1 : 0)}%`;
 
   async function load() {
@@ -107,7 +106,7 @@
         <h3>
           Total
           <InfoTip label="What's counted">
-            Time from Nov 1, 2026 until spaces started tagging their Hackatime heartbeats{report.trackingSince ? ` on ${day(report.trackingSince)}` : ''} can't be told apart from other machines, so it isn't counted.
+            Time from Nov 1, 2026 until spaces started tagging their Hackatime heartbeats{report.trackingSince ? ` on ${formatDate(report.trackingSince)}` : ''} can't be told apart from other machines, so it isn't counted.
           </InfoTip>
         </h3>
         <p class="big">{hours(report.totalSeconds)}</p>
@@ -117,8 +116,8 @@
       </div>
       <div class="card">
         <h3>Activity</h3>
-        <p class="range">{when(report.firstAt)}</p>
-        <p class="sub">to {when(report.lastAt)}</p>
+        <p class="range">{formatDateTime(report.firstAt)}</p>
+        <p class="sub">to {formatDateTime(report.lastAt)}</p>
       </div>
     </div>
 
@@ -157,7 +156,7 @@
               <td>{item.spaces > item.totalSpaces ? item.spaces : `${item.spaces} of ${item.totalSpaces}`}</td>
               <td>{item.people ? hours(item.seconds / item.people) : '—'}</td>
               <td>{item.activeDays}</td>
-              <td>{when(item.lastAt)}</td>
+              <td>{formatDateTime(item.lastAt)}</td>
             </tr>
           {/each}
         </tbody>
@@ -206,8 +205,8 @@
                 </td>
                 <td>{hours(person.seconds)}</td>
                 <td>{person.spaces.length}</td>
-                <td>{when(person.firstAt)}</td>
-                <td>{when(person.lastAt)}</td>
+                <td>{formatDateTime(person.firstAt)}</td>
+                <td>{formatDateTime(person.lastAt)}</td>
               </tr>
               {#if expanded.has(key)}
                 {#each person.spaces as space (`${space.machine}|${space.source}`)}
@@ -221,8 +220,8 @@
                     </td>
                     <td>{hours(space.seconds)}</td>
                     <td></td>
-                    <td>{when(space.firstAt)}</td>
-                    <td>{when(space.lastAt)}</td>
+                    <td>{formatDateTime(space.firstAt)}</td>
+                    <td>{formatDateTime(space.lastAt)}</td>
                   </tr>
                 {/each}
               {/if}

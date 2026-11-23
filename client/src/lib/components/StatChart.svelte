@@ -1,4 +1,6 @@
 <script>
+  import { formatShortDay } from '../dates.js';
+
   export let title = '';
   export let rows = [];
   export let key = '';
@@ -31,10 +33,6 @@
     const bottom = Math.floor(low / step) * step;
     const top = Math.max(Math.ceil(high / step) * step, bottom + step);
     return [bottom, top];
-  }
-
-  function shortDay(day) {
-    return new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
   }
 
   function barPath(x, y, width, height) {
@@ -75,7 +73,7 @@
           <text class="axis" x={LEFT - 6} y={yOf(tick) + 4} text-anchor="end">{format(tick)}</text>
         {/each}
         {#each labelDays as i}
-          <text class="axis" x={xOf(i)} y={HEIGHT - 6} text-anchor={i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'}>{shortDay(rows[i].day)}</text>
+          <text class="axis" x={xOf(i)} y={HEIGHT - 6} text-anchor={i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'}>{formatShortDay(rows[i].day)}</text>
         {/each}
 
         {#if kind === 'line'}
@@ -114,7 +112,7 @@
       </svg>
       {#if hoveredRow}
         <div class="tooltip" style="left: {tipLeft}%; transform: translateX({tipShift})">
-          <strong>{shortDay(hoveredRow.day)}</strong>
+          <strong>{formatShortDay(hoveredRow.day)}</strong>
           {#if hoveredRow[key] === null}
             <span>Not recorded yet</span>
           {:else}

@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher } from "svelte";
+  import { formatDate } from "../dates.js";
 
   export let club;
   export let loading = false;
@@ -11,10 +12,6 @@
     return role === "leader" ? "role-leader" : "role-member";
   }
 
-  function formatDate(dateString) {
-    if (!dateString) return "Unknown";
-    return new Date(dateString).toLocaleDateString();
-  }
 </script>
 
 <div class="club-info-card">
@@ -64,7 +61,7 @@
 
     <div class="detail-row">
       <span class="label">Last verified:</span>
-      <span class="value">{formatDate(club.lastVerifiedAt)}</span>
+      <span class="value">{formatDate(club.lastVerifiedAt, "Unknown")}</span>
     </div>
   </div>
 

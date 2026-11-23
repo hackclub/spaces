@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher, onDestroy, onMount, tick } from "svelte";
+  import { timeAgo } from "../dates.js";
 
   export let value = "";
   export let repos = [];
@@ -11,15 +12,6 @@
 
   const dispatch = createEventDispatcher();
   const listId = `${id}-options`;
-  const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-  const UNITS = [
-    ["year", 365 * 24 * 3600],
-    ["month", 30 * 24 * 3600],
-    ["week", 7 * 24 * 3600],
-    ["day", 24 * 3600],
-    ["hour", 3600],
-    ["minute", 60],
-  ];
 
   let open = false;
   let active = -1;
@@ -60,14 +52,7 @@
     };
   });
 
-  const pushedAgo = (stamp) => {
-    if (!stamp) return "";
-    const seconds = (new Date(stamp).getTime() - Date.now()) / 1000;
-    for (const [unit, size] of UNITS) {
-      if (Math.abs(seconds) >= size) return `Pushed ${relative.format(Math.round(seconds / size), unit)}`;
-    }
-    return "Pushed just now";
-  };
+  const pushedAgo = (stamp) => (stamp ? `Pushed ${timeAgo(stamp)}` : "");
 
   const searchText = (text) => {
     const trimmed = (text || "").trim().toLowerCase();

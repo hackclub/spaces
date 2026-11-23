@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { errorMessage } from '../api/client.js';
   import { getLogs } from '../api/admin.js';
+  import { formatDateTime } from '../dates.js';
 
   const LABELS = {
     'user.limits': 'Changed limits',
@@ -148,7 +149,7 @@
       <tbody>
         {#each entries as entry (entry.id)}
           <tr>
-            <td>{new Date(entry.created_at).toLocaleString()}</td>
+            <td class="nowrap">{formatDateTime(entry.created_at)}</td>
             <td>{entry.actor_email ?? '—'}</td>
             <td>{label(entry.action)}</td>
             <td>{target(entry)}</td>
@@ -209,6 +210,10 @@
   th {
     background-color: var(--ui-surface-alt);
     font-weight: bold;
+  }
+
+  .nowrap {
+    white-space: nowrap;
   }
 
   .details {

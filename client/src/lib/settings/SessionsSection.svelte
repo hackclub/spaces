@@ -2,15 +2,13 @@
   import { onMount } from "svelte";
   import { errorMessage } from "../api/client.js";
   import * as usersApi from "../api/users.js";
+  import { formatDate } from "../dates.js";
 
   const LOGIN_METHODS = {
     hackclub: "Hack Club",
     email: "an email code",
     password: "a club password",
   };
-
-  const formatDate = (value) =>
-    new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
   let sessions = [];
   let sessionsLoading = true;

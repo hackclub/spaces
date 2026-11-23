@@ -4,6 +4,7 @@
   import { errorMessage } from '../api/client.js';
   import * as moderationApi from '../api/moderation.js';
   import Modal from '../components/Modal.svelte';
+  import { formatDateTime } from '../dates.js';
   import ModerationFiles from './ModerationFiles.svelte';
   import { userData } from '../../stores/user.svelte';
 
@@ -152,7 +153,7 @@
   <section>
     <h3>Lock</h3>
     {#if space.locked_at}
-      <p class="note">Locked {new Date(space.locked_at).toLocaleString()}{space.locked_reason ? `: ${space.locked_reason}` : ''}</p>
+      <p class="note">Locked {formatDateTime(space.locked_at)}{space.locked_reason ? `: ${space.locked_reason}` : ''}</p>
       <div class="row">
         <input type="text" placeholder="Note for the log (optional)" bind:value={unlockNote} maxlength="1000" />
         <button class="btn btn-secondary" disabled={busy !== ''} on:click={unlock}>{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}</button>

@@ -1,7 +1,7 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import * as adminApi from '../api/admin.js';
-  import { formatHours } from './helpers.js';
+  import { formatDateTime, formatHours } from './helpers.js';
 
   export let usage = null;
   export let usageDays = 7;
@@ -43,7 +43,7 @@
 </div>
 <p class="stat-sub">
   Time spaces were running, per person, including spaces running now. Rows are highlighted when someone averaged more than {HEAVY_HOURS_PER_DAY} hours a day.
-  Recording started on 2 Nov 2026, so longer periods fill in over time.
+  Recording started on Nov 2, 2026, so longer periods fill in over time.
 </p>
 {#if loadingUsage && !(usage && usage.days === usageDays)}
   <p class="loading-note">Loading usage...</p>
@@ -74,7 +74,7 @@
             <td>{formatHours(user.longest_hours)}</td>
             <td>{user.active_days}</td>
             <td>{user.running_now ? 'Running' : '—'}</td>
-            <td>{user.last_started ? new Date(user.last_started).toLocaleString() : '—'}</td>
+            <td>{formatDateTime(user.last_started)}</td>
           </tr>
         {:else}
           <tr><td colspan="9">No spaces ran in this period.</td></tr>

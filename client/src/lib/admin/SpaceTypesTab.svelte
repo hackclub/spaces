@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { listSpaceTypes, rebuildTemplates } from '../api/admin.js';
+  import { formatDateTime } from '../dates.js';
 
   let types = [];
   let loading = true;
@@ -22,7 +23,6 @@
     return `${value.toFixed(unit ? 1 : 0)} ${units[unit]}`;
   }
 
-  const when = (value) => (value ? new Date(value).toLocaleString() : '—');
 
   function versionText(item, version) {
     if (version.current) return version.current;
@@ -132,7 +132,7 @@
               <td>
                 {#if item.template}
                   <span class:ok={item.template.current} class="status">{templateStatus(item.template)}</span>
-                  <span class="sub">Built {when(item.template.builtAt)}</span>
+                  <span class="sub">Built {formatDateTime(item.template.builtAt)}</span>
                   <span class="sub">{formatBytes(item.template.sizeBytes)}</span>
                 {:else}
                   <span class="sub">No template, installs fresh each time</span>

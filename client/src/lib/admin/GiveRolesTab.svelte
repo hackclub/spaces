@@ -1,6 +1,7 @@
 <script>
   import { createEventDispatcher, onMount } from 'svelte';
   import { roleInviteAction } from '../api/admin.js';
+  import { formatDate } from '../dates.js';
   import { userData } from '../../stores/user.svelte';
 
   export let users = [];
@@ -128,7 +129,7 @@
           <li>
             <span>
               {invite.email}
-              <span class="meta">{invite.role_name}{invite.granted_by ? ` · from ${invite.granted_by}` : ''} · {new Date(invite.created_at).toLocaleDateString()}</span>
+              <span class="meta">{invite.role_name}{invite.granted_by ? ` · from ${invite.granted_by}` : ''} · {formatDate(invite.created_at)}</span>
             </span>
             <button class="btn btn-secondary btn-sm" disabled={busy !== ''} on:click={() => set(invite.email, invite.role_id, false, `invite-${invite.id}`)}>
               {busy === `invite-${invite.id}` ? 'Removing...' : 'Remove'}
