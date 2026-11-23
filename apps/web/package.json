@@ -12,15 +12,19 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "svelte-check --tsconfig ./jsconfig.json",
-    "cupid:update": "node scripts/update-cupid.mjs"
+    "cupid:update": "node scripts/update-cupid.mjs",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "svelte": "^5.57.3",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "vitest": "5.1.0"
   }
 }

@@ -51,6 +51,17 @@ Source files have no comments: name things so they don't need one. The commit th
 npm test
 ```
 
+That runs the API tests with `node:test` and the website tests with Vitest. The API tests that need a database are skipped unless `TEST_DATABASE_URL` points at a throwaway Postgres database whose name contains `test`; they drop and rebuild its schema, so never point it at real data. With the database from `docker-compose.yml`:
+
+```bash
+docker compose exec postgres createdb -U postgres spaces_test
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/spaces_test npm test
+```
+
+Vercel Sandbox and Airtable are faked in the tests, and any request to a host other than localhost fails, so tests never reach a real service.
+
+`npm run test:e2e -w @hackclub/spaces-web` builds the website and runs the Playwright smoke test against it with the API faked. Run `npx playwright install chromium` once first, or set `PLAYWRIGHT_CHANNEL=msedge` or `chrome` to use a browser you already have.
+
 Also make sure the website still builds: `npm run build`.
 
 ## Migrations

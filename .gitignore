@@ -10,3 +10,5 @@ AGENTS.md
 .idea
 .DS_Store
 .claude
+test-results
+playwright-report

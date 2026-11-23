@@ -9,6 +9,7 @@ const nodeFiles = [
   'apps/api/**/*.js',
   'apps/web/scripts/**/*.mjs',
   'apps/web/vite.config.js',
+  'apps/web/playwright.config.js',
   'apps/space-runtime/desktop/**/*.mjs',
   'apps/space-runtime/love/server.mjs',
   'apps/space-runtime/shared/**/*.mjs',
@@ -30,6 +31,10 @@ export default [
     languageOptions: { globals: globals.browser },
   },
   {
+    files: ['apps/web/test/**/*.js', 'apps/web/e2e/**/*.js'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
     files: ['apps/web/public/theme-init.js'],
     languageOptions: { sourceType: 'script' },
   },
@@ -43,6 +48,13 @@ export default [
       'svelte/require-each-key': 'off',
       // Sets and Maps in state are replaced on every change, and local ones aren't state.
       'svelte/prefer-svelte-reactivity': 'off',
+    },
+  },
+  {
+    files: ['apps/api/test/**'],
+    rules: {
+      // The tests fake modules with node:test, which Node 24 still marks experimental.
+      'n/no-unsupported-features/node-builtins': ['error', { ignores: ['test.mock.module'] }],
     },
   },
   {

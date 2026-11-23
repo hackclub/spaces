@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/index.js",
     "start": "node --env-file-if-exists=../../.env src/index.js",
-    "test": "node --test",
+    "test": "node --test --test-concurrency=1 --experimental-test-module-mocks --disable-warning=ExperimentalWarning \"test/**/*.test.js\"",
     "typecheck": "tsc -p jsconfig.json",
     "db:migrate": "node --env-file-if-exists=../../.env ../../node_modules/knex/bin/cli.js migrate:latest",
     "db:rollback": "node --env-file-if-exists=../../.env ../../node_modules/knex/bin/cli.js migrate:rollback",
