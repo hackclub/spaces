@@ -21,7 +21,7 @@
   let resendCooldown = 0;
   let resendTimer;
 
-  const RESEND_COOLDOWN_SECONDS = 30;
+  const RESEND_COOLDOWN_SECONDS = 60;
 
   onMount(() => {
     const queryParams = new URLSearchParams(window.location.search);
