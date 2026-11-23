@@ -1032,8 +1032,7 @@
 .clubs-button,
 .admin-button,
 .running-conflict-button,
-.clear-btn,
-.legacy-download {
+.clear-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1074,8 +1073,7 @@
 .clubs-button:active:not(:disabled),
 .admin-button:active:not(:disabled),
 .running-conflict-button:active:not(:disabled),
-.clear-btn:active:not(:disabled),
-.legacy-download:active:not(:disabled) {
+.clear-btn:active:not(:disabled) {
   transform: translateY(1px);
 }
 
@@ -1087,8 +1085,7 @@
 .clubs-button:focus-visible,
 .admin-button:focus-visible,
 .running-conflict-button:focus-visible,
-.clear-btn:focus-visible,
-.legacy-download:focus-visible {
+.clear-btn:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
@@ -1101,8 +1098,7 @@
 .clubs-button:disabled,
 .admin-button:disabled,
 .running-conflict-button:disabled,
-.clear-btn:disabled,
-.legacy-download:disabled {
+.clear-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -1343,38 +1339,6 @@
   color: var(--accent, #ec3750);
   cursor: pointer;
   text-decoration: underline;
-}
-
-.legacy-notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 20px;
-  margin-bottom: 24px;
-  background: var(--white);
-  border: 2px solid var(--orange);
-  border-radius: 8px;
-}
-
-.legacy-text {
-  font-size: 14px;
-  color: var(--slate);
-  line-height: 1.5;
-}
-
-.legacy-text strong {
-  color: var(--orange);
-}
-
-.legacy-download {
-  border-color: transparent;
-  background: var(--btn-red);
-  color: var(--on-red);
-}
-
-.legacy-download:hover:not(:disabled) {
-  background: var(--btn-red-hover);
 }
 
 .switch-overlay {

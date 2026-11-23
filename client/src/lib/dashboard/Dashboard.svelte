@@ -7,7 +7,6 @@
   import { userData } from "../../stores/user.svelte";
   import { confirmAction } from "../confirm.js";
   import DashboardHeader from "./DashboardHeader.svelte";
-  import LegacyGodotNotice from "./LegacyGodotNotice.svelte";
   import DashboardToolbar from "./DashboardToolbar.svelte";
   import CreateSpaceDialog from "./CreateSpaceDialog.svelte";
   import SpaceList from "./SpaceList.svelte";
@@ -249,8 +248,6 @@
   <DashboardHeader {username} {isAdmin} on:admin on:clubs on:settings on:signout />
 
   <div class="dashboard-content">
-    <LegacyGodotNotice />
-
     <DashboardToolbar bind:viewMode on:create={() => (showCreateForm = true)} on:refresh={loadSpaces} />
 
     <CreateSpaceDialog

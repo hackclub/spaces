@@ -40,9 +40,6 @@
     }
   ],
   "redirects": [
-    { "source": "/godot", "destination": "https://spaces.hackclub.com/", "permanent": false },
-    { "source": "/godot/:path((?!service\\.worker\\.js$).*)", "destination": "https://spaces.hackclub.com/", "permanent": false },
-    { "source": "/playground", "destination": "/", "permanent": false },
     {
       "source": "/love/:path*",
       "missing": [{ "type": "host", "value": "spaces-playground.hackclub.dev" }],
