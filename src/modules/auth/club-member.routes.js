@@ -1,13 +1,13 @@
 import express from 'express';
 import bcrypt from 'bcrypt';
 import { checkMemberStatus, checkLeaderStatus, getOrCreateClubByName, linkUserToClub } from '../clubs/clubs.service.js';
-import { verifyCode, consumeCode } from './verification.service.js';
+import { checkCode, signUpWithCode, accountData } from './signup.service.js';
 import { authLimiter, accountIpLimiter } from '../../lib/http/rate-limit.js';
 import { validate } from '../../lib/http/validate.js';
 import { z, email, username, newPassword, password, verificationCode } from '../../lib/schemas.js';
 import { createSession, setSessionCookie } from '../sessions/sessions.service.js';
-import { BadRequest, Conflict, Forbidden, NotFound, ServiceUnavailable, Unauthorized } from '../../lib/errors.js';
-import { findUserByEmail, findUserByEmailOrUsername, insertUser } from '../users/users.repo.js';
+import { Forbidden, NotFound, ServiceUnavailable, Unauthorized } from '../../lib/errors.js';
+import { findUserByEmail } from '../users/users.repo.js';
 
 const router = express.Router();
 
@@ -16,10 +16,7 @@ const SALT_ROUNDS = 12;
 router.post('/club-member/signup', accountIpLimiter, authLimiter, validate({ body: z.object({ email, username, password: newPassword, verificationCode }) }), async (req, res) => {
   const { email, username, password, verificationCode } = req.body;
 
-  const codeId = await verifyCode(email, verificationCode);
-  if (!codeId) {
-    throw new BadRequest('Invalid or expired verification code');
-  }
+  const codeId = await checkCode(email, verificationCode);
 
   const { isMember, clubName, failed: memberCheckFailed } = await checkMemberStatus(email);
   const { isLeader, failed: leaderCheckFailed } = await checkLeaderStatus(email);
@@ -38,25 +35,8 @@ router.post('/club-member/signup', accountIpLimiter, authLimiter, validate({ bod
 
   const role = 'member';
 
-  const existingUser = await findUserByEmailOrUsername(email, username);
-
-  if (existingUser) {
-    throw new Conflict(existingUser.email === email ? 'Email already registered' : 'Username already taken');
-  }
-
-  if (!(await consumeCode(codeId))) {
-    throw new BadRequest('Invalid or expired verification code');
-  }
-
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-
-  const [newUser] = await insertUser({
-    email,
-    username,
-    password_hash: passwordHash,
-    max_spaces: 3,
-    is_admin: false
-  });
+  const newUser = await signUpWithCode({ email, username, codeId, passwordHash });
 
   if (clubName) {
     try {
@@ -74,17 +54,7 @@ router.post('/club-member/signup', accountIpLimiter, authLimiter, validate({ bod
   res.status(201).json({
     success: true,
     message: 'Account created successfully',
-    data: {
-      id: newUser.id,
-      email: newUser.email,
-      username: newUser.username,
-      is_admin: newUser.is_admin,
-      hackatime_api_key: newUser.hackatime_api_key,
-      hackclub_id: newUser.hackclub_id,
-      hackclub_verification_status: newUser.hackclub_verification_status,
-      club_name: clubName,
-      club_role: role
-    }
+    data: accountData(newUser, { club_name: clubName, club_role: role })
   });
 });
 
@@ -114,24 +84,14 @@ router.post('/club-member/login', accountIpLimiter, authLimiter, validate({ body
   res.status(200).json({
     success: true,
     message: 'Login successful',
-    data: {
-      email: user.email,
-      username: user.username,
-      is_admin: user.is_admin,
-      hackatime_api_key: user.hackatime_api_key,
-      hackclub_id: user.hackclub_id,
-      hackclub_verification_status: user.hackclub_verification_status
-    }
+    data: accountData(user)
   });
 });
 
 router.post('/club-member/check', accountIpLimiter, authLimiter, validate({ body: z.object({ email, verificationCode }) }), async (req, res) => {
   const { email, verificationCode } = req.body;
 
-  const codeId = await verifyCode(email, verificationCode);
-  if (!codeId) {
-    throw new BadRequest('Invalid or expired verification code');
-  }
+  await checkCode(email, verificationCode);
 
   const existingUser = await findUserByEmail(email);
 

@@ -1,5 +1,5 @@
 import { checkVerification, isVerifiedStatus } from '../../integrations/hackclub-auth.js';
-import { updateVerificationStatus } from './users.repo.js';
+import { insertUser, updateVerificationStatus } from './users.repo.js';
 
 export { isVerifiedStatus };
 
@@ -24,4 +24,18 @@ export const ensureHackclubVerified = async (user) => {
     console.error('Error checking Hack Club verification:', error.message);
     return current || 'unknown';
   }
+};
+
+export const createUser = async ({ email, username, passwordHash = null, hackclub = null }) => {
+  const [user] = await insertUser({
+    email,
+    username,
+    ...(passwordHash ? { password_hash: passwordHash } : {}),
+    ...(hackclub ? {
+      hackclub_id: hackclub.id,
+      hackclub_verification_status: hackclub.verificationStatus,
+      hackclub_linked_at: new Date()
+    } : {})
+  });
+  return user;
 };

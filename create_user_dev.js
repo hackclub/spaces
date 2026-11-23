@@ -27,7 +27,6 @@ async function main() {
         .insert({
             email,
             username: "supercool",
-            max_spaces: 3,
             is_admin: true,
             hackclub_verification_status: "verified_eligible"
         })

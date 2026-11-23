@@ -106,13 +106,13 @@ const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) => pg.tr
   const active = spaces.filter((space) => space.id !== spaceId && (space.running || isBusy(space)));
 
   if (placeholder) {
-    const maxSpaces = user.max_spaces ?? 3;
+    const maxSpaces = user.max_spaces;
     if (spaces.length >= maxSpaces) {
       throw new Forbidden(`Maximum space limit reached (${maxSpaces} spaces)`, { code: "space_limit" });
     }
   }
 
-  const maxRunning = user.max_running ?? 1;
+  const maxRunning = user.max_running;
   if (active.length >= maxRunning) {
     throw runningLimitError(maxRunning);
   }

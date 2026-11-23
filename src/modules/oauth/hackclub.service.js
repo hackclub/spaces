@@ -6,9 +6,9 @@ import {
   findUserByHackclubId,
   findOtherUserByHackclubId,
   findOtherUserByEmail,
-  insertUser,
   updateUser
 } from '../users/users.repo.js';
+import { createUser } from '../users/users.service.js';
 
 const linkFields = (hackclubId, verificationStatus) => ({
   hackclub_id: hackclubId,
@@ -61,13 +61,7 @@ const signInOrSignUp = async ({ hackclubId, email, firstName, verificationStatus
     username = username + crypto.randomBytes(4).toString('hex');
   }
 
-  const [newUser] = await insertUser({
-    email,
-    username,
-    max_spaces: 3,
-    is_admin: false,
-    ...linkFields(hackclubId, verificationStatus)
-  });
+  const newUser = await createUser({ email, username, hackclub: { id: hackclubId, verificationStatus } });
 
   return { user: newUser, hasSession: false };
 };

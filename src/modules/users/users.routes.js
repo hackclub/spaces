@@ -54,9 +54,9 @@ router.get('/limits', requireAuth, async (req, res) => {
     success: true,
     data: {
       spaces: counts.spaces,
-      max_spaces: user.max_spaces ?? 3,
+      max_spaces: user.max_spaces,
       running: counts.running,
-      max_running: user.max_running ?? 1
+      max_running: user.max_running
     }
   });
 });
