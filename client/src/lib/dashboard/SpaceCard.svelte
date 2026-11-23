@@ -74,6 +74,7 @@
 
   $: label = typeLabel(spaceTypes, space.type);
   $: status = statusOf(space, loading, deleting, stoppingId);
+  $: startSeconds = isGuiType(spaceTypes, space.type) ? 30 : kindOf(spaceTypes, space.type) === "web" ? 8 : 15;
 </script>
 
 <div class="space-card" class:list-mode={listMode}>
@@ -175,10 +176,10 @@
 
   {#if loading === "starting"}
     <ProgressNotice
-      expectedSeconds={isGuiType(spaceTypes, space.type) ? 30 : kindOf(spaceTypes, space.type) === "web" ? 8 : 15}
+      expectedSeconds={startSeconds}
       steps={["Starting your machine...", isGuiType(spaceTypes, space.type) ? "Starting the desktop..." : kindOf(spaceTypes, space.type) === "web" ? "Starting the editor..." : "Starting VS Code..."]}
       done={started}
-      note="Your space picks up right where you left it. This usually takes a few seconds."
+      note={`Usually takes about ${startSeconds} seconds.`}
     />
   {/if}
 
