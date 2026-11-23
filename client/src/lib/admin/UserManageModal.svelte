@@ -104,7 +104,7 @@
   }
 </script>
 
-<Modal label="Manage {user.username}" on:close={close}>
+<Modal label="Manage {user.username}" busy={busy !== ''} on:close={close}>
   <svelte:fragment slot="title">{user.username}</svelte:fragment>
   <svelte:fragment slot="sub">{user.email} · ID {user.id}</svelte:fragment>
 

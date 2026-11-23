@@ -134,7 +134,7 @@
   }
 </script>
 
-<Modal label="Moderate space {space.id}" size="lg" on:close={close}>
+<Modal label="Moderate space {space.id}" size="lg" busy={busy !== '' || opening} on:close={close}>
   <svelte:fragment slot="title">{space.name ?? space.type} <span class="muted">#{space.id}</span></svelte:fragment>
   <svelte:fragment slot="sub">{space.type} · {space.username} ({space.email})</svelte:fragment>
 

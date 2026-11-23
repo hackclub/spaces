@@ -35,14 +35,20 @@
   }
 
   onMount(() => {
+    const opener = document.activeElement;
     dialog.showModal();
+    dialog.focus();
     tick().then(() => initialFocus?.focus());
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
   });
 </script>
 
 <dialog
   class="dialog dialog-{size}"
   bind:this={dialog}
+  tabindex="-1"
   aria-labelledby={$$slots.title ? titleId : undefined}
   aria-label={$$slots.title ? undefined : label}
   aria-busy={busy}

@@ -40,7 +40,7 @@
   }
 
   function remove() {
-    close();
+    close(true);
     dispatch("delete");
   }
 
