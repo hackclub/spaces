@@ -491,8 +491,8 @@
     font-size: var(--font-size-2xs);
     padding: 1px 6px;
     border-radius: 4px;
-    background: var(--ui-accent);
-    color: #fff;
+    background: var(--btn-blue);
+    color: var(--on-blue);
     margin-left: 4px;
   }
 

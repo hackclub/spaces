@@ -106,8 +106,8 @@
   border-radius: 4px;
   font-size: var(--font-size-2xs);
   font-weight: bold;
-  color: var(--white);
-  background: var(--purple);
+  color: var(--on-purple);
+  background: var(--btn-purple);
   vertical-align: middle;
 }
 
@@ -601,16 +601,6 @@
   text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
   text-underline-offset: 3px;
   cursor: help;
-}
-
-.status-badge {
-  flex-shrink: 0;
-  padding: 3px 10px;
-  border-radius: 99999px;
-  font-size: var(--font-size-sm);
-  font-weight: bold;
-  color: var(--white);
-  text-transform: capitalize;
 }
 
 .status-dot {

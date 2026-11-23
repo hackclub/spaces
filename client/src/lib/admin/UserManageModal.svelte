@@ -253,8 +253,8 @@
   }
 
   .badge.strong {
-    background: var(--ui-accent);
-    color: #fff;
+    background: var(--btn-blue);
+    color: var(--on-blue);
   }
 
   .settings {

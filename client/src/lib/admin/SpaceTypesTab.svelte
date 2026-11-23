@@ -225,8 +225,8 @@
   }
 
   .tag.beta {
-    background: var(--purple);
-    color: #fff;
+    background: var(--btn-purple);
+    color: var(--on-purple);
   }
 
   .versions {
