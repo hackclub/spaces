@@ -1,4 +1,5 @@
 import { ValidationError } from '../errors.js';
+import { id } from '../schemas.js';
 
 const PARTS = ['params', 'query', 'body'];
 
@@ -11,7 +12,7 @@ export const parse = (schema, value) => {
   const result = schema.safeParse(value);
   if (!result.success) {
     const { message, field } = firstIssue(result.error);
-    throw new ValidationError(message, { code: 'invalid_input', data: { field } });
+    throw new ValidationError(message, { code: 'invalid_input', data: field ? { field } : null });
   }
   return result.data;
 };
@@ -23,4 +24,16 @@ export const validate = (schemas) => (req, res, next) => {
     Object.defineProperty(req, part, { value, writable: true, configurable: true, enumerable: true });
   }
   next();
+};
+
+export const idParam = (message) => {
+  const schema = id(message);
+  return (req, res, next, value, name) => {
+    try {
+      req.params[name] = parse(schema, value);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
 };

@@ -3,9 +3,12 @@ import { requireAuth } from '../auth/auth.middleware.js';
 import { describeUserAgent } from '../../lib/user-agent.js';
 import { hashToken } from '../../lib/crypto.js';
 import { BadRequest, NotFound } from '../../lib/errors.js';
+import { idParam } from '../../lib/http/validate.js';
 import { listUserSessions, findUserSession, deleteUserSession, deleteOtherSessions } from './sessions.repo.js';
 
 const router = express.Router();
+
+router.param('id', idParam('Invalid session'));
 
 router.get('/sessions', requireAuth, async (req, res) => {
   const { user } = req;
@@ -29,10 +32,7 @@ router.get('/sessions', requireAuth, async (req, res) => {
 router.delete('/sessions/:id', requireAuth, async (req, res) => {
   const { user } = req;
 
-  const sessionId = Number.parseInt(req.params.id, 10);
-  if (!Number.isSafeInteger(sessionId)) {
-    throw new BadRequest('Invalid session');
-  }
+  const sessionId = req.params.id;
 
   const current = await findUserSession(user.id, sessionId);
   if (!current) {

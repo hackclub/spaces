@@ -11,7 +11,7 @@ import { getUsage } from '../spaces/space-runs.repo.js';
 import { getStats } from './stats.repo.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-log.repo.js';
 import { BadRequest, Forbidden, NotFound } from '../../lib/errors.js';
-import { validate } from '../../lib/http/validate.js';
+import { validate, idParam } from '../../lib/http/validate.js';
 import { z, emailField, integerId, flag } from '../../lib/schemas.js';
 import { findUserById } from '../users/users.repo.js';
 import { deleteAllUserSessions } from '../sessions/sessions.repo.js';
@@ -40,6 +40,9 @@ import {
 } from './admin.repo.js';
 
 const router = express.Router();
+
+router.param('userId', idParam('Invalid user ID'));
+router.param('spaceId', idParam('Invalid space ID'));
 
 const INACTIVE_DAYS = 90;
 

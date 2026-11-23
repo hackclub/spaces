@@ -17,13 +17,15 @@ import {
   MAX_DOWNLOAD_BYTES
 } from './moderation.service.js';
 import { BadRequest, Forbidden, NotFound } from '../../lib/errors.js';
-import { validate } from '../../lib/http/validate.js';
+import { validate, idParam } from '../../lib/http/validate.js';
 import { z, reason as reasonField } from '../../lib/schemas.js';
 import { findSpaceById } from '../spaces/spaces.repo.js';
 import { findUserById } from '../users/users.repo.js';
 import { setHackatimeExcluded } from './moderation.repo.js';
 
 const router = express.Router();
+
+router.param('spaceId', idParam('Invalid space ID'));
 
 const findSpace = async (req) => {
   const space = await findSpaceById(req.params.spaceId);

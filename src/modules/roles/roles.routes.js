@@ -3,7 +3,7 @@ import { requireSuperadmin } from '../admin/admin.middleware.js';
 import { logAdminAction } from '../admin/admin-log.repo.js';
 import { PERMISSIONS, cleanPermissions, isStaffRole } from './permissions.service.js';
 import { BadRequest, NotFound } from '../../lib/errors.js';
-import { validate } from '../../lib/http/validate.js';
+import { validate, idParam } from '../../lib/http/validate.js';
 import { z, integerId } from '../../lib/schemas.js';
 import { findUserById } from '../users/users.repo.js';
 import {
@@ -24,6 +24,8 @@ import {
 } from './roles.repo.js';
 
 const router = express.Router();
+
+router.param('roleId', idParam('Invalid role ID'));
 
 router.use(requireSuperadmin);
 

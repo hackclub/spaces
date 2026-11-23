@@ -76,7 +76,7 @@ const createGuiSandbox = async (sandboxName, type, config) => {
   return createSandbox(sandboxName, options);
 };
 
-const runningLimitError = (maxRunning) => new BadRequest(maxRunning === 1
+const runningLimitError = (maxRunning) => new Conflict(maxRunning === 1
   ? "You can only have one space running at a time. Please stop your other space first."
   : maxRunning === 0
     ? "You can't start spaces right now."

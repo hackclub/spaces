@@ -7,8 +7,11 @@ import { findOwnedSpace, toggleOwnedFavorite, renameOwnedSpace } from "./spaces.
 import { containerOpsLimiter } from "../../lib/http/rate-limit.js";
 import { requireAuth } from "../auth/auth.middleware.js";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors.js";
+import { idParam } from "../../lib/http/validate.js";
 
 const router = express.Router();
+
+router.param("spaceId", idParam("Invalid space ID"));
 
 router.use(requireAuth);
 
