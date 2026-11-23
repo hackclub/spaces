@@ -5,6 +5,10 @@ const TOKEN_URL = 'https://auth.hackclub.com/oauth/token';
 const ME_URL = 'https://auth.hackclub.com/api/v1/me';
 const CHECK_URL = 'https://auth.hackclub.com/api/external/check';
 
+export const VERIFIED_STATUSES = ['verified', 'verified_eligible', 'verified_but_over_18'];
+
+export const isVerifiedStatus = (status) => VERIFIED_STATUSES.includes(status);
+
 export const authorizeUrl = ({ state, codeChallenge }) => {
   const url = new URL(AUTHORIZE_URL);
   url.searchParams.set('client_id', config.hackclubAuth.clientId);
@@ -34,4 +38,11 @@ export const requestIdentity = (accessToken) => fetch(ME_URL, {
   headers: { 'Authorization': `Bearer ${accessToken}` }
 });
 
-export const requestVerificationStatus = (email) => fetch(`${CHECK_URL}?email=${encodeURIComponent(email)}`);
+export const checkVerification = async (email) => {
+  const response = await fetch(`${CHECK_URL}?email=${encodeURIComponent(email)}`, { signal: AbortSignal.timeout(10000) });
+  if (!response.ok) {
+    throw new Error(`Hack Club verification check answered ${response.status}`);
+  }
+  const data = await response.json();
+  return data.result || 'not_found';
+};

@@ -5,7 +5,7 @@ import { oauthLoginLimiter } from '../../lib/http/rate-limit.js';
 import { normalizeEmail } from '../../lib/validation.js';
 import { BadGateway, BadRequest } from '../../lib/errors.js';
 import { createPkcePair, randomHex, safeEqual } from '../../lib/crypto.js';
-import { authorizeUrl, requestAccessToken, requestIdentity, requestVerificationStatus } from '../../integrations/hackclub-auth.js';
+import { authorizeUrl, requestAccessToken, requestIdentity, checkVerification } from '../../integrations/hackclub-auth.js';
 import { updateVerificationStatus } from '../users/users.repo.js';
 import { deleteStatesOlderThan, insertState, findHackclubState, deleteState } from './oauth.repo.js';
 import { resolveHackclubUser } from './hackclub.service.js';
@@ -179,26 +179,19 @@ router.get('/status', requireAuth, async (req, res) => {
 router.post('/refresh-verification', requireAuth, async (req, res) => {
   const { user } = req;
 
-  const checkResponse = await requestVerificationStatus(user.email);
-
-  if (!checkResponse.ok) {
-    throw new BadGateway('Unable to verify status with Hack Club');
+  let status;
+  try {
+    status = await checkVerification(user.email);
+  } catch (error) {
+    throw new BadGateway('Unable to verify status with Hack Club', { cause: error });
   }
 
-  const checkData = await checkResponse.json();
-  const newStatus = checkData.result || 'not_found';
-
-  let normalizedStatus = newStatus;
-  if (newStatus === 'verified_eligible' || newStatus === 'verified_but_over_18') {
-    normalizedStatus = newStatus;
-  }
-
-  await updateVerificationStatus(user.id, normalizedStatus);
+  await updateVerificationStatus(user.id, status);
 
   res.json({
     success: true,
     data: {
-      verification_status: normalizedStatus
+      verification_status: status
     }
   });
 });

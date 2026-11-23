@@ -1,5 +1,5 @@
 import pg from "../../lib/db.js";
-import { ensureHackclubVerified } from "../users/users.service.js";
+import { ensureHackclubVerified, isVerifiedStatus } from "../users/users.service.js";
 import { getUserPrimaryMembership } from "../clubs/clubs.service.js";
 import { recordRunStart, recordRunStop } from "./space-runs.repo.js";
 import { findTemplate } from "./templates.service.js";
@@ -163,7 +163,7 @@ export const createContainer = async (actor, type, name, repo = null, { github: 
     const membership = await getUserPrimaryMembership(user.id);
     if (!membership) {
       const verificationStatus = await ensureHackclubVerified(user);
-      if (!['verified', 'verified_eligible', 'verified_but_over_18'].includes(verificationStatus)) {
+      if (!isVerifiedStatus(verificationStatus)) {
         throw new Forbidden("You must be a verified Hack Club member or a club member to create a space. Please link your Hack Club account and complete verification, or link to a club.", { code: "verification_required" });
       }
     }
