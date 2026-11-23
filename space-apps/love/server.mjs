@@ -6,12 +6,10 @@ import path from "path";
 import crypto from "crypto";
 import { spawn } from "child_process";
 import { fileURLToPath } from "url";
+import { ENTER_PATH, createSpaceLogin } from "../shared/space-login.mjs";
 
 const PORT = Number.parseInt(process.env.PORT, 10) || 8080;
 const PASSWORD = process.env.SPACE_PASSWORD || "";
-const SESSION_COOKIE = "spaces_session";
-const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
-const ENTER_PATH = "/__spaces/enter";
 const DASHBOARD_URL = process.env.DASHBOARD_URL || "https://spaces.hackclub.com";
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 const CUPID_DIR = path.resolve(process.env.CUPID_DIR || path.join(APP_DIR, "..", "cupid"));
@@ -25,8 +23,6 @@ const PLUGIN = "hackclub-spaces/1.0 cupid/1.0";
 const MAX_BODY_BYTES = 64 * 1024 * 1024;
 const MIN_HEARTBEAT_INTERVAL_MS = 30 * 1000;
 const DUPLICATE_WRITE_MS = 10 * 60 * 1000;
-const FAILED_LOGIN_LIMIT = 20;
-const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 const OVERRIDES = {
   "fs-store.js": path.join(APP_DIR, "fs-store.js"),
@@ -62,113 +58,13 @@ const decode = (value) => {
   }
 };
 
-const digest = (value) => crypto.createHash("sha256").update(value).digest();
-const sessionToken = crypto.createHmac("sha256", PASSWORD).update("cupid-session").digest("hex");
-const failedLogins = new Map();
-
-const clientIp = (req) => String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress || "";
-
-const matches = (given, expected) => crypto.timingSafeEqual(digest(String(given)), digest(expected));
-
-const cookieValue = (req, name) => {
-  for (const part of String(req.headers.cookie || "").split(";")) {
-    const [key, ...rest] = part.trim().split("=");
-    if (key === name) return rest.join("=");
-  }
-  return "";
-};
-
-const loggedIn = (req) => Boolean(PASSWORD) && matches(cookieValue(req, SESSION_COOKIE), sessionToken);
-const usedTickets = new Map();
-
-const ticketIsValid = (ticket) => {
-  if (!PASSWORD || typeof ticket !== "string") return false;
-  const [payload, signature, extra] = ticket.split(".");
-  if (!payload || !signature || extra !== undefined) return false;
-  const expected = crypto.createHmac("sha256", PASSWORD).update(`spaces-ticket.${payload}`).digest("base64url");
-  if (!matches(signature, expected)) return false;
-  let data;
-  try {
-    data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-  } catch {
-    return false;
-  }
-  const now = Date.now();
-  for (const [nonce, expires] of usedTickets) {
-    if (expires < now) usedTickets.delete(nonce);
-  }
-  if (typeof data?.e !== "number" || data.e < now || typeof data.n !== "string" || usedTickets.has(data.n)) return false;
-  usedTickets.set(data.n, data.e);
-  return true;
-};
-
-const sessionCookie = (req) => {
-  const secure = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https" ? "; Secure" : "";
-  return `${SESSION_COOKIE}=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure}`;
-};
-
-const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-
-const notSignedInPage = (message) => `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open your LÖVE space from Spaces</title>
-<meta name="color-scheme" content="dark light">
-<link rel="icon" href="data:,">
-<style>
-  :root { --bg: #fff; --text: #1f2d3d; --muted: #5c6b7a; --accent: #ec3750; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #17171d; --text: #f2f4f7; --muted: #a3acb8; } }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { width: min(380px, 100% - 32px); }
-  h1 { margin: 0 0 8px; font-size: 24px; }
-  p { margin: 0 0 20px; color: var(--muted); }
-  a { display: inline-block; padding: 10px 18px; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
-</style>
-</head>
-<body>
-<main>
-  <h1>Open this space from Spaces</h1>
-  <p>${escapeHtml(message)}</p>
-  <a href="${escapeHtml(DASHBOARD_URL)}">Go to your dashboard</a>
-</main>
-</body>
-</html>`;
-
-const sendPage = (res, status, message, headers = {}) => {
-  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", ...headers });
-  return res.end(notSignedInPage(message));
-};
-
-const handleEnter = (req, res, url, ip) => {
-  if (tooManyFailures(ip)) {
-    return sendPage(res, 429, "Too many tries. Wait a few minutes, then open your space from your Spaces dashboard.", { "Retry-After": "900" });
-  }
-  if (ticketIsValid(url.searchParams.get("ticket"))) {
-    failedLogins.delete(ip);
-    res.writeHead(302, { "Set-Cookie": sessionCookie(req), Location: "/", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
-    return res.end();
-  }
-  recordFailure(ip);
-  return sendPage(res, 403, "That link has expired or was already used. Open your space again from your Spaces dashboard.");
-};
-
-const tooManyFailures = (ip) => {
-  const entry = failedLogins.get(ip);
-  if (!entry) return false;
-  if (Date.now() - entry.since > FAILED_LOGIN_WINDOW_MS) {
-    failedLogins.delete(ip);
-    return false;
-  }
-  return entry.count >= FAILED_LOGIN_LIMIT;
-};
-
-const recordFailure = (ip) => {
-  const entry = failedLogins.get(ip);
-  if (!entry || Date.now() - entry.since > FAILED_LOGIN_WINDOW_MS) failedLogins.set(ip, { count: 1, since: Date.now() });
-  else entry.count += 1;
-};
+const { loggedIn, handleEnter, sendPage } = createSpaceLogin({
+  secret: PASSWORD,
+  cookieName: "spaces_session",
+  sessionLabel: "cupid-session",
+  pageTitle: "Open your LÖVE space from Spaces",
+  dashboardUrl: DASHBOARD_URL
+});
 
 let queue = Promise.resolve();
 const exclusive = (task) => {
@@ -615,10 +511,8 @@ const server = http.createServer(async (req, res) => {
     return res.end("ok");
   }
 
-  const ip = clientIp(req);
-
   try {
-    if (url.pathname === ENTER_PATH) return handleEnter(req, res, url, ip);
+    if (url.pathname === ENTER_PATH) return handleEnter(req, res, url);
 
     if (!loggedIn(req)) {
       if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/login" || req.headers["sec-fetch-dest"] === "document")) {

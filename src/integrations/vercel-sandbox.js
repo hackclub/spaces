@@ -412,9 +412,10 @@ const RUNTIME_STAGE_DIR = "/tmp/spaces-runtime";
 const DESKTOP_APP_FILES = new URL("../../space-apps/desktop/", import.meta.url);
 const LOVE_APP_FILES = new URL("../../space-apps/love/", import.meta.url);
 const CUPID_FILES = new URL("../../client/public/love/", import.meta.url);
+const SHARED_APP_FILES = new URL("../../space-apps/shared/", import.meta.url);
 
-const DESKTOP_APP_SOURCES = [[DESKTOP_APP_FILES, "app"]];
-const LOVE_APP_SOURCES = [[LOVE_APP_FILES, "app"], [CUPID_FILES, "cupid"]];
+const DESKTOP_APP_SOURCES = [[DESKTOP_APP_FILES, "app"], [SHARED_APP_FILES, "shared"]];
+const LOVE_APP_SOURCES = [[LOVE_APP_FILES, "app"], [SHARED_APP_FILES, "shared"], [CUPID_FILES, "cupid"]];
 
 const readRuntimeFiles = (root, prefix) => {
   const base = fileURLToPath(root);
