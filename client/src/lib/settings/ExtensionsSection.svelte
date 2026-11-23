@@ -34,14 +34,7 @@
 <section class="settings-section" aria-labelledby="extensions-heading">
   <div class="section-intro">
     <h2 id="extensions-heading">VS Code extensions</h2>
-    <p>
-      These install in all your VS Code spaces, in the background each time a space is created or started, so they
-      can take a minute to show up. Removing one here doesn't uninstall it from spaces that already have it.
-    </p>
-    <p>
-      They come from Open VSX, which has most of the VS Code Marketplace. A few Microsoft ones, like Pylance, C/C++
-      and Live Share, aren't on it.
-    </p>
+    <p>These install from Open VSX in all your VS Code spaces, each time a space is created or started.</p>
   </div>
 
   <div class="settings-panel">

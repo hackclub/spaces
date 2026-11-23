@@ -141,7 +141,7 @@
         {:else if searchError}
           <li class="note">{searchError}</li>
         {:else if !results.length}
-          <li class="note">No extensions match “{query.trim()}”.</li>
+          <li class="note">No extensions match “{query.trim()}” on Open VSX. A few Microsoft ones, like Pylance, C/C++ and Live Share, aren't on it.</li>
         {:else}
           {#each results as extension, index (idOf(extension))}
             {@const isAdded = added.has(key(idOf(extension)))}
