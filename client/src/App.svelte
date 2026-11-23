@@ -21,6 +21,7 @@
     let isAuthenticated = false;
     let spaces = [];
     let hackatimePromptClosed = false;
+    let sessionEnded = false;
 
     $: signedIn = isAuthenticated && Boolean(userData.user);
     $: route = matchRoute($url);
@@ -37,6 +38,8 @@
             if (isAuthenticated) {
                 isAuthenticated = false;
                 spaces = [];
+                sessionEnded = true;
+                if (page === "home") navigate("/signin");
             }
         }),
     );
@@ -50,6 +53,7 @@
 
     async function handleAuthenticated() {
         isAuthenticated = await userData.refresh();
+        if (isAuthenticated) sessionEnded = false;
         if (isAuthenticated && route?.access === "guest") navigate("/", { replace: true });
     }
 
@@ -62,7 +66,10 @@
 
         isAuthenticated = false;
         spaces = [];
+        navigate("/signin");
     }
+
+    $: if (page === "home" && !signedIn) sessionEnded = false;
 </script>
 
 <main>
@@ -104,18 +111,23 @@
                 on:admin={() => navigate("/admin")}
             />
         {/if}
-    {:else if ready && page === "club-signin"}
-        <ClubMemberAuth
-            on:authenticated={handleAuthenticated}
-            on:back={() => navigate("/signin")}
-        />
-    {:else if ready && page === "home"}
-        <Landing on:getstarted={() => navigate("/signin")} />
-    {:else if ready && route}
-        <Auth
-            on:authenticated={handleAuthenticated}
-            on:clubmember={() => navigate("/signin/club")}
-        />
+    {:else if ready}
+        {#if sessionEnded}
+            <p class="session-notice" role="status">Your session ended. Sign in again.</p>
+        {/if}
+        {#if page === "club-signin"}
+            <ClubMemberAuth
+                on:authenticated={handleAuthenticated}
+                on:back={() => navigate("/signin")}
+            />
+        {:else if page === "home"}
+            <Landing on:getstarted={() => navigate("/signin")} />
+        {:else if route}
+            <Auth
+                on:authenticated={handleAuthenticated}
+                on:clubmember={() => navigate("/signin/club")}
+            />
+        {/if}
     {/if}
 </main>
 
@@ -127,6 +139,32 @@
         width: 100%;
         min-height: 100vh;
         box-sizing: border-box;
+    }
+
+    .session-notice {
+        position: fixed;
+        bottom: 24px;
+        left: 25%;
+        z-index: 10;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: calc(100% - 32px);
+        margin: 0;
+        padding: 10px 16px;
+        border: 2px solid var(--ui-border);
+        border-radius: 10px;
+        background: var(--ui-panel);
+        color: var(--ui-text);
+        font-size: 15px;
+        font-weight: bold;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+    }
+
+    @media (max-width: 768px) {
+        .session-notice {
+            bottom: 16px;
+            left: 50%;
+        }
     }
 
     .nav-header {
