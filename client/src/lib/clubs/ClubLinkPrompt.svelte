@@ -9,15 +9,16 @@
 </script>
 
 <div class="no-club">
-  <div class="no-club-icon">🏫</div>
-  <h3>No Club Linked</h3>
-  <p>
-    Link your club to see its details and ships here. Club members can also
-    create spaces without a verified Hack Club account.
-  </p>
-  <p class="info-text">
-    We find your club from the email you signed in with, as a leader or a member.
-  </p>
+  <div class="no-club-row">
+    <div class="no-club-text">
+      <h3>No club linked</h3>
+      <p>Link your club to see its details and ships here. Club members can also create spaces without a verified Hack Club account.</p>
+      <p class="hint">We find your club from the email you signed in with, as a leader or a member.</p>
+    </div>
+    <button class="btn-primary" on:click={() => dispatch("link")} disabled={loading}>
+      {loading ? "Linking..." : "Link My Club"}
+    </button>
+  </div>
 
   {#if error}
     <div class="error">{error}</div>
@@ -25,42 +26,55 @@
   {#if message}
     <div class="success">{message}</div>
   {/if}
-
-  <button class="btn-primary" on:click={() => dispatch("link")} disabled={loading}>
-    {loading ? "Linking..." : "Link My Club"}
-  </button>
 </div>
 
 <style>
   .no-club {
-    text-align: center;
-    padding: 60px 20px;
+    padding: 20px 24px;
     background: var(--snow);
     border-radius: 12px;
     border: 1px solid var(--smoke);
   }
 
-  .no-club-icon {
-    font-size: 64px;
-    margin-bottom: 20px;
+  .no-club-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .no-club-text {
+    flex: 1;
+    min-width: 0;
   }
 
   .no-club h3 {
-    margin-bottom: 10px;
+    margin: 0 0 4px;
+    font-size: 17px;
     color: var(--text);
   }
 
   .no-club p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
     color: var(--muted);
-    margin-bottom: 10px;
   }
 
-  .info-text {
-    font-size: 14px;
-    font-style: italic;
+  .no-club .hint {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+
+  @media (max-width: 560px) {
+    .no-club-row {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+    }
   }
 
   .btn-primary {
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -104,7 +118,8 @@
 
   .error {
     color: var(--red);
-    margin-bottom: 15px;
+    margin-top: 14px;
+    font-size: 14px;
     padding: 10px;
     background: rgba(236, 55, 80, 0.1);
     border-radius: 4px;
@@ -112,7 +127,8 @@
 
   .success {
     color: var(--green);
-    margin-bottom: 15px;
+    margin-top: 14px;
+    font-size: 14px;
     padding: 10px;
     background: rgba(51, 214, 166, 0.1);
     border-radius: 4px;
