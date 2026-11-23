@@ -28,7 +28,8 @@
                 rel="noopener noreferrer"
                 class="ship-link"
               >
-                View Code →
+                View code
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></svg>
               </a>
             {/if}
             {#if ship.playUrl}
@@ -38,7 +39,8 @@
                 rel="noopener noreferrer"
                 class="ship-link"
               >
-                Try It →
+                Try it
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></svg>
               </a>
             {/if}
           </div>
@@ -94,6 +96,9 @@
   }
 
   .ship-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     color: var(--blue);
     text-decoration: none;
     font-size: 14px;
