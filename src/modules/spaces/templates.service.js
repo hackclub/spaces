@@ -1,5 +1,6 @@
 import pg from '../../lib/db.js';
 import { buildTemplateSnapshot, deleteSnapshot } from '../../integrations/vercel-sandbox.js';
+import { httpRequest } from '../../lib/http-client.js';
 
 const TEMPLATE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -31,7 +32,7 @@ export const latestGithubRelease = async (repo) => {
   if (cached && Date.now() < cached.until) return cached.version;
 
   try {
-    const response = await fetch(`https://github.com/${repo}/releases/latest`, { redirect: 'manual', signal: AbortSignal.timeout(5000) });
+    const response = await httpRequest(`https://github.com/${repo}/releases/latest`, { redirect: 'manual', timeoutMs: 5000 });
     const tag = response.headers.get('location')?.match(/\/releases\/tag\/([^/?#]+)$/)?.[1];
     if (!tag) throw new Error(`no release tag in the answer (${response.status})`);
     const version = decodeURIComponent(tag).replace(/^v/, '');

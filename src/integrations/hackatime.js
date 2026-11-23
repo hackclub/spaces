@@ -1,5 +1,6 @@
 import { config } from '../lib/config.js';
 import { createTokenCrypto } from '../lib/crypto.js';
+import { httpRequest, fetchJson } from '../lib/http-client.js';
 
 const HACKATIME_URL = config.hackatime.url;
 const HEARTBEAT_PAGE_SIZE = 5000;
@@ -39,7 +40,7 @@ export const authorizeUrl = ({ state, codeChallenge }) => {
   return url.toString();
 };
 
-export const requestAccessToken = ({ code, codeVerifier }) => fetch(TOKEN_URL, {
+export const requestAccessToken = ({ code, codeVerifier }) => httpRequest(TOKEN_URL, {
   method: 'POST',
   headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
   body: new URLSearchParams({
@@ -50,21 +51,13 @@ export const requestAccessToken = ({ code, codeVerifier }) => fetch(TOKEN_URL, {
     client_secret: config.hackatime.clientSecret,
     code_verifier: codeVerifier
   }),
-  signal: AbortSignal.timeout(15000)
+  timeoutMs: 15000
 });
 
-const authorizedGet = async (url, accessToken, timeoutMs) => {
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
-    signal: AbortSignal.timeout(timeoutMs)
-  });
-  if (!response.ok) {
-    const error = new Error(`Hackatime answered ${response.status}`);
-    error.status = response.status;
-    throw error;
-  }
-  return response.json();
-};
+const authorizedGet = (url, accessToken, timeoutMs) => fetchJson(url, {
+  headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+  timeoutMs
+});
 
 export const isHackatimeKey = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value);
 
@@ -79,15 +72,14 @@ export const fetchHackatimeKey = async (accessToken, timeoutMs = 15000) => {
 export const revokeHackatimeToken = async (accessToken) => {
   if (!accessToken) return;
   try {
-    await fetch(REVOKE_URL, {
+    await httpRequest(REVOKE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         token: accessToken,
         client_id: config.hackatime.clientId,
         client_secret: config.hackatime.clientSecret
-      }),
-      signal: AbortSignal.timeout(10000)
+      })
     });
   } catch (err) {
     console.error('Failed to revoke Hackatime token:', err.message);
@@ -101,9 +93,10 @@ export const adminGet = async (path, params = {}, { timeoutMs = 60000 } = {}) =>
   for (const [name, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(name, String(value));
   }
-  const response = await fetch(url, {
+  const response = await httpRequest(url, {
     headers: { Authorization: `Bearer ${config.hackatime.adminKey}`, Accept: 'application/json' },
-    signal: AbortSignal.timeout(timeoutMs)
+    timeoutMs,
+    retries: 1
   });
   if (!response.ok) {
     const body = await response.text().catch(() => '');
@@ -131,9 +124,9 @@ export const fetchHeartbeats = async ({ hackatimeUserId, machine, start, end }) 
 };
 
 export const fetchCurrentUserId = async (apiKey) => {
-  const response = await fetch(new URL('/api/hackatime/v1/users/current', HACKATIME_URL), {
+  const response = await httpRequest(new URL('/api/hackatime/v1/users/current', HACKATIME_URL), {
     headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
-    signal: AbortSignal.timeout(20000)
+    timeoutMs: 20000
   });
   if (response.status === 401 || response.status === 403 || response.status === 404) return null;
   if (!response.ok) throw new Error(`Hackatime users/current answered ${response.status}`);

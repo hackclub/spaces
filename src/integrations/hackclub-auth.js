@@ -1,4 +1,5 @@
 import { config } from '../lib/config.js';
+import { httpRequest, fetchJson } from '../lib/http-client.js';
 
 const AUTHORIZE_URL = 'https://auth.hackclub.com/oauth/authorize';
 const TOKEN_URL = 'https://auth.hackclub.com/oauth/token';
@@ -21,7 +22,7 @@ export const authorizeUrl = ({ state, codeChallenge }) => {
   return url.toString();
 };
 
-export const requestAccessToken = ({ code, codeVerifier }) => fetch(TOKEN_URL, {
+export const requestAccessToken = ({ code, codeVerifier }) => httpRequest(TOKEN_URL, {
   method: 'POST',
   headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
   body: new URLSearchParams({
@@ -31,18 +32,16 @@ export const requestAccessToken = ({ code, codeVerifier }) => fetch(TOKEN_URL, {
     code,
     grant_type: 'authorization_code',
     ...(codeVerifier ? { code_verifier: codeVerifier } : {})
-  }).toString()
+  }).toString(),
+  timeoutMs: 15000
 });
 
-export const requestIdentity = (accessToken) => fetch(ME_URL, {
-  headers: { 'Authorization': `Bearer ${accessToken}` }
+export const requestIdentity = (accessToken) => httpRequest(ME_URL, {
+  headers: { 'Authorization': `Bearer ${accessToken}` },
+  timeoutMs: 15000
 });
 
 export const checkVerification = async (email) => {
-  const response = await fetch(`${CHECK_URL}?email=${encodeURIComponent(email)}`, { signal: AbortSignal.timeout(10000) });
-  if (!response.ok) {
-    throw new Error(`Hack Club verification check answered ${response.status}`);
-  }
-  const data = await response.json();
+  const data = await fetchJson(`${CHECK_URL}?email=${encodeURIComponent(email)}`, { retries: 1 });
   return data.result || 'not_found';
 };

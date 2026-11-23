@@ -1,4 +1,5 @@
 import { config } from '../lib/config.js';
+import { httpRequest } from '../lib/http-client.js';
 
 const CLUBS_API_BASE = 'https://clubapi.hackclub.com';
 
@@ -30,7 +31,7 @@ async function callClubsAPI(path, params = {}, requireAuth = true) {
     headers['Authorization'] = config.clubsApi.apiKey;
   }
 
-  const resp = await fetch(url.toString(), { headers });
+  const resp = await httpRequest(url.toString(), { headers, retries: 1 });
 
   if (!resp.ok) {
     if (resp.status === 404) {

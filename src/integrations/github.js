@@ -1,5 +1,6 @@
 import { config } from '../lib/config.js';
 import { createTokenCrypto } from '../lib/crypto.js';
+import { httpRequest } from '../lib/http-client.js';
 
 const githubUrl = (path) => new URL(path, config.github.url).toString();
 const apiUrl = (path) => `${config.github.apiUrl}${path}`;
@@ -34,7 +35,7 @@ const expiryFrom = (seconds, now) => (Number(seconds) > 0 ? new Date(now + Numbe
 
 const requestTokens = async (params) => {
   const now = Date.now();
-  const response = await fetch(githubUrl('/login/oauth/access_token'), {
+  const response = await httpRequest(githubUrl('/login/oauth/access_token'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: new URLSearchParams({
@@ -42,7 +43,7 @@ const requestTokens = async (params) => {
       client_secret: config.github.clientSecret,
       ...params
     }),
-    signal: AbortSignal.timeout(15000)
+    timeoutMs: 15000
   });
   const data = await response.json().catch(() => null);
 
@@ -74,14 +75,14 @@ export const refreshGithubTokens = async (refreshToken) => {
 };
 
 const githubApi = async (path, accessToken, timeoutMs = 10000) => {
-  const response = await fetch(apiUrl(path), {
+  const response = await httpRequest(apiUrl(path), {
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'Hack-Club-Spaces'
     },
-    signal: AbortSignal.timeout(timeoutMs)
+    timeoutMs
   });
   if (!response.ok) {
     const error = new Error(`GitHub answered ${response.status}`);
@@ -132,7 +133,7 @@ const deleteAuthorization = async (kind, accessToken) => {
   if (!accessToken) return;
   try {
     const basic = Buffer.from(`${config.github.clientId}:${config.github.clientSecret}`).toString('base64');
-    const response = await fetch(apiUrl(`/applications/${encodeURIComponent(config.github.clientId)}/${kind}`), {
+    const response = await httpRequest(apiUrl(`/applications/${encodeURIComponent(config.github.clientId)}/${kind}`), {
       method: 'DELETE',
       headers: {
         Authorization: `Basic ${basic}`,
@@ -141,8 +142,7 @@ const deleteAuthorization = async (kind, accessToken) => {
         'User-Agent': 'Hack-Club-Spaces',
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ access_token: accessToken }),
-      signal: AbortSignal.timeout(10000)
+      body: JSON.stringify({ access_token: accessToken })
     });
     if (!response.ok && response.status !== 404) {
       console.error(`GitHub answered ${response.status} when revoking access`);
