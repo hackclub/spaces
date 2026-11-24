@@ -5,6 +5,8 @@ import godot from './types/godot.js';
 import freecad from './types/freecad.js';
 import love2d from './types/love2d.js';
 import renpy from './types/renpy.js';
+import onshape from './types/onshape.js';
+import linuxDesktop from './types/linux-desktop.js';
 
 export const spaceConfigs = {
   'code-server': codeServer,
@@ -14,6 +16,8 @@ export const spaceConfigs = {
   freecad,
   love2d,
   renpy,
+  onshape,
+  'linux-desktop': linuxDesktop,
 };
 
 export const configFor = (type) => spaceConfigs[(type || '').toLowerCase()];
