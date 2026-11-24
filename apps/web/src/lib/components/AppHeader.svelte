@@ -129,12 +129,7 @@
             bind:this={menuList}
             onkeydown={handleMenuKeydown}
           >
-            <div class="account-menu-head">
-              <span class="account-menu-name">{shownName}</span>
-              {#if displayName && username && displayName !== username}
-                <span class="account-menu-handle">{username}</span>
-              {/if}
-            </div>
+            <p class="account-menu-name">{shownName}</p>
             <div class="account-menu-divider" role="separator"></div>
             <a
               class="account-menu-item"
@@ -336,27 +331,13 @@
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
   }
 
-  .account-menu-head {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 8px 10px 4px;
-    min-width: 0;
-  }
-
   .account-menu-name {
+    margin: 0;
+    padding: 8px 10px 4px;
     overflow: hidden;
     color: var(--ui-text);
     font-size: var(--font-size-base);
     font-weight: bold;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .account-menu-handle {
-    overflow: hidden;
-    color: var(--ui-text-muted);
-    font-size: var(--font-size-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
