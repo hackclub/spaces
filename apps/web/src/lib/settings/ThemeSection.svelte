@@ -12,7 +12,7 @@
 <section class="settings-section" aria-labelledby="appearance-heading">
   <div class="section-intro">
     <h2 id="appearance-heading">Appearance</h2>
-    <p>Pick a theme for Spaces. It's saved in this browser.</p>
+    <p>Pick a theme for Spaces.</p>
   </div>
 
   <div class="settings-panel">

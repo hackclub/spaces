@@ -98,7 +98,7 @@
         <button
           type="button"
           class="account-button"
-          class:account-current={page === 'settings'}
+          aria-label={`Account menu for ${shownName}`}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           aria-controls="account-menu"
@@ -110,15 +110,14 @@
               class="account-avatar account-photo"
               src={avatarUrl}
               alt=""
-              width="28"
-              height="28"
+              width="40"
+              height="40"
               referrerpolicy="no-referrer"
               onerror={() => (avatarFailed = true)}
             />
           {:else}
             <span class="account-avatar" aria-hidden="true">{(shownName || '?').slice(0, 1)}</span>
           {/if}
-          <span class="account-name">{shownName}</span>
         </button>
         {#if menuOpen}
           <div
@@ -130,6 +129,13 @@
             bind:this={menuList}
             onkeydown={handleMenuKeydown}
           >
+            <div class="account-menu-head">
+              <span class="account-menu-name">{shownName}</span>
+              {#if displayName && username && displayName !== username}
+                <span class="account-menu-handle">{username}</span>
+              {/if}
+            </div>
+            <div class="account-menu-divider" role="separator"></div>
             <a
               class="account-menu-item"
               role="menuitem"
@@ -276,57 +282,45 @@
 
   .account-button {
     display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 36px;
-    padding: 3px 14px 3px 3px;
-    border: 1px solid var(--ui-border-soft);
-    border-radius: 999px;
-    background: var(--ui-panel);
-    color: var(--ui-text);
-    font-family:
-      Phantom Sans,
-      sans-serif;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    white-space: nowrap;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
     cursor: pointer;
     transition:
-      background 0.15s ease-in-out,
-      border-color 0.15s ease-in-out;
+      transform 0.15s ease-out,
+      box-shadow 0.15s ease-out;
     -webkit-tap-highlight-color: transparent;
   }
 
-  .account-button:hover,
-  .account-button[aria-expanded='true'] {
-    background: var(--ui-hover);
+  .account-button:hover {
+    transform: scale(1.06);
   }
 
-  .account-current {
-    border-color: var(--red);
+  .account-button[aria-expanded='true'] {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-text) 22%, transparent);
   }
 
   .account-avatar {
     display: inline-grid;
     place-items: center;
     flex: none;
-    width: 28px;
-    height: 28px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     background: var(--ui-surface-alt);
-    font-size: var(--font-size-md);
+    color: var(--ui-text);
+    font-family:
+      Phantom Sans,
+      sans-serif;
+    font-size: var(--font-size-lg);
+    font-weight: bold;
     text-transform: uppercase;
   }
 
   .account-photo {
     display: block;
     object-fit: cover;
-  }
-
-  .account-name {
-    max-width: 160px;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .account-menu {
@@ -340,6 +334,31 @@
     border-radius: 12px;
     background: var(--ui-panel);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  }
+
+  .account-menu-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px 4px;
+    min-width: 0;
+  }
+
+  .account-menu-name {
+    overflow: hidden;
+    color: var(--ui-text);
+    font-size: var(--font-size-base);
+    font-weight: bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .account-menu-handle {
+    overflow: hidden;
+    color: var(--ui-text-muted);
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .account-menu-item {
@@ -397,14 +416,6 @@
   @media (max-width: 520px) {
     .header-nav {
       margin-left: -10px;
-    }
-
-    .account-name {
-      display: none;
-    }
-
-    .account-button {
-      padding: 3px;
     }
   }
 </style>
