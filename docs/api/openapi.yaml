@@ -1102,8 +1102,8 @@ paths:
   /cron/slack:
     get:
       tags: [Cron]
-      summary: Refresh the Slack names and profile pictures that are more than a day old
-      description: Hourly at minute 50, up to 50 people a run.
+      summary: Find Slack accounts by email, and refresh Slack names and pictures over a day old
+      description: Every 10 minutes, up to 40 lookups and 40 refreshes a run. People with no Slack match are tried again after a week.
       security:
         - cronSecret: []
       responses: *cron-responses
