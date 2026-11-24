@@ -1099,6 +1099,14 @@ paths:
       security:
         - cronSecret: []
       responses: *cron-responses
+  /cron/slack:
+    get:
+      tags: [Cron]
+      summary: Refresh the Slack names and profile pictures that are more than a day old
+      description: Hourly at minute 50, up to 50 people a run.
+      security:
+        - cronSecret: []
+      responses: *cron-responses
   /cron/retention:
     get:
       tags: [Cron]

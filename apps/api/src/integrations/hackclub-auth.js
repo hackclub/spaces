@@ -16,7 +16,7 @@ export const authorizeUrl = ({ state, codeChallenge }) => {
   url.searchParams.set('client_id', config.hackclubAuth.clientId);
   url.searchParams.set('redirect_uri', config.hackclubAuth.redirectUri);
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', 'email name verification_status');
+  url.searchParams.set('scope', 'email name verification_status slack_id');
   url.searchParams.set('state', state);
   url.searchParams.set('code_challenge', codeChallenge);
   url.searchParams.set('code_challenge_method', 'S256');

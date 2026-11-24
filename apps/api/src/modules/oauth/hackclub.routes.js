@@ -14,6 +14,7 @@ import { updateVerificationStatus } from '../users/users.repo.js';
 import { createOAuthFlow } from './oauth-flow.js';
 import { resolveHackclubUser } from './hackclub.service.js';
 import { logger } from '../../lib/logger.js';
+import { syncSlackProfile } from '../users/slack-profile.service.js';
 
 const router = express.Router();
 
@@ -104,6 +105,8 @@ router.get(['/hackclub/callback', '/callback'], async (req, res) => {
     if (result.error) {
       return res.redirect(`/?error=${result.error}`);
     }
+
+    await syncSlackProfile(result.user.id, identity.slack_id);
 
     if (!result.hasSession) {
       setSessionCookie(res, await createSession(result.user.id, 'hackclub', req), { sameSite: 'lax' });

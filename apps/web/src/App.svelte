@@ -80,7 +80,14 @@
   {#if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== 'settings'}
     <HackatimePrompt onclose={() => (hackatimePromptClosed = true)} />
   {/if}
-  <AppHeader {page} username={userData.user.username} isAdmin={userData.user.is_admin} onsignout={handleSignOut} />
+  <AppHeader
+    {page}
+    username={userData.user.username}
+    displayName={userData.user.slack_display_name}
+    avatarUrl={userData.user.slack_avatar_url}
+    isAdmin={userData.user.is_admin}
+    onsignout={handleSignOut}
+  />
 {/if}
 
 <main>

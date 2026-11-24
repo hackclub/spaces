@@ -9,6 +9,7 @@ import { applyRetention } from '../admin/retention.service.js';
 import { rebuildTemplates } from '../spaces/templates.service.js';
 import { spaceConfigs } from '../spaces/catalog.js';
 import { syncSpacesActivity, typeDeletedSpacesActivity } from '../hackatime/activity.service.js';
+import { refreshSlackProfiles } from '../users/slack-profile.service.js';
 import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
@@ -44,6 +45,10 @@ router.get('/hackatime', requireCronSecret, async (req, res) => {
   const summary = await syncSpacesActivity({ lookbackMs: lookbackHours * 60 * 60 * 1000 });
   const deletedSpaceTypes = await typeDeletedSpacesActivity({ budgetMs: 30 * 1000, limit: 200 });
   res.status(200).json({ success: true, data: { lookbackHours, ...summary, deletedSpaceTypes } });
+});
+
+router.get('/slack', requireCronSecret, async (req, res) => {
+  res.status(200).json({ success: true, data: await refreshSlackProfiles() });
 });
 
 router.get('/retention', requireCronSecret, async (req, res) => {

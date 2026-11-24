@@ -3,7 +3,15 @@
   import FlagIcon from '../../assets/flag.svg?raw';
   import { navigate } from '../router.js';
 
-  let { username = '', isAdmin = false, page = 'home', onsignout } = $props();
+  let { username = '', displayName = '', avatarUrl = '', isAdmin = false, page = 'home', onsignout } = $props();
+
+  let avatarFailed = $state(false);
+  let shownName = $derived(displayName || username);
+  let showAvatar = $derived(Boolean(avatarUrl) && !avatarFailed);
+
+  $effect.pre(() => {
+    if (avatarUrl) avatarFailed = false;
+  });
 
   let menuOpen = $state(false);
   let menuRoot = $state();
@@ -81,8 +89,20 @@
           bind:this={menuButton}
           onclick={toggleMenu}
         >
-          <span class="account-avatar" aria-hidden="true">{(username || '?').slice(0, 1)}</span>
-          <span class="account-name">{username}</span>
+          {#if showAvatar}
+            <img
+              class="account-avatar account-photo"
+              src={avatarUrl}
+              alt=""
+              width="28"
+              height="28"
+              referrerpolicy="no-referrer"
+              onerror={() => (avatarFailed = true)}
+            />
+          {:else}
+            <span class="account-avatar" aria-hidden="true">{(shownName || '?').slice(0, 1)}</span>
+          {/if}
+          <span class="account-name">{shownName}</span>
           <svg
             viewBox="0 0 24 24"
             width="16"
@@ -228,6 +248,11 @@
     border: 1px solid var(--ui-border-soft);
     font-size: var(--font-size-md);
     text-transform: uppercase;
+  }
+
+  .account-photo {
+    display: block;
+    object-fit: cover;
   }
 
   .account-name {

@@ -17,6 +17,7 @@
     { "path": "/api/v1/cron/auto-stop", "schedule": "*/5 * * * *" },
     { "path": "/api/v1/cron/templates", "schedule": "0 4 * * *" },
     { "path": "/api/v1/cron/hackatime", "schedule": "20 * * * *" },
+    { "path": "/api/v1/cron/slack", "schedule": "50 * * * *" },
     { "path": "/api/v1/cron/retention", "schedule": "40 4 * * *" }
   ],
   "headers": [

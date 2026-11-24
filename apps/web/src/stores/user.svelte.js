@@ -4,6 +4,8 @@ import { getMe } from '../lib/api/users.js';
  * @typedef {object} User
  * @property {string} username
  * @property {string} email
+ * @property {string | null} slack_display_name
+ * @property {string | null} slack_avatar_url
  * @property {boolean} is_admin
  * @property {boolean} is_superadmin
  * @property {string[]} permissions

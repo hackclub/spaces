@@ -88,17 +88,19 @@ Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are
 | `/api/v1/cron/auto-stop` | Every 5 minutes | Stops spaces that ran for 3 hours, deletes expired sessions and sign-in codes |
 | `/api/v1/cron/templates` | Daily at 04:00  | Rebuilds out-of-date desktop snapshot templates                               |
 | `/api/v1/cron/hackatime` | Hourly at :20   | Imports coding time per space from Hackatime                                  |
+| `/api/v1/cron/slack`     | Hourly at :50   | Refreshes Slack names and profile pictures older than a day                   |
 | `/api/v1/cron/retention` | Daily at 04:40  | Deletes logins and space runs after a year, admin log entries after two       |
 
 ## Outside services
 
-| Service        | Used for                                                              | Client                               |
-| -------------- | --------------------------------------------------------------------- | ------------------------------------ |
-| Vercel Sandbox | The machines spaces run on, and snapshot templates                    | `src/integrations/vercel-sandbox.js` |
-| Hack Club Auth | Signing in and the Hack Club verification status                      | `src/integrations/hackclub-auth.js`  |
-| Hackatime      | Connecting an account, and reading the coding time of each space      | `src/integrations/hackatime.js`      |
-| GitHub         | An OAuth app that lets spaces clone and push to people's public repos | `src/integrations/github.js`         |
-| Clubs API      | Checking club membership and leadership                               | `src/integrations/clubs-api.js`      |
-| Airtable       | Sending sign-in codes by email                                        | `src/integrations/airtable.js`       |
+| Service        | Used for                                                                                        | Client                               |
+| -------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Vercel Sandbox | The machines spaces run on, and snapshot templates                                              | `src/integrations/vercel-sandbox.js` |
+| Hack Club Auth | Signing in and the Hack Club verification status                                                | `src/integrations/hackclub-auth.js`  |
+| Hackatime      | Connecting an account, and reading the coding time of each space                                | `src/integrations/hackatime.js`      |
+| GitHub         | An OAuth app that lets spaces clone and push to people's public repos                           | `src/integrations/github.js`         |
+| Clubs API      | Checking club membership and leadership                                                         | `src/integrations/clubs-api.js`      |
+| Slack          | The Slack name and profile picture shown in the header, from the Slack ID Hack Club Auth shares | `src/integrations/slack.js`          |
+| Airtable       | Sending sign-in codes by email                                                                  | `src/integrations/airtable.js`       |
 
 `.env.example` lists the variables each one needs. The API reference is [`api/openapi.yaml`](api/openapi.yaml), and deploys, migrations and the other runbooks are in [`operations.md`](operations.md).

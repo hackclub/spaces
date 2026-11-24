@@ -113,6 +113,15 @@ export const config = {
     },
   },
 
+  slack: {
+    get apiUrl() {
+      return (env('SLACK_API_URL') || 'https://slack.com/api').replace(/\/+$/, '');
+    },
+    get botToken() {
+      return env('SLACK_BOT_TOKEN');
+    },
+  },
+
   vercel: {
     get token() {
       return env('VERCEL_TOKEN');
@@ -141,7 +150,12 @@ const REQUIRED_IN_PRODUCTION = [
   'HACKCLUB_REDIRECT_URI',
 ];
 
-const RECOMMENDED_IN_PRODUCTION = ['VERIFICATION_CODE_PEPPER', 'SPACES_TICKET_KEY', 'HACKCLUB_CLUBS_API_KEY'];
+const RECOMMENDED_IN_PRODUCTION = [
+  'VERIFICATION_CODE_PEPPER',
+  'SPACES_TICKET_KEY',
+  'HACKCLUB_CLUBS_API_KEY',
+  'SLACK_BOT_TOKEN',
+];
 
 const POSITIVE_INTEGERS = ['PORT', 'PG_POOL_MAX', 'PG_STATEMENT_TIMEOUT_MS', 'SANDBOX_VCPUS'];
 
@@ -154,6 +168,7 @@ const URLS = [
   'GITHUB_URL',
   'GITHUB_API_URL',
   'GITHUB_REDIRECT_URI',
+  'SLACK_API_URL',
 ];
 
 const ENCRYPTION_KEYS = ['HACKATIME_TOKEN_KEY', 'GITHUB_TOKEN_KEY', 'SPACES_TICKET_KEY'];
