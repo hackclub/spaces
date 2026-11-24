@@ -16,14 +16,25 @@
   let menuOpen = $state(false);
   let menuRoot = $state();
   let menuButton = $state();
-  let firstItem = $state();
+  let menuList = $state();
+
+  const menuItems = () => [...(menuList?.querySelectorAll('[role="menuitem"]') ?? [])];
 
   async function toggleMenu() {
     menuOpen = !menuOpen;
     if (menuOpen) {
       await tick();
-      firstItem?.focus();
+      menuItems()[0]?.focus();
     }
+  }
+
+  function handleMenuKeydown(event) {
+    const items = menuItems();
+    const index = items.indexOf(document.activeElement);
+    const moves = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 };
+    if (!(event.key in moves) || !items.length) return;
+    event.preventDefault();
+    items[(moves[event.key] + items.length) % items.length].focus();
   }
 
   function closeMenu(returnFocus = false) {
@@ -43,7 +54,6 @@
     [
       { page: 'home', href: '/', label: 'Spaces' },
       { page: 'club', href: '/club', label: 'My club' },
-      { page: 'settings', href: '/settings', label: 'Settings' },
       isAdmin && { page: 'admin', href: '/admin', label: 'Admin' },
     ].filter(Boolean),
   );
@@ -52,6 +62,11 @@
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     navigate(href);
+  }
+
+  function openSettings(event) {
+    closeMenu();
+    follow(event, '/settings');
   }
 
   function signOut() {
@@ -82,7 +97,8 @@
       <div class="account" bind:this={menuRoot}>
         <button
           type="button"
-          class="nav-link account-button"
+          class="account-button"
+          class:account-current={page === 'settings'}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           aria-controls="account-menu"
@@ -103,24 +119,40 @@
             <span class="account-avatar" aria-hidden="true">{(shownName || '?').slice(0, 1)}</span>
           {/if}
           <span class="account-name">{shownName}</span>
-          <svg
-            viewBox="0 0 24 24"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg
-          >
         </button>
         {#if menuOpen}
-          <div class="account-menu" id="account-menu" role="menu" aria-label="Account">
-            <p class="account-menu-label">Signed in as <strong>{username}</strong></p>
-            <button type="button" class="account-menu-item" role="menuitem" bind:this={firstItem} onclick={signOut}
-              >Sign out</button
+          <div
+            class="account-menu"
+            id="account-menu"
+            role="menu"
+            aria-label="Account"
+            tabindex="-1"
+            bind:this={menuList}
+            onkeydown={handleMenuKeydown}
+          >
+            <a
+              class="account-menu-item"
+              role="menuitem"
+              href="/settings"
+              aria-current={page === 'settings' ? 'page' : undefined}
+              onclick={openSettings}
             >
+              <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"
+                ><path
+                  d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+                /><circle cx="12" cy="12" r="3" /></svg
+              >
+              Settings
+            </a>
+            <div class="account-menu-divider" role="separator"></div>
+            <button type="button" class="account-menu-item account-menu-danger" role="menuitem" onclick={signOut}>
+              <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"
+                ><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path
+                  d="M21 12H9"
+                /></svg
+              >
+              Sign out
+            </button>
           </div>
         {/if}
       </div>
@@ -184,14 +216,12 @@
   }
 
   .nav-link {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
     min-height: 36px;
-    padding: 0 10px;
-    border: none;
-    border-radius: 8px;
-    background: transparent;
+    padding: 0 12px;
+    border-radius: 999px;
     color: var(--ui-text-secondary);
     font-family:
       Phantom Sans,
@@ -200,11 +230,23 @@
     font-weight: bold;
     white-space: nowrap;
     text-decoration: none;
-    cursor: pointer;
     transition:
       background 0.15s ease-in-out,
       color 0.15s ease-in-out;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .nav-link::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    width: 16px;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--red);
+    transform: translateX(-50%) scaleX(0);
+    transition: transform 0.2s ease-out;
   }
 
   .nav-link:hover {
@@ -213,12 +255,15 @@
   }
 
   .nav-link[aria-current='page'] {
-    background: var(--ui-surface-alt);
     color: var(--ui-text);
-    box-shadow: inset 0 -2px 0 var(--red);
+  }
+
+  .nav-link[aria-current='page']::after {
+    transform: translateX(-50%) scaleX(1);
   }
 
   .nav-link:focus-visible,
+  .account-button:focus-visible,
   .account-menu-item:focus-visible {
     outline: 2px solid var(--ui-focus);
     outline-offset: 2px;
@@ -226,26 +271,49 @@
 
   .account {
     position: relative;
-    margin-left: 4px;
+    margin-left: 8px;
   }
 
   .account-button {
-    padding-left: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 3px 14px 3px 3px;
+    border: 1px solid var(--ui-border-soft);
+    border-radius: 999px;
+    background: var(--ui-panel);
     color: var(--ui-text);
+    font-family:
+      Phantom Sans,
+      sans-serif;
+    font-size: var(--font-size-base);
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background 0.15s ease-in-out,
+      border-color 0.15s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
   }
 
+  .account-button:hover,
   .account-button[aria-expanded='true'] {
     background: var(--ui-hover);
+  }
+
+  .account-current {
+    border-color: var(--red);
   }
 
   .account-avatar {
     display: inline-grid;
     place-items: center;
+    flex: none;
     width: 28px;
     height: 28px;
     border-radius: 50%;
     background: var(--ui-surface-alt);
-    border: 1px solid var(--ui-border-soft);
     font-size: var(--font-size-md);
     text-transform: uppercase;
   }
@@ -263,37 +331,25 @@
 
   .account-menu {
     position: absolute;
-    top: calc(100% + 6px);
+    top: calc(100% + 8px);
     right: 0;
     z-index: 20;
-    min-width: 200px;
+    min-width: 190px;
     padding: 6px;
     border: 1px solid var(--ui-border-soft);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--ui-panel);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
   }
 
-  .account-menu-label {
-    margin: 0;
-    padding: 8px 10px;
-    font-size: var(--font-size-sm);
-    color: var(--ui-text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .account-menu-label strong {
-    color: var(--ui-text);
-  }
-
   .account-menu-item {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 10px;
     width: 100%;
     padding: 8px 10px;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     background: transparent;
     color: var(--ui-text);
     font-family:
@@ -302,11 +358,34 @@
     font-size: var(--font-size-base);
     font-weight: bold;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
   }
 
-  .account-menu-item:hover {
+  .account-menu-item:hover,
+  .account-menu-item[aria-current='page'] {
     background: var(--ui-hover);
+  }
+
+  .account-menu-danger {
+    color: var(--ui-danger);
+  }
+
+  .menu-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .account-menu-divider {
+    height: 1px;
+    margin: 6px 4px;
+    background: var(--ui-border-soft);
   }
 
   @media (max-width: 768px) {
@@ -322,6 +401,10 @@
 
     .account-name {
       display: none;
+    }
+
+    .account-button {
+      padding: 3px;
     }
   }
 </style>
