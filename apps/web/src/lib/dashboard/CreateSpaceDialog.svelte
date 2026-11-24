@@ -29,8 +29,6 @@
   let githubRepos = $state([]);
   let githubReposFor = $state('');
   let githubReposLoading = $state(false);
-  let githubSignIn = $state(false);
-  let githubSignInChosen = $state(false);
   let error = $state('');
   let loading = $state(false);
   let createDone = $state(false);
@@ -121,9 +119,6 @@
     if (kindOf(spaceTypes, newSpaceType) === 'editor') {
       if (newSpaceRepo.trim()) body.repo = newSpaceRepo.trim();
     }
-    if (selectedType?.github) {
-      body.github = showGithubSignIn && githubSignIn;
-    }
 
     loading = true;
 
@@ -135,7 +130,6 @@
       newSpaceName = '';
       newSpaceRepo = '';
       nameFromRepo = '';
-      githubSignInChosen = false;
       nameFromType = '';
       await loadSpaces();
     } catch (err) {
@@ -154,11 +148,6 @@
       newSpaceType = spaceTypes[0].value;
   });
   let selectedType = $derived(spaceTypes.find((type) => type.value === newSpaceType) || spaceTypes[0]);
-  let showGithubSignIn = $derived(Boolean(selectedType?.github && userData.user?.github_linked));
-  $effect.pre(() => {
-    if (!githubSignInChosen)
-      githubSignIn = kindOf(spaceTypes, newSpaceType) === 'editor' && Boolean(newSpaceRepo.trim());
-  });
   $effect.pre(() => {
     if (open) applyTypeName(newSpaceType);
   });
@@ -267,25 +256,6 @@
             </p>
           </div>
         {/if}
-
-        {#if showGithubSignIn}
-          <div class="form-group">
-            <label class="github-sign-in">
-              <input
-                type="checkbox"
-                bind:checked={githubSignIn}
-                onchange={() => (githubSignInChosen = true)}
-                disabled={loading}
-                aria-describedby="githubSignInHint"
-              />
-              <span>Sign this space in to GitHub</span>
-            </label>
-            <p class="form-hint" id="githubSignInHint">
-              Lets git and gh in this space push as @{userData.user.github_username} to your public repos. Anything you run
-              in the space can use that access, so leave it off for code you don't trust.
-            </p>
-          </div>
-        {/if}
       </div>
     </div>
 
@@ -316,27 +286,3 @@
     </div>
   </Modal>
 {/if}
-
-<style>
-  .github-sign-in {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: var(--font-size-lg);
-    font-weight: bold;
-    color: var(--black);
-    cursor: pointer;
-  }
-
-  .github-sign-in input {
-    width: 18px;
-    height: 18px;
-    margin: 0;
-    accent-color: var(--ui-accent);
-    cursor: pointer;
-  }
-
-  .github-sign-in input:disabled {
-    cursor: not-allowed;
-  }
-</style>

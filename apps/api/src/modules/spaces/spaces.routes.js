@@ -18,8 +18,8 @@ router.use(requireAuth);
 const sendResult = (res, { message, ...data }) => res.json({ success: true, message, data });
 
 router.post(['/', '/create'], spaceOpsLimiter, async (req, res) => {
-  const { type, name, repo, github } = req.body;
-  sendResult(res, await createSpace(req.user, type, name, repo, { github }));
+  const { type, name, repo } = req.body;
+  sendResult(res, await createSpace(req.user, type, name, repo));
 });
 
 router.post(['/:spaceId/start', '/start/:spaceId'], spaceOpsLimiter, async (req, res) => {

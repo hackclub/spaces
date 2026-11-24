@@ -1222,7 +1222,6 @@ components:
               type: { type: string, description: 'A space type from GET /spaces/types' }
               name: { type: string }
               repo: { type: [string, 'null'], description: A GitHub repo to clone }
-              github: { type: boolean, description: Sign the space in to your GitHub account }
     Rename:
       required: true
       content:

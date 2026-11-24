@@ -41,7 +41,7 @@ export const signOutRunningSpaces = async (userId) => {
 
 export const syncSpaceGithub = async (sandbox, space, user) => {
   if (!targetFor(space)) return;
-  const github = space.github_sign_in ? await currentGithubLogin(user, { checkAccount: true }) : null;
+  const github = await currentGithubLogin(user, { checkAccount: true });
   if (!(await signSpaceIn(sandbox, space, github))) {
     await signSpaceOut(sandbox, space);
   }

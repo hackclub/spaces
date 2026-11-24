@@ -26,7 +26,7 @@ import {
   hackatimeMachineFor,
   clearHackatimeKey,
 } from '../../integrations/vercel-sandbox.js';
-import { spaceConfigs, configFor, githubTarget, hasBetaAccess, availableSpaceTypes } from './catalog.js';
+import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes } from './catalog.js';
 import { syncSpaceGithub, signSpaceOut } from './space-github.service.js';
 import { currentGithubLogin } from '../oauth/github.service.js';
 import {
@@ -185,9 +185,8 @@ const lifecycleStep = async (failure, task) => {
  * @param {string} type
  * @param {string} name
  * @param {string | null} [repo]
- * @param {{ github?: boolean }} [options]
  */
-export const createSpace = async (actor, type, name, repo = null, { github: wantsGithub } = {}) => {
+export const createSpace = async (actor, type, name, repo = null) => {
   if (appConfig.spacesCreationPaused) {
     throw new ServiceUnavailable(
       'Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.',
@@ -226,8 +225,6 @@ export const createSpace = async (actor, type, name, repo = null, { github: want
   const isEditor = config.kind === 'editor';
   const secret = newSpaceSecret();
   const githubRepo = isEditor ? parseGithubRepo(repo) : null;
-  const githubSignIn =
-    Boolean(githubTarget(config)) && (typeof wantsGithub === 'boolean' ? wantsGithub : Boolean(githubRepo));
   const spaceName = isGui ? null : sanitizeSpaceName(name) || sanitizeSpaceName(githubRepo?.name);
   const displayName = isGui && typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 64) : '';
   if (!isGui && !spaceName) {
@@ -246,7 +243,6 @@ export const createSpace = async (actor, type, name, repo = null, { github: want
       workspace_dir: workspaceDir,
       run_secret: sealSpaceSecret(secret),
       ticket_login: true,
-      github_sign_in: githubSignIn,
     },
   });
 
@@ -280,7 +276,7 @@ export const createSpace = async (actor, type, name, repo = null, { github: want
     if (isEditor) {
       await installUserExtensions(sandbox, user.vscode_extensions);
     }
-    await syncSpaceGithub(sandbox, { id: reservedId, type: typeLower, github_sign_in: githubSignIn }, user);
+    await syncSpaceGithub(sandbox, { id: reservedId, type: typeLower }, user);
 
     const [newSpace] = await pg('spaces')
       .where('id', reservedId)
