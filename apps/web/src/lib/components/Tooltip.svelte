@@ -38,9 +38,10 @@
     width: max-content;
     max-width: 260px;
     padding: 4px 8px;
-    border-radius: 6px;
-    background: var(--ui-text);
-    color: var(--ui-panel);
+    border: 1px solid var(--ui-border-soft);
+    border-radius: 8px;
+    background: var(--ui-panel);
+    color: var(--ui-text);
     font-family:
       Phantom Sans,
       sans-serif;
