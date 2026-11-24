@@ -18,18 +18,34 @@
   let menuButton = $state();
   let menuList = $state();
 
-  const menuItems = () => [...(menuList?.querySelectorAll('[role="menuitem"]') ?? [])];
+  let navOpen = $state(false);
+  let navRoot = $state();
+  let navButton = $state();
+  let navList = $state();
+
+  const itemsIn = (list) => [...(list?.querySelectorAll('[role="menuitem"]') ?? [])];
 
   async function toggleMenu() {
+    navOpen = false;
     menuOpen = !menuOpen;
     if (menuOpen) {
       await tick();
-      menuItems()[0]?.focus();
+      itemsIn(menuList)[0]?.focus();
     }
   }
 
-  function handleMenuKeydown(event) {
-    const items = menuItems();
+  async function toggleNav() {
+    menuOpen = false;
+    navOpen = !navOpen;
+    if (navOpen) {
+      await tick();
+      const items = itemsIn(navList);
+      (items.find((item) => item.getAttribute('aria-current')) ?? items[0])?.focus();
+    }
+  }
+
+  function handleListKeydown(event) {
+    const items = itemsIn(event.currentTarget);
     const index = items.indexOf(document.activeElement);
     const moves = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 };
     if (!(event.key in moves) || !items.length) return;
@@ -42,12 +58,20 @@
     if (returnFocus) menuButton?.focus();
   }
 
+  function closeNav(returnFocus = false) {
+    navOpen = false;
+    if (returnFocus) navButton?.focus();
+  }
+
   function handleWindowClick(event) {
     if (menuOpen && !menuRoot.contains(event.target)) closeMenu();
+    if (navOpen && !navRoot.contains(event.target)) closeNav();
   }
 
   function handleKeydown(event) {
-    if (menuOpen && event.key === 'Escape') closeMenu(true);
+    if (event.key !== 'Escape') return;
+    if (menuOpen) closeMenu(true);
+    if (navOpen) closeNav(true);
   }
 
   let links = $derived(
@@ -62,6 +86,11 @@
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     navigate(href);
+  }
+
+  function openPage(event, href) {
+    closeNav();
+    follow(event, href);
   }
 
   function openSettings(event) {
@@ -85,15 +114,58 @@
       </span>
       <span class="brand-name">Hack Club Spaces</span>
     </a>
-    <nav class="header-nav" aria-label="Main">
-      {#each links as link (link.page)}
-        <a
-          class="nav-link"
-          href={link.href}
-          aria-current={link.page === page ? 'page' : undefined}
-          onclick={(e) => follow(e, link.href)}>{link.label}</a
+    <div class="header-end">
+      <nav class="header-nav" aria-label="Main">
+        {#each links as link (link.page)}
+          <a
+            class="nav-link"
+            href={link.href}
+            aria-current={link.page === page ? 'page' : undefined}
+            onclick={(e) => follow(e, link.href)}>{link.label}</a
+          >
+        {/each}
+      </nav>
+      <div class="nav-menu" bind:this={navRoot}>
+        <button
+          type="button"
+          class="nav-toggle"
+          aria-label="Pages"
+          aria-haspopup="menu"
+          aria-expanded={navOpen}
+          aria-controls="nav-panel"
+          bind:this={navButton}
+          onclick={toggleNav}
         >
-      {/each}
+          <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true">
+            {#if navOpen}
+              <path d="M6 6l12 12M18 6L6 18" />
+            {:else}
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            {/if}
+          </svg>
+        </button>
+        {#if navOpen}
+          <div
+            class="account-menu nav-panel"
+            id="nav-panel"
+            role="menu"
+            aria-label="Pages"
+            tabindex="-1"
+            bind:this={navList}
+            onkeydown={handleListKeydown}
+          >
+            {#each links as link (link.page)}
+              <a
+                class="account-menu-item"
+                role="menuitem"
+                href={link.href}
+                aria-current={link.page === page ? 'page' : undefined}
+                onclick={(e) => openPage(e, link.href)}>{link.label}</a
+              >
+            {/each}
+          </div>
+        {/if}
+      </div>
       <div class="account" bind:this={menuRoot}>
         <button
           type="button"
@@ -127,7 +199,7 @@
             aria-label="Account"
             tabindex="-1"
             bind:this={menuList}
-            onkeydown={handleMenuKeydown}
+            onkeydown={handleListKeydown}
           >
             <p class="account-menu-name">{shownName}</p>
             <div class="account-menu-divider" role="separator"></div>
@@ -157,7 +229,7 @@
           </div>
         {/if}
       </div>
-    </nav>
+    </div>
   </div>
 </header>
 
@@ -170,10 +242,9 @@
 
   .app-header-inner {
     display: flex;
-    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 8px 24px;
+    gap: 16px;
     max-width: 1200px;
     margin: 0 auto;
   }
@@ -182,6 +253,7 @@
     display: inline-flex;
     align-items: center;
     gap: 10px;
+    min-width: 0;
     border-radius: 8px;
     color: var(--ui-text);
     text-decoration: none;
@@ -206,8 +278,18 @@
   }
 
   .brand-name {
+    overflow: hidden;
     font-size: var(--font-size-2xl);
     font-weight: bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .header-end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
   }
 
   .header-nav {
@@ -263,7 +345,56 @@
     transform: translateX(-50%) scaleX(1);
   }
 
+  .nav-menu {
+    position: relative;
+    display: none;
+  }
+
+  .nav-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ui-text);
+    cursor: pointer;
+    transition: background 0.15s ease-in-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .nav-toggle:hover,
+  .nav-toggle[aria-expanded='true'] {
+    background: var(--ui-hover);
+  }
+
+  .nav-toggle .menu-icon {
+    width: 22px;
+    height: 22px;
+    pointer-events: none;
+  }
+
+  .nav-panel .account-menu-item {
+    position: relative;
+    padding-left: 18px;
+  }
+
+  .nav-panel .account-menu-item[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 6px;
+    width: 4px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--red);
+    transform: translateY(-50%);
+  }
+
   .nav-link:focus-visible,
+  .nav-toggle:focus-visible,
   .account-button:focus-visible,
   .account-menu-item:focus-visible {
     outline: 2px solid var(--ui-focus);
@@ -394,9 +525,17 @@
     }
   }
 
-  @media (max-width: 520px) {
+  @media (max-width: 640px) {
     .header-nav {
-      margin-left: -10px;
+      display: none;
+    }
+
+    .nav-menu {
+      display: block;
+    }
+
+    .brand-name {
+      font-size: var(--font-size-xl);
     }
   }
 </style>
