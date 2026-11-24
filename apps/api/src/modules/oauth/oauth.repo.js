@@ -26,47 +26,22 @@ export const updateHackatimeKey = (userId, key) => pg('users').where({ id: userI
 export const dropHackatimeToken = (userId) =>
   pg('users').where({ id: userId }).update({ hackatime_token: null, hackatime_linked_at: null });
 
-const GITHUB_LINK_COLUMNS = [
-  'id',
-  'github_token',
-  'github_refresh_token',
-  'github_token_expires_at',
-  'github_refresh_token_expires_at',
-  'github_user_id',
-  'github_username',
-  'github_linked_at',
-];
+const GITHUB_LINK_COLUMNS = ['id', 'github_token', 'github_user_id', 'github_username', 'github_linked_at'];
 
-const GITHUB_TOKENS_CLEARED = {
-  github_token: null,
-  github_refresh_token: null,
-  github_token_expires_at: null,
-  github_refresh_token_expires_at: null,
-};
+export const findGithubLink = (userId) => pg('users').where({ id: userId }).first(GITHUB_LINK_COLUMNS);
 
-const GITHUB_REFRESH_LOCK = 7302;
-
-export const findGithubLink = (userId, db = pg) => db('users').where({ id: userId }).first(GITHUB_LINK_COLUMNS);
-
-export const lockGithubLink = (trx, userId) =>
-  trx.raw('select pg_advisory_xact_lock(?, ?)', [GITHUB_REFRESH_LOCK, userId]);
-
-export const saveGithubLink = (userId, link, db = pg) => db('users').where({ id: userId }).update(link);
+export const saveGithubLink = (userId, link) => pg('users').where({ id: userId }).update(link);
 
 export const clearGithubLink = (userId) =>
-  pg('users')
-    .where({ id: userId })
-    .update({
-      ...GITHUB_TOKENS_CLEARED,
-      github_user_id: null,
-      github_username: null,
-      github_linked_at: null,
-    });
+  pg('users').where({ id: userId }).update({
+    github_token: null,
+    github_user_id: null,
+    github_username: null,
+    github_linked_at: null,
+  });
 
-export const dropGithubTokens = (userId, db = pg) => db('users').where({ id: userId }).update(GITHUB_TOKENS_CLEARED);
-
-export const dropGithubTokensIfUnchanged = (userId, storedToken) =>
-  pg('users').where({ id: userId, github_token: storedToken }).update(GITHUB_TOKENS_CLEARED);
+export const dropGithubTokenIfUnchanged = (userId, storedToken) =>
+  pg('users').where({ id: userId, github_token: storedToken }).update({ github_token: null });
 
 export const updateGithubUsername = (userId, login) =>
   pg('users').where({ id: userId }).update({ github_username: login });

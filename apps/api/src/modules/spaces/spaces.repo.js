@@ -46,25 +46,5 @@ export const listUserSpaceRows = (userId) =>
       'locked_reason',
     ]);
 
-export const setSpaceGithubExpiry = (spaceId, expiresAt) =>
-  pg('spaces').where('id', spaceId).update({ github_token_expires_at: expiresAt });
-
-const signedInSpaces = () => pg('spaces').where('running', true).whereNotNull('github_token_expires_at');
-
-export const listSignedInSpaces = (userId) =>
-  signedInSpaces().where('user_id', userId).select(['id', 'sandbox_name', 'type', 'github_token_expires_at']);
-
-export const listResignableSpaces = (userId) =>
-  signedInSpaces()
-    .where({ user_id: userId, github_sign_in: true })
-    .whereNull('locked_at')
-    .select(['id', 'sandbox_name', 'type', 'github_token_expires_at']);
-
-export const listUsersWithExpiringGithub = async (before) => {
-  const rows = await signedInSpaces()
-    .where('github_sign_in', true)
-    .whereNull('locked_at')
-    .where('github_token_expires_at', '<', before)
-    .distinct('user_id');
-  return rows.map((row) => row.user_id);
-};
+export const listRunningSpacesOf = (userId) =>
+  pg('spaces').where({ user_id: userId, running: true }).select(['id', 'sandbox_name', 'type']);

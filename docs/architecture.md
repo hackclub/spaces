@@ -21,7 +21,7 @@ flowchart LR
 
   hca[Hack Club Auth]
   hackatime[Hackatime]
-  github[GitHub App]
+  github[GitHub]
   clubs[Clubs API]
   airtable[Airtable]
 
@@ -83,13 +83,12 @@ Admin access comes from roles: each role is a list of permissions, and superadmi
 
 Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are in `vercel.json`, in UTC).
 
-| Route                    | When             | What it does                                                                  |
-| ------------------------ | ---------------- | ----------------------------------------------------------------------------- |
-| `/api/v1/cron/auto-stop` | Every 5 minutes  | Stops spaces that ran for 3 hours, deletes expired sessions and sign-in codes |
-| `/api/v1/cron/templates` | Daily at 04:00   | Rebuilds out-of-date desktop snapshot templates                               |
-| `/api/v1/cron/hackatime` | Hourly at :20    | Imports coding time per space from Hackatime                                  |
-| `/api/v1/cron/github`    | Every 30 minutes | Refreshes GitHub sign-ins in running spaces before they expire                |
-| `/api/v1/cron/retention` | Daily at 04:40   | Deletes logins and space runs after a year, admin log entries after two       |
+| Route                    | When            | What it does                                                                  |
+| ------------------------ | --------------- | ----------------------------------------------------------------------------- |
+| `/api/v1/cron/auto-stop` | Every 5 minutes | Stops spaces that ran for 3 hours, deletes expired sessions and sign-in codes |
+| `/api/v1/cron/templates` | Daily at 04:00  | Rebuilds out-of-date desktop snapshot templates                               |
+| `/api/v1/cron/hackatime` | Hourly at :20   | Imports coding time per space from Hackatime                                  |
+| `/api/v1/cron/retention` | Daily at 04:40  | Deletes logins and space runs after a year, admin log entries after two       |
 
 ## Outside services
 
@@ -98,7 +97,7 @@ Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are
 | Vercel Sandbox | The machines spaces run on, and snapshot templates                    | `src/integrations/vercel-sandbox.js` |
 | Hack Club Auth | Signing in and the Hack Club verification status                      | `src/integrations/hackclub-auth.js`  |
 | Hackatime      | Connecting an account, and reading the coding time of each space      | `src/integrations/hackatime.js`      |
-| GitHub         | A GitHub App that lets spaces clone and push to the repos people pick | `src/integrations/github.js`         |
+| GitHub         | An OAuth app that lets spaces clone and push to people's public repos | `src/integrations/github.js`         |
 | Clubs API      | Checking club membership and leadership                               | `src/integrations/clubs-api.js`      |
 | Airtable       | Sending sign-in codes by email                                        | `src/integrations/airtable.js`       |
 

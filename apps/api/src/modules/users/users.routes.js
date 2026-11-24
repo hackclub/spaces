@@ -3,7 +3,7 @@ import { validate, parse } from '../../lib/http/validate.js';
 import { z, username as usernameSchema, hackatimeKey, extensionList } from '../../lib/schemas.js';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { resolveAccess, isStaffPermissionList, grantableRoles } from '../roles/permissions.service.js';
-import { githubAppConfigured } from '../../integrations/github.js';
+import { githubOAuthConfigured } from '../../integrations/github.js';
 import { githubStatus } from '../oauth/github.service.js';
 import {
   hackatimeOAuthConfigured,
@@ -51,7 +51,7 @@ router.get('/me', requireAuth, async (req, res) => {
       hackclub_verification_status: user.hackclub_verification_status,
       vscode_extensions: user.vscode_extensions,
       github_username: user.github_linked_at ? user.github_username : null,
-      github_available: githubAppConfigured(),
+      github_available: githubOAuthConfigured(),
       github_linked: github === 'connected',
       github_reconnect: github === 'reconnect',
     },

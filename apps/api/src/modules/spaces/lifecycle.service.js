@@ -27,7 +27,8 @@ import {
   clearHackatimeKey,
 } from '../../integrations/vercel-sandbox.js';
 import { spaceConfigs, configFor, githubTarget, hasBetaAccess, availableSpaceTypes } from './catalog.js';
-import { githubLoginFor, syncSpaceGithub, signSpaceOut } from './space-github.service.js';
+import { syncSpaceGithub, signSpaceOut } from './space-github.service.js';
+import { currentGithubLogin } from '../oauth/github.service.js';
 import {
   GUI_HOME_DIR,
   PROJECTS_DIR,
@@ -267,7 +268,7 @@ export const createSpace = async (actor, type, name, repo = null, { github: want
         hackatimeApiKey: user.hackatime_api_key,
         hackatimeMachine: hackatimeMachineFor(reservedId),
         repoUrl: githubRepo?.url,
-        cloneToken: githubRepo ? (await githubLoginFor(user))?.token : null,
+        cloneToken: githubRepo ? (await currentGithubLogin(user))?.token : null,
       });
     }
 

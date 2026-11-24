@@ -522,7 +522,7 @@ paths:
     post:
       tags: [Connections]
       summary: Get the link that connects GitHub
-      description: Answers 503 when the GitHub App isn't set up on this server.
+      description: Answers 503 when the GitHub OAuth app isn't set up on this server.
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -531,13 +531,6 @@ paths:
     get:
       tags: [Connections]
       summary: Finish connecting GitHub
-      security: []
-      responses:
-        '302': { $ref: '#/components/responses/Redirect' }
-  /oauth/github/setup:
-    get:
-      tags: [Connections]
-      summary: Come back to the website after installing the GitHub App
       security: []
       responses:
         '302': { $ref: '#/components/responses/Redirect' }
@@ -550,14 +543,7 @@ paths:
   /oauth/github/repos:
     get:
       tags: [Connections]
-      summary: List the GitHub repos the app can reach for you
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-  /oauth/github/access:
-    get:
-      tags: [Connections]
-      summary: Say where the GitHub App is installed for you
+      summary: List your public GitHub repos, most recently pushed first
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1110,14 +1096,6 @@ paths:
       tags: [Cron]
       summary: Import coding time from Hackatime for spaces
       description: Hourly at minute 20.
-      security:
-        - cronSecret: []
-      responses: *cron-responses
-  /cron/github:
-    get:
-      tags: [Cron]
-      summary: Refresh GitHub sign-ins in running spaces before they expire
-      description: Every 30 minutes. Answers 502 if any space failed.
       security:
         - cronSecret: []
       responses: *cron-responses

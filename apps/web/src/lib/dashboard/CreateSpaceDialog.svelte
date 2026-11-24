@@ -252,15 +252,15 @@
             />
             <p class="form-hint" id="spaceRepoHint">
               {#if userData.user.github_linked}
-                Pick a repo you gave the Spaces app on GitHub, private ones too, or paste a link to any public repo.
+                Pick one of your repos or paste a link to any public repo. Private repos aren't supported.
               {:else if userData.user.github_reconnect && userData.user.github_available}
                 Public repos only. <button type="button" class="link-button" onclick={() => onsettings?.()}
                   >Reconnect GitHub in Settings</button
-                > to use private repos and push your work.
+                > to push your work.
               {:else if userData.user.github_available}
                 Public repos only. <button type="button" class="link-button" onclick={() => onsettings?.()}
                   >Connect GitHub in Settings</button
-                > to use private repos and push your work.
+                > to push your work.
               {:else}
                 Public repos only. It's copied into your space so you can keep working on it.
               {/if}
@@ -281,8 +281,8 @@
               <span>Sign this space in to GitHub</span>
             </label>
             <p class="form-hint" id="githubSignInHint">
-              Lets git and gh in this space push as @{userData.user.github_username} to the repos you gave the Spaces app.
-              Anything you run in the space can use that access, so leave it off for code you don't trust.
+              Lets git and gh in this space push as @{userData.user.github_username} to your public repos. Anything you run
+              in the space can use that access, so leave it off for code you don't trust.
             </p>
           </div>
         {/if}

@@ -17,5 +17,3 @@ export const unlinkGithub = () =>
   request('/oauth/github/unlink', { method: 'POST', fallback: "Couldn't disconnect GitHub." });
 
 export const listGithubRepos = () => request('/oauth/github/repos');
-
-export const githubAccess = () => request('/oauth/github/access');

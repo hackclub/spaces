@@ -100,13 +100,10 @@ export const config = {
       return env('GITHUB_API_URL') || 'https://api.github.com';
     },
     get clientId() {
-      return env('GITHUB_APP_CLIENT_ID');
+      return env('GITHUB_CLIENT_ID');
     },
     get clientSecret() {
-      return env('GITHUB_APP_CLIENT_SECRET');
-    },
-    get appSlug() {
-      return env('GITHUB_APP_SLUG');
+      return env('GITHUB_CLIENT_SECRET');
     },
     get redirectUri() {
       return env('GITHUB_REDIRECT_URI');

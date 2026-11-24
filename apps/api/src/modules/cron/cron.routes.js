@@ -8,7 +8,6 @@ import { purgeVerificationCodes } from '../auth/verification.service.js';
 import { applyRetention } from '../admin/retention.service.js';
 import { rebuildTemplates } from '../spaces/templates.service.js';
 import { spaceConfigs } from '../spaces/catalog.js';
-import { refreshSpacesGithub } from '../spaces/space-github.service.js';
 import { syncSpacesActivity, typeDeletedSpacesActivity } from '../hackatime/activity.service.js';
 import { logger } from '../../lib/logger.js';
 
@@ -45,12 +44,6 @@ router.get('/hackatime', requireCronSecret, async (req, res) => {
   const summary = await syncSpacesActivity({ lookbackMs: lookbackHours * 60 * 60 * 1000 });
   const deletedSpaceTypes = await typeDeletedSpacesActivity({ budgetMs: 30 * 1000, limit: 200 });
   res.status(200).json({ success: true, data: { lookbackHours, ...summary, deletedSpaceTypes } });
-});
-
-router.get('/github', requireCronSecret, async (req, res) => {
-  const summary = await refreshSpacesGithub();
-  const ok = summary.failed === 0;
-  res.status(ok ? 200 : 502).json({ success: ok, data: summary });
 });
 
 router.get('/retention', requireCronSecret, async (req, res) => {

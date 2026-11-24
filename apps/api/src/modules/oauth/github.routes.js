@@ -1,34 +1,35 @@
 import express from 'express';
 import { requireAuth, getRequestUser } from '../auth/auth.middleware.js';
 import {
-  githubAppConfigured,
+  githubOAuthConfigured,
   authorizeUrl,
-  installUrl,
   exchangeGithubCode,
+  encryptGithubToken,
   decryptGithubToken,
   fetchGithubAccount,
-  fetchGithubInstallations,
-  fetchInstallationRepos,
+  fetchGithubRepos,
   revokeGithubGrant,
   revokeGithubToken,
 } from '../../integrations/github.js';
 import { BadRequest, ServiceUnavailable } from '../../lib/errors.js';
 import { findGithubLink, saveGithubLink } from './oauth.repo.js';
 import { createOAuthFlow } from './oauth-flow.js';
-import { clearGithubLink, currentGithubLogin, githubAccessLost, githubTokenFields } from './github.service.js';
-import { githubLoginFor, signOutRunningSpaces } from '../spaces/space-github.service.js';
+import { clearGithubLink, currentGithubLogin, githubAccessLost } from './github.service.js';
+import { signOutRunningSpaces } from '../spaces/space-github.service.js';
 import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
 
-const MAX_INSTALLATIONS = 10;
-
-const flow = createOAuthFlow({ cookie: 'github_oauth_state', path: '/api/v1/oauth/github', modes: ['github'] });
+const flow = createOAuthFlow({
+  cookie: 'github_oauth_state',
+  path: '/api/v1/oauth/github',
+  modes: ['github', 'github-retry'],
+});
 
 const finish = (res, params) => res.redirect(`/settings#${new URLSearchParams(params)}`);
 
 const requireConfigured = (req, res, next) => {
-  if (!githubAppConfigured()) {
+  if (!githubOAuthConfigured()) {
     throw new ServiceUnavailable('Connecting GitHub is not set up on this server yet');
   }
   next();
@@ -45,7 +46,7 @@ const revokePreviousLink = async (previous, account) => {
 };
 
 const withGithub = async (user, empty, task) => {
-  const github = await githubLoginFor(user);
+  const github = await currentGithubLogin(user);
   if (!github) return empty;
   try {
     return await task(github);
@@ -59,8 +60,6 @@ const withGithub = async (user, empty, task) => {
   }
 };
 
-const byLastPush = (a, b) => (Date.parse(b.pushed_at) || 0) - (Date.parse(a.pushed_at) || 0);
-
 router.post('/link', requireConfigured, requireAuth, async (req, res) => {
   const url = await flow.start(res, { authorizeUrl, userId: req.user.id });
 
@@ -69,7 +68,7 @@ router.post('/link', requireConfigured, requireAuth, async (req, res) => {
 
 router.get('/callback', async (req, res) => {
   try {
-    if (!githubAppConfigured()) return finish(res, { github_error: 'failed' });
+    if (!githubOAuthConfigured()) return finish(res, { github_error: 'failed' });
 
     if (req.query.error) return finish(res, { github_error: 'denied' });
 
@@ -81,54 +80,43 @@ router.get('/callback', async (req, res) => {
       return finish(res, { github_error: 'user_mismatch' });
     }
 
-    const { tokens, status, error } = await exchangeGithubCode({ code, codeVerifier: stateRow.code_verifier });
-    if (!tokens) {
+    const { token, scopes, status, error } = await exchangeGithubCode({ code, codeVerifier: stateRow.code_verifier });
+    if (!token) {
       logger.error('GitHub token exchange failed', { status, error });
       return finish(res, { github_error: 'token_failed' });
     }
-    if (!tokens.refreshToken || !tokens.expiresAt) {
-      logger.error(
-        'GitHub returned a user token that never expires. Turn on "Expire user authorization tokens" in the GitHub App settings.',
-      );
-      await revokeGithubToken(tokens.accessToken);
-      return finish(res, { github_error: 'failed' });
+    if (scopes.includes('repo')) {
+      await revokeGithubGrant(token);
+      if (stateRow.mode === 'github-retry') {
+        logger.error('GitHub kept granting the full repo scope after the old authorization was revoked');
+        return finish(res, { github_error: 'failed' });
+      }
+      return res.redirect(await flow.start(res, { authorizeUrl, mode: 'github-retry', userId: stateRow.user_id }));
     }
 
     let account;
     try {
-      account = await fetchGithubAccount(tokens.accessToken);
+      account = await fetchGithubAccount(token);
     } catch (err) {
       logger.error('Reading the new GitHub connection failed', { err });
-      await revokeGithubToken(tokens.accessToken);
+      await revokeGithubToken(token);
       return finish(res, { github_error: 'account_failed' });
     }
 
     const previous = await findGithubLink(stateRow.user_id);
     await saveGithubLink(stateRow.user_id, {
-      ...githubTokenFields(tokens),
+      github_token: encryptGithubToken(token),
       github_user_id: account.id,
       github_username: account.login,
       github_linked_at: new Date(),
     });
     await revokePreviousLink(previous, account);
 
-    const installations = await fetchGithubInstallations(tokens.accessToken).catch((err) => {
-      logger.error('Listing the GitHub App installations failed', { err });
-      return null;
-    });
-    if (installations && installations.length === 0) {
-      return res.redirect(installUrl());
-    }
-
     finish(res, { github: 'linked' });
   } catch (error) {
     logger.error('GitHub callback error', { err: error });
     finish(res, { github_error: 'failed' });
   }
-});
-
-router.get('/setup', (req, res) => {
-  finish(res, { github: req.query.setup_action === 'request' ? 'requested' : 'installed' });
 });
 
 router.post('/unlink', requireAuth, async (req, res) => {
@@ -138,7 +126,7 @@ router.post('/unlink', requireAuth, async (req, res) => {
     throw new BadRequest('GitHub is not connected');
   }
 
-  const github = await currentGithubLogin(user, { minValidityMs: 60 * 1000 });
+  const github = await currentGithubLogin(user);
   await clearGithubLink(user.id);
   await revokeGithubGrant(github?.token);
   await signOutRunningSpaces(user.id);
@@ -147,44 +135,9 @@ router.post('/unlink', requireAuth, async (req, res) => {
 });
 
 router.get('/repos', requireAuth, async (req, res) => {
-  const repos = await withGithub(req.user, [], async ({ token }) => {
-    const installations = await fetchGithubInstallations(token);
-    const lists = await Promise.all(
-      installations.slice(0, MAX_INSTALLATIONS).map((installation) => fetchInstallationRepos(token, installation.id)),
-    );
-    const unique = new Map(lists.flatMap((list) => list.repos).map((repo) => [repo.name, repo]));
-    return [...unique.values()].sort(byLastPush);
-  });
+  const repos = await withGithub(req.user, [], ({ token }) => fetchGithubRepos(token));
 
   res.json({ success: true, data: repos });
-});
-
-router.get('/access', requireAuth, async (req, res) => {
-  const unavailable = { install_url: installUrl(), installations: null };
-  const access = await withGithub(req.user, null, async ({ token }) => {
-    const installations = await fetchGithubInstallations(token);
-    return {
-      install_url: installUrl(),
-      installations: await Promise.all(
-        installations.slice(0, MAX_INSTALLATIONS).map(async (installation) => {
-          const selected = installation.allRepositories
-            ? null
-            : await fetchInstallationRepos(token, installation.id, { maxPages: 1 });
-          return {
-            id: installation.id,
-            account: installation.account,
-            account_type: installation.accountType,
-            all_repositories: installation.allRepositories,
-            repositories: selected ? selected.repos.map((repo) => repo.name).sort() : [],
-            repository_count: selected ? selected.total : null,
-            manage_url: installation.manageUrl,
-          };
-        }),
-      ),
-    };
-  });
-
-  res.json({ success: true, data: access ?? (req.user.github_linked_at ? unavailable : null) });
 });
 
 export default router;
