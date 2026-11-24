@@ -1,6 +1,13 @@
 import { renderImageFile } from '../images.js';
 import { IMAGES } from '../../../integrations/sandbox-tools.js';
-import { WAKATIME_CLI_VERSION, WAKATIME_CLI_SHA256, linuxserverVersions, wakatimeCliVersion } from './shared.js';
+import {
+  WAKATIME_CLI_VERSION,
+  WAKATIME_CLI_SHA256,
+  linuxserverVersions,
+  wakatimeCliVersion,
+  selkiesDesktopEnv,
+  openboxResetFiles,
+} from './shared.js';
 
 const BLENDER_HACKATIME_VERSION = '0.1.0';
 const BLENDER_HACKATIME_SHA256 = '4eb975a9c83e6a141c8e81f5b4a449c3153b525fe37b0a40f117a3219a64afeb';
@@ -40,4 +47,6 @@ export default {
       },
     }),
   },
+  env: { ...selkiesDesktopEnv(), RESTART_APP: 'true' },
+  resetFiles: openboxResetFiles(),
 };

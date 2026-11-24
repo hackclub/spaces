@@ -1,5 +1,5 @@
 import { IMAGES } from '../../../integrations/sandbox-tools.js';
-import { linuxserverVersions } from './shared.js';
+import { linuxserverVersions, selkiesDesktopEnv, openboxResetFiles } from './shared.js';
 
 export default {
   kind: 'gui',
@@ -12,4 +12,6 @@ export default {
   about:
     'KiCad is a free and open-source electronics design suite for drawing schematics and laying out printed circuit boards, with 3D board previews and Gerber files for manufacturing.',
   description: 'KiCad PCB Design',
+  env: { ...selkiesDesktopEnv(), RESTART_APP: 'true' },
+  resetFiles: openboxResetFiles(),
 };
