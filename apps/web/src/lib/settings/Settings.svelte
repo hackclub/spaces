@@ -19,7 +19,6 @@
 <div class="page page-narrow settings-page">
   <header class="page-head">
     <h1 class="page-title">Settings</h1>
-    <p class="page-intro">Your connections, account, and what goes into your VS Code spaces.</p>
   </header>
 
   <ConnectionsSection {user} {refreshUser} />

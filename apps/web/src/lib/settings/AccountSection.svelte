@@ -36,7 +36,6 @@
 <section class="settings-section" aria-labelledby="account-heading">
   <div class="section-intro">
     <h2 id="account-heading">Account</h2>
-    <p>Your username shows on your spaces. Sign-in codes go to your email.</p>
   </div>
 
   <div class="settings-panel">

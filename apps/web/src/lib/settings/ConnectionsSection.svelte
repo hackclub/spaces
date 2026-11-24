@@ -27,10 +27,6 @@
 <section class="settings-section" aria-labelledby="connections-heading">
   <div class="section-intro">
     <h2 id="connections-heading">Connections</h2>
-    <p>
-      You need a verified Hack Club account to create spaces. Hackatime logs the time you spend coding in them, and
-      GitHub lets your spaces use your repos.
-    </p>
   </div>
 
   <div class="settings-panel">
