@@ -67,12 +67,15 @@
   $effect.pre(() => {
     if (status !== 'running') confirming = null;
   });
+  let refreshing = $derived(loading === 'refreshing');
   let canOpen = $derived(status === 'running' && Boolean(space.access_url) && !space.needs_restart);
 </script>
 
 <div
   class="space-card"
   class:list-mode={listMode}
+  class:refreshing
+  aria-busy={refreshing}
   onfocusin={(e) => (keyboardFocus = e.target instanceof Element && e.target.matches(':focus-visible'))}
   onfocusout={() => (keyboardFocus = false)}
 >
@@ -271,13 +274,13 @@
           >
         </div>
       </div>
-    {:else if loading}
+    {:else if loading && !refreshing}
       <button disabled class="btn action-btn busy">
         <span class="spinner" aria-hidden="true"></span>
         {loading}…
       </button>
     {:else}
-      <div class="primary-actions">
+      <div class="primary-actions" inert={refreshing}>
         {#if space.running || space.status?.toLowerCase() === 'running'}
           {#if space.needs_restart}
             <button type="button" class="btn btn-accent action-btn" onclick={() => (confirming = 'restart')}>
@@ -352,8 +355,15 @@
       </div>
       <div class="tool-actions">
         <Tooltip text="Refresh status" labelled>
-          <button type="button" class="btn btn-icon" onclick={() => onrefresh?.()} aria-label="Refresh status">
+          <button
+            type="button"
+            class="btn btn-icon"
+            onclick={() => onrefresh?.()}
+            disabled={refreshing}
+            aria-label={refreshing ? 'Refreshing status' : 'Refresh status'}
+          >
             <svg
+              class:icon-spinning={refreshing}
               viewBox="0 0 24 24"
               width="18"
               height="18"

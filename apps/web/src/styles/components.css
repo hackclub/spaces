@@ -336,4 +336,15 @@
       transform: rotate(360deg);
     }
   }
+
+  .icon-spinning {
+    animation: spin 0.8s linear infinite;
+    transform-origin: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .icon-spinning {
+      animation-duration: 2.4s;
+    }
+  }
 }

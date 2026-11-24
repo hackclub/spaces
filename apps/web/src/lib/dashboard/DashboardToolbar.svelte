@@ -8,6 +8,7 @@
     filterType = $bindable('all'),
     filterStatus = $bindable('all'),
     onrefresh,
+    refreshing = false,
     oncreate,
   } = $props();
 </script>
@@ -68,10 +69,12 @@
       type="button"
       class="btn btn-icon"
       title="Refresh"
-      aria-label="Refresh spaces"
+      aria-label={refreshing ? 'Refreshing spaces' : 'Refresh spaces'}
+      aria-busy={refreshing}
       onclick={() => onrefresh?.()}
     >
       <svg
+        class:icon-spinning={refreshing}
         viewBox="0 0 24 24"
         width="18"
         height="18"

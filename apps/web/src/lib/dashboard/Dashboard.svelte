@@ -165,6 +165,18 @@
     }
   }
 
+  let refreshingAll = $state(false);
+
+  async function refreshAll() {
+    if (refreshingAll) return;
+    refreshingAll = true;
+    try {
+      await Promise.all([loadSpaces(), new Promise((resolve) => setTimeout(resolve, 600))]);
+    } finally {
+      refreshingAll = false;
+    }
+  }
+
   async function loadSpaces() {
     try {
       spaces = (await spacesApi.listSpaces()).spaces;
@@ -215,12 +227,15 @@
   }
 
   async function refreshStatus(spaceId) {
+    if (actionLoading[spaceId]) return;
     actionLoading[spaceId] = 'refreshing';
     actionError[spaceId] = '';
 
     try {
-      await spacesApi.getSpaceStatus(spaceId);
-      await loadSpaces();
+      await Promise.all([
+        spacesApi.getSpaceStatus(spaceId).then(loadSpaces),
+        new Promise((resolve) => setTimeout(resolve, 600)),
+      ]);
     } catch (err) {
       actionError[spaceId] = errorMessage(err, ERROR_MESSAGES.STATUS_FAILED);
     } finally {
@@ -277,7 +292,8 @@
     bind:filterStatus
     types={spaceTypeOptions}
     oncreate={() => (showCreateForm = true)}
-    onrefresh={loadSpaces}
+    onrefresh={refreshAll}
+    refreshing={refreshingAll}
   />
 
   <CreateSpaceDialog

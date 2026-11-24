@@ -66,10 +66,24 @@
   {#if open}
     <div class="space-menu-list" role="menu" aria-label={`Actions for ${label}`}>
       <button type="button" class="space-menu-item" role="menuitem" bind:this={firstItem} onclick={copyId}>
-        <span>{copied ? 'Copied' : 'Copy space ID'}</span>
+        <span class="space-menu-label"
+          ><svg class="space-menu-icon" viewBox="0 0 24 24" aria-hidden="true"
+            ><rect x="9" y="9" width="12" height="12" rx="2" /><path
+              d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+            /></svg
+          >{copied ? 'Copied' : 'Copy space ID'}</span
+        >
         <span class="space-menu-hint">{space.id}</span>
       </button>
-      <button type="button" class="space-menu-item danger" role="menuitem" onclick={remove}>Delete space</button>
+      <button type="button" class="space-menu-item danger" role="menuitem" onclick={remove}>
+        <span class="space-menu-label"
+          ><svg class="space-menu-icon" viewBox="0 0 24 24" aria-hidden="true"
+            ><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path
+              d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+            /><path d="M10 11v6" /><path d="M14 11v6" /></svg
+          >Delete space</span
+        >
+      </button>
     </div>
   {/if}
 </div>
