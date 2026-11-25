@@ -1,25 +1,38 @@
-import { requestData } from './client.js';
+import { api, flatten, unwrap } from './client.js';
 
-export const listSpaces = () => requestData('/spaces');
+const space = (spaceId) => ({ params: { path: { spaceId } } });
 
-export const listSpaceTypes = () => requestData('/spaces/types');
+export const listSpaces = () => flatten(unwrap(api.GET('/spaces')));
 
-export const createSpace = (body) => requestData('/spaces', { method: 'POST', body });
+export const listSpaceTypes = () => flatten(unwrap(api.GET('/spaces/types')));
 
-export const renameSpace = (spaceId, name) => requestData(`/spaces/${spaceId}`, { method: 'PATCH', body: { name } });
+/** @param {import('./client.js').BodyOf<'/spaces', 'post'>} body */
+export const createSpace = (body) => flatten(unwrap(api.POST('/spaces', { body })));
 
-export const openSpace = (spaceId) => requestData(`/spaces/${spaceId}/open`, { method: 'POST' });
+/**
+ * @param {number} spaceId
+ * @param {string} name
+ */
+export const renameSpace = (spaceId, name) =>
+  flatten(unwrap(api.PATCH('/spaces/{spaceId}', { ...space(spaceId), body: { name } })));
 
-export const toggleFavorite = (spaceId) => requestData(`/spaces/${spaceId}/favorite`, { method: 'POST' });
+/** @param {number} spaceId */
+export const openSpace = (spaceId) => flatten(unwrap(api.POST('/spaces/{spaceId}/open', space(spaceId))));
 
-export const startSpace = (spaceId) => requestData(`/spaces/${spaceId}/start`, { method: 'POST' });
+/** @param {number} spaceId */
+export const toggleFavorite = (spaceId) => flatten(unwrap(api.POST('/spaces/{spaceId}/favorite', space(spaceId))));
 
-export const stopSpace = (spaceId) => requestData(`/spaces/${spaceId}/stop`, { method: 'POST' });
+/** @param {number} spaceId */
+export const startSpace = (spaceId) => flatten(unwrap(api.POST('/spaces/{spaceId}/start', space(spaceId))));
 
-export const getSpaceStatus = (spaceId) => requestData(`/spaces/${spaceId}/status`);
+/** @param {number} spaceId */
+export const stopSpace = (spaceId) => flatten(unwrap(api.POST('/spaces/{spaceId}/stop', space(spaceId))));
 
+/** @param {number} spaceId */
+export const getSpaceStatus = (spaceId) => flatten(unwrap(api.GET('/spaces/{spaceId}/status', space(spaceId))));
+
+/** @param {number} spaceId */
 export const deleteSpace = (spaceId) =>
-  requestData(`/spaces/${spaceId}`, {
-    method: 'DELETE',
-    fallback: "Couldn't delete this space. Try again in a moment.",
-  });
+  flatten(
+    unwrap(api.DELETE('/spaces/{spaceId}', space(spaceId)), "Couldn't delete this space. Try again in a moment."),
+  );

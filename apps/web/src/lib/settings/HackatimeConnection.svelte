@@ -37,7 +37,7 @@
         window.location.href = data.url;
         return;
       }
-      hackatimeError = data.message || 'Failed to start connecting Hackatime';
+      hackatimeError = 'Failed to start connecting Hackatime';
     } catch (err) {
       console.error(err);
       hackatimeError = errorMessage(

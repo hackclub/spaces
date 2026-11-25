@@ -27,7 +27,7 @@
         window.location.href = data.url;
         return;
       }
-      switchError = data.message || "Couldn't start connecting Hackatime. Please try again.";
+      switchError = "Couldn't start connecting Hackatime. Please try again.";
     } catch (err) {
       console.error(err);
       switchError = errorMessage(

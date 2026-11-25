@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { roleInviteAction } from '../api/admin.js';
+  import { listRoleInvites, setRoleInvite } from '../api/admin.js';
   import { formatDate } from '../dates.js';
   import { userData } from '../../stores/user.svelte.js';
 
@@ -21,7 +21,7 @@
 
   async function load() {
     try {
-      const { data } = await roleInviteAction('');
+      const { data } = await listRoleInvites();
       roles = data.roles;
       invites = data.invites;
       if (roleId === null && roles.length) roleId = roles[0].id;
@@ -39,7 +39,7 @@
     message = '';
     error = '';
     try {
-      const result = await roleInviteAction('/set', { email: targetEmail, roleId: targetRoleId, granted });
+      const result = await setRoleInvite({ email: targetEmail, roleId: targetRoleId, granted });
       invites = result.data.invites;
       message = result.message;
       if (key === 'give') email = '';

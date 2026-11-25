@@ -24,7 +24,7 @@
         window.location.href = data.url;
         return;
       }
-      error = data.message || "Couldn't start connecting Hackatime. You can try again from Settings.";
+      error = "Couldn't start connecting Hackatime. You can try again from Settings.";
     } catch (err) {
       console.error(err);
       error = errorMessage(

@@ -36,7 +36,7 @@
         window.location.href = data.url;
         return;
       }
-      githubError = data.message || "Couldn't start connecting GitHub.";
+      githubError = "Couldn't start connecting GitHub.";
     } catch (err) {
       console.error(err);
       githubError = errorMessage(

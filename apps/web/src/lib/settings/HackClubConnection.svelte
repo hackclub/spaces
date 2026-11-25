@@ -24,7 +24,7 @@
       if (data.url) {
         window.location.href = data.url;
       } else {
-        hackclubError = data.message || "Couldn't start connecting Hack Club.";
+        hackclubError = "Couldn't start connecting Hack Club.";
         hackclubLoading = false;
       }
     } catch (err) {
