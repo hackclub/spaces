@@ -20,6 +20,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "api:types": "npm run api:types -w @hackclub/spaces-web",
+    "api:types:check": "npm run api:types:check -w @hackclub/spaces-web",
     "db:migrate": "npm run db:migrate -w @hackclub/spaces-api",
     "db:rollback": "npm run db:rollback -w @hackclub/spaces-api",
     "db:make": "npm run db:make -w @hackclub/spaces-api --",

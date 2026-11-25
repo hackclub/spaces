@@ -12,17 +12,21 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "svelte-check --tsconfig ./jsconfig.json",
+    "api:types": "openapi-typescript ../../docs/api/openapi.yaml -o src/lib/api/schema.d.ts",
+    "api:types:check": "openapi-typescript ../../docs/api/openapi.yaml -o src/lib/api/schema.d.ts --check",
     "cupid:update": "node scripts/update-cupid.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
-    "@vercel/speed-insights": "^2.0.0"
+    "@vercel/speed-insights": "^2.0.0",
+    "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "openapi-typescript": "7.13.0",
     "svelte": "^5.57.3",
     "vite": "^8.3.5",
     "vitest": "5.1.0"

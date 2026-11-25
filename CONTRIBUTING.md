@@ -45,6 +45,8 @@ npm run typecheck  # tsc for the API, svelte-check for the website
 
 The code is JavaScript with JSDoc types, checked with `checkJs` (not strict yet). Add a JSDoc type where the checker can't work one out.
 
+The website's API types in `apps/web/src/lib/api/schema.d.ts` are generated from [docs/api/openapi.yaml](docs/api/openapi.yaml). When you change a route, update the spec, then run `npm run api:types` and commit both. CI fails if the generated file is out of date.
+
 Source files have no comments: name things so they don't need one. The commit that first formatted the codebase is listed in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` so `git blame` skips it, as GitHub does.
 
 ## Tests

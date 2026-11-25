@@ -11,3 +11,4 @@
 *.woff binary
 *.woff2 binary
 apps/web/public/love/** linguist-vendored
+apps/web/src/lib/api/schema.d.ts linguist-generated
