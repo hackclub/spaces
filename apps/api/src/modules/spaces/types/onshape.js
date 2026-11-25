@@ -3,7 +3,6 @@ import { SELKIES_IMAGE, OPENBOX_MENU, selkiesBaseVersion, selkiesDesktopEnv, ope
 
 export default {
   kind: 'gui',
-  beta: true,
   category: 'CAD design',
   image: SELKIES_IMAGE,
   label: 'Onshape',
