@@ -51,7 +51,19 @@ paths:
       security: []
       responses:
         '200':
-          description: Up
+          description: The API is up (no success envelope)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - service
+                properties:
+                  status:
+                    const: up
+                  service:
+                    const: api
   /health:
     get:
       tags: [Health]
@@ -59,7 +71,22 @@ paths:
       security: []
       responses:
         '200':
-          description: The database answered
+          description: The API and the database are up (no success envelope)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - service
+                  - database
+                properties:
+                  status:
+                    const: up
+                  service:
+                    const: api
+                  database:
+                    const: up
         '503':
           description: The database didn't answer
 
@@ -72,7 +99,29 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/Email'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Code sent; echoes the normalized (trimmed, lowercased) email.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    required:
+                      - email
+                    properties:
+                      email:
+                        type: string
+                        format: email
         '400': { $ref: '#/components/responses/BadRequest' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /users/signup:
@@ -92,7 +141,23 @@ paths:
                 username: { $ref: '#/components/schemas/Username' }
                 verificationCode: { $ref: '#/components/schemas/Code' }
       responses:
-        '201': { $ref: '#/components/responses/SignedIn' }
+        '201':
+          description: Account created and signed in; the new account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/UserAccount'
         '400': { $ref: '#/components/responses/BadRequest' }
         '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -104,7 +169,23 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/EmailCode'
       responses:
-        '200': { $ref: '#/components/responses/SignedIn' }
+        '200':
+          description: Signed in; the account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/UserAccount'
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -114,7 +195,12 @@ paths:
       summary: End the current session and clear its cookie
       security: []
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Signed out (always succeeds, even without a session).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthMessage'
   /users/club-member/check:
     post:
       tags: [Sign-in]
@@ -123,7 +209,40 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/EmailCode'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Code is valid; says whether the email already has an account (and whether it has a password), or, if not, whether it belongs to a club leader.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    oneOf:
+                      - type: object
+                        required:
+                          - hasExistingAccount
+                          - hasPasswordAuth
+                        properties:
+                          hasExistingAccount:
+                            const: true
+                          hasPasswordAuth:
+                            type: boolean
+                            description: Whether the existing account can sign in with a password.
+                      - type: object
+                        required:
+                          - hasExistingAccount
+                          - isLeader
+                        properties:
+                          hasExistingAccount:
+                            const: false
+                          isLeader:
+                            type: boolean
+                            description: True for a club leader (who must use Hack Club Auth), false for a club member.
         '400': { $ref: '#/components/responses/BadRequest' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /users/club-member/signup:
@@ -144,7 +263,28 @@ paths:
                 password: { type: string, minLength: 8, maxLength: 72 }
                 verificationCode: { $ref: '#/components/schemas/Code' }
       responses:
-        '201': { $ref: '#/components/responses/SignedIn' }
+        '201':
+          description: Club member account created and signed in; the new account plus its club.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/UserAccount'
+                      - type: object
+                        required:
+                          - club_name
+                          - club_role
         '400': { $ref: '#/components/responses/BadRequest' }
         '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -164,7 +304,23 @@ paths:
                 email: { type: string, format: email }
                 password: { type: string }
       responses:
-        '200': { $ref: '#/components/responses/SignedIn' }
+        '200':
+          description: Signed in with a password; the account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/UserAccount'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /oauth/hackclub/login:
@@ -195,7 +351,20 @@ paths:
       tags: [Account]
       summary: Get the signed-in person, their permissions and connections
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The signed-in person, their permissions, and connection state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/UserMe'
         '401': { $ref: '#/components/responses/Unauthorized' }
     patch:
       tags: [Account]
@@ -203,7 +372,23 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/Profile'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Profile saved; the updated profile fields.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/UserProfile'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -215,28 +400,82 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/Profile'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: 'Same as PATCH /users/me: the updated profile fields.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/UserProfile'
         '401': { $ref: '#/components/responses/Unauthorized' }
   /users/limits:
     get:
       tags: [Account]
       summary: Count your spaces and running spaces against your limits
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Space and running-space counts against the account's limits.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/UserLimits'
         '401': { $ref: '#/components/responses/Unauthorized' }
   /users/hackatime-prompt:
     post:
       tags: [Account]
       summary: Stop asking to connect Hackatime
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Prompt dismissed; no data.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                properties:
+                  success:
+                    const: true
         '401': { $ref: '#/components/responses/Unauthorized' }
   /users/sessions:
     get:
       tags: [Account]
       summary: List your sessions, marking the current one
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Unexpired sessions, newest first, with the current one marked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SessionInfo'
         '401': { $ref: '#/components/responses/Unauthorized' }
   /users/sessions/{id}:
     delete:
@@ -245,7 +484,17 @@ paths:
       parameters:
         - $ref: '#/components/parameters/sessionId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Session ended; no data.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                properties:
+                  success:
+                    const: true
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -254,7 +503,27 @@ paths:
       tags: [Account]
       summary: End every session except the current one
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Other sessions ended; how many.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - ended
+                    properties:
+                      ended:
+                        type: integer
+                        minimum: 0
+                        description: Number of sessions deleted (includes already-expired ones not yet cleaned up).
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /spaces:
@@ -262,7 +531,27 @@ paths:
       tags: [Spaces]
       summary: List your spaces
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Your spaces
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - spaces
+                    properties:
+                      spaces:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/SpaceListItem'
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Spaces]
@@ -270,7 +559,41 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/NewSpace'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The new space, already running
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    const: Space created successfully
+                  data:
+                    type: object
+                    required:
+                      - spaceId
+                      - sandboxName
+                      - type
+                      - description
+                      - accessUrl
+                    properties:
+                      spaceId:
+                        type: integer
+                      sandboxName:
+                        type: string
+                      type:
+                        type: string
+                      description:
+                        type: string
+                      accessUrl:
+                        type: string
+                        description: The raw sandbox address; open the space with POST /spaces/{spaceId}/open
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -282,7 +605,27 @@ paths:
       deprecated: true
       summary: Same as GET /spaces
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Your spaces (same as GET /spaces)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - spaces
+                    properties:
+                      spaces:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/SpaceListItem'
   /spaces/create:
     post:
       tags: [Spaces]
@@ -291,13 +634,67 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/NewSpace'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The new space, already running (same as POST /spaces)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    const: Space created successfully
+                  data:
+                    type: object
+                    required:
+                      - spaceId
+                      - sandboxName
+                      - type
+                      - description
+                      - accessUrl
+                    properties:
+                      spaceId:
+                        type: integer
+                      sandboxName:
+                        type: string
+                      type:
+                        type: string
+                      description:
+                        type: string
+                      accessUrl:
+                        type: string
+                        description: The raw sandbox address; open the space with POST /spaces/{spaceId}/open
   /spaces/types:
     get:
       tags: [Spaces]
       summary: List the space types you can create, with their tool versions
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The space types you can create
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - types
+                    properties:
+                      types:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/SpaceType'
         '401': { $ref: '#/components/responses/Unauthorized' }
   /spaces/{spaceId}:
     patch:
@@ -308,7 +705,25 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/Rename'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The space's new name
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - name
+                    properties:
+                      name:
+                        type: string
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
@@ -317,7 +732,28 @@ paths:
       parameters:
         - $ref: '#/components/parameters/spaceId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The id of the deleted space
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    const: Space deleted successfully
+                  data:
+                    type: object
+                    required:
+                      - spaceId
+                    properties:
+                      spaceId:
+                        type: integer
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /spaces/{spaceId}/rename:
@@ -330,7 +766,25 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/Rename'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The space's new name (same as PATCH /spaces/{spaceId})
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - name
+                    properties:
+                      name:
+                        type: string
   /spaces/delete/{spaceId}:
     delete:
       tags: [Spaces]
@@ -339,7 +793,28 @@ paths:
       parameters:
         - $ref: '#/components/parameters/spaceId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The id of the deleted space (same as DELETE /spaces/{spaceId})
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    const: Space deleted successfully
+                  data:
+                    type: object
+                    required:
+                      - spaceId
+                    properties:
+                      spaceId:
+                        type: integer
   /spaces/{spaceId}/start:
     post:
       tags: [Spaces]
@@ -347,7 +822,23 @@ paths:
       parameters:
         - $ref: '#/components/parameters/spaceId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The started space's id and sandbox name
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    const: Space started successfully
+                  data:
+                    $ref: '#/components/schemas/SpaceLifecycleResult'
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -360,7 +851,23 @@ paths:
       parameters:
         - $ref: '#/components/parameters/spaceId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The started space's id and sandbox name (same as POST /spaces/{spaceId}/start)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    const: Space started successfully
+                  data:
+                    $ref: '#/components/schemas/SpaceLifecycleResult'
   /spaces/{spaceId}/stop:
     post:
       tags: [Spaces]
@@ -368,7 +875,23 @@ paths:
       parameters:
         - $ref: '#/components/parameters/spaceId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The stopped space's id and sandbox name
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    const: Space stopped successfully
+                  data:
+                    $ref: '#/components/schemas/SpaceLifecycleResult'
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /spaces/stop/{spaceId}:
@@ -379,7 +902,23 @@ paths:
       parameters:
         - $ref: '#/components/parameters/spaceId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The stopped space's id and sandbox name (same as POST /spaces/{spaceId}/stop)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    const: Space stopped successfully
+                  data:
+                    $ref: '#/components/schemas/SpaceLifecycleResult'
   /spaces/{spaceId}/status:
     get:
       tags: [Spaces]
@@ -387,7 +926,20 @@ paths:
       parameters:
         - $ref: '#/components/parameters/spaceId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The space and its sandbox's live status
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/SpaceStatus'
         '404': { $ref: '#/components/responses/NotFound' }
   /spaces/status/{spaceId}:
     get:
@@ -397,7 +949,20 @@ paths:
       parameters:
         - $ref: '#/components/parameters/spaceId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The space and its sandbox's live status (same as GET /spaces/{spaceId}/status)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/SpaceStatus'
   /spaces/{spaceId}/open:
     post:
       tags: [Spaces]
@@ -406,7 +971,27 @@ paths:
       parameters:
         - $ref: '#/components/parameters/spaceId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: A one-time sign-in link to the running space
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - url
+                    properties:
+                      url:
+                        type: string
+                        format: uri
+                        description: The space's enter page with a one-time ticket that expires after a minute
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: The space was started before ticket sign-in and needs a restart (`code` is `needs_restart`)
@@ -420,7 +1005,25 @@ paths:
       parameters:
         - $ref: '#/components/parameters/spaceId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Whether the space is now starred
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - is_favorite
+                    properties:
+                      is_favorite:
+                        type: boolean
         '404': { $ref: '#/components/responses/NotFound' }
 
   /clubs/me:
@@ -428,28 +1031,162 @@ paths:
       tags: [Clubs]
       summary: Get the club connected to your account
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: 'Your connected club, or `club: null` with a message when none is connected'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - club
+                    properties:
+                      club:
+                        oneOf:
+                          - $ref: '#/components/schemas/ClubMembership'
+                          - type: 'null'
+                      message:
+                        const: No club is connected to your account.
+                        description: Only present when `club` is null
         '401': { $ref: '#/components/responses/Unauthorized' }
   /clubs/me/details:
     get:
       tags: [Clubs]
       summary: Get details of your club from the Clubs API
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Your club's details, fetched live from the Clubs API
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - clubName
+                      - displayName
+                      - role
+                      - info
+                      - level
+                      - status
+                    properties:
+                      clubName:
+                        type: string
+                      displayName:
+                        type:
+                          - string
+                          - 'null'
+                      role:
+                        enum:
+                          - leader
+                          - member
+                        description: The stored role, not adjusted for a leader without a Hack Club account (unlike GET /clubs/me)
+                      info:
+                        type:
+                          - object
+                          - 'null'
+                        description: Null when the Clubs API had no record. Each field is left out when the Clubs API didn't have it.
+                        properties:
+                          attendees:
+                            description: '`Est. # of Attendees` from the Clubs API, passed through unchanged'
+                          meetingDays:
+                            description: '`call_meeting_days` from the Clubs API, passed through unchanged'
+                          meetingLength:
+                            description: '`call_meeting_length` from the Clubs API, passed through unchanged'
+                          country:
+                            description: '`venue_address_country` from the Clubs API, passed through unchanged'
+                      level:
+                        description: The club's level from the Clubs API, passed through unchanged, or null when it has none or the lookup failed
+                      status:
+                        description: The club's status from the Clubs API, passed through unchanged, or null when it has none or the lookup failed
         '404': { $ref: '#/components/responses/NotFound' }
   /clubs/me/ships:
     get:
       tags: [Clubs]
       summary: List your club's ships from the Clubs API
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Your club's ships from the Clubs API
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - clubName
+                      - ships
+                    properties:
+                      clubName:
+                        type: string
+                      ships:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ClubShip'
         '404': { $ref: '#/components/responses/NotFound' }
   /clubs/link:
     post:
       tags: [Clubs]
       summary: Connect the club you lead or belong to, found by the email on your account
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: The club you were connected to and your role in it
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    enum:
+                      - Club connected as leader.
+                      - Club connected as member.
+                  data:
+                    type: object
+                    required:
+                      - clubName
+                      - displayName
+                      - role
+                      - linkedAt
+                    properties:
+                      clubName:
+                        type: string
+                      displayName:
+                        type:
+                          - string
+                          - 'null'
+                      role:
+                        enum:
+                          - leader
+                          - member
+                      linkedAt:
+                        type: string
+                        format: date-time
+                        description: When the membership row was created
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -459,21 +1196,52 @@ paths:
       tags: [Clubs]
       summary: Disconnect your club
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Confirmation that your club was disconnected (no data)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                properties:
+                  success:
+                    const: true
+                  message:
+                    const: Club disconnected.
 
   /oauth/hackclub/link:
     post:
       tags: [Connections]
       summary: Get the link that connects Hack Club Auth to this account
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Hack Club Auth authorize URL to connect this account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthAuthorizeLink'
         '401': { $ref: '#/components/responses/Unauthorized' }
   /oauth/hackclub/status:
     get:
       tags: [Connections]
       summary: Get your Hack Club Auth connection and verification status
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Hack Club Auth connection and stored verification status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/OAuthHackclubStatus'
         '401': { $ref: '#/components/responses/Unauthorized' }
   /oauth/status:
     get:
@@ -481,13 +1249,31 @@ paths:
       deprecated: true
       summary: Same as GET /oauth/hackclub/status
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Same as GET /oauth/hackclub/status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/OAuthHackclubStatus'
   /oauth/hackclub/refresh-verification:
     post:
       tags: [Connections]
       summary: Ask Hack Club Auth for your current verification status
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Fresh verification status from Hack Club Auth.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthVerificationRefresh'
         '401': { $ref: '#/components/responses/Unauthorized' }
   /oauth/refresh-verification:
     post:
@@ -495,14 +1281,24 @@ paths:
       deprecated: true
       summary: Same as POST /oauth/hackclub/refresh-verification
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Same as POST /oauth/hackclub/refresh-verification.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthVerificationRefresh'
   /oauth/hackatime/link:
     post:
       tags: [Connections]
       summary: Get the link that connects Hackatime
       description: Answers 503 when Hackatime isn't set up on this server.
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Hackatime authorize URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthAuthorizeLink'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /oauth/hackatime/callback:
@@ -517,14 +1313,26 @@ paths:
       tags: [Connections]
       summary: Disconnect Hackatime
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Hackatime disconnected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthMessage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /oauth/github/link:
     post:
       tags: [Connections]
       summary: Get the link that connects GitHub
       description: Answers 503 when the GitHub OAuth app isn't set up on this server.
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: GitHub authorize URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthAuthorizeLink'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /oauth/github/callback:
@@ -539,13 +1347,35 @@ paths:
       tags: [Connections]
       summary: Disconnect GitHub and sign your running spaces out of it
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: GitHub disconnected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthMessage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /oauth/github/repos:
     get:
       tags: [Connections]
       summary: List your public GitHub repos, most recently pushed first
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200':
+          description: Public GitHub repos, most recently pushed first (max 100); an empty list when GitHub isn't connected or can't be read.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OAuthGithubRepo'
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /admin/analytics:
@@ -553,13 +1383,49 @@ paths:
       tags: [Admin]
       summary: Count users and spaces, and active and inactive spaces
       x-permission: stats.view
-      responses: *admin-responses
+      responses:
+        '200':
+          description: User and space counts
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminAnalytics'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
       summary: Same as GET /admin/analytics
       x-permission: stats.view
-      responses: *admin-responses
+      responses:
+        '200':
+          description: User and space counts
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminAnalytics'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/stats:
     get:
       tags: [Admin]
@@ -567,13 +1433,49 @@ paths:
       x-permission: stats.view
       parameters:
         - $ref: '#/components/parameters/statsDays'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Totals, space types and a daily growth series
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminStats'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
       summary: Same as GET /admin/stats, with the filters in the body
       x-permission: stats.view
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Totals, space types and a daily growth series
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminStats'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/usage:
     get:
       tags: [Admin]
@@ -581,25 +1483,97 @@ paths:
       x-permission: usage.view
       parameters:
         - $ref: '#/components/parameters/usageDays'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Hours each person ran spaces in the period
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminUsage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
       summary: Same as GET /admin/usage, with the filters in the body
       x-permission: usage.view
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Hours each person ran spaces in the period
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminUsage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/sandbox-stats:
     get:
       tags: [Admin]
       summary: Get sandbox and snapshot counts from Vercel
       x-permission: sandbox.view
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Sandbox and snapshot counts from Vercel
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminSandboxStats'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
       summary: Same as GET /admin/sandbox-stats
       x-permission: sandbox.view
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Sandbox and snapshot counts from Vercel
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminSandboxStats'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users:
     get:
       tags: [Admin]
@@ -609,13 +1583,33 @@ paths:
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/search'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: A page of users with roles and activity, plus next_cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserPage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
       summary: Same as GET /admin/users, with the filters in the body
       x-permission: users.view
-      responses: *admin-responses
+      responses:
+        '200':
+          description: A page of users with roles and activity, plus next_cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserPage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/spaces:
     get:
       tags: [Admin]
@@ -625,13 +1619,33 @@ paths:
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/search'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: A page of spaces with their owners, plus next_cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSpacePage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
       summary: Same as GET /admin/spaces, with the filters in the body
       x-permission: spaces.view
-      responses: *admin-responses
+      responses:
+        '200':
+          description: A page of spaces with their owners, plus next_cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSpacePage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/spaces/{spaceId}:
     delete:
       tags: [Admin]
@@ -639,7 +1653,17 @@ paths:
       x-permission: spaces.delete
       parameters:
         - $ref: '#/components/parameters/spaceId'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Confirmation message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMessage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/spaces/{spaceId}/delete:
     post:
       tags: [Admin]
@@ -648,7 +1672,17 @@ paths:
       x-permission: spaces.delete
       parameters:
         - $ref: '#/components/parameters/spaceId'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Confirmation message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMessage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users/{userId}:
     patch:
       tags: [Admin]
@@ -658,14 +1692,42 @@ paths:
         - $ref: '#/components/parameters/userId'
       requestBody:
         $ref: '#/components/requestBodies/Limits'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: The user's updated limits
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminUserLimits'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Admin]
       summary: Delete an account and all its spaces
       x-permission: users.delete
       parameters:
         - $ref: '#/components/parameters/userId'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Confirmation message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMessage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users/{userId}/update:
     post:
       tags: [Admin]
@@ -676,7 +1738,25 @@ paths:
         - $ref: '#/components/parameters/userId'
       requestBody:
         $ref: '#/components/requestBodies/Limits'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: The user's updated limits
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminUserLimits'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users/{userId}/delete:
     post:
       tags: [Admin]
@@ -685,7 +1765,17 @@ paths:
       x-permission: users.delete
       parameters:
         - $ref: '#/components/parameters/userId'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Confirmation message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMessage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users/{userId}/roles:
     put:
       tags: [Admin]
@@ -695,7 +1785,17 @@ paths:
         - $ref: '#/components/parameters/userId'
       requestBody:
         $ref: '#/components/requestBodies/RoleIds'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Message and the user's roles after saving
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminRolesResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
@@ -705,7 +1805,17 @@ paths:
         - $ref: '#/components/parameters/userId'
       requestBody:
         $ref: '#/components/requestBodies/RoleIds'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Message and the user's roles after saving
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminRolesResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users/{userId}/grant-role:
     post:
       tags: [Admin]
@@ -716,7 +1826,17 @@ paths:
         - $ref: '#/components/parameters/userId'
       requestBody:
         $ref: '#/components/requestBodies/RoleChange'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Message and the user's roles after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminRolesResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users/{userId}/superadmin:
     post:
       tags: [Admin]
@@ -733,7 +1853,36 @@ paths:
               required: [is_superadmin]
               properties:
                 is_superadmin: { type: boolean }
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Message and the new superadmin flag
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    required:
+                      - id
+                      - is_superadmin
+                    properties:
+                      id:
+                        type: integer
+                      is_superadmin:
+                        type: boolean
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users/{userId}/beta:
     post:
       tags: [Admin]
@@ -750,7 +1899,36 @@ paths:
               required: [beta_access]
               properties:
                 beta_access: { type: boolean }
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Message and the new beta access flag
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    required:
+                      - id
+                      - beta_access
+                    properties:
+                      id:
+                        type: integer
+                      beta_access:
+                        type: boolean
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users/{userId}/sign-out:
     post:
       tags: [Admin]
@@ -758,7 +1936,17 @@ paths:
       x-permission: users.sign_out
       parameters:
         - $ref: '#/components/parameters/userId'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Message with how many devices were signed out
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMessage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users/{userId}/stop-spaces:
     post:
       tags: [Admin]
@@ -766,26 +1954,66 @@ paths:
       x-permission: users.stop_spaces
       parameters:
         - $ref: '#/components/parameters/userId'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Message with how many spaces were stopped
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMessage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/role-invites:
     get:
       tags: [Admin]
       summary: List roles waiting for people who haven't signed up yet
       x-permission: role grants
-      responses: *admin-responses
+      responses:
+        '200':
+          description: The roles the caller can give, and the invites waiting for those roles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleInviteOverview'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
       summary: Same as GET /admin/role-invites
       x-permission: role grants
-      responses: *admin-responses
+      responses:
+        '200':
+          description: The roles the caller can give, and the invites waiting for those roles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleInviteOverview'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [Admin]
       summary: Give or remove a role for an email that has no account yet
       x-permission: role grants
       requestBody:
         $ref: '#/components/requestBodies/RoleInvite'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: A message about the change, and the waiting invites after it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleInviteChangeResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/role-invites/set:
     post:
       tags: [Admin]
@@ -794,7 +2022,17 @@ paths:
       x-permission: role grants
       requestBody:
         $ref: '#/components/requestBodies/RoleInvite'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: A message about the change, and the waiting invites after it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleInviteChangeResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/hackatime:
     get:
       tags: [Admin]
@@ -808,13 +2046,49 @@ paths:
           in: query
           description: A space type to filter by
           schema: { type: string }
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Coding time report by type, day, user and space
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminHackatimeReport'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
       summary: Same as GET /admin/hackatime, with the filters in the body
       x-permission: hackatime.view
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Coding time report by type, day, user and space
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminHackatimeReport'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/hackatime/recalculate:
     post:
       tags: [Admin]
@@ -827,19 +2101,77 @@ paths:
               type: object
               properties:
                 afterId: { type: integer, minimum: 0, default: 0 }
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Progress of one recalculation batch
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminHackatimeRecalculation'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/templates:
     get:
       tags: [Admin]
       summary: List the snapshot templates of desktop space types
       x-permission: templates.manage
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Templates of desktop space types
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminTemplate'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
       summary: Same as GET /admin/templates
       x-permission: templates.manage
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Templates of desktop space types
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminTemplate'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/templates/rebuild:
     post:
       tags: [Admin]
@@ -852,19 +2184,77 @@ paths:
               type: object
               properties:
                 type: { type: [string, 'null'], description: 'A space type, or null for all' }
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Rebuild results plus the refreshed templates and space types (sent only when every rebuild succeeded)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminTemplateRebuild'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/space-types:
     get:
       tags: [Admin]
       summary: List every space type with its versions and template state
       x-permission: templates.manage
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Every space type with versions and template state
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminSpaceType'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
       summary: Same as GET /admin/space-types
       x-permission: templates.manage
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Every space type with versions and template state
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminSpaceType'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/logs:
     get:
       tags: [Admin]
@@ -882,13 +2272,49 @@ paths:
           in: query
           schema: { type: string, maxLength: 100 }
         - $ref: '#/components/parameters/search'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Admin log entries, the action keys and whether more exist
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminLogs'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Admin]
       deprecated: true
       summary: Same as GET /admin/logs, with the filters in the body
       x-permission: logs.view
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Admin log entries, the action keys and whether more exist
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminLogs'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /admin/moderation/spaces/{spaceId}/lock:
     post:
@@ -899,7 +2325,17 @@ paths:
         - $ref: '#/components/parameters/spaceId'
       requestBody:
         $ref: '#/components/requestBodies/Reason'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Confirmation message that the space was locked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationMessageResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/moderation/spaces/{spaceId}/unlock:
     post:
       tags: [Moderation]
@@ -909,7 +2345,17 @@ paths:
         - $ref: '#/components/parameters/spaceId'
       requestBody:
         $ref: '#/components/requestBodies/OptionalReason'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Confirmation message that the space was unlocked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationMessageResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/moderation/spaces/{spaceId}/files:
     post:
       tags: [Moderation]
@@ -919,7 +2365,17 @@ paths:
         - $ref: '#/components/parameters/spaceId'
       requestBody:
         $ref: '#/components/requestBodies/SandboxPath'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: The folder's path, its parent folder, and its entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationFolderListing'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/moderation/spaces/{spaceId}/file:
     post:
       tags: [Moderation]
@@ -930,7 +2386,21 @@ paths:
         - $ref: '#/components/parameters/spaceId'
       requestBody:
         $ref: '#/components/requestBodies/SandboxPath'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: "Preview (download false or missing): the file's text, or a binary marker with its size"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationFilePreview'
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/moderation/spaces/{spaceId}/full-access:
     post:
       tags: [Moderation]
@@ -940,7 +2410,17 @@ paths:
         - $ref: '#/components/parameters/spaceId'
       requestBody:
         $ref: '#/components/requestBodies/Reason'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: A link to open the space, and whether it had to be started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationFullAccessResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/moderation/spaces/{spaceId}/release:
     post:
       tags: [Moderation]
@@ -948,7 +2428,17 @@ paths:
       x-permission: moderation.full_access
       parameters:
         - $ref: '#/components/parameters/spaceId'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Message saying the space was stopped, or left running because its owner is using it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationMessageResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/moderation/spaces/{spaceId}/hackatime-stats:
     post:
       tags: [Moderation]
@@ -965,21 +2455,57 @@ paths:
               required: [excluded]
               properties:
                 excluded: { type: boolean }
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Message saying whether the space's time is now left out of or counted in the Hackatime stats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationMessageResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /admin/roles:
     get:
       tags: [Roles]
       summary: List roles and every permission
       x-permission: superadmin
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Every role with its member count, plus the permissions catalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleList'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Roles]
       summary: Create a role, or list roles when the body is empty
       x-permission: superadmin
       requestBody:
         $ref: '#/components/requestBodies/Role'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: 'Empty body: every role with its member count, plus the permissions catalog'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleList'
+        '201':
+          description: 'Body with fields: the created role'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleCreated'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/roles/create:
     post:
       tags: [Roles]
@@ -988,7 +2514,17 @@ paths:
       x-permission: superadmin
       requestBody:
         $ref: '#/components/requestBodies/Role'
-      responses: *admin-responses
+      responses:
+        '201':
+          description: The created role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleCreated'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/roles/{roleId}:
     patch:
       tags: [Roles]
@@ -998,14 +2534,34 @@ paths:
         - $ref: '#/components/parameters/roleId'
       requestBody:
         $ref: '#/components/requestBodies/RoleChanges'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: The role after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleSaved'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Roles]
       summary: Delete a role
       x-permission: superadmin
       parameters:
         - $ref: '#/components/parameters/roleId'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Confirmation message that the role was deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleMessageResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/roles/{roleId}/update:
     post:
       tags: [Roles]
@@ -1016,7 +2572,17 @@ paths:
         - $ref: '#/components/parameters/roleId'
       requestBody:
         $ref: '#/components/requestBodies/RoleChanges'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: The role after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleSaved'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/roles/{roleId}/delete:
     post:
       tags: [Roles]
@@ -1025,7 +2591,17 @@ paths:
       x-permission: superadmin
       parameters:
         - $ref: '#/components/parameters/roleId'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Confirmation message that the role was deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleMessageResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/roles/{roleId}/members:
     get:
       tags: [Roles]
@@ -1033,7 +2609,17 @@ paths:
       x-permission: superadmin
       parameters:
         - $ref: '#/components/parameters/roleId'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: Everyone with the role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleMemberList'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Roles]
       summary: Give the role to someone, or list its people when the body has no userId
@@ -1042,7 +2628,19 @@ paths:
         - $ref: '#/components/parameters/roleId'
       requestBody:
         $ref: '#/components/requestBodies/Member'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: 'Without userId in the body: everyone with the role. With userId: a message naming the person added'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/RoleMemberList'
+                  - $ref: '#/components/schemas/RoleMessageResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/roles/{roleId}/members/add:
     post:
       tags: [Roles]
@@ -1053,7 +2651,17 @@ paths:
         - $ref: '#/components/parameters/roleId'
       requestBody:
         $ref: '#/components/requestBodies/Member'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: A message naming the person added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleMessageResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/roles/{roleId}/members/{userId}:
     delete:
       tags: [Roles]
@@ -1062,7 +2670,17 @@ paths:
       parameters:
         - $ref: '#/components/parameters/roleId'
         - $ref: '#/components/parameters/userId'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: A message naming the person removed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleMessageResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/roles/{roleId}/members/remove:
     post:
       tags: [Roles]
@@ -1073,7 +2691,17 @@ paths:
         - $ref: '#/components/parameters/roleId'
       requestBody:
         $ref: '#/components/requestBodies/Member'
-      responses: *admin-responses
+      responses:
+        '200':
+          description: A message naming the person removed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleMessageResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /cron/auto-stop:
     get:
@@ -1082,7 +2710,9 @@ paths:
       description: Every 5 minutes.
       security:
         - cronSecret: []
-      responses: *cron-responses
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /cron/templates:
     get:
       tags: [Cron]
@@ -1090,7 +2720,9 @@ paths:
       description: Daily at 04:00 UTC. Answers 502 if a rebuild failed.
       security:
         - cronSecret: []
-      responses: *cron-responses
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /cron/hackatime:
     get:
       tags: [Cron]
@@ -1098,7 +2730,9 @@ paths:
       description: Hourly at minute 20.
       security:
         - cronSecret: []
-      responses: *cron-responses
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /cron/slack:
     get:
       tags: [Cron]
@@ -1106,7 +2740,9 @@ paths:
       description: Every 10 minutes, up to 40 lookups and 40 refreshes a run. People with no Slack match are tried again after a week.
       security:
         - cronSecret: []
-      responses: *cron-responses
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /cron/retention:
     get:
       tags: [Cron]
@@ -1114,7 +2750,9 @@ paths:
       description: Daily at 04:40 UTC.
       security:
         - cronSecret: []
-      responses: *cron-responses
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
 components:
   securitySchemes:
@@ -1143,6 +2781,1998 @@ components:
     Code:
       type: string
       pattern: '^\d{6}$'
+    SpaceListItem:
+      type: object
+      description: 'One of your spaces. Spaces still being created are left out. A locked space also has `locked: true` and `locked_reason`; an unlocked one has neither key.'
+      required:
+        - id
+        - sandbox_name
+        - type
+        - description
+        - access_url
+        - created_at
+        - running
+        - is_favorite
+        - last_opened_at
+        - name
+        - folder
+        - needs_restart
+        - status
+      properties:
+        id:
+          type: integer
+        sandbox_name:
+          type: string
+          description: The Vercel Sandbox name, `space-<uuid>`
+        type:
+          type: string
+          description: The space type, a `value` from GET /spaces/types
+        description:
+          type:
+            - string
+            - 'null'
+          description: The space type's description when the space was created, e.g. `VS Code`
+        access_url:
+          type:
+            - string
+            - 'null'
+          description: The space's address with any login removed; null for a locked space or one that never got an address
+        created_at:
+          type: string
+          format: date-time
+        running:
+          type: boolean
+          description: Always false for a locked space
+        is_favorite:
+          type: boolean
+        last_opened_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        name:
+          type: string
+        folder:
+          type:
+            - string
+            - 'null'
+          description: The project folder name for a VS Code (`code-server`) space, null for other types
+        needs_restart:
+          type: boolean
+          description: True when the space is running but was started before ticket sign-in, so it must be restarted before it can be opened
+        status:
+          enum:
+            - running
+            - stopped
+            - locked
+        locked:
+          const: true
+          description: Only present on a locked space
+        locked_reason:
+          type:
+            - string
+            - 'null'
+          description: "Only present on a locked space: the moderators' reason, if they gave one"
+    SpaceType:
+      type: object
+      required:
+        - value
+        - label
+        - description
+        - details
+        - kind
+        - category
+        - beta
+        - tracksHackatime
+        - github
+        - ready
+        - version
+      properties:
+        value:
+          type: string
+          description: The type id to send when creating a space, e.g. `code-server` or `blender`
+        label:
+          type: string
+        description:
+          type: string
+          description: A one-line summary
+        details:
+          type: string
+          description: A longer paragraph about the type
+        kind:
+          enum:
+            - editor
+            - gui
+            - web
+          description: '`editor` is VS Code, `gui` a streamed desktop app, `web` a browser app (LÖVE)'
+        category:
+          type: string
+          description: A grouping heading such as `Code`, `CAD design` or `Game engines`
+        beta:
+          type: boolean
+          description: Only listed for users with beta access or superadmins
+        tracksHackatime:
+          type: boolean
+        github:
+          type: boolean
+          description: Whether the space can sign in to GitHub
+        ready:
+          type: boolean
+          description: Whether a current prebuilt template exists; always false for non-desktop types
+        version:
+          type:
+            - string
+            - 'null'
+          description: The main tool's version, from the type's config or its template, or null when unknown
+    SpaceLifecycleResult:
+      type: object
+      required:
+        - spaceId
+        - sandboxName
+      properties:
+        spaceId:
+          type: integer
+        sandboxName:
+          type: string
+    SpaceStatus:
+      type: object
+      required:
+        - spaceId
+        - sandboxName
+        - type
+        - description
+        - accessUrl
+        - status
+        - running
+        - startedAt
+      properties:
+        spaceId:
+          type: integer
+        sandboxName:
+          type: string
+        type:
+          type: string
+        description:
+          type: string
+        accessUrl:
+          type:
+            - string
+            - 'null'
+          description: The raw stored address, null while the space is still being created
+        status:
+          enum:
+            - pending
+            - running
+            - stopping
+            - stopped
+            - failed
+            - aborted
+            - snapshotting
+          description: The sandbox's current session status from Vercel Sandbox
+        running:
+          type: boolean
+          description: True when `status` is `running`
+        startedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    ClubMembership:
+      type: object
+      required:
+        - name
+        - displayName
+        - country
+        - role
+        - leaderNeedsHackClub
+        - isPrimary
+        - lastVerifiedAt
+        - metadata
+      properties:
+        name:
+          type: string
+          description: The club's name in the Clubs API
+        displayName:
+          type: string
+          description: The display name, or `name` when there is none
+        country:
+          type:
+            - string
+            - 'null'
+        role:
+          enum:
+            - leader
+            - member
+          description: "`member` for a leader who hasn't connected a Hack Club account"
+        leaderNeedsHackClub:
+          type: boolean
+          description: True when you lead the club but haven't connected a Hack Club account
+        isPrimary:
+          type: boolean
+          description: 'Always true: only the primary membership is returned'
+        lastVerifiedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        metadata:
+          type:
+            - object
+            - 'null'
+          description: Fields from the club record saved from the Clubs API when the club was first connected; null when nothing was saved. Each field is left out when the Clubs API didn't have it.
+          properties:
+            attendees:
+              description: '`Est. # of Attendees` from the Clubs API, passed through unchanged'
+            meetingDays:
+              description: '`call_meeting_days` from the Clubs API, passed through unchanged'
+            meetingLength:
+              description: '`call_meeting_length` from the Clubs API, passed through unchanged'
+            status:
+              description: '`club_status` from the Clubs API, passed through unchanged'
+            level:
+              description: '`level` from the Clubs API, passed through unchanged'
+    ClubShip:
+      type: object
+      required:
+        - ysws
+        - codeUrl
+        - playUrl
+      properties:
+        id:
+          description: The ship's id from the Clubs API, passed through unchanged (left out if the API has none)
+        ysws:
+          description: The ship's `YSWS` field from the Clubs API, or null when empty
+        codeUrl:
+          type:
+            - string
+            - 'null'
+          description: An http(s) link to the code, or null
+        playUrl:
+          type:
+            - string
+            - 'null'
+          description: An http(s) link to the playable version, or null
+    UserVerificationStatus:
+      type:
+        - string
+        - 'null'
+      description: Hack Club Auth verification status as last stored (e.g. verified, verified_eligible, verified_but_over_18, needs_submission, pending, ineligible, not_found, unknown). Null when never checked or linked.
+    UserTheme:
+      type:
+        - string
+        - 'null'
+      enum:
+        - light
+        - dark
+        - darkPurple
+        - catppuccin
+        - nord
+        - darkGradient
+        - lgbtq
+        - sunset
+        - ocean
+        - forest
+        - null
+      description: Website theme saved on the account, also applied to VS Code in spaces. Null when never chosen.
+    UserPermission:
+      type: string
+      enum:
+        - stats.view
+        - usage.view
+        - hackatime.view
+        - users.view
+        - spaces.view
+        - users.limits
+        - users.sign_out
+        - users.stop_spaces
+        - spaces.delete
+        - users.delete
+        - beta.manage
+        - spaces.skip_verification
+        - moderation.lock
+        - moderation.files
+        - moderation.full_access
+        - logs.view
+        - sandbox.view
+        - templates.manage
+    UserRoleRef:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    UserGrantableRole:
+      type: object
+      required:
+        - id
+        - name
+        - description
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+    UserAccount:
+      type: object
+      description: The account that just signed up or signed in.
+      required:
+        - id
+        - email
+        - username
+        - has_hackatime_key
+        - hackclub_id
+        - hackclub_verification_status
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        has_hackatime_key:
+          type: boolean
+          description: Whether a Hackatime API key is saved on the account.
+        hackclub_id:
+          type:
+            - string
+            - 'null'
+          description: Hack Club Auth identity ID, null when not linked.
+        hackclub_verification_status:
+          $ref: '#/components/schemas/UserVerificationStatus'
+        club_name:
+          type: string
+          description: 'Only on club member signup: the club the email belongs to.'
+        club_role:
+          const: member
+          description: Only on club member signup.
+    UserMe:
+      type: object
+      required:
+        - username
+        - email
+        - slack_display_name
+        - slack_avatar_url
+        - is_admin
+        - is_superadmin
+        - permissions
+        - grantable_roles
+        - viewing_as
+        - has_hackatime_key
+        - hackatime_available
+        - hackatime_linked
+        - hackatime_prompt
+        - hackatime_needs_switch
+        - hackclub_id
+        - hackclub_verification_status
+        - vscode_extensions
+        - theme
+        - github_username
+        - github_available
+        - github_linked
+        - github_reconnect
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        slack_display_name:
+          type:
+            - string
+            - 'null'
+          description: Slack display name, null when there is no Slack profile.
+        slack_avatar_url:
+          type:
+            - string
+            - 'null'
+          description: Slack profile picture URL, null when there is no Slack profile.
+        is_admin:
+          type: boolean
+          description: 'Whether to show the admin area: has a staff permission, can grant roles, or is viewing as roles.'
+        is_superadmin:
+          type: boolean
+          description: False while a superadmin is viewing as other roles.
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserPermission'
+          description: Effective permissions (every permission for a superadmin, or those of the viewed-as roles).
+        grantable_roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserGrantableRole'
+          description: Non-staff roles this person may give to others.
+        viewing_as:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UserRoleRef'
+          description: Roles a superadmin is previewing the site as, or null.
+        has_hackatime_key:
+          type: boolean
+          description: Whether a Hackatime API key is saved on the account.
+        hackatime_available:
+          type: boolean
+          description: Whether connecting Hackatime is set up on this server.
+        hackatime_linked:
+          type: boolean
+          description: Whether Hackatime is connected through OAuth.
+        hackatime_prompt:
+          type: boolean
+          description: Whether to ask the person to connect Hackatime.
+        hackatime_needs_switch:
+          type: boolean
+          description: Has a hand-entered Hackatime key but no OAuth connection; should switch to connecting.
+        hackclub_id:
+          type:
+            - string
+            - 'null'
+          description: Hack Club Auth identity ID, null when not linked.
+        hackclub_verification_status:
+          $ref: '#/components/schemas/UserVerificationStatus'
+        vscode_extensions:
+          type:
+            - string
+            - 'null'
+          description: Extension IDs to install in spaces, one per line; null when none.
+        theme:
+          $ref: '#/components/schemas/UserTheme'
+        github_username:
+          type:
+            - string
+            - 'null'
+          description: Connected GitHub login, null when GitHub isn't connected.
+        github_available:
+          type: boolean
+          description: Whether connecting GitHub is set up on this server.
+        github_linked:
+          type: boolean
+          description: GitHub is connected and its token is usable.
+        github_reconnect:
+          type: boolean
+          description: GitHub was connected but its token was lost; connect again.
+    UserProfile:
+      type: object
+      required:
+        - username
+        - email
+        - has_hackatime_key
+        - vscode_extensions
+        - theme
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        has_hackatime_key:
+          type: boolean
+          description: Whether a Hackatime API key is saved on the account.
+        vscode_extensions:
+          type:
+            - string
+            - 'null'
+          description: Extension IDs to install in spaces, one per line; null when none.
+        theme:
+          $ref: '#/components/schemas/UserTheme'
+    UserLimits:
+      type: object
+      required:
+        - spaces
+        - max_spaces
+        - running
+        - max_running
+      properties:
+        spaces:
+          type: integer
+          description: How many spaces the person has.
+        max_spaces:
+          type: integer
+        running:
+          type: integer
+          description: How many of their spaces are running.
+        max_running:
+          type: integer
+    SessionInfo:
+      type: object
+      required:
+        - id
+        - device
+        - method
+        - created_at
+        - expires_at
+        - current
+      properties:
+        id:
+          type: integer
+        device:
+          type:
+            - string
+            - 'null'
+          description: Browser and system read from the user agent, e.g. "Firefox on Windows"; null when unknown.
+        method:
+          type:
+            - string
+            - 'null'
+          enum:
+            - email
+            - password
+            - hackclub
+            - null
+          description: How the session signed in; null for sessions older than this field.
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+          description: Whether this is the session making the request.
+    OAuthAuthorizeLink:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          const: true
+        data:
+          type: object
+          required:
+            - url
+          properties:
+            url:
+              type: string
+              format: uri
+              description: Provider authorize URL to send the browser to.
+    OAuthMessage:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+    OAuthHackclubStatus:
+      type: object
+      required:
+        - hackclub_linked
+        - hackclub_id
+        - hackclub_verification_status
+        - hackclub_linked_at
+      properties:
+        hackclub_linked:
+          type: boolean
+        hackclub_id:
+          type:
+            - string
+            - 'null'
+          description: Hack Club Auth identity ID, null when not linked.
+        hackclub_verification_status:
+          $ref: '#/components/schemas/UserVerificationStatus'
+        hackclub_linked_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    OAuthVerificationRefresh:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          const: true
+        data:
+          type: object
+          required:
+            - verification_status
+          properties:
+            verification_status:
+              type: string
+              description: Status Hack Club Auth just returned (e.g. verified, pending, not_found); now saved on the account.
+    OAuthGithubRepo:
+      type: object
+      required:
+        - name
+        - private
+        - description
+        - pushed_at
+      properties:
+        name:
+          type: string
+          description: Full name, owner/repo.
+        private:
+          const: false
+        description:
+          type: string
+          description: Empty string when the repo has no description.
+        pushed_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    ModerationMessageResult:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+          description: Safe to show to people
+    ModerationFileEntry:
+      type: object
+      required:
+        - name
+        - type
+        - size
+        - modified
+      properties:
+        name:
+          type: string
+          description: The entry's name inside the folder, not a full path
+        type:
+          enum:
+            - folder
+            - file
+            - link
+            - other
+          description: link is a symbolic link; other is anything else find reports (sockets, pipes, devices)
+        size:
+          type: integer
+          description: Size in bytes as find reports it (for folders and links, the size of the entry itself, not its contents)
+        modified:
+          type: string
+          format: date-time
+          description: Last modification time
+    ModerationFolderListing:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          const: true
+        data:
+          type: object
+          required:
+            - path
+            - parent
+            - entries
+          properties:
+            path:
+              type: string
+              description: The normalized folder path that was listed, inside /vercel/sandbox
+            parent:
+              type:
+                - string
+                - 'null'
+              description: The folder above, or null at /vercel/sandbox
+            entries:
+              type: array
+              description: Folders first, then everything else, each group sorted by name; at most 2000 entries
+              items:
+                $ref: '#/components/schemas/ModerationFileEntry'
+    ModerationFilePreview:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          const: true
+        data:
+          oneOf:
+            - type: object
+              required:
+                - path
+                - text
+              properties:
+                path:
+                  type: string
+                  description: The normalized file path
+                text:
+                  type: string
+                  description: The whole file decoded as UTF-8
+            - type: object
+              required:
+                - path
+                - binary
+                - size
+              properties:
+                path:
+                  type: string
+                  description: The normalized file path
+                binary:
+                  const: true
+                  description: The file has a zero byte in its first 8000 bytes, so it isn't shown
+                size:
+                  type: integer
+                  description: File size in bytes
+    ModerationFullAccessResult:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          const: true
+        data:
+          type: object
+          required:
+            - type
+            - open_url
+            - started
+            - credentials_removed
+          properties:
+            type:
+              type: string
+              description: The space type
+            open_url:
+              type: string
+              format: uri
+              description: A one-time link that opens the space, carrying a signed ticket
+            started:
+              type: boolean
+              description: true when the space's app was started for this; false when the owner already had it running
+            credentials_removed:
+              const: true
+              description: The owner's GitHub and Hackatime sign-ins were removed from the space before opening it
+    RoleMessageResult:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+          description: Safe to show to people
+    RoleRecord:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - permissions
+        - grants
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+        permissions:
+          type: array
+          items:
+            type: string
+          description: Permission keys, as listed in the permissions catalog
+        grants:
+          type: array
+          items:
+            type: integer
+          description: IDs of the roles that people with this role can give
+    RoleWithMemberCount:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - permissions
+        - grants
+        - memberCount
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+        permissions:
+          type: array
+          items:
+            type: string
+          description: Permission keys, as listed in the permissions catalog
+        grants:
+          type: array
+          items:
+            type: integer
+          description: IDs of the roles that people with this role can give
+        memberCount:
+          type: integer
+          minimum: 0
+          description: How many people have this role
+    RolePermissionInfo:
+      type: object
+      required:
+        - key
+        - category
+        - label
+      properties:
+        key:
+          type: string
+          description: The permission key stored on roles, for example moderation.lock
+        category:
+          type: string
+          description: A heading to group permissions under
+        label:
+          type: string
+          description: What the permission lets someone do
+        perk:
+          const: true
+          description: "Present only on perks: permissions that don't make a role a staff role"
+    RoleList:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          const: true
+        data:
+          type: object
+          required:
+            - roles
+            - permissions
+          properties:
+            roles:
+              type: array
+              description: Every role, sorted by name
+              items:
+                $ref: '#/components/schemas/RoleWithMemberCount'
+            permissions:
+              type: array
+              description: The full permissions catalog, in display order
+              items:
+                $ref: '#/components/schemas/RolePermissionInfo'
+    RoleCreated:
+      type: object
+      required:
+        - success
+        - message
+        - data
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+          description: Safe to show to people
+        data:
+          $ref: '#/components/schemas/RoleWithMemberCount'
+          description: The new role; memberCount is always 0
+    RoleSaved:
+      type: object
+      required:
+        - success
+        - message
+        - data
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+          description: Safe to show to people
+        data:
+          $ref: '#/components/schemas/RoleRecord'
+          description: The role after the change
+    RoleMember:
+      type: object
+      required:
+        - id
+        - username
+        - email
+        - is_superadmin
+        - added_at
+      properties:
+        id:
+          type: integer
+          description: The user's ID
+        username:
+          type: string
+        email:
+          type: string
+          description: The user's full, unmasked email
+        is_superadmin:
+          type: boolean
+        added_at:
+          type: string
+          format: date-time
+          description: When they were given the role
+    RoleMemberList:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          const: true
+        data:
+          type: array
+          description: Everyone with the role, sorted by username
+          items:
+            $ref: '#/components/schemas/RoleMember'
+    RoleGivable:
+      type: object
+      required:
+        - id
+        - name
+        - description
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+    RoleWaitingInvite:
+      type: object
+      required:
+        - id
+        - email
+        - created_at
+        - role_id
+        - role_name
+        - granted_by
+      properties:
+        id:
+          type: integer
+          description: The invite's ID
+        email:
+          type: string
+          description: The email waiting for the role, lowercased
+        created_at:
+          type: string
+          format: date-time
+        role_id:
+          type: integer
+        role_name:
+          type: string
+        granted_by:
+          type:
+            - string
+            - 'null'
+          description: Username of whoever gave the role, or null if their account was deleted
+    RoleInviteOverview:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          const: true
+        data:
+          type: object
+          required:
+            - roles
+            - invites
+          properties:
+            roles:
+              type: array
+              description: The roles the caller can give, sorted by name
+              items:
+                $ref: '#/components/schemas/RoleGivable'
+            invites:
+              type: array
+              description: Waiting invites for those roles, newest first
+              items:
+                $ref: '#/components/schemas/RoleWaitingInvite'
+    RoleInviteChangeResult:
+      type: object
+      required:
+        - success
+        - message
+        - data
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+          description: Safe to show to people
+        data:
+          type: object
+          required:
+            - invites
+          properties:
+            invites:
+              type: array
+              description: Waiting invites for the roles the caller can give, newest first, after the change
+              items:
+                $ref: '#/components/schemas/RoleWaitingInvite'
+    AdminMessage:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+          description: Human-readable result
+    AdminAnalytics:
+      type: object
+      required:
+        - totalUsers
+        - totalSpaces
+        - activeSpaces
+        - inactiveSpaces
+        - inactiveDays
+      properties:
+        totalUsers:
+          type: integer
+        totalSpaces:
+          type: integer
+        activeSpaces:
+          type: integer
+          description: Spaces currently running
+        inactiveSpaces:
+          type: integer
+          description: Stopped spaces not opened, started or created within inactiveDays
+        inactiveDays:
+          const: 90
+          description: Days without use before a stopped space counts as inactive
+    AdminStatsDay:
+      type: object
+      required:
+        - day
+        - newUsers
+        - totalUsers
+        - loggedIn
+        - logins
+        - activePeople
+        - starts
+        - hours
+        - newSpaces
+        - totalSpaces
+      properties:
+        day:
+          type: string
+          format: date
+          description: UTC day as YYYY-MM-DD
+        newUsers:
+          type:
+            - integer
+            - 'null'
+          description: Null for days before user signups were recorded
+        totalUsers:
+          type:
+            - integer
+            - 'null'
+          description: Running total of users at the end of the day; null before signups were recorded
+        loggedIn:
+          type:
+            - integer
+            - 'null'
+          description: Distinct people who logged in that day; null before logins were recorded
+        logins:
+          type:
+            - integer
+            - 'null'
+          description: Login count that day; null before logins were recorded
+        activePeople:
+          type:
+            - integer
+            - 'null'
+          description: Distinct people with a space running that day; null before runs were recorded
+        starts:
+          type:
+            - integer
+            - 'null'
+          description: Space starts that day; null before runs were recorded
+        hours:
+          type:
+            - number
+            - 'null'
+          description: Space running hours that day; null before runs were recorded
+        newSpaces:
+          type: integer
+        totalSpaces:
+          type: integer
+          description: Running total of spaces at the end of the day
+    AdminStatsSpaceType:
+      type: object
+      required:
+        - type
+        - count
+      properties:
+        type:
+          type:
+            - string
+            - 'null'
+          description: Space type key
+        count:
+          type: integer
+          description: Spaces of this type created in the period
+    AdminStats:
+      type: object
+      required:
+        - days
+        - recordedSince
+        - totals
+        - spaceTypes
+        - daily
+      properties:
+        days:
+          enum:
+            - 7
+            - 30
+            - 90
+        recordedSince:
+          type: object
+          required:
+            - users
+            - runs
+          properties:
+            users:
+              type:
+                - string
+                - 'null'
+              format: date-time
+              description: When signups and logins started being recorded
+            runs:
+              type:
+                - string
+                - 'null'
+              format: date-time
+              description: When space runs started being recorded
+          description: Start of reliable tracking for each data set
+        totals:
+          type: object
+          required:
+            - users
+            - spaces
+            - loggedInWeek
+            - activeWeek
+          properties:
+            users:
+              type: integer
+            spaces:
+              type: integer
+            loggedInWeek:
+              type:
+                - integer
+                - 'null'
+              description: Distinct people who logged in during the last 7 days
+            activeWeek:
+              type:
+                - integer
+                - 'null'
+              description: Distinct people who ran a space during the last 7 days
+        spaceTypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminStatsSpaceType'
+          description: Spaces created in the period by type, most first
+        daily:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminStatsDay'
+          description: One entry per UTC day, oldest first, ending today
+    AdminUsageUser:
+      type: object
+      required:
+        - id
+        - username
+        - email
+        - runs
+        - hours
+        - longest_hours
+        - active_days
+        - running_now
+        - last_started
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+          description: Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission
+        runs:
+          type: integer
+          description: Space runs overlapping the period
+        hours:
+          type: number
+          description: Running hours within the period
+        longest_hours:
+          type: number
+          description: Longest single run, in hours (counted from its start, even before the period)
+        active_days:
+          type: integer
+          description: Distinct days with a run start
+        running_now:
+          type: boolean
+          description: Has a run that has not stopped
+        last_started:
+          type: string
+          format: date-time
+    AdminUsage:
+      type: object
+      required:
+        - days
+        - users
+      properties:
+        days:
+          enum:
+            - 1
+            - 7
+            - 30
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUsageUser'
+          description: People who ran spaces in the period, most hours first
+    AdminSandboxStats:
+      type: object
+      required:
+        - sandboxes
+        - running
+        - snapshots
+        - snapshotBytes
+      properties:
+        sandboxes:
+          type: integer
+          description: Sandboxes tagged for Spaces on Vercel
+        running:
+          type: integer
+          description: Of those, sandboxes currently running
+        snapshots:
+          type: integer
+          description: Stored (created) snapshots
+        snapshotBytes:
+          type: integer
+          description: Total size of stored snapshots in bytes
+    AdminUserRole:
+      type: object
+      required:
+        - id
+        - name
+        - staff
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        staff:
+          type: boolean
+          description: True when the role has a staff permission or can give roles
+    AdminUserRow:
+      type: object
+      required:
+        - id
+        - email
+        - username
+        - max_spaces
+        - max_running
+        - beta_access
+        - is_superadmin
+        - roles
+        - hackclub_verification_status
+        - hackclub_linked
+        - has_password
+        - club_leader
+        - in_club
+        - spaceCount
+        - runningCount
+        - last_active
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        username:
+          type: string
+        max_spaces:
+          type: integer
+        max_running:
+          type: integer
+        beta_access:
+          type: boolean
+        is_superadmin:
+          type: boolean
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserRole'
+          description: Sorted by name
+        hackclub_verification_status:
+          type:
+            - string
+            - 'null'
+        hackclub_linked:
+          type: boolean
+          description: Has a linked Hack Club account
+        has_password:
+          type: boolean
+        club_leader:
+          type: boolean
+          description: Leads at least one club
+        in_club:
+          type: boolean
+          description: Belongs to at least one club
+        spaceCount:
+          type: integer
+        runningCount:
+          type: integer
+        last_active:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Latest last-opened or start time across their spaces
+    AdminUserPage:
+      type: object
+      required:
+        - success
+        - data
+        - next_cursor
+      properties:
+        success:
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserRow'
+          description: Newest first
+        next_cursor:
+          type:
+            - integer
+            - 'null'
+          description: ID of the last row when the page is full (pass as cursor for the next page); null when the page is short
+    AdminSpaceRow:
+      type: object
+      required:
+        - id
+        - type
+        - sandbox_name
+        - running
+        - started_at
+        - last_opened_at
+        - created_at
+        - name
+        - is_favorite
+        - locked_at
+        - locked_reason
+        - hackatime_excluded
+        - user_id
+        - username
+        - email
+      properties:
+        id:
+          type: integer
+        type:
+          type:
+            - string
+            - 'null'
+        sandbox_name:
+          type:
+            - string
+            - 'null'
+        running:
+          type:
+            - boolean
+            - 'null'
+        started_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        last_opened_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        name:
+          type:
+            - string
+            - 'null'
+        is_favorite:
+          type:
+            - boolean
+            - 'null'
+        locked_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Set when a moderator locked the space
+        locked_reason:
+          type:
+            - string
+            - 'null'
+        hackatime_excluded:
+          type: boolean
+        user_id:
+          type: integer
+          description: Owner ID
+        username:
+          type: string
+          description: Owner's username
+        email:
+          type: string
+          description: Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission
+    AdminSpacePage:
+      type: object
+      required:
+        - success
+        - data
+        - next_cursor
+      properties:
+        success:
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminSpaceRow'
+          description: Newest first; spaces still being created are left out
+        next_cursor:
+          type:
+            - integer
+            - 'null'
+          description: ID of the last row when the page is full (pass as cursor for the next page); null when the page is short
+    AdminUserLimits:
+      type: object
+      required:
+        - id
+        - email
+        - username
+        - max_spaces
+        - max_running
+        - is_superadmin
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        username:
+          type: string
+        max_spaces:
+          type: integer
+        max_running:
+          type: integer
+        is_superadmin:
+          type: boolean
+    AdminRolesResult:
+      type: object
+      required:
+        - success
+        - message
+        - data
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required:
+            - roles
+          properties:
+            roles:
+              type: array
+              items:
+                $ref: '#/components/schemas/AdminUserRole'
+              description: The user's roles after the change, sorted by name
+    AdminHackatimeSecondsBySource:
+      type: object
+      additionalProperties:
+        type: integer
+      description: Seconds keyed by data source (for example "spaces")
+    AdminHackatimeTypeSummary:
+      type: object
+      required:
+        - type
+        - label
+        - tracksHackatime
+        - seconds
+        - bySource
+        - people
+        - spaces
+        - activeDays
+        - totalSpaces
+        - firstAt
+        - lastAt
+        - share
+      properties:
+        type:
+          type: string
+          description: Space type key
+        label:
+          type: string
+          description: Space type title, or the key for unknown types
+        tracksHackatime:
+          type:
+            - boolean
+            - 'null'
+          description: Null for types no longer in the catalog
+        seconds:
+          type: integer
+        bySource:
+          $ref: '#/components/schemas/AdminHackatimeSecondsBySource'
+        people:
+          type: integer
+        spaces:
+          type: integer
+          description: Spaces (or machines) with tracked time
+        activeDays:
+          type: integer
+        totalSpaces:
+          type: integer
+          description: Existing spaces of this type that are not excluded
+        firstAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        lastAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        share:
+          type: number
+          description: Fraction (0 to 1) of all tracked seconds
+    AdminHackatimeDay:
+      type: object
+      required:
+        - day
+        - hours
+      properties:
+        day:
+          type: string
+          format: date
+          description: UTC day as YYYY-MM-DD
+        hours:
+          type: number
+          description: Rounded to one decimal place
+    AdminHackatimeSpace:
+      type: object
+      required:
+        - spaceId
+        - name
+        - type
+        - typeLabel
+        - machine
+        - source
+        - seconds
+        - firstAt
+        - lastAt
+      properties:
+        spaceId:
+          type:
+            - integer
+            - 'null'
+        name:
+          type:
+            - string
+            - 'null'
+        type:
+          type: string
+          description: Space type key
+        typeLabel:
+          type: string
+        machine:
+          type: string
+          description: Hackatime machine name
+        source:
+          type: string
+        seconds:
+          type: integer
+        firstAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        lastAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    AdminHackatimeUser:
+      type: object
+      required:
+        - userId
+        - username
+        - email
+        - hackatimeUserId
+        - seconds
+        - firstAt
+        - lastAt
+        - spaces
+      properties:
+        userId:
+          type:
+            - integer
+            - 'null'
+          description: Spaces user ID, null when the Hackatime user is not matched to an account
+        username:
+          type:
+            - string
+            - 'null'
+        email:
+          type:
+            - string
+            - 'null'
+          description: Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission
+        hackatimeUserId:
+          type: string
+        seconds:
+          type: integer
+        firstAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        lastAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        spaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminHackatimeSpace'
+    AdminHackatimeReport:
+      type: object
+      required:
+        - configured
+        - days
+        - type
+        - typeLabel
+        - byType
+        - since
+        - trackingSince
+        - totalSeconds
+        - bySource
+        - firstAt
+        - lastAt
+        - daily
+        - users
+        - excludedSpaces
+      properties:
+        configured:
+          type: boolean
+          description: Whether the Hackatime admin key is set
+        days:
+          enum:
+            - 7
+            - 30
+            - 90
+            - null
+          description: Null when showing all time
+        type:
+          type:
+            - string
+            - 'null'
+          description: Space type filter, or null for all types
+        typeLabel:
+          type:
+            - string
+            - 'null'
+        byType:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminHackatimeTypeSummary'
+          description: Every type (ignores the type filter), most seconds first
+        since:
+          type: string
+          format: date-time
+          description: Start of the period (the Unix epoch for all time)
+        trackingSince:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Earliest hour tracked from spaces
+        totalSeconds:
+          type: integer
+        bySource:
+          $ref: '#/components/schemas/AdminHackatimeSecondsBySource'
+        firstAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        lastAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        daily:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminHackatimeDay'
+          description: One entry per UTC day, oldest first
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminHackatimeUser'
+          description: Most seconds first
+        excludedSpaces:
+          type: integer
+          description: Spaces excluded from Hackatime reporting
+    AdminHackatimeRecalculation:
+      type: object
+      required:
+        - afterId
+        - remaining
+        - failed
+      properties:
+        afterId:
+          type: integer
+          description: Last space ID processed; send it back to continue
+        remaining:
+          type: integer
+          description: Spaces left after afterId
+        failed:
+          type: integer
+    AdminTemplate:
+      type: object
+      required:
+        - type
+        - label
+        - source
+        - current
+        - builtAt
+        - sizeBytes
+      properties:
+        type:
+          type: string
+          description: Space type key
+        label:
+          type: string
+        source:
+          type: string
+          description: Image or build tag the template should be built from
+        current:
+          type: boolean
+          description: Whether the stored template was built from the current source
+        builtAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        sizeBytes:
+          type:
+            - integer
+            - 'null'
+    AdminSpaceTypeVersion:
+      type: object
+      required:
+        - name
+        - current
+        - note
+        - fromTemplate
+        - latestUrl
+      properties:
+        name:
+          type: string
+        current:
+          type:
+            - string
+            - 'null'
+          description: Version in use, or null when unknown
+        note:
+          type:
+            - string
+            - 'null'
+        fromTemplate:
+          type: boolean
+          description: Version is read from the built template
+        latestUrl:
+          type: string
+          description: Where to check for the latest release
+    AdminSpaceTypeTemplate:
+      type: object
+      required:
+        - current
+        - builtAt
+        - sizeBytes
+        - version
+      properties:
+        current:
+          type: boolean
+        builtAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        sizeBytes:
+          type:
+            - integer
+            - 'null'
+        version:
+          type:
+            - string
+            - 'null'
+    AdminSpaceType:
+      type: object
+      required:
+        - type
+        - title
+        - category
+        - kind
+        - beta
+        - source
+        - versions
+        - template
+      properties:
+        type:
+          type: string
+          description: Space type key
+        title:
+          type: string
+        category:
+          type: string
+        kind:
+          enum:
+            - editor
+            - gui
+            - web
+        beta:
+          type: boolean
+        source:
+          type:
+            - string
+            - 'null'
+          description: Template source for desktop (gui) types, otherwise null
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminSpaceTypeVersion'
+        template:
+          oneOf:
+            - $ref: '#/components/schemas/AdminSpaceTypeTemplate'
+            - type: 'null'
+          description: Template state for desktop (gui) types, otherwise null
+    AdminTemplateRebuildResult:
+      type: object
+      required:
+        - ok
+        - type
+        - source
+        - snapshotId
+        - sizeBytes
+      properties:
+        ok:
+          const: true
+        type:
+          type: string
+        source:
+          type: string
+        snapshotId:
+          type: string
+        sizeBytes:
+          type: integer
+          description: Snapshot size in bytes
+    AdminTemplateRebuild:
+      type: object
+      required:
+        - results
+        - templates
+        - types
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminTemplateRebuildResult'
+          description: One entry per template rebuilt
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminTemplate'
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminSpaceType'
+    AdminLogEntry:
+      type: object
+      required:
+        - id
+        - actor_id
+        - actor_email
+        - action
+        - target_user_id
+        - target_email
+        - target_space_id
+        - details
+        - reason
+        - created_at
+        - target_space_name
+        - target_space_type
+      properties:
+        id:
+          type: integer
+        actor_id:
+          type:
+            - integer
+            - 'null'
+          description: Null once the acting user is deleted
+        actor_email:
+          type:
+            - string
+            - 'null'
+          description: Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission
+        action:
+          type: string
+          description: Action key, for example user.limits
+        target_user_id:
+          type:
+            - integer
+            - 'null'
+        target_email:
+          type:
+            - string
+            - 'null'
+          description: Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission
+        target_space_id:
+          type:
+            - integer
+            - 'null'
+        details:
+          description: Free-form JSON whose shape depends on the action; may be null
+        reason:
+          type:
+            - string
+            - 'null'
+        created_at:
+          type: string
+          format: date-time
+        target_space_name:
+          type:
+            - string
+            - 'null'
+        target_space_type:
+          type:
+            - string
+            - 'null'
+    AdminLogs:
+      type: object
+      required:
+        - entries
+        - actions
+        - hasMore
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminLogEntry'
+          description: Newest first
+        actions:
+          type: array
+          items:
+            type: string
+          description: Every distinct action key in the log, sorted
+        hasMore:
+          type: boolean
+          description: True when the page is full; fetch more with before = the last entry ID
 
   parameters:
     spaceId:

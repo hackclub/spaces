@@ -47,14 +47,14 @@ const FakeSandbox = {
   get: fake('Sandbox.get', () => {
     throw notFound();
   }),
-  list: fake('Sandbox.list', () => ({ json: { sandboxes: [] }, sandboxes: [] })),
+  list: fake('Sandbox.list', () => ({ json: { sandboxes: [] }, sandboxes: [], toArray: async () => [] })),
 };
 
 const FakeSnapshot = {
   get: fake('Snapshot.get', () => {
     throw notFound();
   }),
-  list: fake('Snapshot.list', () => ({ json: { snapshots: [] }, snapshots: [] })),
+  list: fake('Snapshot.list', () => ({ json: { snapshots: [] }, snapshots: [], toArray: async () => [] })),
 };
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);

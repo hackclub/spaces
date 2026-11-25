@@ -64,6 +64,8 @@ TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/spaces_test npm te
 
 Vercel Sandbox and Airtable are faked in the tests, and any request to a host other than localhost fails, so tests never reach a real service.
 
+Every successful JSON answer the database tests get is checked against [docs/api/openapi.yaml](docs/api/openapi.yaml), so a test fails when a route returns something the spec doesn't describe.
+
 `npm run test:e2e -w @hackclub/spaces-web` builds the website and runs the Playwright smoke test against it with the API faked. Run `npx playwright install chromium` once first, or set `PLAYWRIGHT_CHANNEL=msedge` or `chrome` to use a browser you already have.
 
 Also make sure the website still builds: `npm run build`.

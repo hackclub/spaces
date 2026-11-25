@@ -1,4 +1,5 @@
 import { useTestEnvironment } from './environment.js';
+import { checkResponse } from './contract.js';
 
 useTestEnvironment();
 
@@ -82,7 +83,15 @@ export const startApi = async () => {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     const text = await response.text();
-    return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
+    const parsed = text ? JSON.parse(text) : null;
+    checkResponse({
+      method,
+      path,
+      status: response.status,
+      contentType: response.headers.get('content-type'),
+      body: parsed,
+    });
+    return { status: response.status, headers: response.headers, body: parsed };
   };
 
   const stop = async () => {

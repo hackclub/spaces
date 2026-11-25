@@ -21,12 +21,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Up */
+                /** @description The API is up (no success envelope) */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            status: "up";
+                            /** @constant */
+                            service: "api";
+                        };
+                    };
                 };
             };
         };
@@ -55,12 +62,21 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The database answered */
+                /** @description The API and the database are up (no success envelope) */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            status: "up";
+                            /** @constant */
+                            service: "api";
+                            /** @constant */
+                            database: "up";
+                        };
+                    };
                 };
                 /** @description The database didn't answer */
                 503: {
@@ -101,7 +117,23 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Email"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Code sent; echoes the normalized (trimmed, lowercased) email. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: {
+                                /** Format: email */
+                                email: string;
+                            };
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 429: components["responses"]["TooManyRequests"];
             };
@@ -140,7 +172,20 @@ export interface paths {
                 };
             };
             responses: {
-                201: components["responses"]["SignedIn"];
+                /** @description Account created and signed in; the new account. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["UserAccount"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
@@ -171,7 +216,20 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["EmailCode"];
             responses: {
-                200: components["responses"]["SignedIn"];
+                /** @description Signed in; the account. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["UserAccount"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
@@ -202,7 +260,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Signed out (always succeeds, even without a session). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OAuthMessage"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -230,7 +296,29 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["EmailCode"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Code is valid; says whether the email already has an account (and whether it has a password), or, if not, whether it belongs to a club leader. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                /** @constant */
+                                hasExistingAccount: true;
+                                /** @description Whether the existing account can sign in with a password. */
+                                hasPasswordAuth: boolean;
+                            } | {
+                                /** @constant */
+                                hasExistingAccount: false;
+                                /** @description True for a club leader (who must use Hack Club Auth), false for a club member. */
+                                isLeader: boolean;
+                            };
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 429: components["responses"]["TooManyRequests"];
             };
@@ -270,7 +358,20 @@ export interface paths {
                 };
             };
             responses: {
-                201: components["responses"]["SignedIn"];
+                /** @description Club member account created and signed in; the new account plus its club. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["UserAccount"] & Record<string, never>;
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
@@ -309,7 +410,20 @@ export interface paths {
                 };
             };
             responses: {
-                200: components["responses"]["SignedIn"];
+                /** @description Signed in with a password; the account. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["UserAccount"];
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
                 429: components["responses"]["TooManyRequests"];
             };
@@ -424,7 +538,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The signed-in person, their permissions, and connection state. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["UserMe"];
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -443,7 +569,20 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Profile"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Profile saved; the updated profile fields. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["UserProfile"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 409: components["responses"]["Conflict"];
@@ -472,7 +611,20 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Profile"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Same as PATCH /users/me: the updated profile fields. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["UserProfile"];
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -500,7 +652,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Space and running-space counts against the account's limits. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["UserLimits"];
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -531,7 +695,18 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Prompt dismissed; no data. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -558,7 +733,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Unexpired sessions, newest first, with the current one marked. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["SessionInfo"][];
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -592,7 +779,18 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Session ended; no data. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
@@ -622,7 +820,22 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Other sessions ended; how many. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                /** @description Number of sessions deleted (includes already-expired ones not yet cleaned up). */
+                                ended: number;
+                            };
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -649,7 +862,21 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Your spaces */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                spaces: components["schemas"]["SpaceListItem"][];
+                            };
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -664,7 +891,28 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["NewSpace"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The new space, already running */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            /** @constant */
+                            message: "Space created successfully";
+                            data: {
+                                spaceId: number;
+                                sandboxName: string;
+                                type: string;
+                                description: string;
+                                /** @description The raw sandbox address; open the space with POST /spaces/{spaceId}/open */
+                                accessUrl: string;
+                            };
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -698,7 +946,21 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Your spaces (same as GET /spaces) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                spaces: components["schemas"]["SpaceListItem"][];
+                            };
+                        };
+                    };
+                };
             };
         };
         put?: never;
@@ -731,7 +993,28 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["NewSpace"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The new space, already running (same as POST /spaces) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            /** @constant */
+                            message: "Space created successfully";
+                            data: {
+                                spaceId: number;
+                                sandboxName: string;
+                                type: string;
+                                description: string;
+                                /** @description The raw sandbox address; open the space with POST /spaces/{spaceId}/open */
+                                accessUrl: string;
+                            };
+                        };
+                    };
+                };
             };
         };
         delete?: never;
@@ -757,7 +1040,21 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The space types you can create */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                types: components["schemas"]["SpaceType"][];
+                            };
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -791,7 +1088,23 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The id of the deleted space */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            /** @constant */
+                            message: "Space deleted successfully";
+                            data: {
+                                spaceId: number;
+                            };
+                        };
+                    };
+                };
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
             };
@@ -810,7 +1123,21 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Rename"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The space's new name */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                name: string;
+                            };
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 404: components["responses"]["NotFound"];
             };
@@ -841,7 +1168,21 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Rename"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The space's new name (same as PATCH /spaces/{spaceId}) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                name: string;
+                            };
+                        };
+                    };
+                };
             };
         };
         delete?: never;
@@ -875,7 +1216,23 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The id of the deleted space (same as DELETE /spaces/{spaceId}) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            /** @constant */
+                            message: "Space deleted successfully";
+                            data: {
+                                spaceId: number;
+                            };
+                        };
+                    };
+                };
             };
         };
         options?: never;
@@ -904,7 +1261,21 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The started space's id and sandbox name */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            /** @constant */
+                            message: "Space started successfully";
+                            data: components["schemas"]["SpaceLifecycleResult"];
+                        };
+                    };
+                };
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
@@ -941,7 +1312,21 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The started space's id and sandbox name (same as POST /spaces/{spaceId}/start) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            /** @constant */
+                            message: "Space started successfully";
+                            data: components["schemas"]["SpaceLifecycleResult"];
+                        };
+                    };
+                };
             };
         };
         delete?: never;
@@ -971,7 +1356,21 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The stopped space's id and sandbox name */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            /** @constant */
+                            message: "Space stopped successfully";
+                            data: components["schemas"]["SpaceLifecycleResult"];
+                        };
+                    };
+                };
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
             };
@@ -1006,7 +1405,21 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The stopped space's id and sandbox name (same as POST /spaces/{spaceId}/stop) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            /** @constant */
+                            message: "Space stopped successfully";
+                            data: components["schemas"]["SpaceLifecycleResult"];
+                        };
+                    };
+                };
             };
         };
         delete?: never;
@@ -1034,7 +1447,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The space and its sandbox's live status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["SpaceStatus"];
+                        };
+                    };
+                };
                 404: components["responses"]["NotFound"];
             };
         };
@@ -1068,7 +1493,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The space and its sandbox's live status (same as GET /spaces/{spaceId}/status) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["SpaceStatus"];
+                        };
+                    };
+                };
             };
         };
         put?: never;
@@ -1103,7 +1540,25 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description A one-time sign-in link to the running space */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                /**
+                                 * Format: uri
+                                 * @description The space's enter page with a one-time ticket that expires after a minute
+                                 */
+                                url: string;
+                            };
+                        };
+                    };
+                };
                 404: components["responses"]["NotFound"];
                 /** @description The space was started before ticket sign-in and needs a restart (`code` is `needs_restart`) */
                 409: {
@@ -1143,7 +1598,21 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Whether the space is now starred */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                is_favorite: boolean;
+                            };
+                        };
+                    };
+                };
                 404: components["responses"]["NotFound"];
             };
         };
@@ -1170,7 +1639,26 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Your connected club, or `club: null` with a message when none is connected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                club: components["schemas"]["ClubMembership"] | null;
+                                /**
+                                 * @description Only present when `club` is null
+                                 * @constant
+                                 */
+                                message?: "No club is connected to your account.";
+                            };
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -1199,7 +1687,42 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Your club's details, fetched live from the Clubs API */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                clubName: string;
+                                displayName: string | null;
+                                /**
+                                 * @description The stored role, not adjusted for a leader without a Hack Club account (unlike GET /clubs/me)
+                                 * @enum {unknown}
+                                 */
+                                role: "leader" | "member";
+                                /** @description Null when the Clubs API had no record. Each field is left out when the Clubs API didn't have it. */
+                                info: {
+                                    /** @description `Est. # of Attendees` from the Clubs API, passed through unchanged */
+                                    attendees?: unknown;
+                                    /** @description `call_meeting_days` from the Clubs API, passed through unchanged */
+                                    meetingDays?: unknown;
+                                    /** @description `call_meeting_length` from the Clubs API, passed through unchanged */
+                                    meetingLength?: unknown;
+                                    /** @description `venue_address_country` from the Clubs API, passed through unchanged */
+                                    country?: unknown;
+                                } | null;
+                                /** @description The club's level from the Clubs API, passed through unchanged, or null when it has none or the lookup failed */
+                                level: unknown;
+                                /** @description The club's status from the Clubs API, passed through unchanged, or null when it has none or the lookup failed */
+                                status: unknown;
+                            };
+                        };
+                    };
+                };
                 404: components["responses"]["NotFound"];
             };
         };
@@ -1228,7 +1751,22 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Your club's ships from the Clubs API */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                clubName: string;
+                                ships: components["schemas"]["ClubShip"][];
+                            };
+                        };
+                    };
+                };
                 404: components["responses"]["NotFound"];
             };
         };
@@ -1259,7 +1797,31 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The club you were connected to and your role in it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            /** @enum {unknown} */
+                            message: "Club connected as leader." | "Club connected as member.";
+                            data: {
+                                clubName: string;
+                                displayName: string | null;
+                                /** @enum {unknown} */
+                                role: "leader" | "member";
+                                /**
+                                 * Format: date-time
+                                 * @description When the membership row was created
+                                 */
+                                linkedAt: string;
+                            };
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
@@ -1291,7 +1853,20 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Confirmation that your club was disconnected (no data) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            /** @constant */
+                            message: "Club disconnected.";
+                        };
+                    };
+                };
             };
         };
         delete?: never;
@@ -1319,7 +1894,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Hack Club Auth authorize URL to connect this account. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OAuthAuthorizeLink"];
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -1346,7 +1929,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Hack Club Auth connection and stored verification status. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["OAuthHackclubStatus"];
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -1378,7 +1973,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Same as GET /oauth/hackclub/status. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["OAuthHackclubStatus"];
+                        };
+                    };
+                };
             };
         };
         put?: never;
@@ -1408,7 +2015,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Fresh verification status from Hack Club Auth. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OAuthVerificationRefresh"];
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -1440,7 +2055,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Same as POST /oauth/hackclub/refresh-verification. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OAuthVerificationRefresh"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1471,7 +2094,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Hackatime authorize URL. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OAuthAuthorizeLink"];
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
                 503: components["responses"]["Unavailable"];
             };
@@ -1529,7 +2160,16 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Hackatime disconnected. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OAuthMessage"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
             };
         };
         delete?: never;
@@ -1560,7 +2200,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description GitHub authorize URL. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OAuthAuthorizeLink"];
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
                 503: components["responses"]["Unavailable"];
             };
@@ -1618,7 +2266,16 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description GitHub disconnected. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OAuthMessage"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
             };
         };
         delete?: never;
@@ -1644,7 +2301,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Public GitHub repos, most recently pushed first (max 100); an empty list when GitHub isn't connected or can't be read. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["OAuthGithubRepo"][];
+                        };
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -1673,7 +2342,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description User and space counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminAnalytics"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1694,7 +2375,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description User and space counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminAnalytics"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1726,7 +2419,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Totals, space types and a daily growth series */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminStats"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1747,7 +2452,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Totals, space types and a daily growth series */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminStats"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1779,7 +2496,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Hours each person ran spaces in the period */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminUsage"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1800,7 +2529,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Hours each person ran spaces in the period */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminUsage"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1830,7 +2571,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Sandbox and snapshot counts from Vercel */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminSandboxStats"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1851,7 +2604,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Sandbox and snapshot counts from Vercel */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminSandboxStats"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1886,7 +2651,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description A page of users with roles and activity, plus next_cursor */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminUserPage"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1907,7 +2680,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description A page of users with roles and activity, plus next_cursor */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminUserPage"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1942,7 +2723,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description A page of spaces with their owners, plus next_cursor */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminSpacePage"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1963,7 +2752,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description A page of spaces with their owners, plus next_cursor */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminSpacePage"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -1998,7 +2795,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Confirmation message */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMessage"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2034,7 +2839,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Confirmation message */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMessage"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2069,7 +2882,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Confirmation message */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMessage"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2090,7 +2911,19 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Limits"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The user's updated limits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminUserLimits"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2123,7 +2956,19 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Limits"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The user's updated limits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminUserLimits"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2160,7 +3005,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Confirmation message */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMessage"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2193,7 +3046,15 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["RoleIds"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Message and the user's roles after saving */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminRolesResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2215,7 +3076,15 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["RoleIds"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Message and the user's roles after saving */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminRolesResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2252,7 +3121,15 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["RoleChange"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Message and the user's roles after the change */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminRolesResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2292,7 +3169,23 @@ export interface paths {
                 };
             };
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Message and the new superadmin flag */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: {
+                                id: number;
+                                is_superadmin: boolean;
+                            };
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2332,7 +3225,23 @@ export interface paths {
                 };
             };
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Message and the new beta access flag */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: {
+                                id: number;
+                                beta_access: boolean;
+                            };
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2366,7 +3275,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Message with how many devices were signed out */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMessage"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2400,7 +3317,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Message with how many spaces were stopped */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMessage"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2430,7 +3355,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The roles the caller can give, and the invites waiting for those roles */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleInviteOverview"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2447,7 +3380,15 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["RoleInvite"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description A message about the change, and the waiting invites after it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleInviteChangeResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2467,7 +3408,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The roles the caller can give, and the invites waiting for those roles */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleInviteOverview"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2502,7 +3451,15 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["RoleInvite"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description A message about the change, and the waiting invites after it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleInviteChangeResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2536,7 +3493,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Coding time report by type, day, user and space */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminHackatimeReport"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2557,7 +3526,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Coding time report by type, day, user and space */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminHackatimeReport"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2596,7 +3577,19 @@ export interface paths {
                 };
             };
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Progress of one recalculation batch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminHackatimeRecalculation"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2626,7 +3619,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Templates of desktop space types */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminTemplate"][];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2647,7 +3652,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Templates of desktop space types */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminTemplate"][];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2686,7 +3703,19 @@ export interface paths {
                 };
             };
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Rebuild results plus the refreshed templates and space types (sent only when every rebuild succeeded) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminTemplateRebuild"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2716,7 +3745,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Every space type with versions and template state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminSpaceType"][];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2737,7 +3778,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Every space type with versions and template state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminSpaceType"][];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2773,7 +3826,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Admin log entries, the action keys and whether more exist */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminLogs"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2794,7 +3859,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Admin log entries, the action keys and whether more exist */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminLogs"];
+                        };
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2828,7 +3905,15 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Reason"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Confirmation message that the space was locked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModerationMessageResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2862,7 +3947,15 @@ export interface paths {
             };
             requestBody?: components["requestBodies"]["OptionalReason"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Confirmation message that the space was unlocked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModerationMessageResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2896,7 +3989,15 @@ export interface paths {
             };
             requestBody?: components["requestBodies"]["SandboxPath"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The folder's path, its parent folder, and its entries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModerationFolderListing"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2933,7 +4034,16 @@ export interface paths {
             };
             requestBody?: components["requestBodies"]["SandboxPath"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Preview (download false or missing): the file's text, or a binary marker with its size */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModerationFilePreview"];
+                        "application/octet-stream": string;
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -2967,7 +4077,15 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Reason"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description A link to open the space, and whether it had to be started */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModerationFullAccessResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3001,7 +4119,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Message saying the space was stopped, or left running because its owner is using it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModerationMessageResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3041,7 +4167,15 @@ export interface paths {
                 };
             };
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Message saying whether the space's time is now left out of or counted in the Hackatime stats */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModerationMessageResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3071,7 +4205,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Every role with its member count, plus the permissions catalog */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleList"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3089,7 +4231,24 @@ export interface paths {
             };
             requestBody?: components["requestBodies"]["Role"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Empty body: every role with its member count, plus the permissions catalog */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleList"];
+                    };
+                };
+                /** @description Body with fields: the created role */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleCreated"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3124,7 +4283,15 @@ export interface paths {
             };
             requestBody?: components["requestBodies"]["Role"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The created role */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleCreated"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3159,7 +4326,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Confirmation message that the role was deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleMessageResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3180,7 +4355,15 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["RoleChanges"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The role after the change */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleSaved"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3213,7 +4396,15 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["RoleChanges"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description The role after the change */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleSaved"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3250,7 +4441,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Confirmation message that the role was deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleMessageResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3282,7 +4481,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Everyone with the role */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleMemberList"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3302,7 +4509,15 @@ export interface paths {
             };
             requestBody?: components["requestBodies"]["Member"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description Without userId in the body: everyone with the role. With userId: a message naming the person added */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleMemberList"] | components["schemas"]["RoleMessageResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3339,7 +4554,15 @@ export interface paths {
             };
             requestBody?: components["requestBodies"]["Member"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description A message naming the person added */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleMessageResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3375,7 +4598,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description A message naming the person removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleMessageResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3411,7 +4642,15 @@ export interface paths {
             };
             requestBody?: components["requestBodies"]["Member"];
             responses: {
-                200: components["responses"]["Ok"];
+                /** @description A message naming the person removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleMessageResult"];
+                    };
+                };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -3602,6 +4841,874 @@ export interface components {
         };
         Username: string;
         Code: string;
+        /** @description One of your spaces. Spaces still being created are left out. A locked space also has `locked: true` and `locked_reason`; an unlocked one has neither key. */
+        SpaceListItem: {
+            id: number;
+            /** @description The Vercel Sandbox name, `space-<uuid>` */
+            sandbox_name: string;
+            /** @description The space type, a `value` from GET /spaces/types */
+            type: string;
+            /** @description The space type's description when the space was created, e.g. `VS Code` */
+            description: string | null;
+            /** @description The space's address with any login removed; null for a locked space or one that never got an address */
+            access_url: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Always false for a locked space */
+            running: boolean;
+            is_favorite: boolean;
+            /** Format: date-time */
+            last_opened_at: string | null;
+            name: string;
+            /** @description The project folder name for a VS Code (`code-server`) space, null for other types */
+            folder: string | null;
+            /** @description True when the space is running but was started before ticket sign-in, so it must be restarted before it can be opened */
+            needs_restart: boolean;
+            /** @enum {unknown} */
+            status: "running" | "stopped" | "locked";
+            /**
+             * @description Only present on a locked space
+             * @constant
+             */
+            locked?: true;
+            /** @description Only present on a locked space: the moderators' reason, if they gave one */
+            locked_reason?: string | null;
+        };
+        SpaceType: {
+            /** @description The type id to send when creating a space, e.g. `code-server` or `blender` */
+            value: string;
+            label: string;
+            /** @description A one-line summary */
+            description: string;
+            /** @description A longer paragraph about the type */
+            details: string;
+            /**
+             * @description `editor` is VS Code, `gui` a streamed desktop app, `web` a browser app (LÖVE)
+             * @enum {unknown}
+             */
+            kind: "editor" | "gui" | "web";
+            /** @description A grouping heading such as `Code`, `CAD design` or `Game engines` */
+            category: string;
+            /** @description Only listed for users with beta access or superadmins */
+            beta: boolean;
+            tracksHackatime: boolean;
+            /** @description Whether the space can sign in to GitHub */
+            github: boolean;
+            /** @description Whether a current prebuilt template exists; always false for non-desktop types */
+            ready: boolean;
+            /** @description The main tool's version, from the type's config or its template, or null when unknown */
+            version: string | null;
+        };
+        SpaceLifecycleResult: {
+            spaceId: number;
+            sandboxName: string;
+        };
+        SpaceStatus: {
+            spaceId: number;
+            sandboxName: string;
+            type: string;
+            description: string;
+            /** @description The raw stored address, null while the space is still being created */
+            accessUrl: string | null;
+            /**
+             * @description The sandbox's current session status from Vercel Sandbox
+             * @enum {unknown}
+             */
+            status: "pending" | "running" | "stopping" | "stopped" | "failed" | "aborted" | "snapshotting";
+            /** @description True when `status` is `running` */
+            running: boolean;
+            /** Format: date-time */
+            startedAt: string | null;
+        };
+        ClubMembership: {
+            /** @description The club's name in the Clubs API */
+            name: string;
+            /** @description The display name, or `name` when there is none */
+            displayName: string;
+            country: string | null;
+            /**
+             * @description `member` for a leader who hasn't connected a Hack Club account
+             * @enum {unknown}
+             */
+            role: "leader" | "member";
+            /** @description True when you lead the club but haven't connected a Hack Club account */
+            leaderNeedsHackClub: boolean;
+            /** @description Always true: only the primary membership is returned */
+            isPrimary: boolean;
+            /** Format: date-time */
+            lastVerifiedAt: string | null;
+            /** @description Fields from the club record saved from the Clubs API when the club was first connected; null when nothing was saved. Each field is left out when the Clubs API didn't have it. */
+            metadata: {
+                /** @description `Est. # of Attendees` from the Clubs API, passed through unchanged */
+                attendees?: unknown;
+                /** @description `call_meeting_days` from the Clubs API, passed through unchanged */
+                meetingDays?: unknown;
+                /** @description `call_meeting_length` from the Clubs API, passed through unchanged */
+                meetingLength?: unknown;
+                /** @description `club_status` from the Clubs API, passed through unchanged */
+                status?: unknown;
+                /** @description `level` from the Clubs API, passed through unchanged */
+                level?: unknown;
+            } | null;
+        };
+        ClubShip: {
+            /** @description The ship's id from the Clubs API, passed through unchanged (left out if the API has none) */
+            id?: unknown;
+            /** @description The ship's `YSWS` field from the Clubs API, or null when empty */
+            ysws: unknown;
+            /** @description An http(s) link to the code, or null */
+            codeUrl: string | null;
+            /** @description An http(s) link to the playable version, or null */
+            playUrl: string | null;
+        };
+        /** @description Hack Club Auth verification status as last stored (e.g. verified, verified_eligible, verified_but_over_18, needs_submission, pending, ineligible, not_found, unknown). Null when never checked or linked. */
+        UserVerificationStatus: string | null;
+        /**
+         * @description Website theme saved on the account, also applied to VS Code in spaces. Null when never chosen.
+         * @enum {string|null}
+         */
+        UserTheme: "light" | "dark" | "darkPurple" | "catppuccin" | "nord" | "darkGradient" | "lgbtq" | "sunset" | "ocean" | "forest" | null;
+        /** @enum {string} */
+        UserPermission: "stats.view" | "usage.view" | "hackatime.view" | "users.view" | "spaces.view" | "users.limits" | "users.sign_out" | "users.stop_spaces" | "spaces.delete" | "users.delete" | "beta.manage" | "spaces.skip_verification" | "moderation.lock" | "moderation.files" | "moderation.full_access" | "logs.view" | "sandbox.view" | "templates.manage";
+        UserRoleRef: {
+            id: number;
+            name: string;
+        };
+        UserGrantableRole: {
+            id: number;
+            name: string;
+            description: string | null;
+        };
+        /** @description The account that just signed up or signed in. */
+        UserAccount: {
+            id: number;
+            /** Format: email */
+            email: string;
+            username: string;
+            /** @description Whether a Hackatime API key is saved on the account. */
+            has_hackatime_key: boolean;
+            /** @description Hack Club Auth identity ID, null when not linked. */
+            hackclub_id: string | null;
+            hackclub_verification_status: components["schemas"]["UserVerificationStatus"];
+            /** @description Only on club member signup: the club the email belongs to. */
+            club_name?: string;
+            /**
+             * @description Only on club member signup.
+             * @constant
+             */
+            club_role?: "member";
+        };
+        UserMe: {
+            username: string;
+            /** Format: email */
+            email: string;
+            /** @description Slack display name, null when there is no Slack profile. */
+            slack_display_name: string | null;
+            /** @description Slack profile picture URL, null when there is no Slack profile. */
+            slack_avatar_url: string | null;
+            /** @description Whether to show the admin area: has a staff permission, can grant roles, or is viewing as roles. */
+            is_admin: boolean;
+            /** @description False while a superadmin is viewing as other roles. */
+            is_superadmin: boolean;
+            /** @description Effective permissions (every permission for a superadmin, or those of the viewed-as roles). */
+            permissions: components["schemas"]["UserPermission"][];
+            /** @description Non-staff roles this person may give to others. */
+            grantable_roles: components["schemas"]["UserGrantableRole"][];
+            /** @description Roles a superadmin is previewing the site as, or null. */
+            viewing_as: components["schemas"]["UserRoleRef"][] | null;
+            /** @description Whether a Hackatime API key is saved on the account. */
+            has_hackatime_key: boolean;
+            /** @description Whether connecting Hackatime is set up on this server. */
+            hackatime_available: boolean;
+            /** @description Whether Hackatime is connected through OAuth. */
+            hackatime_linked: boolean;
+            /** @description Whether to ask the person to connect Hackatime. */
+            hackatime_prompt: boolean;
+            /** @description Has a hand-entered Hackatime key but no OAuth connection; should switch to connecting. */
+            hackatime_needs_switch: boolean;
+            /** @description Hack Club Auth identity ID, null when not linked. */
+            hackclub_id: string | null;
+            hackclub_verification_status: components["schemas"]["UserVerificationStatus"];
+            /** @description Extension IDs to install in spaces, one per line; null when none. */
+            vscode_extensions: string | null;
+            theme: components["schemas"]["UserTheme"];
+            /** @description Connected GitHub login, null when GitHub isn't connected. */
+            github_username: string | null;
+            /** @description Whether connecting GitHub is set up on this server. */
+            github_available: boolean;
+            /** @description GitHub is connected and its token is usable. */
+            github_linked: boolean;
+            /** @description GitHub was connected but its token was lost; connect again. */
+            github_reconnect: boolean;
+        };
+        UserProfile: {
+            username: string;
+            /** Format: email */
+            email: string;
+            /** @description Whether a Hackatime API key is saved on the account. */
+            has_hackatime_key: boolean;
+            /** @description Extension IDs to install in spaces, one per line; null when none. */
+            vscode_extensions: string | null;
+            theme: components["schemas"]["UserTheme"];
+        };
+        UserLimits: {
+            /** @description How many spaces the person has. */
+            spaces: number;
+            max_spaces: number;
+            /** @description How many of their spaces are running. */
+            running: number;
+            max_running: number;
+        };
+        SessionInfo: {
+            id: number;
+            /** @description Browser and system read from the user agent, e.g. "Firefox on Windows"; null when unknown. */
+            device: string | null;
+            /**
+             * @description How the session signed in; null for sessions older than this field.
+             * @enum {string|null}
+             */
+            method: "email" | "password" | "hackclub" | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** @description Whether this is the session making the request. */
+            current: boolean;
+        };
+        OAuthAuthorizeLink: {
+            /** @constant */
+            success: true;
+            data: {
+                /**
+                 * Format: uri
+                 * @description Provider authorize URL to send the browser to.
+                 */
+                url: string;
+            };
+        };
+        OAuthMessage: {
+            /** @constant */
+            success: true;
+            message: string;
+        };
+        OAuthHackclubStatus: {
+            hackclub_linked: boolean;
+            /** @description Hack Club Auth identity ID, null when not linked. */
+            hackclub_id: string | null;
+            hackclub_verification_status: components["schemas"]["UserVerificationStatus"];
+            /** Format: date-time */
+            hackclub_linked_at: string | null;
+        };
+        OAuthVerificationRefresh: {
+            /** @constant */
+            success: true;
+            data: {
+                /** @description Status Hack Club Auth just returned (e.g. verified, pending, not_found); now saved on the account. */
+                verification_status: string;
+            };
+        };
+        OAuthGithubRepo: {
+            /** @description Full name, owner/repo. */
+            name: string;
+            /** @constant */
+            private: false;
+            /** @description Empty string when the repo has no description. */
+            description: string;
+            /** Format: date-time */
+            pushed_at: string | null;
+        };
+        ModerationMessageResult: {
+            /** @constant */
+            success: true;
+            /** @description Safe to show to people */
+            message: string;
+        };
+        ModerationFileEntry: {
+            /** @description The entry's name inside the folder, not a full path */
+            name: string;
+            /**
+             * @description link is a symbolic link; other is anything else find reports (sockets, pipes, devices)
+             * @enum {unknown}
+             */
+            type: "folder" | "file" | "link" | "other";
+            /** @description Size in bytes as find reports it (for folders and links, the size of the entry itself, not its contents) */
+            size: number;
+            /**
+             * Format: date-time
+             * @description Last modification time
+             */
+            modified: string;
+        };
+        ModerationFolderListing: {
+            /** @constant */
+            success: true;
+            data: {
+                /** @description The normalized folder path that was listed, inside /vercel/sandbox */
+                path: string;
+                /** @description The folder above, or null at /vercel/sandbox */
+                parent: string | null;
+                /** @description Folders first, then everything else, each group sorted by name; at most 2000 entries */
+                entries: components["schemas"]["ModerationFileEntry"][];
+            };
+        };
+        ModerationFilePreview: {
+            /** @constant */
+            success: true;
+            data: {
+                /** @description The normalized file path */
+                path: string;
+                /** @description The whole file decoded as UTF-8 */
+                text: string;
+            } | {
+                /** @description The normalized file path */
+                path: string;
+                /**
+                 * @description The file has a zero byte in its first 8000 bytes, so it isn't shown
+                 * @constant
+                 */
+                binary: true;
+                /** @description File size in bytes */
+                size: number;
+            };
+        };
+        ModerationFullAccessResult: {
+            /** @constant */
+            success: true;
+            data: {
+                /** @description The space type */
+                type: string;
+                /**
+                 * Format: uri
+                 * @description A one-time link that opens the space, carrying a signed ticket
+                 */
+                open_url: string;
+                /** @description true when the space's app was started for this; false when the owner already had it running */
+                started: boolean;
+                /**
+                 * @description The owner's GitHub and Hackatime sign-ins were removed from the space before opening it
+                 * @constant
+                 */
+                credentials_removed: true;
+            };
+        };
+        RoleMessageResult: {
+            /** @constant */
+            success: true;
+            /** @description Safe to show to people */
+            message: string;
+        };
+        RoleRecord: {
+            id: number;
+            name: string;
+            description: string | null;
+            /** @description Permission keys, as listed in the permissions catalog */
+            permissions: string[];
+            /** @description IDs of the roles that people with this role can give */
+            grants: number[];
+        };
+        RoleWithMemberCount: {
+            id: number;
+            name: string;
+            description: string | null;
+            /** @description Permission keys, as listed in the permissions catalog */
+            permissions: string[];
+            /** @description IDs of the roles that people with this role can give */
+            grants: number[];
+            /** @description How many people have this role */
+            memberCount: number;
+        };
+        RolePermissionInfo: {
+            /** @description The permission key stored on roles, for example moderation.lock */
+            key: string;
+            /** @description A heading to group permissions under */
+            category: string;
+            /** @description What the permission lets someone do */
+            label: string;
+            /**
+             * @description Present only on perks: permissions that don't make a role a staff role
+             * @constant
+             */
+            perk?: true;
+        };
+        RoleList: {
+            /** @constant */
+            success: true;
+            data: {
+                /** @description Every role, sorted by name */
+                roles: components["schemas"]["RoleWithMemberCount"][];
+                /** @description The full permissions catalog, in display order */
+                permissions: components["schemas"]["RolePermissionInfo"][];
+            };
+        };
+        RoleCreated: {
+            /** @constant */
+            success: true;
+            /** @description Safe to show to people */
+            message: string;
+            /** @description The new role; memberCount is always 0 */
+            data: components["schemas"]["RoleWithMemberCount"];
+        };
+        RoleSaved: {
+            /** @constant */
+            success: true;
+            /** @description Safe to show to people */
+            message: string;
+            /** @description The role after the change */
+            data: components["schemas"]["RoleRecord"];
+        };
+        RoleMember: {
+            /** @description The user's ID */
+            id: number;
+            username: string;
+            /** @description The user's full, unmasked email */
+            email: string;
+            is_superadmin: boolean;
+            /**
+             * Format: date-time
+             * @description When they were given the role
+             */
+            added_at: string;
+        };
+        RoleMemberList: {
+            /** @constant */
+            success: true;
+            /** @description Everyone with the role, sorted by username */
+            data: components["schemas"]["RoleMember"][];
+        };
+        RoleGivable: {
+            id: number;
+            name: string;
+            description: string | null;
+        };
+        RoleWaitingInvite: {
+            /** @description The invite's ID */
+            id: number;
+            /** @description The email waiting for the role, lowercased */
+            email: string;
+            /** Format: date-time */
+            created_at: string;
+            role_id: number;
+            role_name: string;
+            /** @description Username of whoever gave the role, or null if their account was deleted */
+            granted_by: string | null;
+        };
+        RoleInviteOverview: {
+            /** @constant */
+            success: true;
+            data: {
+                /** @description The roles the caller can give, sorted by name */
+                roles: components["schemas"]["RoleGivable"][];
+                /** @description Waiting invites for those roles, newest first */
+                invites: components["schemas"]["RoleWaitingInvite"][];
+            };
+        };
+        RoleInviteChangeResult: {
+            /** @constant */
+            success: true;
+            /** @description Safe to show to people */
+            message: string;
+            data: {
+                /** @description Waiting invites for the roles the caller can give, newest first, after the change */
+                invites: components["schemas"]["RoleWaitingInvite"][];
+            };
+        };
+        AdminMessage: {
+            /** @constant */
+            success: true;
+            /** @description Human-readable result */
+            message: string;
+        };
+        AdminAnalytics: {
+            totalUsers: number;
+            totalSpaces: number;
+            /** @description Spaces currently running */
+            activeSpaces: number;
+            /** @description Stopped spaces not opened, started or created within inactiveDays */
+            inactiveSpaces: number;
+            /**
+             * @description Days without use before a stopped space counts as inactive
+             * @constant
+             */
+            inactiveDays: 90;
+        };
+        AdminStatsDay: {
+            /**
+             * Format: date
+             * @description UTC day as YYYY-MM-DD
+             */
+            day: string;
+            /** @description Null for days before user signups were recorded */
+            newUsers: number | null;
+            /** @description Running total of users at the end of the day; null before signups were recorded */
+            totalUsers: number | null;
+            /** @description Distinct people who logged in that day; null before logins were recorded */
+            loggedIn: number | null;
+            /** @description Login count that day; null before logins were recorded */
+            logins: number | null;
+            /** @description Distinct people with a space running that day; null before runs were recorded */
+            activePeople: number | null;
+            /** @description Space starts that day; null before runs were recorded */
+            starts: number | null;
+            /** @description Space running hours that day; null before runs were recorded */
+            hours: number | null;
+            newSpaces: number;
+            /** @description Running total of spaces at the end of the day */
+            totalSpaces: number;
+        };
+        AdminStatsSpaceType: {
+            /** @description Space type key */
+            type: string | null;
+            /** @description Spaces of this type created in the period */
+            count: number;
+        };
+        AdminStats: {
+            /** @enum {unknown} */
+            days: 7 | 30 | 90;
+            /** @description Start of reliable tracking for each data set */
+            recordedSince: {
+                /**
+                 * Format: date-time
+                 * @description When signups and logins started being recorded
+                 */
+                users: string | null;
+                /**
+                 * Format: date-time
+                 * @description When space runs started being recorded
+                 */
+                runs: string | null;
+            };
+            totals: {
+                users: number;
+                spaces: number;
+                /** @description Distinct people who logged in during the last 7 days */
+                loggedInWeek: number | null;
+                /** @description Distinct people who ran a space during the last 7 days */
+                activeWeek: number | null;
+            };
+            /** @description Spaces created in the period by type, most first */
+            spaceTypes: components["schemas"]["AdminStatsSpaceType"][];
+            /** @description One entry per UTC day, oldest first, ending today */
+            daily: components["schemas"]["AdminStatsDay"][];
+        };
+        AdminUsageUser: {
+            id: number;
+            username: string;
+            /** @description Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission */
+            email: string;
+            /** @description Space runs overlapping the period */
+            runs: number;
+            /** @description Running hours within the period */
+            hours: number;
+            /** @description Longest single run, in hours (counted from its start, even before the period) */
+            longest_hours: number;
+            /** @description Distinct days with a run start */
+            active_days: number;
+            /** @description Has a run that has not stopped */
+            running_now: boolean;
+            /** Format: date-time */
+            last_started: string;
+        };
+        AdminUsage: {
+            /** @enum {unknown} */
+            days: 1 | 7 | 30;
+            /** @description People who ran spaces in the period, most hours first */
+            users: components["schemas"]["AdminUsageUser"][];
+        };
+        AdminSandboxStats: {
+            /** @description Sandboxes tagged for Spaces on Vercel */
+            sandboxes: number;
+            /** @description Of those, sandboxes currently running */
+            running: number;
+            /** @description Stored (created) snapshots */
+            snapshots: number;
+            /** @description Total size of stored snapshots in bytes */
+            snapshotBytes: number;
+        };
+        AdminUserRole: {
+            id: number;
+            name: string;
+            /** @description True when the role has a staff permission or can give roles */
+            staff: boolean;
+        };
+        AdminUserRow: {
+            id: number;
+            email: string;
+            username: string;
+            max_spaces: number;
+            max_running: number;
+            beta_access: boolean;
+            is_superadmin: boolean;
+            /** @description Sorted by name */
+            roles: components["schemas"]["AdminUserRole"][];
+            hackclub_verification_status: string | null;
+            /** @description Has a linked Hack Club account */
+            hackclub_linked: boolean;
+            has_password: boolean;
+            /** @description Leads at least one club */
+            club_leader: boolean;
+            /** @description Belongs to at least one club */
+            in_club: boolean;
+            spaceCount: number;
+            runningCount: number;
+            /**
+             * Format: date-time
+             * @description Latest last-opened or start time across their spaces
+             */
+            last_active: string | null;
+        };
+        AdminUserPage: {
+            /** @constant */
+            success: true;
+            /** @description Newest first */
+            data: components["schemas"]["AdminUserRow"][];
+            /** @description ID of the last row when the page is full (pass as cursor for the next page); null when the page is short */
+            next_cursor: number | null;
+        };
+        AdminSpaceRow: {
+            id: number;
+            type: string | null;
+            sandbox_name: string | null;
+            running: boolean | null;
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            last_opened_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            name: string | null;
+            is_favorite: boolean | null;
+            /**
+             * Format: date-time
+             * @description Set when a moderator locked the space
+             */
+            locked_at: string | null;
+            locked_reason: string | null;
+            hackatime_excluded: boolean;
+            /** @description Owner ID */
+            user_id: number;
+            /** @description Owner's username */
+            username: string;
+            /** @description Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission */
+            email: string;
+        };
+        AdminSpacePage: {
+            /** @constant */
+            success: true;
+            /** @description Newest first; spaces still being created are left out */
+            data: components["schemas"]["AdminSpaceRow"][];
+            /** @description ID of the last row when the page is full (pass as cursor for the next page); null when the page is short */
+            next_cursor: number | null;
+        };
+        AdminUserLimits: {
+            id: number;
+            email: string;
+            username: string;
+            max_spaces: number;
+            max_running: number;
+            is_superadmin: boolean;
+        };
+        AdminRolesResult: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: {
+                /** @description The user's roles after the change, sorted by name */
+                roles: components["schemas"]["AdminUserRole"][];
+            };
+        };
+        /** @description Seconds keyed by data source (for example "spaces") */
+        AdminHackatimeSecondsBySource: {
+            [key: string]: number;
+        };
+        AdminHackatimeTypeSummary: {
+            /** @description Space type key */
+            type: string;
+            /** @description Space type title, or the key for unknown types */
+            label: string;
+            /** @description Null for types no longer in the catalog */
+            tracksHackatime: boolean | null;
+            seconds: number;
+            bySource: components["schemas"]["AdminHackatimeSecondsBySource"];
+            people: number;
+            /** @description Spaces (or machines) with tracked time */
+            spaces: number;
+            activeDays: number;
+            /** @description Existing spaces of this type that are not excluded */
+            totalSpaces: number;
+            /** Format: date-time */
+            firstAt: string | null;
+            /** Format: date-time */
+            lastAt: string | null;
+            /** @description Fraction (0 to 1) of all tracked seconds */
+            share: number;
+        };
+        AdminHackatimeDay: {
+            /**
+             * Format: date
+             * @description UTC day as YYYY-MM-DD
+             */
+            day: string;
+            /** @description Rounded to one decimal place */
+            hours: number;
+        };
+        AdminHackatimeSpace: {
+            spaceId: number | null;
+            name: string | null;
+            /** @description Space type key */
+            type: string;
+            typeLabel: string;
+            /** @description Hackatime machine name */
+            machine: string;
+            source: string;
+            seconds: number;
+            /** Format: date-time */
+            firstAt: string | null;
+            /** Format: date-time */
+            lastAt: string | null;
+        };
+        AdminHackatimeUser: {
+            /** @description Spaces user ID, null when the Hackatime user is not matched to an account */
+            userId: number | null;
+            username: string | null;
+            /** @description Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission */
+            email: string | null;
+            hackatimeUserId: string;
+            seconds: number;
+            /** Format: date-time */
+            firstAt: string | null;
+            /** Format: date-time */
+            lastAt: string | null;
+            spaces: components["schemas"]["AdminHackatimeSpace"][];
+        };
+        AdminHackatimeReport: {
+            /** @description Whether the Hackatime admin key is set */
+            configured: boolean;
+            /**
+             * @description Null when showing all time
+             * @enum {unknown}
+             */
+            days: 7 | 30 | 90 | null;
+            /** @description Space type filter, or null for all types */
+            type: string | null;
+            typeLabel: string | null;
+            /** @description Every type (ignores the type filter), most seconds first */
+            byType: components["schemas"]["AdminHackatimeTypeSummary"][];
+            /**
+             * Format: date-time
+             * @description Start of the period (the Unix epoch for all time)
+             */
+            since: string;
+            /**
+             * Format: date-time
+             * @description Earliest hour tracked from spaces
+             */
+            trackingSince: string | null;
+            totalSeconds: number;
+            bySource: components["schemas"]["AdminHackatimeSecondsBySource"];
+            /** Format: date-time */
+            firstAt: string | null;
+            /** Format: date-time */
+            lastAt: string | null;
+            /** @description One entry per UTC day, oldest first */
+            daily: components["schemas"]["AdminHackatimeDay"][];
+            /** @description Most seconds first */
+            users: components["schemas"]["AdminHackatimeUser"][];
+            /** @description Spaces excluded from Hackatime reporting */
+            excludedSpaces: number;
+        };
+        AdminHackatimeRecalculation: {
+            /** @description Last space ID processed; send it back to continue */
+            afterId: number;
+            /** @description Spaces left after afterId */
+            remaining: number;
+            failed: number;
+        };
+        AdminTemplate: {
+            /** @description Space type key */
+            type: string;
+            label: string;
+            /** @description Image or build tag the template should be built from */
+            source: string;
+            /** @description Whether the stored template was built from the current source */
+            current: boolean;
+            /** Format: date-time */
+            builtAt: string | null;
+            sizeBytes: number | null;
+        };
+        AdminSpaceTypeVersion: {
+            name: string;
+            /** @description Version in use, or null when unknown */
+            current: string | null;
+            note: string | null;
+            /** @description Version is read from the built template */
+            fromTemplate: boolean;
+            /** @description Where to check for the latest release */
+            latestUrl: string;
+        };
+        AdminSpaceTypeTemplate: {
+            current: boolean;
+            /** Format: date-time */
+            builtAt: string | null;
+            sizeBytes: number | null;
+            version: string | null;
+        };
+        AdminSpaceType: {
+            /** @description Space type key */
+            type: string;
+            title: string;
+            category: string;
+            /** @enum {unknown} */
+            kind: "editor" | "gui" | "web";
+            beta: boolean;
+            /** @description Template source for desktop (gui) types, otherwise null */
+            source: string | null;
+            versions: components["schemas"]["AdminSpaceTypeVersion"][];
+            /** @description Template state for desktop (gui) types, otherwise null */
+            template: components["schemas"]["AdminSpaceTypeTemplate"] | null;
+        };
+        AdminTemplateRebuildResult: {
+            /** @constant */
+            ok: true;
+            type: string;
+            source: string;
+            snapshotId: string;
+            /** @description Snapshot size in bytes */
+            sizeBytes: number;
+        };
+        AdminTemplateRebuild: {
+            /** @description One entry per template rebuilt */
+            results: components["schemas"]["AdminTemplateRebuildResult"][];
+            templates: components["schemas"]["AdminTemplate"][];
+            types: components["schemas"]["AdminSpaceType"][];
+        };
+        AdminLogEntry: {
+            id: number;
+            /** @description Null once the acting user is deleted */
+            actor_id: number | null;
+            /** @description Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission */
+            actor_email: string | null;
+            /** @description Action key, for example user.limits */
+            action: string;
+            target_user_id: number | null;
+            /** @description Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission */
+            target_email: string | null;
+            target_space_id: number | null;
+            /** @description Free-form JSON whose shape depends on the action; may be null */
+            details: unknown;
+            reason: string | null;
+            /** Format: date-time */
+            created_at: string;
+            target_space_name: string | null;
+            target_space_type: string | null;
+        };
+        AdminLogs: {
+            /** @description Newest first */
+            entries: components["schemas"]["AdminLogEntry"][];
+            /** @description Every distinct action key in the log, sorted */
+            actions: string[];
+            /** @description True when the page is full; fetch more with before = the last entry ID */
+            hasMore: boolean;
+        };
     };
     responses: {
         /** @description Done */
