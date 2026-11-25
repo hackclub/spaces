@@ -58,14 +58,16 @@
     loading = true;
 
     try {
-      const membershipInfo = (await checkClubMember({ email, verificationCode: parseInt(verificationCode) })).data;
-      if (membershipInfo.hasExistingAccount && membershipInfo.hasPasswordAuth) {
-        chooseMode('login');
-        error = 'You already have an account. Sign in with your password.';
-      } else if (membershipInfo.hasExistingAccount) {
-        error =
-          'This email already has an account that signs in another way. Sign in with an email code or with Hack Club instead.';
-      } else if (membershipInfo.isLeader) {
+      const membershipInfo = (await checkClubMember({ email, verificationCode: verificationCode.trim() })).data;
+      if (membershipInfo.hasExistingAccount) {
+        if (membershipInfo.hasPasswordAuth) {
+          chooseMode('login');
+          error = 'You already have an account. Sign in with your password.';
+        } else {
+          error =
+            'This email already has an account that signs in another way. Sign in with an email code or with Hack Club instead.';
+        }
+      } else if ('isLeader' in membershipInfo && membershipInfo.isLeader) {
         error = 'Club leaders sign in with their Hack Club account. Go back and choose Continue with Hack Club.';
       } else {
         step = 'signup';
@@ -93,7 +95,7 @@
     loading = true;
 
     try {
-      await clubMemberSignup({ email, username, password, verificationCode: parseInt(verificationCode) });
+      await clubMemberSignup({ email, username, password, verificationCode: verificationCode.trim() });
       onauthenticated?.();
     } catch (err) {
       error = errorMessage(err, "Couldn't create your account.");

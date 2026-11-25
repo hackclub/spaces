@@ -114,7 +114,7 @@
     loading = true;
 
     try {
-      await login({ email, verificationCode: parseInt(verificationCode) });
+      await login({ email, verificationCode: verificationCode.trim() });
       onauthenticated?.();
     } catch (err) {
       if (err.status === 404) {
@@ -132,7 +132,7 @@
     loading = true;
 
     try {
-      await signup({ email, username, verificationCode: parseInt(verificationCode) });
+      await signup({ email, username, verificationCode: verificationCode.trim() });
       onauthenticated?.();
     } catch (err) {
       error = errorMessage(err, "Couldn't create your account.");
