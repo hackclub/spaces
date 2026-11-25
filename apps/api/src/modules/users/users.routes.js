@@ -20,6 +20,8 @@ import {
   updateUser,
   findUserById,
 } from './users.repo.js';
+import { THEME_KEYS } from './editor-themes.js';
+import { applyThemeToRunningSpaces } from '../spaces/editor-theme.service.js';
 
 const router = express.Router();
 
@@ -52,6 +54,7 @@ router.get('/me', requireAuth, async (req, res) => {
       hackclub_id: user.hackclub_id,
       hackclub_verification_status: user.hackclub_verification_status,
       vscode_extensions: user.vscode_extensions,
+      theme: user.theme ?? null,
       github_username: user.github_linked_at ? user.github_username : null,
       github_available: githubOAuthConfigured(),
       github_linked: github === 'connected',
@@ -85,11 +88,12 @@ const profileUpdate = z.object({
   username: z.string().optional(),
   hackatime_api_key: hackatimeKey.nullable().optional(),
   vscode_extensions: extensionList.optional(),
+  theme: z.enum(THEME_KEYS).optional(),
 });
 
 const updateProfile = async (req, res) => {
   const { user } = req;
-  const { username, hackatime_api_key, vscode_extensions } = req.body;
+  const { username, hackatime_api_key, vscode_extensions, theme } = req.body;
 
   const updates = {};
 
@@ -117,11 +121,19 @@ const updateProfile = async (req, res) => {
     updates.vscode_extensions = vscode_extensions;
   }
 
+  const themeChanged = theme !== undefined && theme !== user.theme;
+  if (themeChanged) {
+    updates.theme = theme;
+  }
+
   if (Object.keys(updates).length > 0) {
     await updateUser(user.id, updates);
   }
 
   await revokeHackatimeToken(replacedHackatimeToken);
+  if (themeChanged) {
+    await applyThemeToRunningSpaces(user.id, theme);
+  }
 
   const updatedUser = await findUserById(user.id);
 
@@ -133,6 +145,7 @@ const updateProfile = async (req, res) => {
       email: updatedUser.email,
       has_hackatime_key: Boolean(updatedUser.hackatime_api_key),
       vscode_extensions: updatedUser.vscode_extensions,
+      theme: updatedUser.theme ?? null,
     },
   });
 };

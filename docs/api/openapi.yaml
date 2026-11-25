@@ -1219,6 +1219,9 @@ components:
               vscode_extensions:
                 type: [string, 'null']
                 description: Up to 30 extension IDs like publisher.name, one per line
+              theme:
+                type: string
+                description: The website theme. Running VS Code spaces switch to the matching editor theme unless you picked your own in VS Code.
     NewSpace:
       required: true
       content:

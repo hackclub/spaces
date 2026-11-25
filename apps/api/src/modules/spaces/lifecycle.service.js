@@ -17,7 +17,7 @@ import {
   findSandbox,
   setupCodeServer,
   startCodeServer,
-  installUserExtensions,
+  setUpEditor,
   setupGuiApp,
   startGuiApp,
   startLoveApp,
@@ -41,6 +41,7 @@ import { lockedError, requireSpaceId, findOwnedSpace } from './spaces.service.js
 import { findSpaceById } from './spaces.repo.js';
 import { RESERVATION_MS, lockUserSpaces, isBusy, busyError, claimSpace, releaseSpace } from './transitions.js';
 import { logger } from '../../lib/logger.js';
+import { editorThemeFor } from '../users/editor-themes.js';
 
 export const startSpaceApp = (sandbox, space, password) => {
   const config = configFor(space.type);
@@ -274,7 +275,7 @@ export const createSpace = async (actor, type, name, repo = null) => {
       secret,
     );
     if (isEditor) {
-      await installUserExtensions(sandbox, user.vscode_extensions);
+      await setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) });
     }
     await syncSpaceGithub(sandbox, { id: reservedId, type: typeLower }, user);
 
@@ -370,7 +371,7 @@ export const startSpace = async (actor, spaceId) => {
     }
     await syncSpaceGithub(sandbox, space, user);
     if (config?.kind === 'editor') {
-      await installUserExtensions(sandbox, user.vscode_extensions);
+      await setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) });
     }
 
     await pg('spaces')

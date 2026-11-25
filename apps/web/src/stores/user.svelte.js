@@ -18,6 +18,7 @@ import { getMe } from '../lib/api/users.js';
  * @property {string} hackclub_id
  * @property {string} hackclub_verification_status
  * @property {string} vscode_extensions
+ * @property {string | null} theme
  * @property {string | null} github_username
  * @property {boolean} github_available
  * @property {boolean} github_linked

@@ -9,7 +9,7 @@
   import { onUnauthorized } from './lib/api/client.js';
   import { signOut } from './lib/api/users.js';
   import { url, navigate, matchRoute, handleOAuthReturn } from './lib/router.js';
-  import './stores/theme.svelte.js';
+  import { theme } from './stores/theme.svelte.js';
   import HackatimePrompt from './lib/HackatimePrompt.svelte';
   import ConfirmDialog from './lib/components/ConfirmDialog.svelte';
   import AppHeader from './lib/components/AppHeader.svelte';
@@ -49,13 +49,17 @@
 
   onMount(async () => {
     isAuthenticated = await userData.refresh();
+    if (isAuthenticated) theme.adoptAccount(userData.user?.theme);
     handleOAuthReturn(isAuthenticated);
     ready = true;
   });
 
   async function handleAuthenticated() {
     isAuthenticated = await userData.refresh();
-    if (isAuthenticated) sessionEnded = false;
+    if (isAuthenticated) {
+      sessionEnded = false;
+      theme.adoptAccount(userData.user?.theme);
+    }
     if (isAuthenticated && route?.access === 'guest') navigate('/', { replace: true });
   }
 

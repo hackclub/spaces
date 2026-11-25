@@ -25,7 +25,7 @@
             class:selected={theme.current === key}
             role="radio"
             aria-checked={theme.current === key}
-            onclick={() => theme.set(key)}
+            onclick={() => theme.choose(key)}
           >
             <span class="theme-preview" data-theme={key} style:background={THEME_PREVIEWS[key]}>
               <span class="theme-preview-panel">

@@ -47,4 +47,4 @@ export const listUserSpaceRows = (userId) =>
     ]);
 
 export const listRunningSpacesOf = (userId) =>
-  pg('spaces').where({ user_id: userId, running: true }).select(['id', 'sandbox_name', 'type']);
+  pg('spaces').where({ user_id: userId, running: true }).select(['id', 'sandbox_name', 'type', 'locked_at']);

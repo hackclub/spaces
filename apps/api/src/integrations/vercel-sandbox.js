@@ -115,30 +115,41 @@ const sanitizeExtensions = (extensions) => [
   ),
 ];
 
-const INSTALL_MISSING_EXTENSIONS = [
+const APPLY_THEME_SCRIPT = fs.readFileSync(
+  new URL('../../../space-runtime/images/code-server/apply-theme.cjs', import.meta.url),
+  'utf8',
+);
+
+const SET_UP_EDITOR = [
   `installed=" $(code-server --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr '\\n' ' ') "`,
-  'for ext in $EXTENSIONS; do',
+  'for ext in $EXTENSIONS $THEME_EXTENSION; do',
   `  lower=$(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]')`,
   `  case "$installed" in *" $lower "*) continue ;; esac`,
   `  code-server --install-extension "$ext" >>/tmp/spaces-extensions.log 2>&1 || echo "couldn't install $ext" >>/tmp/spaces-extensions.log`,
   'done',
+  '[ -z "$THEME_NAME" ] || printf \'%s\' "$APPLY_THEME_SCRIPT" | node - >>/tmp/spaces-extensions.log 2>&1',
 ].join('\n');
 
-export const installUserExtensions = async (sandbox, extensions) => {
+export const setUpEditor = async (sandbox, { extensions = '', theme = null } = {}) => {
   const list = sanitizeExtensions(extensions);
-  if (!list.length) {
+  if (!list.length && !theme) {
     return;
   }
 
   try {
     await sandbox.runCommand({
       cmd: 'bash',
-      args: ['-lc', INSTALL_MISSING_EXTENSIONS],
-      env: { EXTENSIONS: list.join(' ') },
+      args: ['-lc', SET_UP_EDITOR],
+      env: {
+        EXTENSIONS: list.join(' '),
+        THEME_EXTENSION: theme?.extension ?? '',
+        THEME_NAME: theme?.name ?? '',
+        APPLY_THEME_SCRIPT: theme ? APPLY_THEME_SCRIPT : '',
+      },
       detached: true,
     });
   } catch (err) {
-    logger.error('Failed to start installing extensions', { err });
+    logger.error('Failed to start setting up the editor', { err });
   }
 };
 

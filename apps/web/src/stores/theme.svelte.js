@@ -1,4 +1,5 @@
 import { themes, defaultTheme } from '../themes.js';
+import { updateUser } from '../lib/api/users.js';
 
 function savedTheme() {
   try {
@@ -27,6 +28,20 @@ class ThemeState {
       localStorage.setItem('theme', name);
     } catch {}
     this.apply();
+  }
+
+  choose(name) {
+    if (!themes[name]) return;
+    this.set(name);
+    updateUser({ theme: name }).catch((err) => console.error('Failed to save the theme:', err));
+  }
+
+  adoptAccount(saved) {
+    if (saved && themes[saved]) {
+      if (saved !== this.current) this.set(saved);
+    } else {
+      updateUser({ theme: this.current }).catch((err) => console.error('Failed to save the theme:', err));
+    }
   }
 }
 
