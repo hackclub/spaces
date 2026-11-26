@@ -88,20 +88,24 @@ export async function linkUserToClub(userId, clubId, role, source) {
   return pg.transaction(async (trx) => {
     const existingMembership = await trx('user_club_memberships').where({ user_id: userId, club_id: clubId }).first();
 
+    await trx('user_club_memberships')
+      .where({ user_id: userId, is_primary: true })
+      .whereNot({ club_id: clubId })
+      .update({ is_primary: false });
+
     if (existingMembership) {
       const [updated] = await trx('user_club_memberships')
         .where({ user_id: userId, club_id: clubId })
         .update({
           role,
           source,
+          is_primary: true,
           last_verified_at: new Date(),
           updated_at: new Date(),
         })
         .returning('*');
       return updated;
     }
-
-    await trx('user_club_memberships').where({ user_id: userId, is_primary: true }).update({ is_primary: false });
 
     const [membership] = await trx('user_club_memberships')
       .insert({
