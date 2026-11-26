@@ -30,7 +30,6 @@ export const listUsersWithActivity = (staffPermissionKeys, { before = null, limi
       ),
       'users.hackclub_verification_status',
       pg.raw('users.hackclub_id is not null as hackclub_linked'),
-      pg.raw('users.password_hash is not null as has_password'),
       pg.raw(
         "exists (select 1 from user_club_memberships m where m.user_id = users.id and m.role = 'leader') as club_leader",
       ),

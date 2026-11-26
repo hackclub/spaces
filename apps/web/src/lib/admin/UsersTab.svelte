@@ -64,7 +64,6 @@
     <option value="verified">Hack Club verified</option>
     <option value="linked">Hack Club linked</option>
     <option value="unlinked">No Hack Club account</option>
-    <option value="password">Signs in with a club password</option>
     <option value="running">Space running now</option>
     <option value="withSpaces">Has spaces</option>
     <option value="noSpaces">No spaces</option>

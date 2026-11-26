@@ -19,15 +19,6 @@ export const login = (body) => unwrap(api.POST('/users/login', { body }));
 /** @param {BodyOf<'/users/signup', 'post'>} body */
 export const signup = (body) => unwrap(api.POST('/users/signup', { body }));
 
-/** @param {BodyOf<'/users/club-member/check', 'post'>} body */
-export const checkClubMember = (body) => unwrap(api.POST('/users/club-member/check', { body }));
-
-/** @param {BodyOf<'/users/club-member/signup', 'post'>} body */
-export const clubMemberSignup = (body) => unwrap(api.POST('/users/club-member/signup', { body }));
-
-/** @param {BodyOf<'/users/club-member/login', 'post'>} body */
-export const clubMemberLogin = (body) => unwrap(api.POST('/users/club-member/login', { body }));
-
 export const getLimits = () => unwrap(api.GET('/users/limits'));
 
 export const listSessions = () => unwrap(api.GET('/users/sessions'));

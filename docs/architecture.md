@@ -75,7 +75,7 @@ A space's URL is public, so every space has its own secret and only opens with a
 
 ## Signing in to Spaces
 
-People sign in with Hack Club Auth, or with a 6-digit code sent by email. The API adds the code to the "Spaces Emails" table in Airtable, which sends the email, and deletes the record once the code is used. Club members without a Hack Club account can sign up with an email code and a password. Every sign-in creates a row in `sessions` (the token is stored hashed) and sets the `auth_token` cookie for 7 days.
+People sign in with Hack Club Auth. Club members who don't have a Hack Club account can sign in with a 6-digit code sent by email instead: the API adds the code to the "Spaces Emails" table in Airtable, which sends the email, and deletes the record once the code is used. Codes only work for emails the Clubs API lists as a club member; leaders and everyone else are sent to Hack Club Auth. After every sign-in, Spaces asks the Clubs API which club the email belongs to and connects or disconnects it to match. Every sign-in creates a row in `sessions` (the token is stored hashed) and sets the `auth_token` cookie for 7 days.
 
 Admin access comes from roles: each role is a list of permissions, and superadmins have all of them. See `apps/api/src/modules/roles/permissions.service.js`.
 

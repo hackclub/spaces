@@ -27,11 +27,10 @@ export const ensureHackclubVerified = async (user) => {
   }
 };
 
-export const createUser = async ({ email, username, passwordHash = null, hackclub = null }) => {
+export const createUser = async ({ email, username, hackclub = null }) => {
   const [user] = await insertUser({
     email,
     username,
-    ...(passwordHash ? { password_hash: passwordHash } : {}),
     ...(hackclub
       ? {
           hackclub_id: hackclub.id,

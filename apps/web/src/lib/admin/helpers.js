@@ -31,7 +31,6 @@ export const userFilters = {
   verified: (user) => VERIFIED_STATUSES.includes(user.hackclub_verification_status),
   linked: (user) => user.hackclub_linked,
   unlinked: (user) => !user.hackclub_linked,
-  password: (user) => user.has_password,
   running: (user) => user.runningCount > 0,
   withSpaces: (user) => user.spaceCount > 0,
   noSpaces: (user) => user.spaceCount === 0,

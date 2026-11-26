@@ -135,7 +135,6 @@
         ? `Hack Club: ${user.hackclub_verification_status || 'linked'}`
         : 'No Hack Club account'}</span
     >
-    {#if user.has_password}<span class="badge">Signs in with a club password</span>{/if}
     {#if user.beta_access}<span class="badge">Beta tester</span>{/if}
     <span class="badge"
       >{user.spaceCount} space{user.spaceCount === 1 ? '' : 's'}{user.runningCount

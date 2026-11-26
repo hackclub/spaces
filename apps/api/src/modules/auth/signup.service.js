@@ -19,7 +19,7 @@ export const useCode = async (codeId) => {
   }
 };
 
-export const signUpWithCode = async ({ email, username, codeId, passwordHash = null }) => {
+export const signUpWithCode = async ({ email, username, codeId }) => {
   const existingUser = await findUserByEmailOrUsername(email, username);
   if (existingUser) {
     throw new Conflict(existingUser.email === email ? 'Email already registered' : 'Username already taken');
@@ -27,7 +27,7 @@ export const signUpWithCode = async ({ email, username, codeId, passwordHash = n
 
   await useCode(codeId);
 
-  return createUser({ email, username, passwordHash });
+  return createUser({ email, username });
 };
 
 export const accountData = (user, extra = {}) => ({

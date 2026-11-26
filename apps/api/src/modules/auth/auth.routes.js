@@ -6,11 +6,36 @@ import { validate } from '../../lib/http/validate.js';
 import { z, email, username, verificationCode } from '../../lib/schemas.js';
 import { getRequestToken } from './auth.middleware.js';
 import { createSession, deleteSession, setSessionCookie } from '../sessions/sessions.service.js';
-import { NotFound } from '../../lib/errors.js';
+import { Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
+import { checkLeaderStatus, checkMemberStatus, syncClubMembership } from '../clubs/clubs.service.js';
 import { findUserByEmail } from '../users/users.repo.js';
 import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
+
+const USE_HACK_CLUB = { code: 'use_hackclub' };
+
+const requireClubMember = async (email) => {
+  const [leader, member] = await Promise.all([checkLeaderStatus(email), checkMemberStatus(email)]);
+  if (leader.failed || member.failed) {
+    throw new ServiceUnavailable("Couldn't check your club right now. Please try again in a few minutes.");
+  }
+  if (leader.isLeader) {
+    throw new Forbidden(
+      'Club leaders sign in with Hack Club. Go back and choose Continue with Hack Club.',
+      USE_HACK_CLUB,
+    );
+  }
+  if (!member.isMember) {
+    throw new Forbidden(
+      `Email sign-in is only for club members, and ${email} isn't on a club's member list. Continue with Hack Club instead.`,
+      USE_HACK_CLUB,
+    );
+  }
+};
+
+const findClub = (userId) =>
+  syncClubMembership(userId).catch((err) => logger.error(`Failed to check the club of user ${userId}`, { err }));
 
 router.post(
   '/send',
@@ -41,8 +66,9 @@ router.post(
     const { email, username, verificationCode } = req.body;
 
     const codeId = await checkCode(email, verificationCode);
+    await requireClubMember(email);
     const newUser = await signUpWithCode({ email, username, codeId });
-
+    await findClub(newUser.id);
     setSessionCookie(res, await createSession(newUser.id, 'email', req));
 
     res.status(201).json({
@@ -62,14 +88,13 @@ router.post(
     const { email, verificationCode } = req.body;
 
     const codeId = await checkCode(email, verificationCode);
-
+    await requireClubMember(email);
     const user = await findUserByEmail(email);
-
     if (!user) {
       throw new NotFound('No account uses this email yet. Choose a username to create one.');
     }
-
     await useCode(codeId);
+    await findClub(user.id);
 
     setSessionCookie(res, await createSession(user.id, 'email', req));
 

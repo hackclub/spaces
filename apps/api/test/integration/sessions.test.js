@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { airtableRecords, needsDatabase } from '../support/environment.js';
+import { airtableRecords, clubDirectory, clubsApi, needsDatabase } from '../support/environment.js';
 
 describe('sign-in and sessions', { skip: needsDatabase }, () => {
   let api;
@@ -81,7 +81,8 @@ describe('sign-in and sessions', { skip: needsDatabase }, () => {
     return String(record.fields.code);
   };
 
-  test('signing up with an emailed code creates the account and signs you in', async () => {
+  test('signing up with an emailed code creates the account, signs you in and connects your club', async () => {
+    clubDirectory.set('new@example.com', { role: 'member', club: 'Maker Club' });
     const code = await emailCode('new@example.com');
 
     const wrong = await request('POST', '/users/signup', {
@@ -94,13 +95,16 @@ describe('sign-in and sessions', { skip: needsDatabase }, () => {
     });
     assert.equal(signup.status, 201);
     const cookie = signup.headers.get('set-cookie').split(';')[0];
-    assert.equal((await request('GET', '/users/me', { cookie })).body.data.email, 'new@example.com');
+    const me = (await request('GET', '/users/me', { cookie })).body.data;
+    assert.equal(me.email, 'new@example.com');
+    assert.equal(me.club.name, 'Maker Club');
 
     const again = await request('POST', '/users/login', { body: { email: 'new@example.com', verificationCode: code } });
     assert.equal(again.status, 400);
   });
 
   test('two sign-ups racing with the same code create one account', async () => {
+    clubDirectory.set('race@example.com', { role: 'member', club: 'Maker Club' });
     const code = await emailCode('race@example.com');
     const body = { email: 'race@example.com', username: 'racer', verificationCode: code };
 
@@ -113,5 +117,62 @@ describe('sign-in and sessions', { skip: needsDatabase }, () => {
       statuses.join(', '),
     );
     assert.equal(Number((await api.pg('users').where('email', 'race@example.com').count('* as count'))[0].count), 1);
+  });
+
+  test('people who are not club members are sent to Hack Club Auth, and their code still works there later', async () => {
+    const code = await emailCode('outsider@example.com');
+
+    const signup = await request('POST', '/users/signup', {
+      body: { email: 'outsider@example.com', username: 'outsider', verificationCode: code },
+    });
+    assert.equal(signup.status, 403);
+    assert.equal(signup.body.code, 'use_hackclub');
+    assert.equal(await api.pg('users').where('email', 'outsider@example.com').first(), undefined);
+
+    await api.createUser({ email: 'existing@example.com', hackclub_id: 'ident!existing' });
+    const existingCode = await emailCode('existing@example.com');
+    const login = await request('POST', '/users/login', {
+      body: { email: 'existing@example.com', verificationCode: existingCode },
+    });
+    assert.equal(login.status, 403);
+    assert.equal(login.body.code, 'use_hackclub');
+  });
+
+  test('club leaders are sent to Hack Club Auth', async () => {
+    clubDirectory.set('leader@example.com', { role: 'leader', club: 'Maker Club' });
+    const code = await emailCode('leader@example.com');
+    const signup = await request('POST', '/users/signup', {
+      body: { email: 'leader@example.com', username: 'leader', verificationCode: code },
+    });
+    assert.equal(signup.status, 403);
+    assert.equal(signup.body.code, 'use_hackclub');
+  });
+
+  test('a club member with an account signs in with a code', async () => {
+    clubDirectory.set('member@example.com', { role: 'member', club: 'Maker Club' });
+    await api.createUser({ email: 'member@example.com' });
+    const code = await emailCode('member@example.com');
+    const login = await request('POST', '/users/login', {
+      body: { email: 'member@example.com', verificationCode: code },
+    });
+    assert.equal(login.status, 200);
+  });
+
+  test('sign-in waits for the Clubs API instead of guessing when it is down', async () => {
+    clubDirectory.set('waiting@example.com', { role: 'member', club: 'Maker Club' });
+    const code = await emailCode('waiting@example.com');
+    clubsApi.down = true;
+    try {
+      const signup = await request('POST', '/users/signup', {
+        body: { email: 'waiting@example.com', username: 'waiting', verificationCode: code },
+      });
+      assert.equal(signup.status, 503);
+    } finally {
+      clubsApi.down = false;
+    }
+    const retry = await request('POST', '/users/signup', {
+      body: { email: 'waiting@example.com', username: 'waiting', verificationCode: code },
+    });
+    assert.equal(retry.status, 201);
   });
 });

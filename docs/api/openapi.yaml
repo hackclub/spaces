@@ -94,7 +94,7 @@ paths:
     post:
       tags: [Sign-in]
       summary: Email a sign-in code
-      description: The code is valid for 5 minutes. One send per minute and five per hour per address.
+      description: Codes are sent to any email, but only club members can use them to sign in (see POST /users/login).
       security: []
       requestBody:
         $ref: '#/components/requestBodies/Email'
@@ -159,8 +159,13 @@ paths:
                   data:
                     $ref: '#/components/schemas/UserAccount'
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      description: 'Email sign-in is only for club members who are not leaders. Everyone else gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead. Spaces also looks up your club after you sign in.'
   /users/login:
     post:
       tags: [Sign-in]
@@ -187,8 +192,13 @@ paths:
                   data:
                     $ref: '#/components/schemas/UserAccount'
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      description: 'Email sign-in is only for club members who are not leaders. Everyone else gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead. Spaces also looks up your club after you sign in.'
   /users/signout:
     post:
       tags: [Sign-in]
@@ -201,128 +211,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OAuthMessage'
-  /users/club-member/check:
-    post:
-      tags: [Sign-in]
-      summary: Check an emailed code and say whether the email has an account or belongs to a club member
-      security: []
-      requestBody:
-        $ref: '#/components/requestBodies/EmailCode'
-      responses:
-        '200':
-          description: Code is valid; says whether the email already has an account (and whether it has a password), or, if not, whether it belongs to a club leader.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - success
-                  - data
-                properties:
-                  success:
-                    const: true
-                  data:
-                    oneOf:
-                      - type: object
-                        required:
-                          - hasExistingAccount
-                          - hasPasswordAuth
-                        properties:
-                          hasExistingAccount:
-                            const: true
-                          hasPasswordAuth:
-                            type: boolean
-                            description: Whether the existing account can sign in with a password.
-                      - type: object
-                        required:
-                          - hasExistingAccount
-                          - isLeader
-                        properties:
-                          hasExistingAccount:
-                            const: false
-                          isLeader:
-                            type: boolean
-                            description: True for a club leader (who must use Hack Club Auth), false for a club member.
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-  /users/club-member/signup:
-    post:
-      tags: [Sign-in]
-      summary: Create a club member account with a password and sign in
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [email, username, password, verificationCode]
-              properties:
-                email: { type: string, format: email }
-                username: { $ref: '#/components/schemas/Username' }
-                password: { type: string, minLength: 8, maxLength: 72 }
-                verificationCode: { $ref: '#/components/schemas/Code' }
-      responses:
-        '201':
-          description: Club member account created and signed in; the new account plus its club.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - success
-                  - message
-                  - data
-                properties:
-                  success:
-                    const: true
-                  message:
-                    type: string
-                  data:
-                    allOf:
-                      - $ref: '#/components/schemas/UserAccount'
-                      - type: object
-                        required:
-                          - club_name
-                          - club_role
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-  /users/club-member/login:
-    post:
-      tags: [Sign-in]
-      summary: Sign a club member in with their password
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [email, password]
-              properties:
-                email: { type: string, format: email }
-                password: { type: string }
-      responses:
-        '200':
-          description: Signed in with a password; the account.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - success
-                  - message
-                  - data
-                properties:
-                  success:
-                    const: true
-                  message:
-                    type: string
-                  data:
-                    $ref: '#/components/schemas/UserAccount'
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
   /oauth/hackclub/login:
     get:
       tags: [Sign-in]
@@ -4061,7 +3949,6 @@ components:
         - roles
         - hackclub_verification_status
         - hackclub_linked
-        - has_password
         - club_leader
         - in_club
         - spaceCount
@@ -4094,8 +3981,6 @@ components:
         hackclub_linked:
           type: boolean
           description: Has a linked Hack Club account
-        has_password:
-          type: boolean
         club_leader:
           type: boolean
           description: Leads at least one club

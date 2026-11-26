@@ -120,7 +120,7 @@
     {:else if page === 'home'}
       <Landing ongetstarted={() => navigate('/signin')} />
     {:else if route}
-      <Auth onauthenticated={handleAuthenticated} onclubmember={() => navigate('/signin/club')} />
+      <Auth onclubmember={() => navigate('/signin/club')} />
     {/if}
   {/if}
 </main>

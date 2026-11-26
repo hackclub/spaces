@@ -106,7 +106,7 @@ export interface paths {
         put?: never;
         /**
          * Email a sign-in code
-         * @description The code is valid for 5 minutes. One send per minute and five per hour per address.
+         * @description Codes are sent to any email, but only club members can use them to sign in (see POST /users/login).
          */
         post: {
             parameters: {
@@ -153,7 +153,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create an account with an emailed code and sign in */
+        /**
+         * Create an account with an emailed code and sign in
+         * @description Email sign-in is only for club members who are not leaders. Everyone else gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead. Spaces also looks up your club after you sign in.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -187,8 +190,10 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                503: components["responses"]["Unavailable"];
             };
         };
         delete?: never;
@@ -206,7 +211,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign in with an emailed code */
+        /**
+         * Sign in with an emailed code
+         * @description Email sign-in is only for club members who are not leaders. Everyone else gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead. Spaces also looks up your club after you sign in.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -231,8 +239,10 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                503: components["responses"]["Unavailable"];
             };
         };
         delete?: never;
@@ -269,163 +279,6 @@ export interface paths {
                         "application/json": components["schemas"]["OAuthMessage"];
                     };
                 };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/club-member/check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Check an emailed code and say whether the email has an account or belongs to a club member */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: components["requestBodies"]["EmailCode"];
-            responses: {
-                /** @description Code is valid; says whether the email already has an account (and whether it has a password), or, if not, whether it belongs to a club leader. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @constant */
-                            success: true;
-                            data: {
-                                /** @constant */
-                                hasExistingAccount: true;
-                                /** @description Whether the existing account can sign in with a password. */
-                                hasPasswordAuth: boolean;
-                            } | {
-                                /** @constant */
-                                hasExistingAccount: false;
-                                /** @description True for a club leader (who must use Hack Club Auth), false for a club member. */
-                                isLeader: boolean;
-                            };
-                        };
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                429: components["responses"]["TooManyRequests"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/club-member/signup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create a club member account with a password and sign in */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** Format: email */
-                        email: string;
-                        username: components["schemas"]["Username"];
-                        password: string;
-                        verificationCode: components["schemas"]["Code"];
-                    };
-                };
-            };
-            responses: {
-                /** @description Club member account created and signed in; the new account plus its club. */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @constant */
-                            success: true;
-                            message: string;
-                            data: components["schemas"]["UserAccount"] & Record<string, never>;
-                        };
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                409: components["responses"]["Conflict"];
-                429: components["responses"]["TooManyRequests"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/club-member/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sign a club member in with their password */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** Format: email */
-                        email: string;
-                        password: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Signed in with a password; the account. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @constant */
-                            success: true;
-                            message: string;
-                            data: components["schemas"]["UserAccount"];
-                        };
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                429: components["responses"]["TooManyRequests"];
             };
         };
         delete?: never;
@@ -5406,7 +5259,6 @@ export interface components {
             hackclub_verification_status: string | null;
             /** @description Has a linked Hack Club account */
             hackclub_linked: boolean;
-            has_password: boolean;
             /** @description Leads at least one club */
             club_leader: boolean;
             /** @description Belongs to at least one club */
