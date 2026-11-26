@@ -3,6 +3,7 @@
   import HackClubConnection from './HackClubConnection.svelte';
   import HackatimeConnection from './HackatimeConnection.svelte';
   import GitHubConnection from './GitHubConnection.svelte';
+  import ClubConnection from './ClubConnection.svelte';
 
   let { user, refreshUser } = $props();
 
@@ -33,5 +34,6 @@
     <HackClubConnection {user} {refreshUser} />
     <HackatimeConnection {user} {refreshUser} {params} primary={primaryConnection === 'hackatime'} />
     <GitHubConnection {user} {refreshUser} {params} primary={primaryConnection === 'github'} />
+    <ClubConnection {user} {refreshUser} />
   </div>
 </section>

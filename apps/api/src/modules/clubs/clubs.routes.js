@@ -1,20 +1,16 @@
 import express from 'express';
 import {
-  checkClubAffiliation,
-  getOrCreateClubByName,
-  linkUserToClub,
   getUserPrimaryMembership,
-  getUserMemberships,
   refreshMembershipIfStale,
+  syncClubMembership,
   getClubShips,
   getClubInfo,
   getClubLevel,
   getClubStatus,
-  unlinkUserFromClub,
 } from './clubs.service.js';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { clubsLimiter } from '../../lib/http/rate-limit.js';
-import { BadGateway, BadRequest, Forbidden, HttpError, NotFound, ServiceUnavailable } from '../../lib/errors.js';
+import { BadGateway, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 
 const router = express.Router();
 router.use(requireAuth, clubsLimiter);
@@ -30,81 +26,12 @@ const toLink = (value) => {
   }
 };
 
-router.post('/link', async (req, res) => {
-  const { user } = req;
-
-  const existingMembership = await getUserPrimaryMembership(user.id);
-  if (existingMembership) {
-    throw new BadRequest('Your club is already connected. Disconnect it first to connect a different club.');
-  }
-
-  const { affiliated, role, clubName, failed } = await checkClubAffiliation(user.email);
-
-  if (failed) {
-    throw new ServiceUnavailable("Couldn't check your club right now. Please try again in a few minutes.");
-  }
-
-  if (!affiliated || !clubName) {
-    throw new NotFound(
-      'No club found for your account. Make sure you are registered as a leader or member with your email.',
-    );
-  }
-
-  if (role === 'leader' && !user.hackclub_id) {
-    throw new Forbidden('Club leaders need a Hack Club account. Connect it in Settings, then connect your club again.');
-  }
-
-  const club = await getOrCreateClubByName(clubName);
-  if (!club) {
-    throw new HttpError(500, 'Failed to create club record');
-  }
-
-  const source = role === 'leader' ? 'leader_email' : 'member_lookup';
-  const membership = await linkUserToClub(user.id, club.id, role, source);
-
-  res.status(200).json({
-    success: true,
-    message: `Club connected as ${role}.`,
-    data: {
-      clubName: club.club_name,
-      displayName: club.display_name,
-      role: membership.role,
-      linkedAt: membership.created_at,
-    },
-  });
-});
-
-router.post('/unlink', async (req, res) => {
-  const { user } = req;
-
-  const memberships = await getUserMemberships(user.id);
-  if (memberships.length === 0) {
-    throw new BadRequest('No club is connected to your account.');
-  }
-
-  for (const membership of memberships) {
-    await unlinkUserFromClub(user.id, membership.club_id);
-  }
-
-  res.status(200).json({
-    success: true,
-    message: 'Club disconnected.',
-  });
-});
-
-router.get('/me', async (req, res) => {
-  const { user } = req;
-
-  const membership = await refreshMembershipIfStale(user.id, 24);
-
+const describeMembership = (membership, user) => {
   if (!membership) {
-    return res.status(200).json({
-      success: true,
-      data: {
-        club: null,
-        message: 'No club is connected to your account.',
-      },
-    });
+    return {
+      club: null,
+      message: 'No club is connected to your account.',
+    };
   }
 
   let metadata = membership.metadata;
@@ -116,29 +43,42 @@ router.get('/me', async (req, res) => {
     }
   }
 
-  res.status(200).json({
-    success: true,
-    data: {
-      club: {
-        name: membership.club_name,
-        displayName: membership.display_name || membership.club_name,
-        country: membership.country,
-        role: membership.role === 'leader' && !user.hackclub_id ? 'member' : membership.role,
-        leaderNeedsHackClub: membership.role === 'leader' && !user.hackclub_id,
-        isPrimary: membership.is_primary,
-        lastVerifiedAt: membership.last_verified_at,
-        metadata: metadata
-          ? {
-              attendees: metadata['Est. # of Attendees'],
-              meetingDays: metadata.call_meeting_days,
-              meetingLength: metadata.call_meeting_length,
-              status: metadata.club_status,
-              level: metadata.level,
-            }
-          : null,
-      },
+  return {
+    club: {
+      name: membership.club_name,
+      displayName: membership.display_name || membership.club_name,
+      country: membership.country,
+      role: membership.role === 'leader' && !user.hackclub_id ? 'member' : membership.role,
+      leaderNeedsHackClub: membership.role === 'leader' && !user.hackclub_id,
+      isPrimary: membership.is_primary,
+      lastVerifiedAt: membership.last_verified_at,
+      metadata: metadata
+        ? {
+            attendees: metadata['Est. # of Attendees'],
+            meetingDays: metadata.call_meeting_days,
+            meetingLength: metadata.call_meeting_length,
+            status: metadata.club_status,
+            level: metadata.level,
+          }
+        : null,
     },
-  });
+  };
+};
+
+router.get('/me', async (req, res) => {
+  const { user } = req;
+  const membership = await refreshMembershipIfStale(user.id, 24);
+  res.status(200).json({ success: true, data: describeMembership(membership, user) });
+});
+
+router.post('/refresh', async (req, res) => {
+  const { user } = req;
+  const { failed } = await syncClubMembership(user.id);
+  if (failed) {
+    throw new ServiceUnavailable("Couldn't check your club right now. Please try again in a few minutes.");
+  }
+  const membership = await getUserPrimaryMembership(user.id);
+  res.status(200).json({ success: true, data: describeMembership(membership, user) });
 });
 
 router.get('/me/details', async (req, res) => {

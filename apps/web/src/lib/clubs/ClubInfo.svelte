@@ -1,7 +1,7 @@
 <script>
   import { formatDate } from '../dates.js';
 
-  let { club, loading = false, busy = false, onrefresh, ondisconnect } = $props();
+  let { club, busy = false, oncheck } = $props();
 
   function getRoleBadgeClass(role) {
     return role === 'leader' ? 'role-leader' : 'role-member';
@@ -58,8 +58,9 @@
   </div>
 
   <div class="club-actions">
-    <button class="btn btn-secondary" onclick={() => onrefresh?.()} disabled={loading}> Refresh </button>
-    <button class="btn btn-quiet-danger" onclick={() => ondisconnect?.()} disabled={busy}> Disconnect </button>
+    <button class="btn btn-secondary" onclick={() => oncheck?.()} disabled={busy}>
+      {busy ? 'Checking…' : 'Check again'}
+    </button>
   </div>
 </div>
 

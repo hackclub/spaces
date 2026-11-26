@@ -67,6 +67,36 @@ const localOnlyFetch = (realFetch) => (input, init) => {
   return realFetch(input, init);
 };
 
+export const clubDirectory = new Map();
+export const clubsApi = { down: false };
+
+const directoryEntry = (email) => clubDirectory.get(String(email).toLowerCase()) ?? null;
+
+const fakeClubsApi = {
+  fetchClubByName: async (clubName) => ({ club_name: clubName }),
+  checkLeaderStatus: async (email) => {
+    if (clubsApi.down) return { isLeader: false, clubName: null, failed: true };
+    const entry = directoryEntry(email);
+    return entry?.role === 'leader' ? { isLeader: true, clubName: entry.club } : { isLeader: false, clubName: null };
+  },
+  checkMemberStatus: async (email) => {
+    if (clubsApi.down) return { isMember: false, clubName: null, failed: true };
+    const entry = directoryEntry(email);
+    return entry?.role === 'member' ? { isMember: true, clubName: entry.club } : { isMember: false, clubName: null };
+  },
+  checkClubAffiliation: async (email) => {
+    if (clubsApi.down) return { affiliated: false, role: null, clubName: null, failed: true };
+    const entry = directoryEntry(email);
+    return entry
+      ? { affiliated: true, role: entry.role, clubName: entry.club }
+      : { affiliated: false, role: null, clubName: null };
+  },
+  getClubShips: async () => [],
+  getClubInfo: async () => null,
+  getClubLevel: async () => null,
+  getClubStatus: async () => null,
+};
+
 export const useTestEnvironment = () => {
   if (testDatabaseUrl && !/test/i.test(new URL(testDatabaseUrl).pathname)) {
     throw new Error('TEST_DATABASE_URL must name a database with "test" in its name, because the tests empty it');
@@ -82,6 +112,7 @@ export const useTestEnvironment = () => {
     CRON_SECRET: 'test-cron-secret',
   });
 
+  mock.module(new URL('../../src/integrations/clubs-api.js', import.meta.url).href, { exports: fakeClubsApi });
   mock.module('airtable', { exports: { default: FakeAirtable } });
   mock.module('@vercel/sandbox', { exports: { Sandbox: FakeSandbox, Snapshot: FakeSnapshot } });
   globalThis.fetch = localOnlyFetch(globalThis.fetch);

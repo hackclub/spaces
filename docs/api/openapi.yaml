@@ -1143,73 +1143,6 @@ paths:
                         items:
                           $ref: '#/components/schemas/ClubShip'
         '404': { $ref: '#/components/responses/NotFound' }
-  /clubs/link:
-    post:
-      tags: [Clubs]
-      summary: Connect the club you lead or belong to, found by the email on your account
-      responses:
-        '200':
-          description: The club you were connected to and your role in it
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - success
-                  - message
-                  - data
-                properties:
-                  success:
-                    const: true
-                  message:
-                    enum:
-                      - Club connected as leader.
-                      - Club connected as member.
-                  data:
-                    type: object
-                    required:
-                      - clubName
-                      - displayName
-                      - role
-                      - linkedAt
-                    properties:
-                      clubName:
-                        type: string
-                      displayName:
-                        type:
-                          - string
-                          - 'null'
-                      role:
-                        enum:
-                          - leader
-                          - member
-                      linkedAt:
-                        type: string
-                        format: date-time
-                        description: When the membership row was created
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
-  /clubs/unlink:
-    post:
-      tags: [Clubs]
-      summary: Disconnect your club
-      responses:
-        '200':
-          description: Confirmation that your club was disconnected (no data)
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - success
-                  - message
-                properties:
-                  success:
-                    const: true
-                  message:
-                    const: Club disconnected.
 
   /oauth/hackclub/link:
     post:
@@ -2753,6 +2686,42 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /clubs/refresh:
+    post:
+      tags:
+        - Clubs
+      summary: Check the Clubs API again for the club your email belongs to, and connect or disconnect it to match
+      description: Spaces also does this every time you sign in. Leaders are listed as members until their Hack Club account is connected.
+      responses:
+        '200':
+          description: 'Your club after the check, or `club: null` with a message when you are not in one'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      - club
+                    properties:
+                      club:
+                        oneOf:
+                          - $ref: '#/components/schemas/ClubMembership'
+                          - type: 'null'
+                      message:
+                        const: No club is connected to your account.
+                        description: Only present when `club` is null
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 
 components:
   securitySchemes:
@@ -3159,6 +3128,7 @@ components:
         - github_available
         - github_linked
         - github_reconnect
+        - club
       properties:
         username:
           type: string
@@ -3241,6 +3211,24 @@ components:
         github_reconnect:
           type: boolean
           description: GitHub was connected but its token was lost; connect again.
+        club:
+          description: Your primary club, or null when you are not in one. Leaders without a connected Hack Club account show as members.
+          oneOf:
+            - type: object
+              required:
+                - name
+                - display_name
+                - role
+              properties:
+                name:
+                  type: string
+                display_name:
+                  type: string
+                role:
+                  enum:
+                    - leader
+                    - member
+            - type: 'null'
     UserProfile:
       type: object
       required:

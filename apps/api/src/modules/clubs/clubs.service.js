@@ -125,12 +125,8 @@ export async function linkUserToClub(userId, clubId, role, source) {
 const isFresh = (membership, maxAgeMs) =>
   Boolean(membership.last_verified_at) && Date.now() - new Date(membership.last_verified_at).getTime() < maxAgeMs;
 
-async function reverifyMemberships(userId) {
+export async function syncClubMembership(userId) {
   const memberships = await getUserMemberships(userId);
-  if (memberships.length === 0) {
-    return { failed: false };
-  }
-
   const current = memberships.find((m) => m.is_primary) || memberships[0];
 
   const user = await pg('users').where('id', userId).first();
@@ -148,7 +144,7 @@ async function reverifyMemberships(userId) {
 
   if (leader.isLeader) {
     role = 'leader';
-    clubName = leader.clubName || current.club_name;
+    clubName = leader.clubName || current?.club_name;
   } else {
     const member = await checkMemberStatus(user.email);
     if (member.failed) {
@@ -161,7 +157,7 @@ async function reverifyMemberships(userId) {
   }
 
   let club = null;
-  if (clubName === current.club_name) {
+  if (current && clubName === current.club_name) {
     club = { id: current.club_id };
   } else if (clubName) {
     club = await getOrCreateClubByName(clubName);
@@ -211,7 +207,7 @@ export async function refreshMembershipIfStale(userId, maxAgeHours = 24) {
     return membership;
   }
 
-  await reverifyMemberships(userId);
+  await syncClubMembership(userId);
 
   return getUserPrimaryMembership(userId);
 }

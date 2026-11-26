@@ -3,7 +3,15 @@
   import FlagIcon from '../../assets/flag.svg?raw';
   import { navigate } from '../router.js';
 
-  let { username = '', displayName = '', avatarUrl = '', isAdmin = false, page = 'home', onsignout } = $props();
+  let {
+    username = '',
+    displayName = '',
+    avatarUrl = '',
+    isAdmin = false,
+    hasClub = false,
+    page = 'home',
+    onsignout,
+  } = $props();
 
   let avatarFailed = $state(false);
   let shownName = $derived(displayName || username);
@@ -77,7 +85,7 @@
   let links = $derived(
     [
       { page: 'home', href: '/', label: 'Spaces' },
-      { page: 'club', href: '/club', label: 'My club' },
+      hasClub && { page: 'club', href: '/club', label: 'My club' },
       isAdmin && { page: 'admin', href: '/admin', label: 'Admin' },
     ].filter(Boolean),
   );

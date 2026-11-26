@@ -1778,103 +1778,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/clubs/link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Connect the club you lead or belong to, found by the email on your account */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The club you were connected to and your role in it */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @constant */
-                            success: true;
-                            /** @enum {unknown} */
-                            message: "Club connected as leader." | "Club connected as member.";
-                            data: {
-                                clubName: string;
-                                displayName: string | null;
-                                /** @enum {unknown} */
-                                role: "leader" | "member";
-                                /**
-                                 * Format: date-time
-                                 * @description When the membership row was created
-                                 */
-                                linkedAt: string;
-                            };
-                        };
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-                503: components["responses"]["Unavailable"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/clubs/unlink": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Disconnect your club */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Confirmation that your club was disconnected (no data) */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @constant */
-                            success: true;
-                            /** @constant */
-                            message: "Club disconnected.";
-                        };
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/oauth/hackclub/link": {
         parameters: {
             query?: never;
@@ -4823,6 +4726,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the Clubs API again for the club your email belongs to, and connect or disconnect it to match
+         * @description Spaces also does this every time you sign in. Leaders are listed as members until their Hack Club account is connected.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your club after the check, or `club: null` with a message when you are not in one */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                club: components["schemas"]["ClubMembership"] | null;
+                                /**
+                                 * @description Only present when `club` is null
+                                 * @constant
+                                 */
+                                message?: "No club is connected to your account.";
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                429: components["responses"]["TooManyRequests"];
+                503: components["responses"]["Unavailable"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5040,6 +4996,13 @@ export interface components {
             github_linked: boolean;
             /** @description GitHub was connected but its token was lost; connect again. */
             github_reconnect: boolean;
+            /** @description Your primary club, or null when you are not in one. Leaders without a connected Hack Club account show as members. */
+            club: {
+                name: string;
+                display_name: string;
+                /** @enum {unknown} */
+                role: "leader" | "member";
+            } | null;
         };
         UserProfile: {
             username: string;

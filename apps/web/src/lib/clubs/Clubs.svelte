@@ -1,17 +1,16 @@
 <script>
   import { onMount } from 'svelte';
-  import { confirmAction } from '../confirm.svelte.js';
   import { errorMessage } from '../api/client.js';
   import * as clubsApi from '../api/clubs.js';
   import { userData } from '../../stores/user.svelte.js';
-  import ClubLinkPrompt from './ClubLinkPrompt.svelte';
+  import { navigate } from '../router.js';
   import ClubInfo from './ClubInfo.svelte';
   import ClubShips from './ClubShips.svelte';
 
   let clubData = $state(null);
   let ships = $state([]);
   let loading = $state(true);
-  let linkLoading = $state(false);
+  let checking = $state(false);
   let shipsLoading = $state(false);
   let shipsError = $state('');
   let error = $state('');
@@ -31,6 +30,9 @@
       clubData = data.data.club;
       if (clubData) {
         loadShips();
+      } else {
+        await userData.refresh();
+        navigate('/', { replace: true });
       }
     } catch (err) {
       error = errorMessage(err, 'Failed to load club data');
@@ -55,48 +57,25 @@
     }
   }
 
-  async function connectClub() {
-    linkLoading = true;
+  async function checkAgain() {
+    checking = true;
     error = '';
     message = '';
-
     try {
-      await clubsApi.linkClub();
-      message = 'Club connected.';
-      await loadClubData();
+      const data = await clubsApi.refreshClub();
+      await userData.refresh();
+      if (!data.data.club) {
+        navigate('/', { replace: true });
+        return;
+      }
+      clubData = data.data.club;
+      message = 'Club info is up to date.';
+      loadShips();
     } catch (err) {
-      error = linkError(err);
-      console.error(err);
+      error = errorMessage(err, "Couldn't check your club.");
     } finally {
-      linkLoading = false;
+      checking = false;
     }
-  }
-
-  function linkError(err) {
-    const email = userData.user?.email;
-    if (err?.status === 404)
-      return `${email} isn't on any club's leader or member list. Ask your club leader to add it, or change your email to the one your club has.`;
-    if (err?.status === 403)
-      return 'Club leaders need a Hack Club account. Connect it in Settings, then connect your club again.';
-    return errorMessage(err, "Couldn't connect your club.");
-  }
-
-  async function disconnectClub() {
-    error = '';
-    message = '';
-    const clubName = clubData.displayName || clubData.name;
-    const disconnected = await confirmAction({
-      title: `Disconnect ${clubName}?`,
-      message: `You stop being a ${clubData.role === 'leader' ? 'leader' : 'member'} of ${clubName} on Spaces, and this page stops showing its info and ships. You can connect it again with your registered email.`,
-      warning: 'Without a club, you can only create new spaces if your Hack Club account is connected and verified.',
-      confirmLabel: 'Disconnect club',
-      busyLabel: 'Disconnecting…',
-      action: clubsApi.unlinkClub,
-    });
-    if (!disconnected) return;
-    message = 'Club disconnected.';
-    clubData = null;
-    ships = [];
   }
 </script>
 
@@ -108,7 +87,9 @@
   {#if loading}
     <div class="loading">Loading club information...</div>
   {:else if !clubData}
-    <ClubLinkPrompt {error} {message} email={userData.user?.email} loading={linkLoading} onconnect={connectClub} />
+    {#if error}
+      <div class="error">{error}</div>
+    {/if}
   {:else}
     <div class="club-tabs">
       <button
@@ -137,7 +118,7 @@
     {/if}
 
     {#if activeTab === 'info'}
-      <ClubInfo club={clubData} {loading} busy={linkLoading} onrefresh={loadClubData} ondisconnect={disconnectClub} />
+      <ClubInfo club={clubData} busy={checking} oncheck={checkAgain} />
     {:else if activeTab === 'ships'}
       <ClubShips {ships} loading={shipsLoading} error={shipsError} />
     {/if}

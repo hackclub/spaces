@@ -33,6 +33,7 @@
       if (!route) navigate('/', { replace: true });
       else if (signedIn && route.access === 'guest') navigate('/', { replace: true });
       else if (signedIn && page === 'admin' && !userData.user.is_admin) navigate('/', { replace: true });
+      else if (signedIn && page === 'club' && !userData.user.club) navigate('/', { replace: true });
     }
   });
 
@@ -90,6 +91,7 @@
     displayName={userData.user.slack_display_name}
     avatarUrl={userData.user.slack_avatar_url}
     isAdmin={userData.user.is_admin}
+    hasClub={Boolean(userData.user.club)}
     onsignout={handleSignOut}
   />
 {/if}

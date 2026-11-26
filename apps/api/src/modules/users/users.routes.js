@@ -22,6 +22,7 @@ import {
 } from './users.repo.js';
 import { THEME_KEYS } from './editor-themes.js';
 import { applyThemeToRunningSpaces } from '../spaces/editor-theme.service.js';
+import { getUserPrimaryMembership } from '../clubs/clubs.service.js';
 
 const router = express.Router();
 
@@ -32,6 +33,7 @@ router.get('/me', requireAuth, async (req, res) => {
   const hackatimeAvailable = hackatimeOAuthConfigured();
   const hackatimeLinked = Boolean(user.hackatime_linked_at);
   const github = githubStatus(user);
+  const membership = await getUserPrimaryMembership(user.id);
 
   return res.status(200).json({
     success: true,
@@ -55,6 +57,13 @@ router.get('/me', requireAuth, async (req, res) => {
       hackclub_verification_status: user.hackclub_verification_status,
       vscode_extensions: user.vscode_extensions,
       theme: user.theme ?? null,
+      club: membership
+        ? {
+            name: membership.club_name,
+            display_name: membership.display_name || membership.club_name,
+            role: membership.role === 'leader' && !user.hackclub_id ? 'member' : membership.role,
+          }
+        : null,
       github_username: user.github_linked_at ? user.github_username : null,
       github_available: githubOAuthConfigured(),
       github_linked: github === 'connected',
