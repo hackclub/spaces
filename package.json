@@ -26,7 +26,7 @@
     "db:rollback": "npm run db:rollback -w @hackclub/spaces-api",
     "db:make": "npm run db:make -w @hackclub/spaces-api --",
     "db:seed": "npm run db:seed -w @hackclub/spaces-api",
-    "prepare": "simple-git-hooks"
+    "prepare": "node -e \"process.exit(process.env.CI ? 0 : 1)\" || simple-git-hooks"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
