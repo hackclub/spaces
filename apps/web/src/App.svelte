@@ -73,7 +73,7 @@
 
     isAuthenticated = false;
     spaces = [];
-    navigate('/signin');
+    navigate('/');
   }
 
   $effect.pre(() => {
