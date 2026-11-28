@@ -1,4 +1,6 @@
 <script>
+  import SpaceTypeLogo from '../components/SpaceTypeLogo.svelte';
+
   let {
     spaceTypes = [],
     value = $bindable(),
@@ -76,6 +78,7 @@
       {#each group.types as spaceType (spaceType.value)}
         <label class="type-option" class:selected={spaceType.value === value}>
           <input class="visually-hidden" type="radio" name="space-type" value={spaceType.value} bind:group={value} />
+          <SpaceTypeLogo type={spaceType.value} size={32} />
           <span class="type-option-text">
             <span class="type-option-name">{spaceType.label}</span>
             <span class="type-option-summary">{spaceType.description}</span>

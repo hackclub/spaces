@@ -8,6 +8,7 @@
   import ProgressNotice from '../components/ProgressNotice.svelte';
   import RepoPicker from '../components/RepoPicker.svelte';
   import SpaceTypePicker from './SpaceTypePicker.svelte';
+  import SpaceTypeLogo from '../components/SpaceTypeLogo.svelte';
   import RunningConflict from './RunningConflict.svelte';
   import { createSeconds, isGuiType, isReadyType, kindOf, spaceLabel } from './spaceTypes.js';
 
@@ -178,6 +179,7 @@
 
       <div class="type-summary" aria-live="polite">
         <div class="type-summary-head">
+          <SpaceTypeLogo type={selectedType.value} size={40} />
           <h3 class="type-summary-title">{selectedType.label}</h3>
           {#if selectedType.version}<span class="type-version">v{selectedType.version.replace(/^v/, '')}</span>{/if}
           {#if selectedType.beta}<span class="beta-badge">Beta</span>{/if}

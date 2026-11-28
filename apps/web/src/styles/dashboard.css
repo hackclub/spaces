@@ -286,8 +286,9 @@
 
 .type-summary-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 12px;
   margin-bottom: 8px;
 }
 
@@ -296,6 +297,9 @@
 }
 
 .type-version {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 2px 8px;
   border-radius: 4px;
   font-size: var(--font-size-xs);
@@ -310,7 +314,7 @@
   font-size: var(--font-size-2xl);
   font-weight: bold;
   color: var(--black);
-  text-wrap: balance;
+  white-space: nowrap;
 }
 
 .type-summary-text {
