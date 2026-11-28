@@ -4,6 +4,9 @@
   import FlagIcon from '../assets/flag.svg?raw';
   import { SPACE_TYPE_LOGOS } from './spaceTypeIcons.js';
 
+  const buildDate = import.meta.env.VITE_BUILD_DATE;
+  const buildCommit = import.meta.env.VITE_BUILD_COMMIT;
+
   function handleGetStarted() {
     ongetstarted?.();
   }
@@ -195,21 +198,58 @@
 
   <footer class="landing-footer">
     <div class="footer-content">
-      <p>
-        Made with <svg class="footer-heart" viewBox="0 0 24 24" width="15" height="15" role="img" aria-label="love"
-          ><path
-            fill="currentColor"
-            d="M12 21s-7.5-4.6-9.6-9.3C1 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.2 4.3 2.4h2c.7-1.2 2.1-2.4 4.3-2.4 3.7 0 5.7 3.9 4.3 7.2C19.5 16.4 12 21 12 21z"
-          /></svg
-        >
-        by <a href="https://hackclub.com" target="_blank" rel="noopener noreferrer">Hack Club</a>
-      </p>
-      <p class="footer-links">
-        <a href="https://github.com/hackclub/spaces" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://hackclub.com/slack" target="_blank" rel="noopener noreferrer">Slack</a>
-        <a href="https://hackclub.com/clubs" target="_blank" rel="noopener noreferrer">Start a club</a>
-      </p>
-      <p>Build 2026-10-25</p>
+      <div class="footer-main">
+        <div class="footer-brand">
+          <p class="footer-brand-name"><span aria-hidden="true">{@html FlagIcon}</span>Hack Club Spaces</p>
+          <p>Cloud workspaces for Hack Clubbers, free and open source.</p>
+        </div>
+        <nav class="footer-columns" aria-label="Footer">
+          <div>
+            <h2 class="footer-heading">Spaces</h2>
+            <ul class="footer-links">
+              <li>
+                <a href="https://github.com/hackclub/spaces" target="_blank" rel="noopener noreferrer">Source code</a>
+              </li>
+              <li>
+                <a href="https://github.com/hackclub/spaces/security/policy" target="_blank" rel="noopener noreferrer"
+                  >Report a security issue</a
+                >
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h2 class="footer-heading">Hack Club</h2>
+            <ul class="footer-links">
+              <li><a href="https://hackclub.com" target="_blank" rel="noopener noreferrer">What is Hack Club?</a></li>
+              <li><a href="https://hackclub.com/slack" target="_blank" rel="noopener noreferrer">Join the Slack</a></li>
+              <li><a href="https://hackclub.com/clubs" target="_blank" rel="noopener noreferrer">Start a club</a></li>
+              <li>
+                <a href="https://hackclub.com/conduct" target="_blank" rel="noopener noreferrer">Code of conduct</a>
+              </li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <p>
+          Made with <svg class="footer-heart" viewBox="0 0 24 24" width="15" height="15" role="img" aria-label="love"
+            ><path
+              fill="currentColor"
+              d="M12 21s-7.5-4.6-9.6-9.3C1 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.2 4.3 2.4h2c.7-1.2 2.1-2.4 4.3-2.4 3.7 0 5.7 3.9 4.3 7.2C19.5 16.4 12 21 12 21z"
+            /></svg
+          >
+          by <a href="https://hackclub.com" target="_blank" rel="noopener noreferrer">Hack Club</a>
+        </p>
+        {#if buildDate}
+          <p>
+            Build {buildDate}{#if buildCommit}&nbsp;·&nbsp;<a
+                href={`https://github.com/hackclub/spaces/commit/${buildCommit}`}
+                target="_blank"
+                rel="noopener noreferrer">{buildCommit.slice(0, 7)}</a
+              >{/if}
+          </p>
+        {/if}
+      </div>
     </div>
   </footer>
 </div>

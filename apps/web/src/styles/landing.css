@@ -377,35 +377,113 @@
   .landing-footer {
     background: var(--snow);
     border-top: 1px solid var(--smoke);
-    padding: 24px 8px;
-    text-align: center;
+    padding: 56px 32px 32px;
   }
 
-  .footer-content p {
-    color: var(--muted);
+  .footer-content {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .footer-main {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 40px 64px;
+  }
+
+  .footer-brand {
+    max-width: 320px;
+  }
+
+  .footer-brand .footer-brand-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 10px;
+    color: var(--black);
+    font-size: var(--font-size-xl);
+    font-weight: bold;
+  }
+
+  .footer-brand-name svg {
+    width: 24px;
+    height: 24px;
+    color: var(--red);
+    fill: currentColor;
+  }
+
+  .footer-brand p,
+  .footer-bottom {
+    margin: 0;
+    color: var(--ui-text-muted);
+    font-size: var(--font-size-md);
+    line-height: 1.6;
+  }
+
+  .footer-columns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px 64px;
+  }
+
+  .footer-heading {
+    margin: 0 0 14px;
+    color: var(--black);
+    font-size: var(--font-size-md);
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .footer-links {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .footer-content a {
+    color: var(--black);
     font-size: var(--font-size-lg);
-    margin: 0 0 12px 0;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--black) 35%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    transition:
+      color 0.125s ease-in-out,
+      text-decoration-color 0.125s ease-in-out;
+  }
+
+  .footer-content a:hover {
+    color: var(--red);
+    text-decoration-color: var(--red);
+  }
+
+  .footer-content a:focus-visible {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  .footer-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 24px;
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--smoke);
+  }
+
+  .footer-bottom a {
+    font-size: inherit;
   }
 
   .footer-heart {
     color: var(--red);
     vertical-align: -2px;
-  }
-
-  .footer-content a {
-    color: var(--black);
-    text-decoration: none;
-    transition: color 0.125s ease-in-out;
-  }
-
-  .footer-content a:hover {
-    color: var(--red);
-  }
-
-  .footer-links {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
   }
 
   /* Responsive */
