@@ -1,13 +1,19 @@
 <script>
   import { onMount } from 'svelte';
-  import { listSpaceTypes, rebuildTemplates } from '../api/admin.js';
+  import { listSpaceTypes } from '../api/admin.js';
   import { formatDateTime } from '../dates.js';
+  import { templateRebuild, rebuildTemplate } from '../../stores/templateRebuild.svelte.js';
 
   let types = $state([]);
   let loading = $state(true);
   let error = $state('');
-  let rebuilding = $state('');
-  let message = $state('');
+
+  $effect(() => {
+    if (templateRebuild.types) {
+      types = templateRebuild.types;
+      templateRebuild.types = null;
+    }
+  });
 
   const KIND_LABELS = { editor: 'Code editor', gui: 'Desktop app', web: 'Web app' };
 
@@ -46,36 +52,6 @@
     }
   }
 
-  async function rebuild(type = null) {
-    rebuilding = type ?? 'all';
-    message = '';
-    try {
-      let data;
-      let ok = true;
-      try {
-        data = await rebuildTemplates(type);
-      } catch (err) {
-        if (err.network) throw err;
-        data = err.data;
-        ok = false;
-      }
-      if (data.data?.types) types = data.data.types;
-      const failed = (data.data?.results || []).filter((result) => !result.ok);
-      message =
-        ok && !failed.length
-          ? type
-            ? `${types.find((item) => item.type === type)?.title ?? type} template rebuilt.`
-            : 'All templates rebuilt.'
-          : failed.length
-            ? `Couldn't rebuild ${failed.map((result) => result.type).join(', ')}: ${failed[0].error}`
-            : data.message || 'Failed to rebuild';
-    } catch {
-      message = 'Failed to rebuild';
-    } finally {
-      rebuilding = '';
-    }
-  }
-
   onMount(load);
 </script>
 
@@ -89,12 +65,12 @@
         linuxserver images.
       </p>
     </div>
-    <button class="btn btn-secondary" onclick={() => rebuild()} disabled={rebuilding !== ''}>
-      {rebuilding === 'all' ? 'Rebuilding all, this takes a few minutes...' : 'Rebuild all templates'}
+    <button class="btn btn-secondary" onclick={() => rebuildTemplate()} disabled={templateRebuild.running !== ''}>
+      {templateRebuild.running === 'all' ? 'Rebuilding all, this takes a few minutes...' : 'Rebuild all templates'}
     </button>
   </div>
 
-  {#if message}<p class="note result">{message}</p>{/if}
+  {#if templateRebuild.message}<p class="note result">{templateRebuild.message}</p>{/if}
 
   {#if loading}
     <p class="note">Loading space types...</p>
@@ -160,10 +136,10 @@
                 {#if item.template}
                   <button
                     class="btn btn-secondary btn-sm"
-                    onclick={() => rebuild(item.type)}
-                    disabled={rebuilding !== ''}
+                    onclick={() => rebuildTemplate(item.type, item.title)}
+                    disabled={templateRebuild.running !== ''}
                   >
-                    {rebuilding === item.type ? 'Rebuilding...' : 'Rebuild'}
+                    {templateRebuild.running === item.type ? 'Rebuilding...' : 'Rebuild'}
                   </button>
                 {/if}
               </td>
