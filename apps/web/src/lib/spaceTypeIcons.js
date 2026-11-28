@@ -3,6 +3,7 @@ export const SPACE_TYPE_LOGOS = {
   blender: { label: 'Blender', src: '/space-logos/blender.svg' },
   kicad: { label: 'KiCad', src: '/space-logos/kicad.svg' },
   freecad: { label: 'FreeCAD', src: '/space-logos/freecad.svg' },
+  onshape: { label: 'Onshape', src: '/space-logos/onshape.png' },
   godot: { label: 'Godot', src: '/space-logos/godot.svg' },
   love2d: { label: 'LÖVE', src: '/space-logos/love2d.png' },
   renpy: { label: "Ren'Py", src: '/space-logos/renpy.png' },

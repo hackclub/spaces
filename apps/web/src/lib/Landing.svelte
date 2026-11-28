@@ -16,6 +16,7 @@
     blender: '3D modeling and animation',
     kicad: 'Schematics and circuit boards',
     freecad: '3D CAD for parts and prototypes',
+    onshape: 'Professional CAD, right in the browser',
     godot: '2D and 3D games',
     love2d: '2D games in Lua',
     renpy: 'Visual novels and story games',
@@ -65,8 +66,8 @@
       <h1 class="hero-title">Hack Club Spaces</h1>
       <p class="hero-subtitle">Code from anywhere. Build anything.</p>
       <p class="hero-description">
-        Cloud workspaces for Hack Clubbers: code in VS Code, model in Blender and FreeCAD, design circuits in KiCad, and
-        make games in Godot, LÖVE and Ren'Py.
+        Cloud workspaces for Hack Clubbers: code in VS Code, model in Blender, FreeCAD and Onshape, design circuits in
+        KiCad, and make games in Godot, LÖVE and Ren'Py.
       </p>
       <div class="hero-actions">
         <button class="btn btn-primary btn-hero" onclick={handleGetStarted}> Get started </button>
@@ -116,7 +117,7 @@
   <section class="features">
     <div class="features-container">
       <h2 class="section-title">Everything you need to build</h2>
-      <p class="section-subtitle">Seven kinds of space, zero setup, right in your browser.</p>
+      <p class="section-subtitle">Eight kinds of space, zero setup, right in your browser.</p>
 
       <ul class="kinds-grid">
         {#each spaceTypes as spaceType}
