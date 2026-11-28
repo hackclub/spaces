@@ -154,15 +154,29 @@
     openSpace(space);
   }
 
-  async function toggleFavorite(spaceId) {
-    try {
-      const data = await spacesApi.toggleFavorite(spaceId);
-      if (data.success) {
-        spaces = spaces.map((s) => (s.id === spaceId ? { ...s, is_favorite: data.is_favorite } : s));
+  const favoriteClicks = new Map();
+  const favoriteQueue = new Map();
+
+  const setFavorite = (spaceId, value) => {
+    spaces = spaces.map((s) => (s.id === spaceId ? { ...s, is_favorite: value } : s));
+  };
+
+  function toggleFavorite(spaceId) {
+    const before = Boolean(spaces.find((s) => s.id === spaceId)?.is_favorite);
+    const click = (favoriteClicks.get(spaceId) ?? 0) + 1;
+    favoriteClicks.set(spaceId, click);
+    setFavorite(spaceId, !before);
+
+    const queued = (favoriteQueue.get(spaceId) ?? Promise.resolve()).then(async () => {
+      try {
+        const data = await spacesApi.toggleFavorite(spaceId);
+        if (favoriteClicks.get(spaceId) === click && data.success) setFavorite(spaceId, data.is_favorite);
+      } catch (err) {
+        if (favoriteClicks.get(spaceId) === click) setFavorite(spaceId, before);
+        console.error('Failed to toggle favorite:', err);
       }
-    } catch (err) {
-      console.error('Failed to toggle favorite:', err);
-    }
+    });
+    favoriteQueue.set(spaceId, queued);
   }
 
   let refreshingAll = $state(false);
