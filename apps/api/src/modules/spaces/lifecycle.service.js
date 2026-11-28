@@ -18,7 +18,6 @@ import {
   setupCodeServer,
   startCodeServer,
   setUpEditor,
-  setupGuiApp,
   startGuiApp,
   startLoveApp,
   ensureHackatime,
@@ -43,7 +42,7 @@ import { RESERVATION_MS, lockUserSpaces, isBusy, busyError, claimSpace, releaseS
 import { logger } from '../../lib/logger.js';
 import { editorThemeFor } from '../users/editor-themes.js';
 
-export const startSpaceApp = (sandbox, space, password) => {
+export const startSpaceApp = async (sandbox, space, password, { alongside = null } = {}) => {
   const config = configFor(space.type);
   if (config?.kind === 'gui') {
     return startGuiApp(sandbox, {
@@ -52,6 +51,7 @@ export const startSpaceApp = (sandbox, space, password) => {
       build: config.build,
       env: config.env,
       resetFiles: config.resetFiles,
+      alongside,
     });
   }
   if (config?.kind === 'web') {
@@ -59,9 +59,14 @@ export const startSpaceApp = (sandbox, space, password) => {
       password,
       dataPath: toSandboxPath(space.workspace_dir),
       firstProjectName: space.name,
+      alongside,
     });
   }
-  return startCodeServer(sandbox, { password, workspacePath: toSandboxPath(space.workspace_dir) });
+  const [url] = await Promise.all([
+    startCodeServer(sandbox, { password, workspacePath: toSandboxPath(space.workspace_dir) }),
+    alongside,
+  ]);
+  return url;
 };
 
 export const removeSpaceCredentials = async (sandbox, space) => {
@@ -248,24 +253,22 @@ export const createSpace = async (actor, type, name, repo = null) => {
   });
 
   let sandbox = null;
+  const hackatimeKey = currentHackatimeKey(user);
+  const cloneLogin = githubRepo ? currentGithubLogin(user) : Promise.resolve(null);
+  hackatimeKey.catch(() => {});
+  cloneLogin.catch(() => {});
 
   try {
     sandbox = isGui ? await createGuiSandbox(sandboxName, typeLower, config) : await createSandbox(sandboxName);
 
-    if (isGui) {
-      await setupGuiApp(sandbox, { image: config.image, build: config.build });
-    }
-    user.hackatime_api_key = await currentHackatimeKey(user);
-    if (config.hackatime) {
-      await writeSpaceHackatime(sandbox, config, user.hackatime_api_key, reservedId);
-    }
+    user.hackatime_api_key = await hackatimeKey;
     if (isEditor) {
       await setupCodeServer(sandbox, {
         workspacePath: workspaceDir,
         hackatimeApiKey: user.hackatime_api_key,
         hackatimeMachine: hackatimeMachineFor(reservedId),
         repoUrl: githubRepo?.url,
-        cloneToken: githubRepo ? (await currentGithubLogin(user))?.token : null,
+        cloneToken: (await cloneLogin)?.token ?? null,
       });
     }
 
@@ -273,11 +276,12 @@ export const createSpace = async (actor, type, name, repo = null) => {
       sandbox,
       { type: typeLower, workspace_dir: workspaceDir, name: spaceName },
       secret,
+      { alongside: config.hackatime ? writeSpaceHackatime(sandbox, config, user.hackatime_api_key, reservedId) : null },
     );
-    if (isEditor) {
-      await setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) });
-    }
-    await syncSpaceGithub(sandbox, { id: reservedId, type: typeLower }, user);
+    await Promise.all([
+      isEditor && setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
+      syncSpaceGithub(sandbox, { id: reservedId, type: typeLower }, user),
+    ]);
 
     const [newSpace] = await pg('spaces')
       .where('id', reservedId)
@@ -351,6 +355,8 @@ export const startSpace = async (actor, spaceId) => {
     await reserveSpaceSlot(user, { spaceId: space.id });
     reserved = true;
 
+    const hackatimeKey = currentHackatimeKey(user);
+    hackatimeKey.catch(() => {});
     const sandbox = await findSandbox(space.sandbox_name);
     if (!sandbox) {
       throw new NotFound("This space's machine could not be found");
@@ -359,20 +365,20 @@ export const startSpace = async (actor, spaceId) => {
     const secret = newSpaceSecret();
 
     const config = configFor(space.type);
-    user.hackatime_api_key = await currentHackatimeKey(user);
-    if (config?.hackatime) {
-      await writeSpaceHackatime(sandbox, config, user.hackatime_api_key, space.id);
-    }
+    user.hackatime_api_key = await hackatimeKey;
 
-    const access_url = await startSpaceApp(sandbox, space, secret);
+    const access_url = await startSpaceApp(sandbox, space, secret, {
+      alongside: config?.hackatime ? writeSpaceHackatime(sandbox, config, user.hackatime_api_key, space.id) : null,
+    });
 
-    if (config?.kind === 'editor' && user.hackatime_api_key) {
-      await ensureHackatime(sandbox, user.hackatime_api_key, hackatimeMachineFor(space.id));
-    }
-    await syncSpaceGithub(sandbox, space, user);
-    if (config?.kind === 'editor') {
-      await setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) });
-    }
+    const isEditor = config?.kind === 'editor';
+    await Promise.all([
+      isEditor &&
+        user.hackatime_api_key &&
+        ensureHackatime(sandbox, user.hackatime_api_key, hackatimeMachineFor(space.id)),
+      syncSpaceGithub(sandbox, space, user),
+      isEditor && setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
+    ]);
 
     await pg('spaces')
       .where('id', space.id)

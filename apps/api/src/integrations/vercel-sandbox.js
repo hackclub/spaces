@@ -170,18 +170,25 @@ export const ensureHackatime = async (sandbox, apiKey, machine = '') => {
   }
 
   try {
-    await run(sandbox, INSTALL_TERMINAL_WAKATIME, {
-      env: {
-        TERMINAL_WAKATIME_VERSION: TERMINAL_WAKATIME.version,
-        TERMINAL_WAKATIME_SHA256: TERMINAL_WAKATIME.sha256,
-        WAKATIME_CLI_VERSION: WAKATIME_CLI.version,
-        WAKATIME_CLI_SHA256: WAKATIME_CLI.sha256,
-      },
-    });
     await run(
       sandbox,
-      `FILE="$HOME/.wakatime.cfg"; [ -f "$FILE" ] || printf "[settings]\\napi_url = %s\\n" "$URL" > "$FILE"; ${SET_HACKATIME_KEY}; ${TAG_HACKATIME_HOSTNAME}; chmod 600 "$FILE"`,
-      { env: { MACHINE: machine, KEY: key, URL: HACKATIME_API_URL } },
+      [
+        '(',
+        INSTALL_TERMINAL_WAKATIME,
+        ') || exit 1',
+        `FILE="$HOME/.wakatime.cfg"; [ -f "$FILE" ] || printf "[settings]\\napi_url = %s\\n" "$URL" > "$FILE"; ${SET_HACKATIME_KEY}; ${TAG_HACKATIME_HOSTNAME}; chmod 600 "$FILE"`,
+      ].join('\n'),
+      {
+        env: {
+          TERMINAL_WAKATIME_VERSION: TERMINAL_WAKATIME.version,
+          TERMINAL_WAKATIME_SHA256: TERMINAL_WAKATIME.sha256,
+          WAKATIME_CLI_VERSION: WAKATIME_CLI.version,
+          WAKATIME_CLI_SHA256: WAKATIME_CLI.sha256,
+          MACHINE: machine,
+          KEY: key,
+          URL: HACKATIME_API_URL,
+        },
+      },
     );
   } catch (err) {
     logger.error('Failed to set up Hackatime', { err });
@@ -206,20 +213,12 @@ const installCodeServer = (sandbox) =>
 
 const WELCOME_FILE = new URL('../../../space-runtime/images/code-server/in-space.md', import.meta.url);
 
-export const writeWelcomeFile = async (sandbox, workspacePath, fileName) => {
-  try {
-    const content = fs.readFileSync(WELCOME_FILE, 'utf8');
-    await run(
-      sandbox,
-      'mkdir -p "$WORKSPACE" && { [ -e "$WORKSPACE/$FILE" ] || printf "%s" "$CONTENT" > "$WORKSPACE/$FILE"; }',
-      {
-        env: { WORKSPACE: workspacePath, FILE: fileName, CONTENT: content },
-      },
-    );
-  } catch (err) {
-    logger.error(`Failed to write ${fileName}`, { err });
-  }
-};
+const createWorkspace = (sandbox, workspacePath) =>
+  run(
+    sandbox,
+    'mkdir -p "$WORKSPACE" || exit 1; [ -e "$WORKSPACE/$FILE" ] || printf "%s" "$CONTENT" > "$WORKSPACE/$FILE" || echo "couldn\'t write $FILE" >&2',
+    { env: { WORKSPACE: workspacePath, FILE: 'README.md', CONTENT: fs.readFileSync(WELCOME_FILE, 'utf8') } },
+  );
 
 const cloneAttempt = (sandbox, { repoUrl, workspacePath, token = null }) =>
   run(sandbox, 'git clone --quiet -- "$REPO" "$WORKSPACE"', {
@@ -266,18 +265,14 @@ export const setupCodeServer = async (
   sandbox,
   { workspacePath, hackatimeApiKey, hackatimeMachine = '', repoUrl = null, cloneToken = null },
 ) => {
-  await installCodeServer(sandbox);
-  if (repoUrl) {
-    await cloneRepo(sandbox, { repoUrl, workspacePath, token: cloneToken });
-  } else {
-    await run(sandbox, 'mkdir -p "$WORKSPACE"', { env: { WORKSPACE: workspacePath } });
-    await writeWelcomeFile(sandbox, workspacePath, 'README.md');
-  }
-
-  if (sanitizeHackatimeKey(hackatimeApiKey)) {
-    await ensureHackatime(sandbox, hackatimeApiKey, hackatimeMachine);
-    await installExtension(sandbox, 'wakatime.vscode-wakatime');
-  }
+  const tracked = Boolean(sanitizeHackatimeKey(hackatimeApiKey));
+  await Promise.all([
+    installCodeServer(sandbox).then(() => tracked && installExtension(sandbox, 'wakatime.vscode-wakatime')),
+    repoUrl
+      ? cloneRepo(sandbox, { repoUrl, workspacePath, token: cloneToken })
+      : createWorkspace(sandbox, workspacePath),
+    tracked && ensureHackatime(sandbox, hackatimeApiKey, hackatimeMachine),
+  ]);
 };
 
 const SIGN_IN_GITHUB = [
@@ -336,22 +331,33 @@ export const signOutGithub = async (sandbox, { desktop = false } = {}) => {
 const DASHBOARD_URL = config.frontendUrl || 'https://spaces.hackclub.com';
 const CODE_SERVER_INTERNAL_PORT = CODE_SERVER_PORT + 1;
 
-const checkSpaceLogin = (sandbox, port, secret) =>
-  run(
-    sandbox,
-    [
-      `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${port}/healthz && break; sleep 0.5; done`,
-      `[ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${port}/)" = 401 ] || { echo "the space answered without a login"; exit 2; }`,
-      `[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/__spaces/enter?ticket=$SPACE_TICKET")" = 302 ] || { echo "the space login rejected the pass from Spaces"; exit 3; }`,
-    ].join('; '),
-    { env: { SPACE_TICKET: createSpaceTicket(secret) }, timeoutMs: 2 * MINUTE },
-  );
+const spaceLoginChecks = (port) => [
+  `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${port}/healthz && break; [ "$i" = 120 ] && { echo "the space login didn't start"; exit 4; }; sleep 0.5; done`,
+  `[ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${port}/)" = 401 ] || { echo "the space answered without a login"; exit 2; }`,
+  `[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/__spaces/enter?ticket=$SPACE_TICKET")" = 302 ] || { echo "the space login rejected the pass from Spaces"; exit 3; }`,
+];
 
-const startSpaceLogin = async (sandbox, { port, targetPort, secret, upstreamBasicAuth }) => {
-  await run(sandbox, "pkill -f '[/]opt/spaces-desktop/app/server.mjs' || true");
-  await sandbox.runCommand({
-    cmd: 'node',
-    args: [`${DESKTOP_APP_DIR}/app/server.mjs`],
+const STOP_OLD_SERVER =
+  'pkill -f "$OLD_PROCESS" || true; for i in $(seq 1 50); do pgrep -f "$OLD_PROCESS" >/dev/null || break; sleep 0.1; done';
+
+const launch = (sandbox, { prepare = [], oldProcess, exec, env = {} }) =>
+  sandbox.runCommand({
+    cmd: 'bash',
+    args: ['-c', [...prepare, STOP_OLD_SERVER, exec].join('\n')],
+    env: { ...env, OLD_PROCESS: oldProcess },
+    detached: true,
+  });
+
+const launchNodeServer = (sandbox, server, { prepare = [], env = {} } = {}) =>
+  launch(sandbox, {
+    prepare,
+    oldProcess: server,
+    exec: 'server=$SERVER; unset OLD_PROCESS SERVER; exec node "$server"',
+    env: { ...env, SERVER: server },
+  });
+
+const launchSpaceLogin = (sandbox, { port, targetPort, secret, upstreamBasicAuth }) =>
+  launchNodeServer(sandbox, `${DESKTOP_APP_DIR}/app/server.mjs`, {
     env: {
       PORT: String(port),
       TARGET_PORT: String(targetPort),
@@ -360,43 +366,36 @@ const startSpaceLogin = async (sandbox, { port, targetPort, secret, upstreamBasi
       UPSTREAM_BASIC_AUTH: upstreamBasicAuth ? '1' : '0',
       DASHBOARD_URL,
     },
-    detached: true,
   });
-  await checkSpaceLogin(sandbox, port, secret);
-};
 
 export const startCodeServer = async (sandbox, { password, workspacePath }) => {
-  await Promise.all([installCodeServer(sandbox), installDesktopApp(sandbox)]);
-  await run(sandbox, 'mkdir -p "$WORKSPACE"', { env: { WORKSPACE: workspacePath } });
-  await run(sandbox, "pkill -f '[/]usr/lib/code-server/' || true");
+  await Promise.all([
+    installCodeServer(sandbox),
+    installDesktopApp(sandbox).then(() =>
+      launchSpaceLogin(sandbox, {
+        port: CODE_SERVER_PORT,
+        targetPort: CODE_SERVER_INTERNAL_PORT,
+        secret: password,
+        upstreamBasicAuth: false,
+      }),
+    ),
+  ]);
 
-  await sandbox.runCommand({
-    cmd: 'code-server',
-    args: [
-      '--bind-addr',
-      `127.0.0.1:${CODE_SERVER_INTERNAL_PORT}`,
-      '--auth',
-      'none',
-      '--disable-telemetry',
-      '--disable-update-check',
-      '--ignore-last-opened',
-      workspacePath,
-    ],
-    detached: true,
+  await launch(sandbox, {
+    prepare: ['mkdir -p "$WORKSPACE" || exit 1'],
+    oldProcess: '/usr/lib/code-server/',
+    exec: `workspace=$WORKSPACE; unset OLD_PROCESS WORKSPACE; exec code-server --bind-addr 127.0.0.1:${CODE_SERVER_INTERNAL_PORT} --auth none --disable-telemetry --disable-update-check --ignore-last-opened "$workspace"`,
+    env: { WORKSPACE: workspacePath },
   });
 
   await run(
     sandbox,
-    `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${CODE_SERVER_INTERNAL_PORT}/healthz && exit 0; sleep 0.5; done; exit 1`,
-    { timeoutMs: 2 * MINUTE },
+    [
+      `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${CODE_SERVER_INTERNAL_PORT}/healthz && break; [ "$i" = 120 ] && exit 1; sleep 0.5; done`,
+      ...spaceLoginChecks(CODE_SERVER_PORT),
+    ].join('; '),
+    { env: { SPACE_TICKET: createSpaceTicket(password) }, timeoutMs: 2 * MINUTE },
   );
-
-  await startSpaceLogin(sandbox, {
-    port: CODE_SERVER_PORT,
-    targetPort: CODE_SERVER_INTERNAL_PORT,
-    secret: password,
-    upstreamBasicAuth: false,
-  });
 
   return sandbox.domain(CODE_SERVER_PORT);
 };
@@ -415,29 +414,20 @@ const START_DOCKER = [
   'exit 1',
 ].join('; ');
 
+const SET_UP_GUI = [
+  'command -v dockerd >/dev/null 2>&1 || (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io) || exit 1',
+  `(${START_DOCKER}) || { echo "docker didn't start"; exit 1; }`,
+  '(docker image inspect "$IMAGE" >/dev/null 2>&1 && exit 0; for attempt in 1 2 3 4 5; do docker pull -q "$IMAGE" && exit 0; sleep $((attempt * 5)); done; exit 1) || { echo "couldn\'t pull $IMAGE"; exit 1; }',
+  'mkdir -p "$CONFIG" && chown 1000:1000 "$CONFIG" || exit 1',
+  '[ -z "$TAG" ] || docker image inspect "$TAG" >/dev/null 2>&1 || { dir=$(mktemp -d) && printf "%s" "$DOCKERFILE" > "$dir/Dockerfile" && docker build -q -t "$TAG" "$dir" >/dev/null && rm -rf "$dir"; } || { echo "couldn\'t build $TAG"; exit 1; }',
+].join('\n');
+
 export const setupGuiApp = async (sandbox, { image, build }) => {
-  await run(
-    sandbox,
-    'command -v dockerd >/dev/null 2>&1 || (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io)',
-    { sudo: true },
-  );
-  await run(sandbox, START_DOCKER, { sudo: true, timeoutMs: 2 * MINUTE });
-  await run(
-    sandbox,
-    'docker image inspect "$IMAGE" >/dev/null 2>&1 && exit 0; for attempt in 1 2 3 4 5; do docker pull -q "$IMAGE" && exit 0; sleep $((attempt * 5)); done; exit 1',
-    { sudo: true, env: { IMAGE: image }, timeoutMs: 10 * MINUTE },
-  );
-  await run(sandbox, 'mkdir -p "$CONFIG" && chown 1000:1000 "$CONFIG"', {
+  await run(sandbox, SET_UP_GUI, {
     sudo: true,
-    env: { CONFIG: GUI_CONFIG_PATH },
+    env: { IMAGE: image, CONFIG: GUI_CONFIG_PATH, TAG: build?.tag ?? '', DOCKERFILE: build?.dockerfile ?? '' },
+    timeoutMs: 20 * MINUTE,
   });
-  if (build) {
-    await run(
-      sandbox,
-      'docker image inspect "$TAG" >/dev/null 2>&1 || { dir=$(mktemp -d) && printf "%s" "$DOCKERFILE" > "$dir/Dockerfile" && docker build -q -t "$TAG" "$dir" >/dev/null && rm -rf "$dir"; }',
-      { sudo: true, env: { TAG: build.tag, DOCKERFILE: build.dockerfile }, timeoutMs: 10 * MINUTE },
-    );
-  }
   return build?.tag ?? image;
 };
 
@@ -449,11 +439,12 @@ export const writeHackatimeConfig = async (sandbox, apiKey, machine = '', { inHo
   const write =
     'rm -f "$FILE" && printf "[settings]\\napi_url = %s\\n" "$URL" > "$FILE" && { [ -z "$KEY" ] || printf "api_key = %s\\n" "$KEY" >> "$FILE"; } && printf "heartbeat_rate_limit_seconds = 30\\n" >> "$FILE"';
   const owner = inHome ? '' : 'chown -h 1000:1000 "$FILE" && ';
+  const folder = inHome ? '' : 'mkdir -p "$(dirname "$FILE")" && ';
 
   try {
     await run(
       sandbox,
-      `{ [ ! -L "$FILE" ] || rm -f "$FILE"; } && ${key ? write : `{ [ -e "$FILE" ] || { ${write}; }; }`} && ${TAG_HACKATIME_HOSTNAME} && ${owner}chmod 600 "$FILE"`,
+      `${folder}{ [ ! -L "$FILE" ] || rm -f "$FILE"; } && ${key ? write : `{ [ -e "$FILE" ] || { ${write}; }; }`} && ${TAG_HACKATIME_HOSTNAME} && ${owner}chmod 600 "$FILE"`,
       {
         sudo: !inHome,
         env: {
@@ -613,14 +604,11 @@ const installLoveApp = async (sandbox) => {
   }
 };
 
-export const startLoveApp = async (sandbox, { password, dataPath, firstProjectName }) => {
-  await installLoveApp(sandbox);
-  await run(sandbox, 'mkdir -p "$DATA"', { env: { DATA: dataPath } });
-  await run(sandbox, "pkill -f '[/]opt/spaces-love/app/server.mjs' || true");
+export const startLoveApp = async (sandbox, { password, dataPath, firstProjectName, alongside = null }) => {
+  await Promise.all([installLoveApp(sandbox), alongside]);
 
-  await sandbox.runCommand({
-    cmd: 'node',
-    args: [`${LOVE_APP_DIR}/app/server.mjs`],
+  await launchNodeServer(sandbox, `${LOVE_APP_DIR}/app/server.mjs`, {
+    prepare: ['mkdir -p "$DATA_DIR" || exit 1'],
     env: {
       PORT: String(CODE_SERVER_PORT),
       SPACE_PASSWORD: password,
@@ -631,10 +619,12 @@ export const startLoveApp = async (sandbox, { password, dataPath, firstProjectNa
       FIRST_PROJECT_NAME: firstProjectName || '',
       DASHBOARD_URL,
     },
-    detached: true,
   });
 
-  await checkSpaceLogin(sandbox, CODE_SERVER_PORT, password);
+  await run(sandbox, spaceLoginChecks(CODE_SERVER_PORT).join('; '), {
+    env: { SPACE_TICKET: createSpaceTicket(password) },
+    timeoutMs: 2 * MINUTE,
+  });
 
   return sandbox.domain(CODE_SERVER_PORT);
 };
@@ -705,51 +695,58 @@ const GUI_STREAM_ENV = {
   SELKIES_USE_PAINT_OVER_QUALITY: 'true',
 };
 
-export const startGuiApp = async (sandbox, { image, password, build, env: typeEnv = {}, resetFiles = [] }) => {
-  const [runImage] = await Promise.all([setupGuiApp(sandbox, { image, build }), installDesktopApp(sandbox)]);
+export const startGuiApp = async (
+  sandbox,
+  { image, password, build, env: typeEnv = {}, resetFiles = [], alongside = null },
+) => {
+  const [runImage] = await Promise.all([
+    setupGuiApp(sandbox, { image, build }),
+    installDesktopApp(sandbox).then(() =>
+      launchSpaceLogin(sandbox, {
+        port: GUI_PORT,
+        targetPort: DESKTOP_TARGET_PORT,
+        secret: password,
+        upstreamBasicAuth: true,
+      }),
+    ),
+    alongside,
+  ]);
   const env = { ...GUI_STREAM_ENV, ...typeEnv };
   const extraEnv = Object.keys(env)
     .map((name) => `-e ${name}="$${name}"`)
     .join(' ');
 
-  await run(
-    sandbox,
-    [
-      `docker rm -f ${GUI_CONTAINER} >/dev/null 2>&1 || true`,
-      ...resetFiles.map(
-        (file) =>
-          `dir=$(realpath -m "$(dirname "$CONFIG"/${JSON.stringify(file)})"); case "$dir/" in "$(realpath -m "$CONFIG")"/*) rm -f "$dir"/${JSON.stringify(file.split('/').pop())} ;; esac`,
-      ),
-      `docker run -d --name ${GUI_CONTAINER} -p 127.0.0.1:${DESKTOP_TARGET_PORT}:3000 -e PUID=1000 -e PGID=1000 -e PASSWORD="$SPACE_PASSWORD" -e SELKIES_FILE_TRANSFERS=upload,download -e SELKIES_UI_SIDEBAR_SHOW_FILES=True --shm-size=1g ${extraEnv} -v "$CONFIG":/config "$IMAGE" >/dev/null`,
-    ].join('; '),
-    {
-      sudo: true,
-      env: { ...env, SPACE_PASSWORD: password, CONFIG: GUI_CONFIG_PATH, IMAGE: runImage },
-      timeoutMs: 2 * MINUTE,
-    },
-  );
-
   try {
     await run(
       sandbox,
       [
+        `docker rm -f ${GUI_CONTAINER} >/dev/null 2>&1 || true`,
+        ...resetFiles.map(
+          (file) =>
+            `dir=$(realpath -m "$(dirname "$CONFIG"/${JSON.stringify(file)})"); case "$dir/" in "$(realpath -m "$CONFIG")"/*) rm -f "$dir"/${JSON.stringify(file.split('/').pop())} ;; esac`,
+        ),
+        `docker run -d --name ${GUI_CONTAINER} -p 127.0.0.1:${DESKTOP_TARGET_PORT}:3000 -e PUID=1000 -e PGID=1000 -e PASSWORD="$SPACE_PASSWORD" -e SELKIES_FILE_TRANSFERS=upload,download -e SELKIES_UI_SIDEBAR_SHOW_FILES=True --shm-size=1g ${extraEnv} -v "$CONFIG":/config "$IMAGE" >/dev/null || exit 1`,
         `for i in $(seq 1 120); do code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${DESKTOP_TARGET_PORT}/); [ "$code" != 000 ] && break; sleep 0.5; done`,
         `[ "$code" = 401 ] || { echo "desktop answered $code without a password"; exit 2; }`,
         `[ "$(curl -s -o /dev/null -w '%{http_code}' -u "${GUI_USERNAME}:$SPACE_PASSWORD" http://127.0.0.1:${DESKTOP_TARGET_PORT}/)" = 200 ] || { echo "desktop rejected the space password"; exit 3; }`,
+        ...spaceLoginChecks(GUI_PORT),
       ].join('; '),
-      { env: { SPACE_PASSWORD: password }, timeoutMs: 2 * MINUTE },
+      {
+        sudo: true,
+        env: {
+          ...env,
+          SPACE_PASSWORD: password,
+          SPACE_TICKET: createSpaceTicket(password),
+          CONFIG: GUI_CONFIG_PATH,
+          IMAGE: runImage,
+        },
+        timeoutMs: 4 * MINUTE,
+      },
     );
   } catch (err) {
     await run(sandbox, `docker rm -f ${GUI_CONTAINER} >/dev/null 2>&1 || true`, { sudo: true }).catch(() => {});
     throw err;
   }
-
-  await startSpaceLogin(sandbox, {
-    port: GUI_PORT,
-    targetPort: DESKTOP_TARGET_PORT,
-    secret: password,
-    upstreamBasicAuth: true,
-  });
 
   return sandbox.domain(GUI_PORT);
 };
