@@ -7,12 +7,34 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSpaceTicket, newSpaceSecret, spaceEnterUrl } from '../src/lib/space-tickets.js';
-import { createTicketVerifier } from '../../space-runtime/shared/space-login.mjs';
+import {
+  ENTER_PATH as API_ENTER_PATH,
+  createSpaceTicket,
+  newSpaceSecret,
+  spaceEnterUrl,
+} from '../src/lib/space-tickets.js';
+import { ENTER_PATH, createTicketVerifier } from '../../space-runtime/shared/space-login.mjs';
 
 const apps = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 describe('space tickets', () => {
+  test('the API sends tickets to the path the space login listens on', () => {
+    assert.equal(API_ENTER_PATH, ENTER_PATH);
+  });
+
+  test('the API never imports space runtime code, since the deploy bundler would rewrite those files before they are uploaded', () => {
+    const source = path.join(apps, 'api/src');
+    const offenders = fs
+      .readdirSync(source, { recursive: true })
+      .filter((file) => /\.(c|m)?js$/.test(file))
+      .filter((file) =>
+        /(?:import|export)[^'"]*from\s*['"][^'"]*space-runtime\/|import\(\s*['"][^'"]*space-runtime\//.test(
+          fs.readFileSync(path.join(source, file), 'utf8'),
+        ),
+      );
+    assert.deepEqual(offenders, []);
+  });
+
   test('a ticket from the API opens the space once', () => {
     const secret = newSpaceSecret();
     const verify = createTicketVerifier(secret);

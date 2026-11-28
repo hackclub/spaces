@@ -1,9 +1,21 @@
 import crypto from 'crypto';
-import { ENTER_PATH, signSpaceTicket } from '../../../space-runtime/shared/space-login.mjs';
 import { config } from './config.js';
 import { createTokenCrypto } from './crypto.js';
 
+export const ENTER_PATH = '/__spaces/enter';
+const TICKET_CONTEXT = 'spaces-ticket';
 const TICKET_TTL_MS = 60 * 1000;
+
+const signSpaceTicket = (secret, ttlMs) => {
+  const payload = Buffer.from(
+    JSON.stringify({
+      e: Date.now() + ttlMs,
+      n: crypto.randomBytes(16).toString('hex'),
+    }),
+  ).toString('base64url');
+  const signature = crypto.createHmac('sha256', secret).update(`${TICKET_CONTEXT}.${payload}`).digest('base64url');
+  return `${payload}.${signature}`;
+};
 
 export const newSpaceSecret = () => crypto.randomBytes(24).toString('hex');
 
