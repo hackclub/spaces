@@ -44,5 +44,5 @@ export const availableSpaceTypes = (user, readyTypes = new Set(), versions = new
       tracksHackatime: config.kind === 'editor' || Boolean(config.hackatime),
       github: Boolean(githubTarget(config)),
       ready: readyTypes.has(value),
-      version: config.versions?.[0]?.current ?? versions.get(value) ?? null,
+      version: config.versionLabel ?? config.versions?.find((row) => !row.base)?.current ?? versions.get(value) ?? null,
     }));

@@ -9,6 +9,7 @@ export default {
   label: 'Linux desktop',
   title: 'Linux desktop',
   summary: 'A Debian desktop with sudo',
+  versionLabel: 'Debian 13',
   about:
     'A Debian Linux desktop with an app launcher, a terminal, a file manager and a text editor. You have sudo, so you can install anything else with sudo apt.',
   description: 'Linux Desktop',

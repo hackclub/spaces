@@ -25,6 +25,7 @@ export const wakatimeCliVersion = () => ({
 
 export const selkiesBaseVersion = () => ({
   name: 'Desktop base',
+  base: true,
   current: SELKIES_IMAGE.split('/')
     .pop()
     .replace(/@sha256:(.{12}).*/, '@$1'),

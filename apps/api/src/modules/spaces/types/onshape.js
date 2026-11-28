@@ -8,6 +8,7 @@ export default {
   label: 'Onshape',
   title: 'Onshape',
   summary: 'CAD in the browser',
+  versionLabel: 'Always up to date',
   about:
     "Onshape is a browser-based parametric 3D CAD tool for designing parts and assemblies, free for students and hobbyists. This space opens Onshape in a browser that only goes to Onshape and its sign-in pages. You'll need your own Onshape account.",
   description: 'Onshape CAD',
