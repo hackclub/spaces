@@ -25,7 +25,7 @@ describe('space tickets', () => {
   test('the API never imports space runtime code, since the deploy bundler would rewrite those files before they are uploaded', () => {
     const source = path.join(apps, 'api/src');
     const offenders = fs
-      .readdirSync(source, { recursive: true })
+      .readdirSync(source, { recursive: true, encoding: 'utf8' })
       .filter((file) => /\.(c|m)?js$/.test(file))
       .filter((file) =>
         /(?:import|export)[^'"]*from\s*['"][^'"]*space-runtime\/|import\(\s*['"][^'"]*space-runtime\//.test(
