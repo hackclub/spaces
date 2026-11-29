@@ -20,6 +20,7 @@ import {
   setUpEditor,
   startGuiApp,
   startLoveApp,
+  cloneGodotProject,
   ensureHackatime,
   writeHackatimeConfig,
   hackatimeMachineFor,
@@ -237,7 +238,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
   const isGui = config.kind === 'gui';
   const isEditor = config.kind === 'editor';
   const secret = newSpaceSecret();
-  const githubRepo = isEditor ? parseGithubRepo(repo) : null;
+  const githubRepo = isEditor || config.repo ? parseGithubRepo(repo) : null;
   const spaceName = isGui ? null : sanitizeSpaceName(name) || sanitizeSpaceName(githubRepo?.name);
   const displayName = isGui && typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 64) : '';
   if (!isGui && !spaceName) {
@@ -286,7 +287,16 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
       sandbox,
       { type: typeLower, workspace_dir: workspaceDir, name: spaceName },
       secret,
-      { alongside: config.hackatime ? writeSpaceHackatime(sandbox, config, user.hackatime_api_key, reservedId) : null },
+      {
+        alongside: Promise.all([
+          config.hackatime ? writeSpaceHackatime(sandbox, config, user.hackatime_api_key, reservedId) : null,
+          isGui && githubRepo
+            ? cloneLogin.then((login) =>
+                cloneGodotProject(sandbox, { repoUrl: githubRepo.url, folder: githubRepo.name, token: login?.token }),
+              )
+            : null,
+        ]),
+      },
     );
     await Promise.all([
       isEditor && setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),

@@ -43,6 +43,7 @@ export const availableSpaceTypes = (user, readyRegions = new Map(), versions = n
       beta: Boolean(config.beta),
       tracksHackatime: config.kind === 'editor' || Boolean(config.hackatime),
       github: Boolean(githubTarget(config)),
+      repo: config.kind === 'editor' || Boolean(config.repo),
       ready: (readyRegions.get(value) ?? []).includes(region),
       readyRegions: readyRegions.get(value) ?? [],
       version: config.versionLabel ?? config.versions?.find((row) => !row.base)?.current ?? versions.get(value) ?? null,

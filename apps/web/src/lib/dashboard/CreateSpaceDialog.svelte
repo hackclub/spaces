@@ -95,8 +95,8 @@
 
   function handleRepoInput() {
     const repoName = repoNameFrom(newSpaceRepo);
-    if (!newSpaceName.trim() || newSpaceName === nameFromRepo) {
-      newSpaceName = repoName;
+    if (!newSpaceName.trim() || newSpaceName === nameFromRepo || newSpaceName === nameFromType) {
+      newSpaceName = repoName || nameFromType;
       nameFromRepo = repoName;
     }
   }
@@ -124,9 +124,7 @@
     }
     body.name = newSpaceName.trim();
     if (newSpaceRegion) body.region = newSpaceRegion;
-    if (kindOf(spaceTypes, newSpaceType) === 'editor') {
-      if (newSpaceRepo.trim()) body.repo = newSpaceRepo.trim();
-    }
+    if (acceptsRepo && newSpaceRepo.trim()) body.repo = newSpaceRepo.trim();
 
     loading = true;
 
@@ -156,6 +154,7 @@
       newSpaceType = spaceTypes[0].value;
   });
   let selectedType = $derived(spaceTypes.find((type) => type.value === newSpaceType) || spaceTypes[0]);
+  let acceptsRepo = $derived(selectedType?.repo ?? kindOf(spaceTypes, newSpaceType) === 'editor');
   $effect.pre(() => {
     if (open) applyTypeName(newSpaceType);
   });
@@ -252,7 +251,7 @@
           </div>
         {/if}
 
-        {#if kindOf(spaceTypes, newSpaceType) === 'editor'}
+        {#if acceptsRepo}
           <div class="form-group">
             <label class="form-label" for="spaceRepo"
               >Start from a GitHub repo <span class="optional-mark">(optional)</span></label
@@ -282,6 +281,9 @@
                 > to push your work.
               {:else}
                 Public repos only. It's copied into your space so you can keep working on it.
+              {/if}
+              {#if isGuiType(spaceTypes, newSpaceType)}
+                It shows up in the Project Manager, ready to open.
               {/if}
             </p>
           </div>

@@ -4711,6 +4711,8 @@ export interface components {
             tracksHackatime: boolean;
             /** @description Whether the space can sign in to GitHub */
             github: boolean;
+            /** @description Whether a new space of this type can start from a GitHub repo (`repo` when creating) */
+            repo: boolean;
             /** @description Whether a current prebuilt template exists in `suggestedRegion`; always false for non-desktop types */
             ready: boolean;
             /** @description The regions with a current prebuilt template; always empty for non-desktop types */
@@ -5695,7 +5697,7 @@ export interface components {
                     /** @description A space type from GET /spaces/types */
                     type: string;
                     name?: string;
-                    /** @description A GitHub repo to clone */
+                    /** @description A GitHub repo to clone, for types whose `repo` is true. VS Code opens it as the workspace; Godot clones it into the home folder and lists it in the Project Manager. */
                     repo?: string | null;
                     /**
                      * @description Where the space runs, an `id` from GET /spaces/types `regions`. Left out, the nearest region to the request is used. A space stays in its region.

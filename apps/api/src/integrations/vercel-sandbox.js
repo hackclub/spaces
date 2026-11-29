@@ -221,8 +221,9 @@ const createWorkspace = (sandbox, workspacePath) =>
     { env: { WORKSPACE: workspacePath, FILE: 'README.md', CONTENT: fs.readFileSync(WELCOME_FILE, 'utf8') } },
   );
 
-const cloneAttempt = (sandbox, { repoUrl, workspacePath, token = null }) =>
+const cloneAttempt = (sandbox, { repoUrl, workspacePath, token = null, sudo = false }) =>
   run(sandbox, 'git clone --quiet -- "$REPO" "$WORKSPACE"', {
+    sudo,
     env: {
       REPO: repoUrl,
       WORKSPACE: workspacePath,
@@ -238,9 +239,9 @@ const cloneAttempt = (sandbox, { repoUrl, workspacePath, token = null }) =>
     timeoutMs: 5 * MINUTE,
   });
 
-const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null }) => {
+const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null, sudo = false }) => {
   try {
-    await cloneAttempt(sandbox, { repoUrl, workspacePath });
+    await cloneAttempt(sandbox, { repoUrl, workspacePath, sudo });
     return;
   } catch (err) {
     if (!token) {
@@ -252,7 +253,7 @@ const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null }) => {
     }
   }
   try {
-    await cloneAttempt(sandbox, { repoUrl, workspacePath, token });
+    await cloneAttempt(sandbox, { repoUrl, workspacePath, token, sudo });
   } catch (err) {
     logger.error(`Failed to clone ${repoUrl}`, { err });
     throw new BadRequest(
@@ -422,6 +423,30 @@ const SET_UP_GUI = [
   'mkdir -p "$CONFIG" && chown 1000:1000 "$CONFIG" || exit 1',
   '[ -z "$TAG" ] || docker image inspect "$TAG" >/dev/null 2>&1 || { dir=$(mktemp -d) && printf "%s" "$DOCKERFILE" > "$dir/Dockerfile" && docker build -q -t "$TAG" "$dir" >/dev/null && rm -rf "$dir"; } || { echo "couldn\'t build $TAG"; exit 1; }',
 ].join('\n');
+
+const GODOT_PROJECT_LIST = `${GUI_CONFIG_PATH}/.local/share/godot/projects.cfg`;
+
+const FINISH_GODOT_CLONE = [
+  'set -e',
+  'grep -qxF "**/addons/spaces_uploads/" "$REPO/.git/info/exclude" 2>/dev/null || printf "\\n%s\\n%s\\n" "**/addons/spaces_uploads/" "**/addons/godot_super-wakatime/" >> "$REPO/.git/info/exclude"',
+  'project=$(find "$REPO" -maxdepth 3 -name .git -prune -o -name project.godot -print | head -n 1)',
+  'if [ -n "$project" ]; then',
+  '  dir=${project%/project.godot}',
+  '  entry="/config${dir#"$CONFIG"}"',
+  '  mkdir -p "$(dirname "$LIST")"',
+  '  grep -qxF "[$entry]" "$LIST" 2>/dev/null || printf "[%s]\\n\\nfavorite=false\\n\\n" "$entry" >> "$LIST"',
+  'fi',
+  'chown -R 1000:1000 "$REPO" "$CONFIG/.local"',
+].join('\n');
+
+export const cloneGodotProject = async (sandbox, { repoUrl, folder, token = null }) => {
+  const repoPath = `${GUI_CONFIG_PATH}/${folder}`;
+  await cloneRepo(sandbox, { repoUrl, workspacePath: repoPath, token, sudo: true });
+  await run(sandbox, FINISH_GODOT_CLONE, {
+    sudo: true,
+    env: { REPO: repoPath, CONFIG: GUI_CONFIG_PATH, LIST: GODOT_PROJECT_LIST },
+  });
+};
 
 export const setupGuiApp = async (sandbox, { image, build }) => {
   await run(sandbox, SET_UP_GUI, {

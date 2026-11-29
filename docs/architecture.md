@@ -62,6 +62,8 @@ flowchart LR
 
 Each type is a file in `apps/api/src/modules/spaces/types/`.
 
+VS Code and Godot can start from a public GitHub repo. VS Code opens it as the workspace. Godot clones it into the home folder, lists it in the Project Manager, and adds the two plugins Spaces puts into every project (`addons/spaces_uploads/` and `addons/godot_super-wakatime/`) to the clone's local `.git/info/exclude`, so they don't end up in the person's repo. The `project.godot` change that enables them still shows in `git status`.
+
 ## Regions
 
 Spaces run in one of three Vercel regions: `iad1` (Washington, D.C.), `arn1` (Stockholm) and `bom1` (Mumbai), listed in `apps/api/src/modules/spaces/regions.js`.
