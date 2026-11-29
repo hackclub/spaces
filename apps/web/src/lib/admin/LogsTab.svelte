@@ -116,7 +116,10 @@
         return `${d.users ?? 0} ${d.users === 1 ? 'person' : 'people'} to import`;
       case 'rebuild_templates':
         return (d.templates ?? [])
-          .map((template) => (template.ok ? template.type : `${template.type} failed: ${template.error}`))
+          .map((template) => {
+            const name = template.region ? `${template.type} (${template.region})` : template.type;
+            return template.ok ? name : `${name} failed: ${template.error}`;
+          })
           .join(', ');
       default:
         return fallback(d);

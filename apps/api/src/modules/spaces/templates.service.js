@@ -1,8 +1,10 @@
 import pg from '../../lib/db.js';
 import { buildTemplateSnapshot, deleteSnapshot } from '../../integrations/vercel-sandbox.js';
 import { logger } from '../../lib/logger.js';
+import { DEFAULT_REGION, REGION_IDS } from './regions.js';
 
 const TEMPLATE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const TABLE = 'space_type_templates';
 
 export const templateSource = (config) => config.build?.tag ?? config.image;
 
@@ -13,53 +15,80 @@ const isFresh = (template, config) =>
 
 const guiTypes = (configs) => Object.entries(configs).filter(([, config]) => config.kind === 'gui');
 
-export const findTemplate = async (type, config) => {
-  const template = await pg('space_templates').where('type', type).first();
+const keyOf = (type, region) => `${type}@${region}`;
+
+const templatesByKey = async () =>
+  new Map((await pg(TABLE)).map((template) => [keyOf(template.type, template.region), template]));
+
+export const findTemplate = async (type, config, region) => {
+  const template = await pg(TABLE).where({ type, region }).first();
   return isCurrent(template, config) ? template : null;
 };
 
-export const readyTemplateTypes = async (configs) => {
-  const templates = await pg('space_templates');
-  return new Set(
-    templates
-      .filter((template) => configs[template.type] && isCurrent(template, configs[template.type]))
-      .map((template) => template.type),
-  );
+export const readyTemplateRegions = async (configs) => {
+  const ready = new Map();
+  for (const template of await pg(TABLE)) {
+    const config = configs[template.type];
+    if (!config || !isCurrent(template, config)) continue;
+    ready.set(template.type, [...(ready.get(template.type) ?? []), template.region]);
+  }
+  return ready;
 };
 
 export const appVersion = (version) => (version ? String(version).replace(/-ls\d+$/, '') : null);
 
+const newestCurrent = (templates, type, config) =>
+  [DEFAULT_REGION, ...REGION_IDS.filter((region) => region !== DEFAULT_REGION)]
+    .map((region) => templates.get(keyOf(type, region)))
+    .find((template) => isCurrent(template, config) && template.version);
+
 export const templateVersions = async (configs) => {
-  const templates = await pg('space_templates');
-  return new Map(
-    templates
-      .filter((template) => configs[template.type] && isCurrent(template, configs[template.type]) && template.version)
-      .map((template) => [template.type, appVersion(template.version)]),
+  const templates = await templatesByKey();
+  const versions = new Map();
+  for (const [type, config] of Object.entries(configs)) {
+    const template = newestCurrent(templates, type, config);
+    if (template) versions.set(type, appVersion(template.version));
+  }
+  return versions;
+};
+
+const describeTemplate = (template, config, region) => ({
+  region,
+  current: isCurrent(template, config),
+  builtAt: template?.built_at ?? null,
+  sizeBytes: template?.size_bytes ? Number(template.size_bytes) : null,
+  version: template?.version ?? null,
+});
+
+export const listTemplates = async (configs) => {
+  const templates = await templatesByKey();
+
+  return guiTypes(configs).flatMap(([type, config]) =>
+    REGION_IDS.map((region) => {
+      const template = templates.get(keyOf(type, region));
+      return {
+        type,
+        region,
+        label: config.title,
+        source: templateSource(config),
+        current: isCurrent(template, config),
+        builtAt: template?.built_at ?? null,
+        sizeBytes: template?.size_bytes ? Number(template.size_bytes) : null,
+      };
+    }),
   );
 };
 
-export const listTemplates = async (configs) => {
-  const templates = await pg('space_templates');
-  const byType = Object.fromEntries(templates.map((template) => [template.type, template]));
-
-  return guiTypes(configs).map(([type, config]) => ({
-    type,
-    label: config.title,
-    source: templateSource(config),
-    current: isCurrent(byType[type], config),
-    builtAt: byType[type]?.built_at ?? null,
-    sizeBytes: byType[type]?.size_bytes ? Number(byType[type].size_bytes) : null,
-  }));
-};
-
 export const listSpaceTypes = async (configs) => {
-  const templates = await pg('space_templates');
-  const byType = Object.fromEntries(templates.map((template) => [template.type, template]));
+  const templates = await templatesByKey();
 
   return Object.entries(configs).map(([type, config]) => {
-    const template = byType[type];
     const gui = config.kind === 'gui';
-    const current = gui && isCurrent(template, config);
+    const regional = gui
+      ? REGION_IDS.map((region) => describeTemplate(templates.get(keyOf(type, region)), config, region))
+      : [];
+    const versionSource = gui ? newestCurrent(templates, type, config) : null;
+    const builtTimes = regional.map((template) => template.builtAt).filter(Boolean);
     return {
       type,
       title: config.title,
@@ -69,73 +98,79 @@ export const listSpaceTypes = async (configs) => {
       source: gui ? templateSource(config) : null,
       versions: (config.versions ?? []).map((version) => ({
         name: version.name,
-        current: version.current ?? (version.fromTemplate && current ? template.version : null),
+        current: version.current ?? (version.fromTemplate && versionSource ? versionSource.version : null),
         note: version.note ?? null,
         fromTemplate: Boolean(version.fromTemplate),
         latestUrl: version.latestUrl,
       })),
       template: gui
         ? {
-            current,
-            builtAt: template?.built_at ?? null,
-            sizeBytes: template?.size_bytes ? Number(template.size_bytes) : null,
-            version: template?.version ?? null,
+            current: regional.every((template) => template.current),
+            builtAt: builtTimes.length
+              ? builtTimes.reduce((oldest, time) => (new Date(time) < new Date(oldest) ? time : oldest))
+              : null,
+            sizeBytes: regional.reduce((total, template) => total + (template.sizeBytes ?? 0), 0) || null,
+            version: versionSource?.version ?? null,
           }
         : null,
+      templates: regional,
     };
   });
 };
 
-export const buildTemplate = async (type, config) => {
+export const buildTemplate = async (type, config, region) => {
   const source = templateSource(config);
-  const { snapshotId, sizeBytes, version } = await buildTemplateSnapshot(type, config);
-  const previous = await pg('space_templates').where('type', type).first();
+  const { snapshotId, sizeBytes, version } = await buildTemplateSnapshot(type, config, region);
+  const previous = await pg(TABLE).where({ type, region }).first();
 
-  await pg('space_templates')
+  await pg(TABLE)
     .insert({
       type,
+      region,
       source,
       snapshot_id: snapshotId,
       size_bytes: sizeBytes,
       version: version ?? null,
       built_at: new Date(),
     })
-    .onConflict('type')
+    .onConflict(['type', 'region'])
     .merge();
 
   if (previous && previous.snapshot_id !== snapshotId) {
     await deleteSnapshot(previous.snapshot_id).catch((err) => {
-      logger.error(`Failed to delete the old ${type} template ${previous.snapshot_id}`, { err });
+      logger.error(`Failed to delete the old ${type} template in ${region} ${previous.snapshot_id}`, { err });
     });
   }
 
-  return { type, source, snapshotId, sizeBytes };
+  return { type, region, source, snapshotId, sizeBytes };
 };
 
 const removeUnusedTemplates = async (configs, templates) => {
-  for (const template of templates.filter((item) => configs[item.type]?.kind !== 'gui')) {
+  const unused = templates.filter((item) => configs[item.type]?.kind !== 'gui' || !REGION_IDS.includes(item.region));
+  for (const template of unused) {
     try {
       await deleteSnapshot(template.snapshot_id);
-      await pg('space_templates').where('type', template.type).delete();
+      await pg(TABLE).where({ type: template.type, region: template.region }).delete();
     } catch (err) {
-      logger.error(`Failed to remove the unused ${template.type} template`, { err });
+      logger.error(`Failed to remove the unused ${template.type} template in ${template.region}`, { err });
     }
   }
 };
 
 export const rebuildTemplates = async (configs, { force = false, only = null } = {}) => {
-  const templates = await pg('space_templates');
+  const templates = await pg(TABLE);
   if (!only) await removeUnusedTemplates(configs, templates);
-  const byType = Object.fromEntries(templates.map((template) => [template.type, template]));
+  const byKey = new Map(templates.map((template) => [keyOf(template.type, template.region), template]));
   const due = guiTypes(configs)
     .filter(([type]) => !only || type === only)
-    .filter(([type, config]) => force || !isFresh(byType[type], config));
+    .flatMap(([type, config]) => REGION_IDS.map((region) => [type, config, region]))
+    .filter(([type, config, region]) => force || !isFresh(byKey.get(keyOf(type, region)), config));
 
-  const results = await Promise.allSettled(due.map(([type, config]) => buildTemplate(type, config)));
+  const results = await Promise.allSettled(due.map(([type, config, region]) => buildTemplate(type, config, region)));
 
-  return due.map(([type], index) =>
+  return due.map(([type, , region], index) =>
     results[index].status === 'fulfilled'
       ? { ok: true, ...results[index].value }
-      : { ok: false, type, error: results[index].reason?.message || 'Failed to build the template' },
+      : { ok: false, type, region, error: results[index].reason?.message || 'Failed to build the template' },
   );
 };

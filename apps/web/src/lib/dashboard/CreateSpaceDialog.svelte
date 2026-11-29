@@ -12,11 +12,13 @@
 
   const versionText = (version) => (/^v?\d/.test(version) ? `v${version.replace(/^v/, '')}` : version);
   import RunningConflict from './RunningConflict.svelte';
-  import { createSeconds, isGuiType, isReadyType, kindOf, spaceLabel } from './spaceTypes.js';
+  import { createSeconds, isGuiType, isReadyType, kindOf, regionName, spaceLabel } from './spaceTypes.js';
 
   let {
     open = $bindable(false),
     spaceTypes = [],
+    regions = [],
+    suggestedRegion = '',
     spaces = [],
     stoppingId = $bindable(null),
     loadSpaces,
@@ -27,6 +29,8 @@
   let newSpaceType = $state('code-server');
   let newSpaceName = $state('');
   let newSpaceRepo = $state('');
+  let newSpaceRegion = $state('');
+  let effectiveRegion = $derived(newSpaceRegion || suggestedRegion || null);
   let nameFromRepo = '';
   let nameFromType = '';
   let githubRepos = $state([]);
@@ -41,12 +45,12 @@
 
   const holdFinishedBar = () => new Promise((resolve) => setTimeout(resolve, 800));
 
-  const createSteps = (spaceTypes, type) =>
+  const createSteps = (spaceTypes, type, region) =>
     kindOf(spaceTypes, type) === 'editor'
       ? ['Creating your machine...', 'Installing VS Code...', 'Starting VS Code...']
       : kindOf(spaceTypes, type) === 'web'
         ? ['Creating your machine...', 'Installing the editor...', 'Starting the editor...']
-        : isReadyType(spaceTypes, type)
+        : isReadyType(spaceTypes, type, region)
           ? ['Creating your machine...', 'Starting the desktop...']
           : ['Creating your machine...', 'Downloading the app, this is the slow part...', 'Starting the desktop...'];
 
@@ -119,6 +123,7 @@
       return;
     }
     body.name = newSpaceName.trim();
+    if (newSpaceRegion) body.region = newSpaceRegion;
     if (kindOf(spaceTypes, newSpaceType) === 'editor') {
       if (newSpaceRepo.trim()) body.repo = newSpaceRepo.trim();
     }
@@ -226,6 +231,27 @@
           </p>
         </div>
 
+        {#if regions.length > 1}
+          <div class="form-group">
+            <label class="form-label" for="spaceRegion">Server location</label>
+            <select
+              class="form-input"
+              id="spaceRegion"
+              bind:value={newSpaceRegion}
+              disabled={loading}
+              aria-describedby="spaceRegionHint"
+            >
+              <option value="">Automatic ({regionName(regions, suggestedRegion)})</option>
+              {#each regions as region (region.id)}
+                <option value={region.id}>{region.label} ({region.place})</option>
+              {/each}
+            </select>
+            <p class="form-hint" id="spaceRegionHint">
+              A server near you makes the space feel faster. The space stays in this location.
+            </p>
+          </div>
+        {/if}
+
         {#if kindOf(spaceTypes, newSpaceType) === 'editor'}
           <div class="form-group">
             <label class="form-label" for="spaceRepo"
@@ -278,8 +304,8 @@
 
       {#if loading}
         <ProgressNotice
-          expectedSeconds={createSeconds(spaceTypes, newSpaceType)}
-          steps={createSteps(spaceTypes, newSpaceType)}
+          expectedSeconds={createSeconds(spaceTypes, newSpaceType, effectiveRegion)}
+          steps={createSteps(spaceTypes, newSpaceType, effectiveRegion)}
           done={createDone}
         />
       {/if}

@@ -36,6 +36,8 @@
     return 'unknown until the template is built';
   }
 
+  const regionStatus = (template) => (template.current ? 'Ready' : template.builtAt ? 'Outdated' : 'Not built');
+
   function templateStatus(template) {
     if (template.current) return 'Ready';
     return template.builtAt ? 'Outdated, using the slow path' : 'Not built, using the slow path';
@@ -60,9 +62,9 @@
     <div>
       <h2>Space types</h2>
       <p class="note">
-        Desktop apps start from templates, so they skip installing and downloading the app. Templates rebuild by
-        themselves once a week, or within a day when a type's image changes. Rebuilding picks up the newest version of
-        linuxserver images.
+        Desktop apps start from templates, so they skip installing and downloading the app. Each server location keeps
+        its own copy, and a space created where its template isn't ready takes the slow path. Templates rebuild by
+        themselves once a week, or within a day when a type's image changes.
       </p>
     </div>
     <button class="btn btn-secondary" onclick={() => rebuildTemplate()} disabled={templateRebuild.running !== ''}>
@@ -124,7 +126,21 @@
                 </ul>
               </td>
               <td>
-                {#if item.template}
+                {#if item.templates?.length}
+                  <ul class="region-templates">
+                    {#each item.templates as template (template.region)}
+                      <li>
+                        <span class="region-id">{template.region}</span>
+                        <span class:ok={template.current} class="status">{regionStatus(template)}</span>
+                        {#if template.builtAt}
+                          <span class="sub"
+                            >Built {formatDateTime(template.builtAt)} · {formatBytes(template.sizeBytes)}</span
+                          >
+                        {/if}
+                      </li>
+                    {/each}
+                  </ul>
+                {:else if item.template}
                   <span class:ok={item.template.current} class="status">{templateStatus(item.template)}</span>
                   <span class="sub">Built {formatDateTime(item.template.builtAt)}</span>
                   <span class="sub">{formatBytes(item.template.sizeBytes)}</span>
@@ -267,5 +283,23 @@
 
   .status.ok {
     color: var(--ui-success);
+  }
+
+  .region-templates {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .region-id {
+    display: inline-block;
+    min-width: 3.5em;
+    margin-right: 6px;
+    font-family: var(--font-mono, monospace);
+    font-size: var(--font-size-sm);
+    color: var(--ui-text-secondary);
   }
 </style>

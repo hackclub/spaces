@@ -30,7 +30,7 @@ export const githubTarget = (config) => {
 
 export const hasBetaAccess = (user) => Boolean(user?.beta_access || user?.is_superadmin);
 
-export const availableSpaceTypes = (user, readyTypes = new Set(), versions = new Map()) =>
+export const availableSpaceTypes = (user, readyRegions = new Map(), versions = new Map(), region = null) =>
   Object.entries(spaceConfigs)
     .filter(([, config]) => !config.beta || hasBetaAccess(user))
     .map(([value, config]) => ({
@@ -43,6 +43,7 @@ export const availableSpaceTypes = (user, readyTypes = new Set(), versions = new
       beta: Boolean(config.beta),
       tracksHackatime: config.kind === 'editor' || Boolean(config.hackatime),
       github: Boolean(githubTarget(config)),
-      ready: readyTypes.has(value),
+      ready: (readyRegions.get(value) ?? []).includes(region),
+      readyRegions: readyRegions.get(value) ?? [],
       version: config.versionLabel ?? config.versions?.find((row) => !row.base)?.current ?? versions.get(value) ?? null,
     }));

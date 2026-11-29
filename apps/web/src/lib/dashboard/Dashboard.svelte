@@ -54,12 +54,17 @@
     { value: 'freecad', label: 'FreeCAD', description: 'CAD software', kind: 'gui', category: 'CAD design' },
   ]);
 
+  let regions = $state([]);
+  let suggestedRegion = $state('');
+
   async function loadSpaceTypes() {
     try {
       const data = await spacesApi.listSpaceTypes();
       if (Array.isArray(data.types) && data.types.length) {
         spaceTypes = data.types;
       }
+      if (Array.isArray(data.regions)) regions = data.regions;
+      if (data.suggestedRegion) suggestedRegion = data.suggestedRegion;
     } catch (err) {
       console.error('Failed to load space types:', err);
     }
@@ -314,6 +319,8 @@
     bind:open={showCreateForm}
     bind:stoppingId={stoppingForCreate}
     {spaceTypes}
+    {regions}
+    {suggestedRegion}
     {spaces}
     {loadSpaces}
     stopSpace={stopForCreate}
@@ -323,6 +330,7 @@
   <SpaceList
     {spaces}
     {spaceTypes}
+    {regions}
     {viewMode}
     {actionLoading}
     {actionError}

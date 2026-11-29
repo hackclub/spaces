@@ -578,11 +578,20 @@ paths:
                     type: object
                     required:
                       - types
+                      - regions
+                      - suggestedRegion
                     properties:
                       types:
                         type: array
                         items:
                           $ref: '#/components/schemas/SpaceType'
+                      regions:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Region'
+                      suggestedRegion:
+                        enum: [iad1, arn1, bom1]
+                        description: The region nearest to this request, used when a new space doesn't name one
         '401': { $ref: '#/components/responses/Unauthorized' }
   /spaces/{spaceId}:
     patch:
@@ -1996,7 +2005,7 @@ paths:
   /admin/templates/rebuild:
     post:
       tags: [Admin]
-      summary: Rebuild one template, or every one that's out of date
+      summary: Rebuild one type's templates in every region, or every template
       x-permission: templates.manage
       requestBody:
         content:
@@ -2645,6 +2654,7 @@ components:
         - id
         - sandbox_name
         - type
+        - region
         - description
         - access_url
         - created_at
@@ -2664,6 +2674,9 @@ components:
         type:
           type: string
           description: The space type, a `value` from GET /spaces/types
+        region:
+          type: string
+          description: The region the space runs in, an `id` from GET /spaces/types `regions`
         description:
           type:
             - string
@@ -2723,6 +2736,7 @@ components:
         - tracksHackatime
         - github
         - ready
+        - readyRegions
         - version
       properties:
         value:
@@ -2755,12 +2769,32 @@ components:
           description: Whether the space can sign in to GitHub
         ready:
           type: boolean
-          description: Whether a current prebuilt template exists; always false for non-desktop types
+          description: Whether a current prebuilt template exists in `suggestedRegion`; always false for non-desktop types
+        readyRegions:
+          type: array
+          items:
+            enum: [iad1, arn1, bom1]
+          description: The regions with a current prebuilt template; always empty for non-desktop types
         version:
           type:
             - string
             - 'null'
           description: The main tool's version, from the type's config or its template, or null when unknown
+    Region:
+      type: object
+      required:
+        - id
+        - label
+        - place
+      properties:
+        id:
+          enum: [iad1, arn1, bom1]
+        label:
+          type: string
+          description: A short name such as `US East`
+        place:
+          type: string
+          description: The city the region is in, such as `Washington, D.C.`
     SpaceLifecycleResult:
       type: object
       required:
@@ -4410,6 +4444,7 @@ components:
       type: object
       required:
         - type
+        - region
         - label
         - source
         - current
@@ -4419,6 +4454,9 @@ components:
         type:
           type: string
           description: Space type key
+        region:
+          enum: [iad1, arn1, bom1]
+          description: The region this template is stored in; each region keeps its own
         label:
           type: string
         source:
@@ -4485,6 +4523,32 @@ components:
           type:
             - string
             - 'null'
+    AdminRegionTemplate:
+      type: object
+      required:
+        - region
+        - current
+        - builtAt
+        - sizeBytes
+        - version
+      properties:
+        region:
+          enum: [iad1, arn1, bom1]
+        current:
+          type: boolean
+        builtAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        sizeBytes:
+          type:
+            - integer
+            - 'null'
+        version:
+          type:
+            - string
+            - 'null'
     AdminSpaceType:
       type: object
       required:
@@ -4496,6 +4560,7 @@ components:
         - source
         - versions
         - template
+        - templates
       properties:
         type:
           type: string
@@ -4524,12 +4589,18 @@ components:
           oneOf:
             - $ref: '#/components/schemas/AdminSpaceTypeTemplate'
             - type: 'null'
-          description: Template state for desktop (gui) types, otherwise null
+          description: 'Template state across every region for desktop (gui) types, otherwise null: current only when every region is, the oldest build time and the total size'
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminRegionTemplate'
+          description: Template state in each region for desktop (gui) types; empty for other types
     AdminTemplateRebuildResult:
       type: object
       required:
         - ok
         - type
+        - region
         - source
         - snapshotId
         - sizeBytes
@@ -4538,6 +4609,8 @@ components:
           const: true
         type:
           type: string
+        region:
+          enum: [iad1, arn1, bom1]
         source:
           type: string
         snapshotId:
@@ -4736,6 +4809,9 @@ components:
               type: { type: string, description: 'A space type from GET /spaces/types' }
               name: { type: string }
               repo: { type: [string, 'null'], description: A GitHub repo to clone }
+              region:
+                enum: [iad1, arn1, bom1]
+                description: Where the space runs, an `id` from GET /spaces/types `regions`. Left out, the nearest region to the request is used. A space stays in its region.
     Rename:
       required: true
       content:

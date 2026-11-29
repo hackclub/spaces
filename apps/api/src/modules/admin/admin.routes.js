@@ -597,7 +597,11 @@ router.post(
     }
     const results = await rebuildTemplates(spaceConfigs, { force: true, only });
     await logAdminAction(req.user, 'rebuild_templates', {
-      details: { templates: results.map(({ type, ok, error }) => (ok ? { type, ok } : { type, ok, error })) },
+      details: {
+        templates: results.map(({ type, region, ok, error }) =>
+          ok ? { type, region, ok } : { type, region, ok, error },
+        ),
+      },
     });
     const ok = results.every((result) => result.ok);
     res.status(ok ? 200 : 502).json({

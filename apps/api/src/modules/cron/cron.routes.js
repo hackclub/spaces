@@ -34,7 +34,7 @@ router.get('/auto-stop', requireCronSecret, async (req, res) => {
 router.get('/templates', requireCronSecret, async (req, res) => {
   const templates = await rebuildTemplates(spaceConfigs);
   for (const template of templates.filter((result) => !result.ok)) {
-    logger.error(`Failed to rebuild the ${template.type} template`, { err: template.error });
+    logger.error(`Failed to rebuild the ${template.type} template in ${template.region}`, { err: template.error });
   }
   const ok = templates.every((result) => result.ok);
   res.status(ok ? 200 : 502).json({ success: ok, data: { templates } });

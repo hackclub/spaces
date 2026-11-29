@@ -12,8 +12,6 @@ import { CODE_SERVER, TERMINAL_WAKATIME, WAKATIME_CLI } from './sandbox-tools.js
 export const CODE_SERVER_PORT = 8080;
 export const SANDBOX_IMAGE = 'vercel/sandbox/universal';
 export const SANDBOX_ROOT = '/vercel/sandbox';
-export const SANDBOX_REGION = 'arn1';
-export const SANDBOX_FAILOVER_REGIONS = ['fra1'];
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -44,13 +42,16 @@ const SET_HACKATIME_KEY =
 const TAG_HACKATIME_HOSTNAME =
   '[ -z "$MACHINE" ] || { if grep -q "^hostname" "$FILE"; then sed -i "s/^hostname.*/hostname = $MACHINE/" "$FILE"; else sed -i "/^\\[settings\\]/a hostname = $MACHINE" "$FILE"; fi; }';
 
-export const createSandbox = (name, { port = CODE_SERVER_PORT, vcpus = VCPUS, snapshotId = null } = {}) =>
+export const createSandbox = (
+  name,
+  { port = CODE_SERVER_PORT, vcpus = VCPUS, snapshotId = null, region, failoverRegions = [] },
+) =>
   Sandbox.create({
     ...credentials(),
     name,
     ...(snapshotId ? { source: { type: 'snapshot', snapshotId } } : { image: SANDBOX_IMAGE }),
-    region: SANDBOX_REGION,
-    failoverRegions: SANDBOX_FAILOVER_REGIONS,
+    region,
+    failoverRegions,
     ports: [port],
     timeout: SESSION_TIMEOUT_MS,
     resources: { vcpus },
@@ -652,12 +653,12 @@ const imageVersion = async (sandbox, image) => {
   }
 };
 
-export const buildTemplateSnapshot = async (type, { image, build, vcpus }) => {
+export const buildTemplateSnapshot = async (type, { image, build, vcpus }, region) => {
   const sandbox = await Sandbox.create({
     ...credentials(),
-    name: `spaces-template-${type}-${Date.now()}`,
+    name: `spaces-template-${type}-${region}-${Date.now()}`,
     image: SANDBOX_IMAGE,
-    region: SANDBOX_REGION,
+    region,
     timeout: 30 * MINUTE,
     resources: { vcpus: vcpus ?? GUI_VCPUS },
     persistent: false,

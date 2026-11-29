@@ -904,6 +904,12 @@ export interface paths {
                             success: true;
                             data: {
                                 types: components["schemas"]["SpaceType"][];
+                                regions: components["schemas"]["Region"][];
+                                /**
+                                 * @description The region nearest to this request, used when a new space doesn't name one
+                                 * @enum {unknown}
+                                 */
+                                suggestedRegion: "iad1" | "arn1" | "bom1";
                             };
                         };
                     };
@@ -3442,7 +3448,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rebuild one template, or every one that's out of date */
+        /** Rebuild one type's templates in every region, or every template */
         post: {
             parameters: {
                 query?: never;
@@ -4657,6 +4663,8 @@ export interface components {
             sandbox_name: string;
             /** @description The space type, a `value` from GET /spaces/types */
             type: string;
+            /** @description The region the space runs in, an `id` from GET /spaces/types `regions` */
+            region: string;
             /** @description The space type's description when the space was created, e.g. `VS Code` */
             description: string | null;
             /** @description The space's address with any login removed; null for a locked space or one that never got an address */
@@ -4703,10 +4711,20 @@ export interface components {
             tracksHackatime: boolean;
             /** @description Whether the space can sign in to GitHub */
             github: boolean;
-            /** @description Whether a current prebuilt template exists; always false for non-desktop types */
+            /** @description Whether a current prebuilt template exists in `suggestedRegion`; always false for non-desktop types */
             ready: boolean;
+            /** @description The regions with a current prebuilt template; always empty for non-desktop types */
+            readyRegions: ("iad1" | "arn1" | "bom1")[];
             /** @description The main tool's version, from the type's config or its template, or null when unknown */
             version: string | null;
+        };
+        Region: {
+            /** @enum {unknown} */
+            id: "iad1" | "arn1" | "bom1";
+            /** @description A short name such as `US East` */
+            label: string;
+            /** @description The city the region is in, such as `Washington, D.C.` */
+            place: string;
         };
         SpaceLifecycleResult: {
             spaceId: number;
@@ -5441,6 +5459,11 @@ export interface components {
         AdminTemplate: {
             /** @description Space type key */
             type: string;
+            /**
+             * @description The region this template is stored in; each region keeps its own
+             * @enum {unknown}
+             */
+            region: "iad1" | "arn1" | "bom1";
             label: string;
             /** @description Image or build tag the template should be built from */
             source: string;
@@ -5467,6 +5490,15 @@ export interface components {
             sizeBytes: number | null;
             version: string | null;
         };
+        AdminRegionTemplate: {
+            /** @enum {unknown} */
+            region: "iad1" | "arn1" | "bom1";
+            current: boolean;
+            /** Format: date-time */
+            builtAt: string | null;
+            sizeBytes: number | null;
+            version: string | null;
+        };
         AdminSpaceType: {
             /** @description Space type key */
             type: string;
@@ -5478,13 +5510,17 @@ export interface components {
             /** @description Template source for desktop (gui) types, otherwise null */
             source: string | null;
             versions: components["schemas"]["AdminSpaceTypeVersion"][];
-            /** @description Template state for desktop (gui) types, otherwise null */
+            /** @description Template state across every region for desktop (gui) types, otherwise null: current only when every region is, the oldest build time and the total size */
             template: components["schemas"]["AdminSpaceTypeTemplate"] | null;
+            /** @description Template state in each region for desktop (gui) types; empty for other types */
+            templates: components["schemas"]["AdminRegionTemplate"][];
         };
         AdminTemplateRebuildResult: {
             /** @constant */
             ok: true;
             type: string;
+            /** @enum {unknown} */
+            region: "iad1" | "arn1" | "bom1";
             source: string;
             snapshotId: string;
             /** @description Snapshot size in bytes */
@@ -5661,6 +5697,11 @@ export interface components {
                     name?: string;
                     /** @description A GitHub repo to clone */
                     repo?: string | null;
+                    /**
+                     * @description Where the space runs, an `id` from GET /spaces/types `regions`. Left out, the nearest region to the request is used. A space stays in its region.
+                     * @enum {unknown}
+                     */
+                    region?: "iad1" | "arn1" | "bom1";
                 };
             };
         };

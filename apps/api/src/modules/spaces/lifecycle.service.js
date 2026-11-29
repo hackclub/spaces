@@ -41,6 +41,7 @@ import { findSpaceById } from './spaces.repo.js';
 import { RESERVATION_MS, lockUserSpaces, isBusy, busyError, claimSpace, releaseSpace } from './transitions.js';
 import { logger } from '../../lib/logger.js';
 import { editorThemeFor } from '../users/editor-themes.js';
+import { DEFAULT_REGION, REGIONS, REGION_IDS, isRegion } from './regions.js';
 
 export const startSpaceApp = async (sandbox, space, password, { alongside = null } = {}) => {
   const config = configFor(space.type);
@@ -81,10 +82,12 @@ export const removeSpaceCredentials = async (sandbox, space) => {
 const writeSpaceHackatime = (sandbox, config, apiKey, spaceId) =>
   writeHackatimeConfig(sandbox, apiKey, hackatimeMachineFor(spaceId), { inHome: config.kind !== 'gui' });
 
-const createGuiSandbox = async (sandboxName, type, config) => {
-  const options = { port: GUI_PORT, vcpus: config.vcpus ?? GUI_VCPUS };
-  const template = await findTemplate(type, config).catch((err) => {
-    logger.error(`Failed to look up the ${type} template`, { err });
+const placement = (region) => ({ region, failoverRegions: REGIONS[region].failoverRegions });
+
+const createGuiSandbox = async (sandboxName, type, config, region) => {
+  const options = { port: GUI_PORT, vcpus: config.vcpus ?? GUI_VCPUS, ...placement(region) };
+  const template = await findTemplate(type, config, region).catch((err) => {
+    logger.error(`Failed to look up the ${type} template in ${region}`, { err });
     return null;
   });
 
@@ -192,7 +195,7 @@ const lifecycleStep = async (failure, task) => {
  * @param {string} name
  * @param {string | null} [repo]
  */
-export const createSpace = async (actor, type, name, repo = null) => {
+export const createSpace = async (actor, type, name, repo = null, region = DEFAULT_REGION) => {
   if (appConfig.spacesCreationPaused) {
     throw new ServiceUnavailable(
       'Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.',
@@ -201,6 +204,10 @@ export const createSpace = async (actor, type, name, repo = null) => {
 
   if (!type) {
     throw new BadRequest('Missing space type');
+  }
+
+  if (!isRegion(region)) {
+    throw new BadRequest('Unknown server location', { data: { regions: REGION_IDS } });
   }
 
   const user = { ...actor };
@@ -243,6 +250,7 @@ export const createSpace = async (actor, type, name, repo = null) => {
   const reservedId = await reserveSpaceSlot(user, {
     placeholder: {
       sandbox_name: sandboxName,
+      region,
       type: typeLower,
       name: spaceName ?? (displayName || config.label),
       description: config.description,
@@ -259,7 +267,9 @@ export const createSpace = async (actor, type, name, repo = null) => {
   cloneLogin.catch(() => {});
 
   try {
-    sandbox = isGui ? await createGuiSandbox(sandboxName, typeLower, config) : await createSandbox(sandboxName);
+    sandbox = isGui
+      ? await createGuiSandbox(sandboxName, typeLower, config, region)
+      : await createSandbox(sandboxName, placement(region));
 
     user.hackatime_api_key = await hackatimeKey;
     if (isEditor) {

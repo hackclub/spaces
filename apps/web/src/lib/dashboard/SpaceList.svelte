@@ -6,6 +6,7 @@
   let {
     spaces = [],
     spaceTypes = [],
+    regions = [],
     viewMode = 'grid',
     actionLoading = {},
     actionError = {},
@@ -74,6 +75,7 @@
         <SpaceCard
           {space}
           {spaceTypes}
+          {regions}
           {now}
           listMode={viewMode === 'list'}
           loading={actionLoading[space.id]}
