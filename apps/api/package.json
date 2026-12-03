@@ -18,7 +18,7 @@
     "db:seed": "node --env-file-if-exists=../../.env ../../node_modules/knex/bin/cli.js seed:run"
   },
   "dependencies": {
-    "@vercel/sandbox": "^3.9.1",
+    "@vercel/sandbox": "^5.0.0",
     "airtable": "^0.12.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
