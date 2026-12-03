@@ -480,6 +480,11 @@
   border: 2px solid var(--smoke);
 }
 
+.space-card:has(.space-menu-list) {
+  position: relative;
+  z-index: 30;
+}
+
 .space-header {
   display: flex;
   justify-content: space-between;
