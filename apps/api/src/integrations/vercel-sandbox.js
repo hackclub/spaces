@@ -436,7 +436,8 @@ const FINISH_GODOT_CLONE = [
   '  mkdir -p "$(dirname "$LIST")"',
   '  grep -qxF "[$entry]" "$LIST" 2>/dev/null || printf "[%s]\\n\\nfavorite=false\\n\\n" "$entry" >> "$LIST"',
   'fi',
-  'chown -R 1000:1000 "$REPO" "$CONFIG/.local"',
+  'chown -R 1000:1000 "$REPO"',
+  '[ ! -d "$CONFIG/.local" ] || chown -R 1000:1000 "$CONFIG/.local"',
 ].join('\n');
 
 export const cloneGodotProject = async (sandbox, { repoUrl, folder, token = null }) => {
