@@ -816,6 +816,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  white-space: nowrap;
 }
 
 .space-menu-icon {
@@ -834,6 +835,14 @@
   font-size: var(--font-size-sm);
   color: var(--ui-text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+kbd.space-menu-hint {
+  padding: 1px 6px;
+  border: 1px solid var(--ui-border-soft);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: var(--font-size-xs);
 }
 
 .action-btn {

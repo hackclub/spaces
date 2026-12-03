@@ -262,7 +262,7 @@
     }
   }
 
-  async function askDelete(space) {
+  async function askDelete(space, { focusConfirm = false } = {}) {
     const deleted = await confirmAction({
       icon: 'trash',
       title: `Delete ${space.name || typeLabel(spaceTypes, space.type)}?`,
@@ -275,6 +275,7 @@
           : '',
       confirmLabel: 'Delete space',
       busyLabel: 'Deleting…',
+      focusConfirm,
       action: () => deleteSpace(space),
     });
     if (!deleted) return;
@@ -346,7 +347,7 @@
     onstop={(detail) => stopSpace(detail.id)}
     onrestart={(detail) => restartSpace(detail.id)}
     onrefresh={(detail) => refreshStatus(detail.id)}
-    ondelete={(detail) => askDelete(detail)}
+    ondelete={(detail, options) => askDelete(detail, options)}
     onfavorite={(detail) => toggleFavorite(detail.id)}
     onrenamestart={(detail) => openNameEditor(detail)}
     onrenamecancel={closeNameEditor}

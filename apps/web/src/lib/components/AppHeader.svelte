@@ -53,6 +53,11 @@
   }
 
   function handleListKeydown(event) {
+    if (event.key === 'Tab') {
+      closeMenu();
+      closeNav();
+      return;
+    }
     const items = itemsIn(event.currentTarget);
     const index = items.indexOf(document.activeElement);
     const moves = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 };
@@ -60,6 +65,15 @@
     event.preventDefault();
     items[(moves[event.key] + items.length) % items.length].focus();
   }
+
+  async function openFromKey(event, toggle, list) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    await toggle();
+    if (event.key === 'ArrowUp') itemsIn(list()).at(-1)?.focus();
+  }
+
+  const focusLeft = (event, root) => event.relatedTarget && !root.contains(event.relatedTarget);
 
   function closeMenu(returnFocus = false) {
     menuOpen = false;
@@ -133,7 +147,7 @@
           >
         {/each}
       </nav>
-      <div class="nav-menu" bind:this={navRoot}>
+      <div class="nav-menu" bind:this={navRoot} onfocusout={(e) => navOpen && focusLeft(e, navRoot) && closeNav()}>
         <button
           type="button"
           class="nav-toggle"
@@ -143,6 +157,7 @@
           aria-controls="nav-panel"
           bind:this={navButton}
           onclick={toggleNav}
+          onkeydown={(e) => !navOpen && openFromKey(e, toggleNav, () => navList)}
         >
           <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true">
             {#if navOpen}
@@ -166,6 +181,7 @@
               <a
                 class="account-menu-item"
                 role="menuitem"
+                tabindex="-1"
                 href={link.href}
                 aria-current={link.page === page ? 'page' : undefined}
                 onclick={(e) => openPage(e, link.href)}>{link.label}</a
@@ -174,7 +190,7 @@
           </div>
         {/if}
       </div>
-      <div class="account" bind:this={menuRoot}>
+      <div class="account" bind:this={menuRoot} onfocusout={(e) => menuOpen && focusLeft(e, menuRoot) && closeMenu()}>
         <button
           type="button"
           class="account-button"
@@ -184,6 +200,7 @@
           aria-controls="account-menu"
           bind:this={menuButton}
           onclick={toggleMenu}
+          onkeydown={(e) => !menuOpen && openFromKey(e, toggleMenu, () => menuList)}
         >
           {#if showAvatar}
             <img
@@ -214,6 +231,7 @@
             <a
               class="account-menu-item"
               role="menuitem"
+              tabindex="-1"
               href="/settings"
               aria-current={page === 'settings' ? 'page' : undefined}
               onclick={openSettings}
@@ -226,7 +244,13 @@
               Settings
             </a>
             <div class="account-menu-divider" role="separator"></div>
-            <button type="button" class="account-menu-item account-menu-danger" role="menuitem" onclick={signOut}>
+            <button
+              type="button"
+              class="account-menu-item account-menu-danger"
+              role="menuitem"
+              tabindex="-1"
+              onclick={signOut}
+            >
               <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"
                 ><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path
                   d="M21 12H9"
