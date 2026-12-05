@@ -42,7 +42,7 @@ export default {
     selkiesBaseVersion(),
   ],
   build: {
-    tag: `spaces-renpy:${RENPY_VERSION}-5`,
+    tag: `spaces-renpy:${RENPY_VERSION}-6`,
     dockerfile: renderImageFile(new URL('../../../../../space-runtime/images/renpy/Dockerfile', import.meta.url), {
       values: {
         BASE_IMAGE: SELKIES_IMAGE,
@@ -56,6 +56,7 @@ export default {
       files: {
         run: new URL('../../../../../space-runtime/images/renpy/run.sh', import.meta.url),
         editor: new URL('../../../../../space-runtime/images/renpy/codium.edit.py', import.meta.url),
+        launcher: new URL('../../../../../space-runtime/images/renpy/spaces.rpy', import.meta.url),
         menu: OPENBOX_MENU,
       },
     }),
