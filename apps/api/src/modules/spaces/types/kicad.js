@@ -18,7 +18,12 @@ export default {
   image: IMAGES.kicad,
   versions: [
     ...linuxserverVersions('KiCad', 'docker-kicad'),
-    { name: 'KiCad Hackatime', current: KICAD_HACKATIME_VERSION, note: 'built into the image' },
+    {
+      name: 'KiCad Hackatime',
+      current: KICAD_HACKATIME_VERSION,
+      note: 'built into the image',
+      latestUrl: 'https://github.com/hackclub/spaces/blob/main/apps/space-runtime/images/kicad/kicad_hackatime.py',
+    },
     wakatimeCliVersion(),
   ],
   label: 'KiCad',
