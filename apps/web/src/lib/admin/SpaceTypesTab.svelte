@@ -21,6 +21,8 @@
   });
 
   const KIND_LABELS = { editor: 'Code editor', gui: 'Desktop app', web: 'Web app' };
+  /** @type {Intl.DateTimeFormatOptions} */
+  const SHORT_DATE = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
 
   function formatBytes(bytes) {
     if (!bytes) return '—';
@@ -33,6 +35,8 @@
     }
     return `${value.toFixed(unit ? 1 : 0)} ${units[unit]}`;
   }
+
+  const shortDate = (value) => new Date(value).toLocaleString(undefined, SHORT_DATE);
 
   function versionText(item, version) {
     if (version.current) return version.current;
@@ -110,22 +114,30 @@
   {:else}
     <div class="table-wrap">
       <table>
+        <colgroup>
+          <col class="col-type" />
+          <col class="col-versions" />
+          <col class="col-template" />
+          <col class="col-actions" />
+        </colgroup>
         <thead>
           <tr>
             <th>Type</th>
             <th>Versions</th>
             <th>Template</th>
-            <th></th>
+            <th><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
         <tbody>
           {#each types as item (item.type)}
             <tr>
               <td>
-                <strong>{item.title}</strong>
-                {#if item.beta}<span class="tag beta">Beta</span>{/if}
+                <div class="type-name">
+                  <strong>{item.title}</strong>
+                  {#if item.beta}<span class="tag beta">Beta</span>{/if}
+                </div>
                 <span class="sub">{item.category} · {KIND_LABELS[item.kind] ?? item.kind}</span>
-                {#if item.source}<code>{item.source}</code>{/if}
+                {#if item.source}<code title={item.source}>{item.source}</code>{/if}
               </td>
               <td>
                 <ul class="versions">
@@ -162,9 +174,9 @@
                         <span class="region-id">{template.region}</span>
                         <span class:ok={template.current} class="status">{regionStatus(template)}</span>
                         {#if template.builtAt}
-                          <span class="sub"
-                            >Built {formatDateTime(template.builtAt)} · {formatBytes(template.sizeBytes)}</span
+                          <span class="sub" title={formatDateTime(template.builtAt)}>{shortDate(template.builtAt)}</span
                           >
+                          <span class="sub">{formatBytes(template.sizeBytes)}</span>
                         {/if}
                       </li>
                     {/each}
@@ -241,16 +253,41 @@
 
   table {
     width: 100%;
+    min-width: 820px;
+    table-layout: fixed;
     border-collapse: collapse;
     font-size: var(--font-size-md);
+  }
+
+  .col-type {
+    width: 24%;
+  }
+
+  .col-versions {
+    width: 36%;
+  }
+
+  .col-template {
+    width: 26%;
+  }
+
+  .col-actions {
+    width: 14%;
   }
 
   th,
   td {
     text-align: left;
     vertical-align: top;
-    padding: 12px 10px;
+    padding: 10px 10px;
     border-bottom: 1px solid var(--ui-border-soft);
+  }
+
+  .type-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
   }
 
   .sub {
@@ -263,11 +300,13 @@
   code {
     display: block;
     margin-top: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: var(--font-size-xs);
   }
 
   .tag {
-    margin-left: 6px;
     padding: 1px 6px;
     border-radius: 4px;
     font-size: var(--font-size-2xs);
@@ -285,7 +324,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
   }
 
   .version-name {
@@ -325,15 +364,23 @@
     list-style: none;
     margin: 0;
     padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 8px 12px;
+  }
+
+  .region-templates li {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    min-width: 0;
+  }
+
+  .region-templates .sub {
+    margin-top: 0;
+    white-space: nowrap;
   }
 
   .region-id {
-    display: inline-block;
-    min-width: 3.5em;
-    margin-right: 6px;
     font-family: var(--font-mono, monospace);
     font-size: var(--font-size-sm);
     color: var(--ui-text-secondary);
