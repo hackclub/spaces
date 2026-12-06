@@ -264,7 +264,7 @@
   }
 
   .col-versions {
-    width: 36%;
+    width: 34%;
   }
 
   .col-template {
@@ -272,7 +272,7 @@
   }
 
   .col-actions {
-    width: 14%;
+    width: 16%;
   }
 
   th,
@@ -391,5 +391,11 @@
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
+  }
+
+  .actions .btn {
+    padding-block: 6px;
+    white-space: normal;
+    text-align: center;
   }
 </style>
