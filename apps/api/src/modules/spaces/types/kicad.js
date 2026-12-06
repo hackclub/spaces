@@ -25,7 +25,7 @@ export default {
   title: 'KiCad',
   summary: 'PCB design software',
   about:
-    'KiCad is a free and open-source electronics design suite for drawing schematics and laying out printed circuit boards, with 3D board previews and Gerber files for manufacturing. The time you spend in the schematic, PCB, symbol and footprint editors is tracked on Hackatime.',
+    'KiCad is a free and open-source electronics design suite for drawing schematics and laying out printed circuit boards, with 3D board previews and Gerber files for manufacturing.',
   description: 'KiCad PCB Design',
   hackatime: true,
   build: {

@@ -24,7 +24,7 @@ export default {
   title: "Ren'Py",
   summary: 'Visual novel engine',
   about:
-    "Ren'Py is a free and open-source engine for making visual novels and story-driven games in its own Python-based scripting language. This space has the Ren'Py launcher and VSCodium with the Ren'Py language extension and the Hackatime extension, so the time you spend writing your game is tracked on Hackatime.",
+    "Ren'Py is a free and open-source engine for making visual novels and story-driven games in its own Python-based scripting language. This space has the Ren'Py launcher and VSCodium with the Ren'Py language extension.",
   description: "Ren'Py Visual Novel Engine",
   vcpus: 4,
   hackatime: true,
