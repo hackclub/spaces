@@ -296,6 +296,29 @@
   margin-left: 0;
 }
 
+.badge-button {
+  border: 0;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: help;
+}
+
+.tracking-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: bold;
+  line-height: inherit;
+  color: var(--ui-success);
+  background: color-mix(in srgb, var(--ui-success) 14%, transparent);
+  cursor: help;
+}
+
 .type-version {
   min-width: 0;
   max-width: 100%;
@@ -337,12 +360,6 @@
 .form-hint {
   margin: 6px 0 0 0;
   font-size: var(--font-size-sm);
-  color: var(--slate);
-}
-
-.type-summary-note {
-  margin: -8px 0 20px 0;
-  font-size: var(--font-size-md);
   color: var(--slate);
 }
 

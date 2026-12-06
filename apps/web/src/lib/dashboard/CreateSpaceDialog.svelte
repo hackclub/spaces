@@ -9,7 +9,11 @@
   import RepoPicker from '../components/RepoPicker.svelte';
   import SpaceTypePicker from './SpaceTypePicker.svelte';
   import SpaceTypeLogo from '../components/SpaceTypeLogo.svelte';
+  import Tooltip from '../components/Tooltip.svelte';
 
+  const TRACKING_TIP = 'The time you spend in this space is tracked on Hackatime automatically.';
+  const BETA_TIP = 'This space type is in beta, so things may still change or break.';
+  const TIP_WIDTH = 260;
   const versionText = (version) => (/^v?\d/.test(version) ? `v${version.replace(/^v/, '')}` : version);
   import RunningConflict from './RunningConflict.svelte';
   import { createSeconds, isGuiType, isReadyType, kindOf, regionName, spaceLabel } from './spaceTypes.js';
@@ -42,6 +46,22 @@
   let typeSearch = $state('');
   let typeCategory = $state('All');
   let runningConflict = $state([]);
+  let tipAlign = $state({ track: 'start', beta: 'start' });
+
+  function placeTip(key, event) {
+    const badge = event.currentTarget.getBoundingClientRect();
+    const panel = event.currentTarget.closest('.type-summary')?.getBoundingClientRect();
+    if (!panel) return;
+    const middle = badge.left + badge.width / 2;
+    tipAlign[key] =
+      badge.left + TIP_WIDTH <= panel.right
+        ? 'start'
+        : badge.right - TIP_WIDTH >= panel.left
+          ? 'end'
+          : middle - TIP_WIDTH / 2 >= panel.left && middle + TIP_WIDTH / 2 <= panel.right
+            ? 'center'
+            : 'start';
+  }
 
   const holdFinishedBar = () => new Promise((resolve) => setTimeout(resolve, 800));
 
@@ -188,7 +208,40 @@
           <SpaceTypeLogo type={selectedType.value} size={40} />
           <h3 class="type-summary-title">{selectedType.label}</h3>
           {#if selectedType.version}<span class="type-version">{versionText(selectedType.version)}</span>{/if}
-          {#if selectedType.beta}<span class="beta-badge">Beta</span>{/if}
+          {#if selectedType.tracksHackatime}
+            <Tooltip text={TRACKING_TIP} align={tipAlign.track} labelled>
+              <button
+                type="button"
+                class="tracking-badge"
+                aria-label={`Tracks your time. ${TRACKING_TIP}`}
+                onpointerenter={(event) => placeTip('track', event)}
+                onfocus={(event) => placeTip('track', event)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg
+                >Tracks time
+              </button>
+            </Tooltip>
+          {/if}
+          {#if selectedType.beta}
+            <Tooltip text={BETA_TIP} align={tipAlign.beta} labelled>
+              <button
+                type="button"
+                class="beta-badge badge-button"
+                aria-label={`Beta. ${BETA_TIP}`}
+                onpointerenter={(event) => placeTip('beta', event)}
+                onfocus={(event) => placeTip('beta', event)}>Beta</button
+              >
+            </Tooltip>
+          {/if}
         </div>
         <p class="type-summary-text">
           {selectedType.details &&
@@ -198,16 +251,10 @@
             : selectedType.description}
         </p>
 
-        {#if selectedType.beta}
-          <p class="type-summary-note">This space type is in beta, so things may still change or break.</p>
-        {/if}
-
         {#if selectedType.tracksHackatime && userData.user.hackatime_available && !userData.user.hackatime_linked}
           <div class="warn-message">Connect Hackatime in Settings to track the time you spend in this space.</div>
         {:else if selectedType.tracksHackatime && !userData.user.has_hackatime_key}
           <div class="warn-message">Hackatime tracking isn't set up for your account yet.</div>
-        {:else if selectedType.tracksHackatime}
-          <p class="type-summary-note">Time you spend in this space is tracked on Hackatime.</p>
         {/if}
 
         <div class="form-group">
