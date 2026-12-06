@@ -2,6 +2,7 @@ import pg from '../../lib/db.js';
 import { buildTemplateSnapshot, deleteSnapshot } from '../../integrations/vercel-sandbox.js';
 import { logger } from '../../lib/logger.js';
 import { DEFAULT_REGION, REGION_IDS } from './regions.js';
+import { betaOverrides } from './type-settings.repo.js';
 
 const TEMPLATE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const TABLE = 'space_type_templates';
@@ -80,7 +81,7 @@ export const listTemplates = async (configs) => {
 };
 
 export const listSpaceTypes = async (configs) => {
-  const templates = await templatesByKey();
+  const [templates, betas] = await Promise.all([templatesByKey(), betaOverrides()]);
 
   return Object.entries(configs).map(([type, config]) => {
     const gui = config.kind === 'gui';
@@ -94,7 +95,7 @@ export const listSpaceTypes = async (configs) => {
       title: config.title,
       category: config.category ?? 'Other',
       kind: config.kind,
-      beta: Boolean(config.beta),
+      beta: betas.has(type) ? Boolean(betas.get(type)) : Boolean(config.beta),
       source: gui ? templateSource(config) : null,
       versions: (config.versions ?? []).map((version) => ({
         name: version.name,

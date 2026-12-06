@@ -73,12 +73,12 @@ describe('space regions', { skip: needsDatabase }, () => {
     assert.equal((await templates.findTemplate('blender', config, 'iad1'))?.snapshot_id, 'snap_test_iad1');
     assert.equal(await templates.findTemplate('blender', config, 'bom1'), null);
 
-    const types = catalog.availableSpaceTypes({}, ready, new Map(), 'iad1');
+    const types = catalog.availableSpaceTypes({}, { readyRegions: ready, region: 'iad1' });
     const blender = types.find((type) => type.value === 'blender');
     assert.equal(blender.ready, true);
     assert.deepEqual(blender.readyRegions, ['iad1']);
     assert.equal(
-      catalog.availableSpaceTypes({}, ready, new Map(), 'arn1').find((t) => t.value === 'blender').ready,
+      catalog.availableSpaceTypes({}, { readyRegions: ready, region: 'arn1' }).find((t) => t.value === 'blender').ready,
       false,
     );
   });

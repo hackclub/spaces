@@ -30,9 +30,15 @@ export const githubTarget = (config) => {
 
 export const hasBetaAccess = (user) => Boolean(user?.beta_access || user?.is_superadmin);
 
-export const availableSpaceTypes = (user, readyRegions = new Map(), versions = new Map(), region = null) =>
+export const isBeta = (type, betas = new Map()) =>
+  betas.has(type) ? Boolean(betas.get(type)) : Boolean(spaceConfigs[type]?.beta);
+
+export const availableSpaceTypes = (
+  user,
+  { readyRegions = new Map(), versions = new Map(), region = null, betas = new Map() } = {},
+) =>
   Object.entries(spaceConfigs)
-    .filter(([, config]) => !config.beta || hasBetaAccess(user))
+    .filter(([value]) => !isBeta(value, betas) || hasBetaAccess(user))
     .map(([value, config]) => ({
       value,
       label: config.title,
@@ -40,7 +46,7 @@ export const availableSpaceTypes = (user, readyRegions = new Map(), versions = n
       details: config.about ?? config.description,
       kind: config.kind,
       category: config.category ?? 'Other',
-      beta: Boolean(config.beta),
+      beta: isBeta(value, betas),
       tracksHackatime: config.kind === 'editor' || Boolean(config.hackatime),
       github: Boolean(githubTarget(config)),
       repo: config.kind === 'editor' || Boolean(config.repo),

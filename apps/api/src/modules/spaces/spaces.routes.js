@@ -2,6 +2,7 @@ import express from 'express';
 import { createSpace, startSpace, stopSpace, deleteSpace } from './lifecycle.service.js';
 import { getSpaceStatus, getUserSpaces, spaceOpenLink, lockedError } from './spaces.service.js';
 import { availableSpaceTypes, spaceConfigs } from './catalog.js';
+import { betaOverrides } from './type-settings.repo.js';
 import { readyTemplateRegions, templateVersions } from './templates.service.js';
 import { regionFromRequest, regionList } from './regions.js';
 import { findOwnedSpace, toggleOwnedFavorite, renameOwnedSpace } from './spaces.repo.js';
@@ -38,14 +39,15 @@ router.get(['/:spaceId/status', '/status/:spaceId'], spaceOpsLimiter, async (req
 router.get('/types', async (req, res) => {
   const { user } = req;
   const suggestedRegion = regionFromRequest(req);
-  const [readyRegions, versions] = await Promise.all([
+  const [readyRegions, versions, betas] = await Promise.all([
     readyTemplateRegions(spaceConfigs).catch(() => new Map()),
     templateVersions(spaceConfigs).catch(() => new Map()),
+    betaOverrides(),
   ]);
   res.json({
     success: true,
     data: {
-      types: availableSpaceTypes(user, readyRegions, versions, suggestedRegion),
+      types: availableSpaceTypes(user, { readyRegions, versions, region: suggestedRegion, betas }),
       regions: regionList(),
       suggestedRegion,
     },

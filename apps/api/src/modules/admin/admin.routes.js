@@ -1,5 +1,5 @@
 import express from 'express';
-import { requirePermission, requireSuperadmin, requireRoleGranting } from './admin.middleware.js';
+import { requirePermission, requirePermissions, requireSuperadmin, requireRoleGranting } from './admin.middleware.js';
 import {
   getUserRoles,
   canManageUser,
@@ -8,7 +8,8 @@ import {
   isStaffRole,
 } from '../roles/permissions.service.js';
 import { adminDeleteSpace, adminStopSpace } from '../spaces/lifecycle.service.js';
-import { spaceConfigs } from '../spaces/catalog.js';
+import { spaceConfigs, isBeta } from '../spaces/catalog.js';
+import { betaOverrides, setTypeBeta } from '../spaces/type-settings.repo.js';
 import { findSpaceById } from '../spaces/spaces.repo.js';
 import { listTemplates, rebuildTemplates, listSpaceTypes } from '../spaces/templates.service.js';
 import {
@@ -585,6 +586,30 @@ read('/templates')(requirePermission('templates.manage'), async (req, res) => {
 read('/space-types')(requirePermission('templates.manage'), async (req, res) => {
   res.status(200).json({ success: true, data: await listSpaceTypes(spaceConfigs) });
 });
+
+router.post(
+  '/space-types/:type/beta',
+  requirePermissions('templates.manage', 'beta.manage'),
+  validate({ body: z.object({ beta: flag('Beta must be true or false') }) }),
+  async (req, res) => {
+    const { type } = req.params;
+    const config = Object.hasOwn(spaceConfigs, type) ? spaceConfigs[type] : null;
+    if (!config) throw new NotFound('Space type not found');
+
+    const from = isBeta(type, await betaOverrides());
+    const { beta } = req.body;
+    if (from !== beta) {
+      await setTypeBeta(type, beta, { codeDefault: Boolean(config.beta), userId: req.user.id });
+      await logAdminAction(req.user, 'space_type.beta', { details: { type, title: config.title, from, to: beta } });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: beta ? `${config.title} is now in beta` : `${config.title} is now available to everyone`,
+      data: await listSpaceTypes(spaceConfigs),
+    });
+  },
+);
 
 router.post(
   '/templates/rebuild',

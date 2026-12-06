@@ -58,9 +58,11 @@ test('every permission named in the API reference exists', () => {
   for (const { method, path, operation } of documented) {
     const permission = operation['x-permission'];
     if (permission === undefined) continue;
-    assert.ok(
-      PERMISSION_KEYS.has(permission) || ['superadmin', 'role grants'].includes(permission),
-      `${method.toUpperCase()} ${path} names ${permission}`,
-    );
+    for (const key of [permission].flat()) {
+      assert.ok(
+        PERMISSION_KEYS.has(key) || ['superadmin', 'role grants'].includes(key),
+        `${method.toUpperCase()} ${path} names ${key}`,
+      );
+    }
   }
 });

@@ -18,6 +18,9 @@ const requireRole = (allowed, message) => async (req, res, next) => {
 export const requirePermission = (permission) =>
   requireRole((user, permissions) => permissions.has(permission), "You don't have permission to do that");
 
+export const requirePermissions = (...keys) =>
+  requireRole((user, permissions) => keys.every((key) => permissions.has(key)), "You don't have permission to do that");
+
 export const requireRoleGranting = requireRole(
   (user, permissions, grants) => user.is_superadmin || grants.length > 0,
   "You don't have permission to do that",

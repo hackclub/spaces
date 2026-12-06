@@ -2085,6 +2085,52 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/space-types/{type}/beta:
+    post:
+      tags: [Admin]
+      summary: Make a space type beta, or launch it for everyone
+      description: Needs both permissions. A beta type is only listed for, and can only be created by, people with beta access; spaces people already have keep working. Setting a type back to the value in its code removes the override.
+      x-permission: [templates.manage, beta.manage]
+      parameters:
+        - name: type
+          in: path
+          required: true
+          description: Space type key
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [beta]
+              properties:
+                beta: { type: boolean }
+      responses:
+        '200':
+          description: Message and every space type with its new beta state
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminSpaceType'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/logs:
     get:
       tags: [Admin]

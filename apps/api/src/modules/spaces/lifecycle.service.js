@@ -26,7 +26,8 @@ import {
   hackatimeMachineFor,
   clearHackatimeKey,
 } from '../../integrations/vercel-sandbox.js';
-import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes } from './catalog.js';
+import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
+import { betaOverrides } from './type-settings.repo.js';
 import { syncSpaceGithub, signSpaceOut } from './space-github.service.js';
 import { currentGithubLogin } from '../oauth/github.service.js';
 import {
@@ -229,9 +230,10 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
   const typeLower = type.toLowerCase();
 
   const config = spaceConfigs[typeLower];
-  if (!config || (config.beta && !hasBetaAccess(user))) {
+  const betas = await betaOverrides();
+  if (!config || (isBeta(typeLower, betas) && !hasBetaAccess(user))) {
     throw new BadRequest('Invalid space type', {
-      data: { validTypes: availableSpaceTypes(user).map((spaceType) => spaceType.value) },
+      data: { validTypes: availableSpaceTypes(user, { betas }).map((spaceType) => spaceType.value) },
     });
   }
 
