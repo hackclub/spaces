@@ -843,7 +843,13 @@
 }
 
 kbd.space-menu-hint {
-  padding: 1px 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 2px 6px 0;
+  line-height: 1;
   border: 1px solid var(--ui-border-soft);
   border-radius: 4px;
   font-family: inherit;
