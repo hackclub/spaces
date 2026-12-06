@@ -29,7 +29,7 @@ export default {
   description: 'KiCad PCB Design',
   hackatime: true,
   build: {
-    tag: `spaces-kicad-hackatime:${KICAD_HACKATIME_VERSION}-1`,
+    tag: `spaces-kicad-hackatime:${KICAD_HACKATIME_VERSION}-2`,
     dockerfile: renderImageFile(image('Dockerfile'), {
       values: {
         BASE_IMAGE: IMAGES.kicad,
@@ -39,6 +39,7 @@ export default {
       files: {
         tracker: image('kicad_hackatime.py'),
         service: image('hackatime-service.sh'),
+        locks: image('clear-locks.sh'),
       },
     }),
   },
