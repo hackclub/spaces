@@ -47,7 +47,7 @@
       all[(moves[event.key] + all.length) % all.length].focus();
     } else if (event.key === 'Delete') {
       event.preventDefault();
-      remove({ focusConfirm: true });
+      remove();
     } else if (event.key === 'Tab') {
       close(true);
     }
@@ -68,9 +68,9 @@
     }
   }
 
-  function remove(options = {}) {
+  function remove() {
     close(true);
-    ondelete?.(options);
+    ondelete?.({ focusConfirm: true });
   }
 
   onDestroy(() => clearTimeout(copiedTimer));
@@ -121,7 +121,7 @@
         role="menuitem"
         tabindex="-1"
         aria-keyshortcuts="Delete"
-        onclick={() => remove()}
+        onclick={remove}
       >
         <span class="space-menu-label"
           ><svg class="space-menu-icon" viewBox="0 0 24 24" aria-hidden="true"

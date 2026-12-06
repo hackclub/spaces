@@ -97,7 +97,14 @@
         <button type="button" class="btn btn-secondary" bind:this={cancelButton} onclick={cancel} disabled={busy}
           >Cancel</button
         >
-        <button type="button" class="btn btn-danger" bind:this={confirmButton} onclick={confirm} disabled={busy}>
+        <button
+          type="button"
+          class="btn btn-danger"
+          class:default-action={request.focusConfirm}
+          bind:this={confirmButton}
+          onclick={confirm}
+          disabled={busy}
+        >
           {#if busy}<span class="spinner" aria-hidden="true"></span>{request.busyLabel ||
               request.confirmLabel}{:else}{request.confirmLabel}{/if}
         </button>
@@ -127,6 +134,11 @@
     border-radius: 50%;
     background: color-mix(in srgb, var(--red) 13%, transparent);
     color: var(--red);
+  }
+
+  .default-action:focus {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 2px;
   }
 
   .warn {
