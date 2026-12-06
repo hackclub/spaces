@@ -1,12 +1,17 @@
 <script>
   import { onMount } from 'svelte';
-  import { listSpaceTypes } from '../api/admin.js';
+  import { errorMessage } from '../api/client.js';
+  import { listSpaceTypes, setSpaceTypeBeta } from '../api/admin.js';
+  import { confirmAction } from '../confirm.svelte.js';
   import { formatDateTime } from '../dates.js';
   import { templateRebuild, rebuildTemplate } from '../../stores/templateRebuild.svelte.js';
+
+  let { canSetBeta = false } = $props();
 
   let types = $state([]);
   let loading = $state(true);
   let error = $state('');
+  let betaMessage = $state('');
 
   $effect(() => {
     if (templateRebuild.types) {
@@ -54,6 +59,29 @@
     }
   }
 
+  async function toggleBeta(item) {
+    const beta = !item.beta;
+    betaMessage = '';
+    await confirmAction({
+      title: beta ? `Make ${item.title} beta?` : `Launch ${item.title} for everyone?`,
+      message: beta
+        ? `Only beta testers will see ${item.title} when they create a space. Spaces people already have keep working.`
+        : `Everyone will see ${item.title} when they create a space, not only beta testers.`,
+      confirmLabel: beta ? 'Make beta' : 'Launch',
+      busyLabel: beta ? 'Making beta...' : 'Launching...',
+      icon: 'warning',
+      action: async () => {
+        try {
+          const result = await setSpaceTypeBeta(item.type, beta);
+          types = result.data;
+          betaMessage = result.message;
+        } catch (err) {
+          throw new Error(errorMessage(err, 'Something went wrong. Try again in a moment.'), { cause: err });
+        }
+      },
+    });
+  }
+
   onMount(load);
 </script>
 
@@ -73,6 +101,7 @@
   </div>
 
   {#if templateRebuild.message}<p class="note result">{templateRebuild.message}</p>{/if}
+  {#if betaMessage}<p class="note result" role="status">{betaMessage}</p>{/if}
 
   {#if loading}
     <p class="note">Loading space types...</p>
@@ -149,15 +178,22 @@
                 {/if}
               </td>
               <td>
-                {#if item.template}
-                  <button
-                    class="btn btn-secondary btn-sm"
-                    onclick={() => rebuildTemplate(item.type, item.title)}
-                    disabled={templateRebuild.running !== ''}
-                  >
-                    {templateRebuild.running === item.type ? 'Rebuilding...' : 'Rebuild'}
-                  </button>
-                {/if}
+                <div class="actions">
+                  {#if item.template}
+                    <button
+                      class="btn btn-secondary btn-sm"
+                      onclick={() => rebuildTemplate(item.type, item.title)}
+                      disabled={templateRebuild.running !== ''}
+                    >
+                      {templateRebuild.running === item.type ? 'Rebuilding...' : 'Rebuild'}
+                    </button>
+                  {/if}
+                  {#if canSetBeta}
+                    <button class="btn btn-secondary btn-sm" onclick={() => toggleBeta(item)}>
+                      {item.beta ? 'Launch for everyone' : 'Make beta'}
+                    </button>
+                  {/if}
+                </div>
               </td>
             </tr>
           {/each}
@@ -301,5 +337,12 @@
     font-family: var(--font-mono, monospace);
     font-size: var(--font-size-sm);
     color: var(--ui-text-secondary);
+  }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
   }
 </style>

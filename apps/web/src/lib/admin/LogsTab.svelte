@@ -28,6 +28,7 @@
     'space.release': 'Stopped space after moderation',
     'hackatime.import': 'Imported old server Hackatime time',
     rebuild_templates: 'Rebuilt space type templates',
+    'space_type.beta': 'Changed whether a space type is beta',
   };
 
   let entries = $state([]);
@@ -114,6 +115,8 @@
         return '';
       case 'hackatime.import':
         return `${d.users ?? 0} ${d.users === 1 ? 'person' : 'people'} to import`;
+      case 'space_type.beta':
+        return `${d.title ?? d.type}: ${d.to ? 'made beta' : 'launched for everyone'}`;
       case 'rebuild_templates':
         return (d.templates ?? [])
           .map((template) => {

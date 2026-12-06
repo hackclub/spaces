@@ -142,5 +142,12 @@ export const getLogs = (filters = {}) =>
 
 export const listSpaceTypes = () => unwrap(api.GET('/admin/space-types'), 'Failed to load space types');
 
+/**
+ * @param {string} type
+ * @param {boolean} beta
+ */
+export const setSpaceTypeBeta = (type, beta) =>
+  unwrap(api.POST('/admin/space-types/{type}/beta', { params: { path: { type } }, body: { beta } }), FALLBACK);
+
 /** @param {string} [type] */
 export const rebuildTemplates = (type) => unwrap(api.POST('/admin/templates/rebuild', { body: type ? { type } : {} }));

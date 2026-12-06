@@ -371,7 +371,7 @@
       {/if}
 
       {#if activeTab === 'types' && can('templates.manage')}
-        <SpaceTypesTab />
+        <SpaceTypesTab canSetBeta={can('beta.manage')} />
       {/if}
 
       {#if activeTab === 'logs' && can('logs.view')}
