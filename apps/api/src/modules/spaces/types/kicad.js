@@ -1,17 +1,47 @@
+import { renderImageFile } from '../images.js';
 import { IMAGES } from '../../../integrations/sandbox-tools.js';
-import { linuxserverVersions, selkiesDesktopEnv, openboxResetFiles } from './shared.js';
+import {
+  WAKATIME_CLI_VERSION,
+  WAKATIME_CLI_SHA256,
+  linuxserverVersions,
+  wakatimeCliVersion,
+  selkiesDesktopEnv,
+  openboxResetFiles,
+} from './shared.js';
+
+const KICAD_HACKATIME_VERSION = '0.1.0';
+const image = (name) => new URL(`../../../../../space-runtime/images/kicad/${name}`, import.meta.url);
 
 export default {
   kind: 'gui',
   category: 'PCB design',
   image: IMAGES.kicad,
-  versions: linuxserverVersions('KiCad', 'docker-kicad'),
+  versions: [
+    ...linuxserverVersions('KiCad', 'docker-kicad'),
+    { name: 'KiCad Hackatime', current: KICAD_HACKATIME_VERSION, note: 'built into the image' },
+    wakatimeCliVersion(),
+  ],
   label: 'KiCad',
   title: 'KiCad',
   summary: 'PCB design software',
   about:
-    'KiCad is a free and open-source electronics design suite for drawing schematics and laying out printed circuit boards, with 3D board previews and Gerber files for manufacturing.',
+    'KiCad is a free and open-source electronics design suite for drawing schematics and laying out printed circuit boards, with 3D board previews and Gerber files for manufacturing. The time you spend in the schematic, PCB, symbol and footprint editors is tracked on Hackatime.',
   description: 'KiCad PCB Design',
+  hackatime: true,
+  build: {
+    tag: `spaces-kicad-hackatime:${KICAD_HACKATIME_VERSION}-1`,
+    dockerfile: renderImageFile(image('Dockerfile'), {
+      values: {
+        BASE_IMAGE: IMAGES.kicad,
+        WAKATIME_CLI_VERSION,
+        WAKATIME_CLI_SHA256,
+      },
+      files: {
+        tracker: image('kicad_hackatime.py'),
+        service: image('hackatime-service.sh'),
+      },
+    }),
+  },
   env: { ...selkiesDesktopEnv(), RESTART_APP: 'true' },
   resetFiles: openboxResetFiles(),
 };
