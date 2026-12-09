@@ -1,0 +1,80 @@
+(() => {
+  if (window.__spacesPing) return;
+  window.__spacesPing = true;
+
+  const COMPACT_KEY = 'spaces-ping-compact';
+  const host = document.createElement('div');
+  const root = host.attachShadow({ mode: 'open' });
+  const style = document.createElement('style');
+  style.textContent = `
+    :host { all: initial; position: fixed; top: 3px; left: 32px; z-index: 2147483000; }
+    button { display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border: 0; border-radius: 10px;
+      background: rgba(17, 17, 23, 0.72); color: #fff; font: 600 12px/1 system-ui, sans-serif;
+      font-variant-numeric: tabular-nums; cursor: pointer; opacity: 0.85; }
+    button:hover, button:focus-visible { opacity: 1; }
+    button:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 1px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #8a8a99; }
+    .good .dot { background: #33d17a; }
+    .ok .dot { background: #f5c211; }
+    .bad .dot { background: #ff5a5f; }
+    .compact { padding: 0 6px; }
+    .compact .ms { display: none; }
+  `;
+  const button = document.createElement('button');
+  button.type = 'button';
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  const text = document.createElement('span');
+  text.className = 'ms';
+  text.textContent = '…';
+  button.append(dot, text);
+  root.append(style, button);
+
+  const samples = [];
+  let compact = localStorage.getItem(COMPACT_KEY) === '1';
+  let latest;
+
+  const median = (values) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+
+  const render = () => {
+    const quality = latest == null ? 'bad' : latest < 175 ? 'good' : latest < 300 ? 'ok' : 'bad';
+    const reading = latest == null ? 'Connection lost' : `Ping ${Math.round(latest)} ms`;
+    button.className = `${quality}${compact ? ' compact' : ''}`;
+    text.textContent = latest == null ? 'Offline' : `${Math.round(latest)} ms`;
+    button.title = `${reading}. Click to ${compact ? 'show' : 'hide'} the number.`;
+    button.setAttribute('aria-label', button.title);
+  };
+
+  const measure = async () => {
+    if (document.hidden) return;
+    const started = performance.now();
+    try {
+      const response = await fetch(`/__spaces/ping?t=${Date.now()}`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(String(response.status));
+      samples.push(performance.now() - started);
+      if (samples.length > 5) samples.shift();
+      latest = median(samples);
+    } catch {
+      samples.length = 0;
+      latest = null;
+    }
+    render();
+  };
+
+  button.addEventListener('click', (event) => {
+    compact = !compact;
+    localStorage.setItem(COMPACT_KEY, compact ? '1' : '0');
+    render();
+    if (event.detail > 0) button.blur();
+  });
+
+  const mount = () => document.body.append(host);
+  if (document.body) mount();
+  else document.addEventListener('DOMContentLoaded', mount, { once: true });
+  render();
+  measure();
+  setInterval(measure, 2000);
+})();

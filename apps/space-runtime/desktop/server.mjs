@@ -1,3 +1,4 @@
+import fs from 'fs';
 import http from 'http';
 import net from 'net';
 import { ENTER_PATH, createSpaceLogin } from '../shared/space-login.mjs';
@@ -9,6 +10,23 @@ const SECRET = process.env.SPACE_PASSWORD || '';
 const USERNAME = process.env.DESKTOP_USERNAME || 'abc';
 const UPSTREAM_BASIC_AUTH = process.env.UPSTREAM_BASIC_AUTH !== '0';
 const DASHBOARD_URL = process.env.DASHBOARD_URL || 'https://spaces.hackclub.com';
+
+const PING_PATH = '/__spaces/ping';
+const PING_SCRIPT_PATH = '/__spaces/ping.js';
+const PING_TAG = `<script src="${PING_SCRIPT_PATH}" defer></script>`;
+
+const PING_SCRIPT = fs.readFileSync(new URL('./ping.js', import.meta.url), 'utf8');
+
+const withPing = (html) => {
+  if (html.includes(PING_TAG)) return html;
+  if (/<\/head>/i.test(html)) return html.replace(/<\/head>/i, `${PING_TAG}</head>`);
+  if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, `${PING_TAG}</body>`);
+  return html + PING_TAG;
+};
+
+const isPage = (req, url) =>
+  req.method === 'GET' &&
+  (req.headers['sec-fetch-dest'] === 'document' || url.pathname === '/' || url.pathname.endsWith('.html'));
 
 const upstreamAuth = `Basic ${Buffer.from(`${USERNAME}:${SECRET}`).toString('base64')}`;
 const { loggedIn, handleEnter, sendPage, withoutSessionCookie } = createSpaceLogin({
@@ -72,19 +90,49 @@ const server = http.createServer((req, res) => {
     return res.end('Open this space from your Spaces dashboard first.');
   }
 
+  if (url.pathname === PING_PATH) {
+    res.writeHead(204, { 'Cache-Control': 'no-store' });
+    return res.end();
+  }
+
+  if (url.pathname === PING_SCRIPT_PATH) {
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(PING_SCRIPT);
+  }
+
+  const page = isPage(req, url);
+  const headers = upstreamHeaders(req);
+  if (page) delete headers['accept-encoding'];
+
   const upstream = http.request(
     {
       host: TARGET_HOST,
       port: TARGET_PORT,
       method: req.method,
       path: req.url,
-      headers: upstreamHeaders(req),
+      headers,
     },
     (response) => {
       const headers = { ...response.headers };
       delete headers['www-authenticate'];
-      res.writeHead(response.statusCode, headers);
-      response.pipe(res);
+      const html = /text\/html/i.test(headers['content-type'] ?? '') && !headers['content-encoding'];
+      if (!page || !html || response.statusCode !== 200) {
+        res.writeHead(response.statusCode, headers);
+        response.pipe(res);
+        return;
+      }
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('error', () => res.destroy());
+      response.on('end', () => {
+        const body = withPing(Buffer.concat(chunks).toString('utf8'));
+        delete headers.etag;
+        delete headers['last-modified'];
+        delete headers['transfer-encoding'];
+        headers['content-length'] = Buffer.byteLength(body);
+        res.writeHead(response.statusCode, headers);
+        res.end(body);
+      });
     },
   );
   upstream.on('error', () => {

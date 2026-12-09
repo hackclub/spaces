@@ -15,7 +15,12 @@ const nodeFiles = [
   'apps/space-runtime/shared/**/*.mjs',
 ];
 
-const browserFiles = ['apps/web/src/**/*.{js,svelte}', 'apps/web/public/*.js', 'apps/space-runtime/love/*.js'];
+const browserFiles = [
+  'apps/web/src/**/*.{js,svelte}',
+  'apps/web/public/*.js',
+  'apps/space-runtime/love/*.js',
+  'apps/space-runtime/desktop/*.js',
+];
 
 export default [
   { ignores: ['**/dist/', 'apps/web/public/love/', 'apps/space-runtime/images/'] },
