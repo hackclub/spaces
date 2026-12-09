@@ -5151,7 +5151,7 @@ components:
               description: People who signed in with this event's code
     EventAttendee:
       type: object
-      required: [id, username, email, first_signed_in_at, last_signed_in_at, spaces]
+      required: [id, username, email, email_verified, first_signed_in_at, last_signed_in_at, spaces]
       properties:
         id:
           type: integer
@@ -5159,6 +5159,8 @@ components:
           type: string
         email:
           type: string
+        email_verified:
+          type: boolean
         first_signed_in_at:
           type: string
           format: date-time

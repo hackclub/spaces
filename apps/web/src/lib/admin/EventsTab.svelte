@@ -14,8 +14,8 @@
   let error = $state('');
   let notice = $state('');
   let creating = $state(false);
-  /** @returns {{ name: string, code: string, status: EventStatus }} */
-  const emptyDraft = () => ({ name: '', code: '', status: 'Upcoming' });
+  /** @returns {{ name: string, code: string, status: EventStatus, maxPeople: string }} */
+  const emptyDraft = () => ({ name: '', code: '', status: 'Upcoming', maxPeople: '' });
   let draft = $state(emptyDraft());
   let saving = $state('');
   let editing = $state(null);
@@ -25,11 +25,20 @@
   let copied = $state('');
   let copiedTimer;
 
-  const signInLink = (code) => `${window.location.origin}/signin/event?code=${encodeURIComponent(code)}`;
+  const joinLink = (code) => `${window.location.origin}/join?code=${encodeURIComponent(code)}`;
+  const capOf = (value) => {
+    const number = Number(String(value).trim());
+    return String(value).trim() && Number.isInteger(number) && number > 0 ? number : null;
+  };
 
   const ORDER = { Active: 0, Upcoming: 1, Ended: 2 };
   const sorted = $derived(
-    [...events].sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name)),
+    [...events].sort(
+      (a, b) =>
+        ORDER[a.status] - ORDER[b.status] ||
+        (Date.parse(b.endedAt ?? '') || 0) - (Date.parse(a.endedAt ?? '') || 0) ||
+        a.name.localeCompare(b.name),
+    ),
   );
 
   function say(message) {
@@ -58,6 +67,7 @@
     try {
       const body = { name: draft.name.trim(), status: draft.status };
       if (draft.code.trim()) body.code = draft.code.trim();
+      if (capOf(draft.maxPeople)) body.maxPeople = capOf(draft.maxPeople);
       const result = await createEvent(body);
       events = [...events, result.data];
       say(`${result.data.name} created with code ${result.data.code}.`);
@@ -86,21 +96,29 @@
   }
 
   function changeStatus(item, status) {
-    save(item, { status }, (event) =>
-      status === 'Active'
-        ? `${event.name} is active. Its code works now.`
-        : `${event.name} is ${status.toLowerCase()}. Its code no longer lets people sign in.`,
-    );
+    save(item, { status }, (event) => {
+      if (status === 'Active') return `${event.name} is active. Its code works now.`;
+      if (status === 'Ended' && event.accessEndsAt) {
+        return `${event.name} has ended. Its code no longer works, and people who joined keep access until ${formatDateTime(event.accessEndsAt)}.`;
+      }
+      return `${event.name} is ${status.toLowerCase()}. Its code no longer works.`;
+    });
   }
 
   function startEditing(item) {
-    editing = { id: item.id, name: item.name, code: item.code };
+    editing = {
+      id: item.id,
+      name: item.name,
+      code: item.code,
+      maxPeople: item.maxPeople ? String(item.maxPeople) : '',
+    };
   }
 
   async function saveEdit(item) {
     const changes = {};
     if (editing.name.trim() !== item.name) changes.name = editing.name.trim();
     if (editing.code.trim().toUpperCase() !== item.code) changes.code = editing.code.trim();
+    if (capOf(editing.maxPeople) !== (item.maxPeople ?? null)) changes.maxPeople = capOf(editing.maxPeople);
     if (!Object.keys(changes).length) {
       editing = null;
       return;
@@ -119,7 +137,7 @@
     try {
       attendees = (await listEventAttendees(item.id)).data.attendees;
     } catch (err) {
-      fail(err, "Couldn't load who signed in.");
+      fail(err, "Couldn't load who joined.");
     } finally {
       attendeesLoading = false;
     }
@@ -149,7 +167,7 @@
 
   async function copyLink(item) {
     try {
-      await navigator.clipboard.writeText(signInLink(item.code));
+      await navigator.clipboard.writeText(joinLink(item.code));
       copied = item.id;
       clearTimeout(copiedTimer);
       copiedTimer = setTimeout(() => (copied = ''), 1500);
@@ -169,9 +187,9 @@
     <div>
       <h2>Events</h2>
       <p class="note">
-        People at an active event can sign in with its code and an emailed code, then create spaces without Hack Club
-        verification or a club. Codes only work while their event is Active. Events are kept in the Events table in
-        Airtable.
+        People join an active event with its code, a username and an email. They can create and start spaces without
+        Hack Club verification or a club until 2 days after the event ends. Codes only work while their event is Active.
+        Events are kept in the Events table in Airtable.
       </p>
     </div>
     {#if !creating}
@@ -200,6 +218,19 @@
           autocomplete="off"
           spellcheck="false"
           placeholder="Made up for you"
+        />
+      </label>
+      <label class="field">
+        <span class="field-label">Max people <span class="optional">(optional)</span></span>
+        <input
+          class="form-input"
+          type="number"
+          min="1"
+          max="100000"
+          step="1"
+          inputmode="numeric"
+          bind:value={draft.maxPeople}
+          placeholder="No limit"
         />
       </label>
       <label class="field">
@@ -270,7 +301,7 @@
                 <td>
                   <code class="code">{item.code}</code>
                   <button class="link-button copy" type="button" onclick={() => copyLink(item)}>
-                    {copied === item.id ? 'Link copied' : 'Copy sign-in link'}
+                    {copied === item.id ? 'Link copied' : 'Copy join link'}
                   </button>
                 </td>
               {/if}
@@ -284,6 +315,12 @@
                 >
                   {#each STATUSES as status (status)}<option value={status}>{status}</option>{/each}
                 </select>
+                {#if item.status === 'Ended' && item.accessEndsAt}
+                  <span class="access-until">
+                    {Date.parse(item.accessEndsAt) > Date.now() ? 'Access until' : 'Access ended'}
+                    {formatDateTime(item.accessEndsAt)}
+                  </span>
+                {/if}
               </td>
               <td>
                 <button
@@ -295,6 +332,26 @@
                   {item.attendees}
                   {item.attendees === 1 ? 'person' : 'people'}
                 </button>
+                {#if editing?.id === item.id}
+                  <label class="cap-edit">
+                    <span>Max people</span>
+                    <input
+                      class="form-input cap-input"
+                      type="number"
+                      min="1"
+                      max="100000"
+                      step="1"
+                      inputmode="numeric"
+                      placeholder="No limit"
+                      bind:value={editing.maxPeople}
+                    />
+                  </label>
+                {:else if item.maxPeople}
+                  <span class="cap" class:full={item.attendees >= item.maxPeople}>
+                    {item.attendees >= item.maxPeople ? 'Full' : 'of'}
+                    {item.maxPeople} max
+                  </span>
+                {/if}
               </td>
               <td>
                 <div class="actions">
@@ -320,16 +377,16 @@
               <tr class="attendees-row">
                 <td colspan="5">
                   {#if attendeesLoading}
-                    <p class="note">Loading who signed in...</p>
+                    <p class="note">Loading who joined...</p>
                   {:else if !attendees.length}
-                    <p class="note">Nobody has signed in with this code yet.</p>
+                    <p class="note">Nobody has joined with this code yet.</p>
                   {:else}
                     <table class="attendees">
                       <thead>
                         <tr>
                           <th>Username</th>
                           <th>Email</th>
-                          <th>First signed in</th>
+                          <th>Joined</th>
                           <th>Last signed in</th>
                           <th>Spaces</th>
                           <th><span class="visually-hidden">Actions</span></th>
@@ -339,7 +396,10 @@
                         {#each attendees as person (person.id)}
                           <tr>
                             <td>{person.username}</td>
-                            <td class="email">{person.email}</td>
+                            <td class="email">
+                              {person.email}
+                              {#if !person.email_verified}<span class="unconfirmed">Unconfirmed</span>{/if}
+                            </td>
                             <td>{formatDateTime(person.first_signed_in_at)}</td>
                             <td>{formatDateTime(person.last_signed_in_at)}</td>
                             <td>{person.spaces}</td>
@@ -403,7 +463,7 @@
 
   .new-event {
     display: grid;
-    grid-template-columns: minmax(180px, 2fr) minmax(140px, 1fr) minmax(120px, 0.8fr) auto;
+    grid-template-columns: minmax(180px, 2fr) minmax(140px, 1fr) minmax(110px, 0.7fr) minmax(120px, 0.8fr) auto;
     align-items: end;
     gap: 12px;
     margin: 12px 0;
@@ -517,6 +577,43 @@
 
   .people {
     font-variant-numeric: tabular-nums;
+  }
+
+  .cap,
+  .access-until {
+    display: block;
+    margin-top: 4px;
+    font-size: var(--font-size-xs);
+    color: var(--ui-text-muted);
+  }
+
+  .cap.full {
+    color: var(--ui-danger);
+    font-weight: bold;
+  }
+
+  .cap-edit {
+    display: grid;
+    gap: 4px;
+    margin-top: 6px;
+    font-size: var(--font-size-xs);
+    color: var(--ui-text-muted);
+  }
+
+  .cap-input {
+    min-height: 32px;
+    padding-block: 4px;
+  }
+
+  .unconfirmed {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border: 1px solid var(--ui-border);
+    border-radius: 999px;
+    font-size: var(--font-size-xs);
+    color: var(--ui-text-muted);
+    white-space: nowrap;
   }
 
   .actions {

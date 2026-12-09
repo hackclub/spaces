@@ -119,11 +119,14 @@
       case 'hackatime.import':
         return `${d.users ?? 0} ${d.users === 1 ? 'person' : 'people'} to import`;
       case 'event.create':
-        return `${d.name} (${d.code}, ${d.status})`;
+        return `${d.name} (${[d.code, d.status, d.maxPeople && `max ${d.maxPeople} people`].filter(Boolean).join(', ')})`;
       case 'event.update':
         return [
           d.name,
-          ...Object.entries(d.changes ?? {}).map(([key, change]) => `${key} ${change.from} → ${change.to}`),
+          ...Object.entries(d.changes ?? {}).map(
+            ([key, change]) =>
+              `${key === 'maxPeople' ? 'max people' : key} ${change.from ?? 'none'} → ${change.to ?? 'none'}`,
+          ),
         ].join(', ');
       case 'event.remove_attendee':
         return `${d.username} from ${d.name}`;

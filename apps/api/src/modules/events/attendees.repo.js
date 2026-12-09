@@ -24,6 +24,7 @@ export const listAttendees = (eventId) =>
       'u.id',
       'u.username',
       'u.email',
+      pg.raw('u.email_verified_at is not null as email_verified'),
       'a.first_signed_in_at',
       'a.last_signed_in_at',
       pg.raw('coalesce(s.spaces, 0)::int as spaces'),

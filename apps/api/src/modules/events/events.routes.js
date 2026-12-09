@@ -57,7 +57,13 @@ router.post(
   async (req, res) => {
     const event = await createEvent(req.body);
     await logAdminAction(req.user, 'event.create', {
-      details: { event_id: event.id, name: event.name, code: event.code, status: event.status },
+      details: {
+        event_id: event.id,
+        name: event.name,
+        code: event.code,
+        status: event.status,
+        maxPeople: event.maxPeople,
+      },
     });
     res.status(201).json({ success: true, message: `${event.name} created`, data: { ...event, attendees: 0 } });
   },

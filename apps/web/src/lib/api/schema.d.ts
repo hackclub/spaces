@@ -6344,6 +6344,7 @@ export interface components {
             id: number;
             username: string;
             email: string;
+            email_verified: boolean;
             /** Format: date-time */
             first_signed_in_at: string;
             /** Format: date-time */
