@@ -106,7 +106,7 @@ export interface paths {
         put?: never;
         /**
          * Email a sign-in code
-         * @description Codes are sent to any email, but only club members and people with an active event code can use them to sign in (see POST /users/login). With `eventCode`, the code must belong to an active event.
+         * @description Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, which must be verified, and only a masked version of the address comes back (`w****@h*******.com`).
          */
         post: {
             parameters: {
@@ -117,7 +117,7 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Email"];
             responses: {
-                /** @description Code sent; echoes the normalized (trimmed, lowercased) email. */
+                /** @description Code sent. For an email, echoes the normalized (trimmed, lowercased) email; for a username, a masked version of the account's email. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -130,14 +130,16 @@ export interface paths {
                             data: {
                                 /** Format: email */
                                 email: string;
+                            } | {
+                                masked_email: string;
                             };
                         };
                     };
                 };
                 400: components["responses"]["BadRequest"];
-                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
-                503: components["responses"]["Unavailable"];
             };
         };
         delete?: never;
@@ -190,9 +192,9 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
-                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
-                503: components["responses"]["Unavailable"];
             };
         };
         delete?: never;
@@ -268,7 +270,7 @@ export interface paths {
         put?: never;
         /**
          * Create an account with an emailed code and sign in
-         * @description Email sign-in is for club members who are not leaders, and for anyone with the code of an active event. Without `eventCode`, everyone who is not a club member gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead, and Spaces looks up your club after you sign in. With `eventCode`, the code must belong to an active event (403 with `code: event_inactive` otherwise), and the sign-in is recorded as attendance at that event.
+         * @description Creates an account from an emailed code. Only club members who are not leaders can sign up by email; everyone else gets 403 with `code: use_hackclub` and signs up with Hack Club Auth instead. The new account gets a made-up username to change after signing in. Spaces looks up your club after you sign up.
          */
         post: {
             parameters: {
@@ -283,7 +285,6 @@ export interface paths {
                         /** Format: email */
                         email: string;
                         verificationCode: components["schemas"]["Code"];
-                        eventCode?: components["schemas"]["EventCode"];
                     };
                 };
             };
@@ -326,7 +327,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with an emailed code
-         * @description Email sign-in is for club members who are not leaders, and for anyone with the code of an active event. Without `eventCode`, everyone who is not a club member gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead, and Spaces looks up your club after you sign in. With `eventCode`, the code must belong to an active event (403 with `code: event_inactive` otherwise), and the sign-in is recorded as attendance at that event.
+         * @description Signs in with an emailed code, by email or username. Any account with a verified email can sign in this way. An account made at an event whose email isn't verified yet gets it verified by this sign-in, unless several such accounts share the email (409 `email_ambiguous`). 404 with `code: no_account` means no account uses the email.
          */
         post: {
             parameters: {
@@ -5924,6 +5925,8 @@ export interface components {
             sizeBytes: number | null;
             version: string | null;
         };
+        /** @description An email (anything with @) or a username */
+        SignInIdentifier: string;
         /** @description An event's code. Case, spaces and dashes are ignored. */
         EventCode: string;
         /**
@@ -6119,19 +6122,15 @@ export interface components {
         Email: {
             content: {
                 "application/json": {
-                    /** Format: email */
-                    email: string;
-                    eventCode?: components["schemas"]["EventCode"];
+                    identifier: components["schemas"]["SignInIdentifier"];
                 };
             };
         };
         EmailCode: {
             content: {
                 "application/json": {
-                    /** Format: email */
-                    email: string;
+                    identifier: components["schemas"]["SignInIdentifier"];
                     verificationCode: components["schemas"]["Code"];
-                    eventCode?: components["schemas"]["EventCode"];
                 };
             };
         };

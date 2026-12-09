@@ -48,7 +48,7 @@
     resendNotice = '';
     loading = true;
     try {
-      await requestLoginCode({ email });
+      await requestLoginCode({ identifier: email });
       step = 'verify';
       startResendCooldown();
     } catch (err) {
@@ -64,7 +64,7 @@
     resendNotice = '';
     resending = true;
     try {
-      await requestLoginCode({ email });
+      await requestLoginCode({ identifier: email });
       resendNotice = 'Code sent';
       startResendCooldown();
     } catch (err) {
@@ -87,7 +87,7 @@
     useHackClub = false;
     loading = true;
     try {
-      await login({ email, verificationCode: verificationCode.trim() });
+      await login({ identifier: email, verificationCode: verificationCode.trim() });
       onauthenticated?.();
     } catch (err) {
       if (err.status === 404) {

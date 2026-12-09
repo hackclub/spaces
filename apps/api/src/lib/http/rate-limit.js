@@ -16,9 +16,9 @@ export const ipKey = (req) => `ip:${ipKeyGenerator(req.ip)}`;
 export const requesterKey = (req) => (req.user?.id ? `user:${req.user.id}` : ipKey(req));
 
 export const anonymousKey = (req) => {
-  const email = req.body?.email;
-  if (typeof email === 'string' && email.length <= 254) {
-    return `email:${email.trim().toLowerCase()}`;
+  const given = req.body?.email ?? req.body?.identifier;
+  if (typeof given === 'string' && given.length <= 254) {
+    return `email:${given.trim().toLowerCase()}`;
   }
 
   return ipKey(req);

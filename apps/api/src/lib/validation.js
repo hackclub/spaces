@@ -11,6 +11,18 @@ export const maskEmail = (email) => {
   return `${email[0]}***${email.slice(at)}`;
 };
 
+const stars = (count) => '*'.repeat(Math.min(Math.max(count, 2), 10));
+
+export const maskSignInEmail = (address) => {
+  const at = address.lastIndexOf('@');
+  const name = address.slice(0, at);
+  const domain = address.slice(at + 1);
+  const dot = domain.indexOf('.');
+  const label = dot === -1 ? domain : domain.slice(0, dot);
+  const ending = dot === -1 ? '' : domain.slice(dot);
+  return `${name[0]}${stars(name.length - 1)}@${label[0]}${stars(label.length - 1)}${ending}`;
+};
+
 export const likePattern = (text) => `%${text.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 
 export function normalizeEmail(email) {

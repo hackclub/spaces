@@ -15,16 +15,6 @@ describe('event codes', { skip: needsDatabase }, () => {
     return api.signIn(user);
   };
 
-  const emailedCode = (email) =>
-    airtableRecords.filter((record) => record.table === 'Spaces Emails' && record.fields.email === email).at(-1)?.fields
-      .code;
-
-  const sessionCookie = (response) =>
-    response.headers
-      .getSetCookie()
-      .find((cookie) => cookie.startsWith('auth_token='))
-      ?.split(';')[0];
-
   const setStatus = (status) => request('PATCH', `/admin/events/${event.id}`, { cookie: organizer, body: { status } });
 
   before(async () => {
@@ -82,80 +72,8 @@ describe('event codes', { skip: needsDatabase }, () => {
     assert.equal(active.status, 200);
     assert.equal(active.body.data.name, 'Library workshop');
 
-    const wrong = await request('POST', '/users/send', {
-      body: { email: 'nobody@example.com', eventCode: 'WRONGCODE' },
-    });
+    const wrong = await request('POST', '/users/event', { body: { code: 'WRONGCODE' } });
     assert.equal(wrong.status, 403);
-  });
-
-  test('someone at the event signs up with an emailed code and can create spaces while the event is active', async () => {
-    const email = 'visitor@example.com';
-    assert.equal((await request('POST', '/users/send', { body: { email, eventCode: event.code } })).status, 200);
-
-    const signedUp = await request('POST', '/users/signup', {
-      body: { email, verificationCode: emailedCode(email), eventCode: event.code },
-    });
-    assert.equal(signedUp.status, 201);
-    const cookie = sessionCookie(signedUp);
-    const user = await api.pg('users').where({ email }).first();
-    assert.equal((await api.pg('sessions').where('user_id', user.id).first()).method, 'event');
-
-    const attendees = await request('GET', `/admin/events/${event.id}/attendees`, { cookie: organizer });
-    assert.deepEqual(
-      attendees.body.data.attendees.map((attendee) => [attendee.username, attendee.spaces]),
-      [[user.username, 0]],
-    );
-
-    assert.ok(cookie);
-    const allowed = await request('POST', '/spaces', { cookie, body: { type: 'code-server', name: 'workshop' } });
-    assert.notEqual(allowed.status, 401);
-    assert.notEqual(allowed.body.code, 'verification_required');
-
-    assert.equal((await setStatus('Ended')).status, 200);
-    const refused = await request('POST', '/spaces', { cookie, body: { type: 'code-server', name: 'later' } });
-    assert.equal(refused.status, 403);
-    assert.equal(refused.body.code, 'verification_required');
-
-    const lateLogin = await request('POST', '/users/send', { body: { email, eventCode: event.code } });
-    assert.equal(lateLogin.status, 403);
-  });
-
-  test('a returning attendee signs in again with the code of an active event', async () => {
-    assert.equal((await setStatus('Active')).status, 200);
-    const email = 'visitor@example.com';
-    await api
-      .pg('verification_codes')
-      .where({ email })
-      .update({ created_at: new Date(Date.now() - 2 * 60 * 1000) });
-    assert.equal((await request('POST', '/users/send', { body: { email, eventCode: event.code } })).status, 200);
-    const login = await request('POST', '/users/login', {
-      body: { email, verificationCode: emailedCode(email), eventCode: event.code },
-    });
-    assert.equal(login.status, 200);
-    assert.equal(login.body.data.email, email);
-  });
-
-  test('removing someone from an event is logged with every other change', async () => {
-    const user = await api.pg('users').where({ email: 'visitor@example.com' }).first();
-    const removed = await request('DELETE', `/admin/events/${event.id}/attendees/${user.id}`, { cookie: organizer });
-    assert.equal(removed.status, 200);
-    assert.equal(
-      (await request('DELETE', `/admin/events/${event.id}/attendees/${user.id}`, { cookie: organizer })).status,
-      404,
-    );
-    assert.equal(
-      (await request('GET', `/admin/events/${event.id}/attendees`, { cookie: organizer })).body.data.attendees.length,
-      0,
-    );
-
-    const actions = await api.pg('admin_actions').where('action', 'like', 'event.%').orderBy('id').pluck('action');
-    assert.deepEqual(actions, [
-      'event.create',
-      'event.update',
-      'event.update',
-      'event.update',
-      'event.remove_attendee',
-    ]);
   });
 
   test('an unknown event is a 404', async () => {

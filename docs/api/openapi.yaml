@@ -94,13 +94,13 @@ paths:
     post:
       tags: [Sign-in]
       summary: Email a sign-in code
-      description: Codes are sent to any email, but only club members and people with an active event code can use them to sign in (see POST /users/login). With `eventCode`, the code must belong to an active event.
+      description: "Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, which must be verified, and only a masked version of the address comes back (`w****@h*******.com`)."
       security: []
       requestBody:
         $ref: '#/components/requestBodies/Email'
       responses:
         '200':
-          description: Code sent; echoes the normalized (trimmed, lowercased) email.
+          description: Code sent. For an email, echoes the normalized (trimmed, lowercased) email; for a username, a masked version of the account's email.
           content:
             application/json:
               schema:
@@ -115,17 +115,22 @@ paths:
                   message:
                     type: string
                   data:
-                    type: object
-                    required:
-                      - email
-                    properties:
-                      email:
-                        type: string
-                        format: email
+                    oneOf:
+                      - type: object
+                        required: [email]
+                        properties:
+                          email:
+                            type: string
+                            format: email
+                      - type: object
+                        required: [masked_email]
+                        properties:
+                          masked_email:
+                            type: string
         '400': { $ref: '#/components/responses/BadRequest' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-        '503': { $ref: '#/components/responses/Unavailable' }
   /users/event:
     post:
       tags: [Sign-in]
@@ -160,9 +165,9 @@ paths:
                     properties:
                       name: { type: string }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-        '503': { $ref: '#/components/responses/Unavailable' }
   /users/username/check:
     post:
       tags: [Sign-in]
@@ -214,7 +219,6 @@ paths:
               properties:
                 email: { type: string, format: email }
                 verificationCode: { $ref: '#/components/schemas/Code' }
-                eventCode: { $ref: '#/components/schemas/EventCode' }
       responses:
         '201':
           description: Account created and signed in; the new account.
@@ -240,7 +244,7 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503':
           $ref: '#/components/responses/Unavailable'
-      description: 'Email sign-in is for club members who are not leaders, and for anyone with the code of an active event. Without `eventCode`, everyone who is not a club member gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead, and Spaces looks up your club after you sign in. With `eventCode`, the code must belong to an active event (403 with `code: event_inactive` otherwise), and the sign-in is recorded as attendance at that event.'
+      description: 'Creates an account from an emailed code. Only club members who are not leaders can sign up by email; everyone else gets 403 with `code: use_hackclub` and signs up with Hack Club Auth instead. The new account gets a made-up username to change after signing in. Spaces looks up your club after you sign up.'
   /users/login:
     post:
       tags: [Sign-in]
@@ -270,10 +274,11 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503':
           $ref: '#/components/responses/Unavailable'
-      description: 'Email sign-in is for club members who are not leaders, and for anyone with the code of an active event. Without `eventCode`, everyone who is not a club member gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead, and Spaces looks up your club after you sign in. With `eventCode`, the code must belong to an active event (403 with `code: event_inactive` otherwise), and the sign-in is recorded as attendance at that event.'
+      description: "Signs in with an emailed code, by email or username. Any account with a verified email can sign in this way. An account made at an event whose email isn't verified yet gets it verified by this sign-in, unless several such accounts share the email (409 `email_ambiguous`). 404 with `code: no_account` means no account uses the email."
   /users/signout:
     post:
       tags: [Sign-in]
@@ -4843,6 +4848,11 @@ components:
           type:
             - string
             - 'null'
+    SignInIdentifier:
+      type: string
+      minLength: 1
+      maxLength: 254
+      description: An email (anything with @) or a username
     EventCode:
       type: string
       minLength: 1
@@ -5119,21 +5129,19 @@ components:
         application/json:
           schema:
             type: object
-            required: [email]
+            required: [identifier]
             properties:
-              email: { type: string, format: email }
-              eventCode: { $ref: '#/components/schemas/EventCode' }
+              identifier: { $ref: '#/components/schemas/SignInIdentifier' }
     EmailCode:
       required: true
       content:
         application/json:
           schema:
             type: object
-            required: [email, verificationCode]
+            required: [identifier, verificationCode]
             properties:
-              email: { type: string, format: email }
+              identifier: { $ref: '#/components/schemas/SignInIdentifier' }
               verificationCode: { $ref: '#/components/schemas/Code' }
-              eventCode: { $ref: '#/components/schemas/EventCode' }
     Profile:
       required: true
       content:

@@ -14,6 +14,9 @@ export const findUserById = (id) => pg('users').where({ id }).first();
 
 export const findUserByEmail = (email) => pg('users').where('email', email).whereNotNull('email_verified_at').first();
 
+export const findUnverifiedUsersByEmail = (email) =>
+  pg('users').where({ email }).whereNull('email_verified_at').orderBy('id');
+
 export const findUserByUsername = (username) =>
   pg('users')
     .whereRaw('lower(username) = ?', [String(username).trim().toLowerCase()])

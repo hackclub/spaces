@@ -76,7 +76,7 @@ describe('sign-in and sessions', { skip: needsDatabase }, () => {
   });
 
   const emailCode = async (email) => {
-    assert.equal((await request('POST', '/users/send', { body: { email } })).status, 200);
+    assert.equal((await request('POST', '/users/send', { body: { identifier: email } })).status, 200);
     const record = airtableRecords.findLast((entry) => entry.fields.email === email);
     return String(record.fields.code);
   };
@@ -99,7 +99,9 @@ describe('sign-in and sessions', { skip: needsDatabase }, () => {
     assert.equal(me.email, 'new@example.com');
     assert.equal(me.club.name, 'Maker Club');
 
-    const again = await request('POST', '/users/login', { body: { email: 'new@example.com', verificationCode: code } });
+    const again = await request('POST', '/users/login', {
+      body: { identifier: 'new@example.com', verificationCode: code },
+    });
     assert.equal(again.status, 400);
   });
 
@@ -119,7 +121,7 @@ describe('sign-in and sessions', { skip: needsDatabase }, () => {
     assert.equal(Number((await api.pg('users').where('email', 'race@example.com').count('* as count'))[0].count), 1);
   });
 
-  test('people who are not club members are sent to Hack Club Auth, and their code still works there later', async () => {
+  test('people who are not club members are sent to Hack Club Auth to sign up, and existing accounts sign in with their email', async () => {
     const code = await emailCode('outsider@example.com');
 
     const signup = await request('POST', '/users/signup', {
@@ -132,10 +134,9 @@ describe('sign-in and sessions', { skip: needsDatabase }, () => {
     await api.createUser({ email: 'existing@example.com', hackclub_id: 'ident!existing' });
     const existingCode = await emailCode('existing@example.com');
     const login = await request('POST', '/users/login', {
-      body: { email: 'existing@example.com', verificationCode: existingCode },
+      body: { identifier: 'existing@example.com', verificationCode: existingCode },
     });
-    assert.equal(login.status, 403);
-    assert.equal(login.body.code, 'use_hackclub');
+    assert.equal(login.status, 200);
   });
 
   test('club leaders are sent to Hack Club Auth', async () => {
@@ -153,7 +154,7 @@ describe('sign-in and sessions', { skip: needsDatabase }, () => {
     await api.createUser({ email: 'member@example.com' });
     const code = await emailCode('member@example.com');
     const login = await request('POST', '/users/login', {
-      body: { email: 'member@example.com', verificationCode: code },
+      body: { identifier: 'member@example.com', verificationCode: code },
     });
     assert.equal(login.status, 200);
   });
