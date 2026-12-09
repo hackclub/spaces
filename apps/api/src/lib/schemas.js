@@ -83,3 +83,9 @@ export const flag = (message) => z.boolean(message);
 export const reason = z.string('Give a reason').trim().max(1000, 'Keep the reason under 1000 characters');
 
 export { z };
+
+export const eventCode = z
+  .string('Enter the event code')
+  .trim()
+  .min(1, 'Enter the event code')
+  .max(64, "That event code isn't right");

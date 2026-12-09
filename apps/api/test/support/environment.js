@@ -23,6 +23,19 @@ class FakeAirtableTable {
   async destroy(ids) {
     return ids.map((id) => ({ id }));
   }
+
+  select() {
+    return {
+      all: async () => airtableRecords.filter((record) => record.table === this.name),
+    };
+  }
+
+  async update(id, fields) {
+    const record = airtableRecords.find((row) => row.table === this.name && row.id === id);
+    if (!record) throw Object.assign(new Error('Record not found'), { statusCode: 404 });
+    record.fields = { ...record.fields, ...fields };
+    return record;
+  }
 }
 
 class FakeAirtable {

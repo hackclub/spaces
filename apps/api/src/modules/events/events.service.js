@@ -1,0 +1,102 @@
+import crypto from 'crypto';
+import { createRecord, listRecords, updateRecord } from '../../integrations/airtable.js';
+import { Conflict, NotFound, ServiceUnavailable } from '../../lib/errors.js';
+import { logger } from '../../lib/logger.js';
+import { attendeeCounts, attendsAny, recordAttendance } from './attendees.repo.js';
+
+export const EVENTS_TABLE = 'Events';
+export const EVENT_STATUSES = ['Upcoming', 'Active', 'Ended'];
+
+const CACHE_MS = 15 * 1000;
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CODE_LENGTH = 8;
+
+let cache = null;
+
+export const normalizeEventCode = (code) =>
+  String(code ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+
+export const generateEventCode = () =>
+  Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)]).join('');
+
+const toEvent = (record) => ({
+  id: record.id,
+  name: String(record.fields.Name ?? '').trim(),
+  code: normalizeEventCode(record.fields.Code),
+  status: EVENT_STATUSES.includes(record.fields.Status) ? record.fields.Status : 'Upcoming',
+});
+
+const forget = () => {
+  cache = null;
+};
+
+export const listEvents = async ({ fresh = false } = {}) => {
+  if (!fresh && cache && Date.now() - cache.at < CACHE_MS) return cache.events;
+  try {
+    const events = (await listRecords(EVENTS_TABLE)).map(toEvent);
+    cache = { at: Date.now(), events };
+    return events;
+  } catch (err) {
+    logger.error('Failed to load events from Airtable', { err });
+    throw new ServiceUnavailable("Couldn't load events right now. Please try again in a few minutes.");
+  }
+};
+
+export const findActiveEvent = async (code) => {
+  const wanted = normalizeEventCode(code);
+  if (!wanted) return null;
+  const events = await listEvents();
+  return events.find((event) => event.code === wanted && event.status === 'Active') ?? null;
+};
+
+export const activeEventIds = async () =>
+  (await listEvents()).filter((event) => event.status === 'Active').map((event) => event.id);
+
+export const attendsActiveEvent = async (userId) => attendsAny(userId, await activeEventIds());
+
+export const noteAttendance = (event, userId) => recordAttendance(event.id, userId, event.name);
+
+export const listEventsWithAttendees = async () => {
+  const [events, counts] = await Promise.all([listEvents({ fresh: true }), attendeeCounts()]);
+  return events.map((event) => ({ ...event, attendees: counts.get(event.id) ?? 0 }));
+};
+
+const requireUniqueCode = (events, code, exceptId = null) => {
+  if (events.some((event) => event.code === code && event.id !== exceptId)) {
+    throw new Conflict('Another event already uses that code. Pick a different one.');
+  }
+};
+
+export const createEvent = async ({ name, code, status }) => {
+  const events = await listEvents({ fresh: true });
+  const finalCode = normalizeEventCode(code) || generateEventCode();
+  requireUniqueCode(events, finalCode);
+  const record = await createRecord(EVENTS_TABLE, { Name: name, Code: finalCode, Status: status });
+  forget();
+  return toEvent(record);
+};
+
+export const findEvent = async (eventId) => {
+  const event = (await listEvents({ fresh: true })).find((item) => item.id === eventId);
+  if (!event) throw new NotFound('Event not found');
+  return event;
+};
+
+export const updateEvent = async (eventId, changes) => {
+  const events = await listEvents({ fresh: true });
+  const current = events.find((event) => event.id === eventId);
+  if (!current) throw new NotFound('Event not found');
+  const fields = {};
+  if (changes.name !== undefined) fields.Name = changes.name;
+  if (changes.status !== undefined) fields.Status = changes.status;
+  if (changes.code !== undefined) {
+    const code = normalizeEventCode(changes.code);
+    requireUniqueCode(events, code, eventId);
+    fields.Code = code;
+  }
+  const record = await updateRecord(EVENTS_TABLE, eventId, fields);
+  forget();
+  return { before: current, after: toEvent(record) };
+};

@@ -10,10 +10,14 @@ const base = (tableName) => {
 
 const DELETE_BATCH_SIZE = 10;
 
-export const createRecord = async (tableName, fields) => {
-  const record = await base(tableName).create(fields);
-  return { id: record.id };
-};
+const plain = (record) => ({ id: record.id, fields: { ...record.fields } });
+
+export const createRecord = async (tableName, fields) => plain(await base(tableName).create(fields));
+
+export const listRecords = async (tableName) => (await base(tableName).select({ pageSize: 100 }).all()).map(plain);
+
+export const updateRecord = async (tableName, recordId, fields) =>
+  plain(await base(tableName).update(recordId, fields));
 
 export const deleteRecords = async (tableName, recordIds) => {
   for (let start = 0; start < recordIds.length; start += DELETE_BATCH_SIZE) {

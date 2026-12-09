@@ -29,6 +29,7 @@ import {
 } from '../../integrations/vercel-sandbox.js';
 import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
 import { betaOverrides } from './type-settings.repo.js';
+import { attendsActiveEvent } from '../events/events.service.js';
 import { syncSpaceGithub, signSpaceOut } from './space-github.service.js';
 import { currentGithubLogin } from '../oauth/github.service.js';
 import {
@@ -217,11 +218,12 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
 
   if (!(await hasPermission(user, 'spaces.skip_verification'))) {
     const membership = await getUserPrimaryMembership(user.id);
-    if (!membership) {
+    const atEvent = !membership && (await attendsActiveEvent(user.id).catch(() => false));
+    if (!membership && !atEvent) {
       const verificationStatus = await ensureHackclubVerified(user);
       if (!isVerifiedStatus(verificationStatus)) {
         throw new Forbidden(
-          'You must be a verified Hack Club member or a club member to create a space. Please link your Hack Club account and complete verification, or link to a club.',
+          'You must be a verified Hack Club member, a club member or signed in with an active event code to create a space. Please link your Hack Club account and complete verification, or link to a club.',
           { code: 'verification_required' },
         );
       }

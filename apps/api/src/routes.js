@@ -11,6 +11,7 @@ import hackatimeOauth from './modules/oauth/hackatime.routes.js';
 import githubOauth from './modules/oauth/github.routes.js';
 import clubs from './modules/clubs/clubs.routes.js';
 import cron from './modules/cron/cron.routes.js';
+import events from './modules/events/events.routes.js';
 
 const router = express.Router();
 
@@ -20,6 +21,7 @@ router.use('/users/', sessions);
 router.use('/users/', auth);
 router.use('/admin/moderation/', moderation);
 router.use('/admin/roles/', roles);
+router.use('/admin/events/', events);
 router.use('/admin/', admin);
 router.use('/oauth/hackatime/', hackatimeOauth);
 router.use('/oauth/github/', githubOauth);
