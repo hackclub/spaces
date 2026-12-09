@@ -12,6 +12,7 @@ import { config as appConfig } from '../../lib/config.js';
 import {
   GUI_PORT,
   GUI_VCPUS,
+  matchVcpus,
   sandboxNameFor,
   createSandbox,
   findSandbox,
@@ -387,6 +388,7 @@ export const startSpace = async (actor, spaceId) => {
     const secret = newSpaceSecret();
 
     const config = configFor(space.type);
+    if (config?.kind === 'gui') await matchVcpus(sandbox, config.vcpus ?? GUI_VCPUS);
     user.hackatime_api_key = await hackatimeKey;
 
     const access_url = await startSpaceApp(sandbox, space, secret, {

@@ -404,6 +404,17 @@ export const startCodeServer = async (sandbox, { password, workspacePath }) => {
 
 export const GUI_PORT = 3000;
 export const GUI_VCPUS = 2;
+
+export const matchVcpus = async (sandbox, vcpus) => {
+  if (!vcpus || sandbox.vcpus === vcpus) return false;
+  try {
+    await sandbox.update({ resources: { vcpus } });
+    return true;
+  } catch (err) {
+    logger.error(`Failed to resize ${sandbox.name} to ${vcpus} vCPUs`, { err });
+    return false;
+  }
+};
 export const GUI_USERNAME = 'abc';
 const GUI_CONFIG_PATH = `${SANDBOX_ROOT}/config`;
 const GUI_CONTAINER = 'space-app';

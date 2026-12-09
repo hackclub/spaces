@@ -22,6 +22,7 @@ export default {
   about:
     'Blender is a free and open-source 3D creation suite for modeling, sculpting, animation, rendering and video editing.',
   description: 'Blender 3D',
+  vcpus: 4,
   hackatime: true,
   versions: [
     ...linuxserverVersions('Blender', 'docker-blender'),
