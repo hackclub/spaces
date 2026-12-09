@@ -163,6 +163,42 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /users/username/check:
+    post:
+      tags: [Sign-in]
+      summary: Check whether a username can be chosen
+      description: Checks the format, reserved names and names already taken or reserved, ignoring case. Rate-limited per network.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username]
+              properties:
+                username: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Whether the username is available, and why not when it isn't.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [available]
+                    properties:
+                      available: { type: boolean }
+                      code:
+                        enum: [username_invalid, username_unavailable, username_taken]
+                      message: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /users/signup:
     post:
       tags: [Sign-in]

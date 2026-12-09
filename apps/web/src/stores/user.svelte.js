@@ -3,6 +3,7 @@ import { getMe } from '../lib/api/users.js';
 /**
  * @typedef {object} User
  * @property {string} username
+ * @property {'choose' | 'can_change' | 'locked'} username_state
  * @property {string} email
  * @property {string | null} slack_display_name
  * @property {string | null} slack_avatar_url

@@ -1,7 +1,13 @@
 import express from 'express';
 import { sendEmail } from './verification.service.js';
 import { checkCode, useCode, signUpWithCode, accountData } from './signup.service.js';
-import { sendCodeIpLimiter, sendCodeGlobalLimiter, authLimiter, accountIpLimiter } from '../../lib/http/rate-limit.js';
+import {
+  sendCodeIpLimiter,
+  sendCodeGlobalLimiter,
+  authLimiter,
+  accountIpLimiter,
+  usernameCheckLimiter,
+} from '../../lib/http/rate-limit.js';
 import { validate } from '../../lib/http/validate.js';
 import { z, email, verificationCode, eventCode } from '../../lib/schemas.js';
 import { getRequestToken } from './auth.middleware.js';
@@ -10,6 +16,7 @@ import { Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { checkLeaderStatus, checkMemberStatus, syncClubMembership } from '../clubs/clubs.service.js';
 import { findUserByEmail } from '../users/users.repo.js';
 import { findActiveEvent, noteAttendance } from '../events/events.service.js';
+import { usernameProblem } from '../users/username.service.js';
 import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
@@ -64,6 +71,19 @@ const afterSignIn = async (user, event) => {
 
 const findClub = (userId) =>
   syncClubMembership(userId).catch((err) => logger.error(`Failed to check the club of user ${userId}`, { err }));
+
+router.post(
+  '/username/check',
+  usernameCheckLimiter,
+  validate({ body: z.object({ username: z.string('Choose a username').max(64) }) }),
+  async (req, res) => {
+    const problem = await usernameProblem(req.body.username);
+    res.status(200).json({
+      success: true,
+      data: problem ? { available: false, code: problem.code, message: problem.message } : { available: true },
+    });
+  },
+);
 
 router.post('/event', authLimiter, validate({ body: z.object({ code: eventCode }) }), async (req, res) => {
   const event = await requireActiveEvent(req.body.code);

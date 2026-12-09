@@ -13,12 +13,10 @@
 
   let step = $state('email');
   let email = $state('');
-  let username = $state('');
   let verificationCode = $state('');
   let error = $state('');
   let useHackClub = $state(false);
   let loading = $state(false);
-  let needsAccount = $state(false);
   let resending = $state(false);
   let resendNotice = $state('');
   let resendCooldown = $state(0);
@@ -82,7 +80,6 @@
     useHackClub = false;
     resendNotice = '';
     verificationCode = '';
-    needsAccount = false;
   }
 
   async function handleLogin() {
@@ -94,10 +91,10 @@
       onauthenticated?.();
     } catch (err) {
       if (err.status === 404) {
-        needsAccount = true;
-      } else {
-        showError(err, "Couldn't sign you in.");
+        await handleSignup();
+        return;
       }
+      showError(err, "Couldn't sign you in.");
     } finally {
       loading = false;
     }
@@ -108,7 +105,7 @@
     useHackClub = false;
     loading = true;
     try {
-      await signup({ email, username, verificationCode: verificationCode.trim() });
+      await signup({ email, verificationCode: verificationCode.trim() });
       onauthenticated?.();
     } catch (err) {
       showError(err, "Couldn't create your account.");
@@ -164,21 +161,14 @@
           </form>
         {:else}
           <div class="verification-notice">
-            {#if needsAccount}
-              <p class="verification-title">Create your account</p>
-              <p class="verification-text">
-                No account uses <strong>{email}</strong> yet. Choose a username to finish.
-              </p>
-            {:else}
-              <p class="verification-title">Check your email</p>
-              <p class="verification-text">We sent a code to <strong>{email}</strong></p>
-            {/if}
+            <p class="verification-title">Check your email</p>
+            <p class="verification-text">We sent a code to <strong>{email}</strong></p>
           </div>
 
           <form
             onsubmit={(event) => {
               event.preventDefault();
-              (needsAccount ? handleSignup : handleLogin)();
+              handleLogin();
             }}
           >
             <div class="form-group">
@@ -195,22 +185,6 @@
                 placeholder="6-digit code"
               />
             </div>
-
-            {#if needsAccount}
-              <div class="form-group">
-                <label class="form-label" for="username">Username</label>
-                <input
-                  class="form-input"
-                  id="username"
-                  type="text"
-                  autocomplete="username"
-                  bind:value={username}
-                  required
-                  maxlength="100"
-                  placeholder="Choose a username"
-                />
-              </div>
-            {/if}
 
             {#if error}
               <div class="error-message">{error}</div>
@@ -230,13 +204,9 @@
               <button
                 class="btn btn-primary btn-lg btn-block primary-button"
                 type="submit"
-                disabled={loading || !verificationCode || (needsAccount && !username)}
+                disabled={loading || !verificationCode}
               >
-                {#if needsAccount}
-                  {loading ? 'Creating account...' : 'Create account'}
-                {:else}
-                  {loading ? 'Signing in...' : 'Sign in'}
-                {/if}
+                {loading ? 'Signing in...' : 'Sign in'}
               </button>
 
               <button

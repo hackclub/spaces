@@ -83,6 +83,13 @@ export const accountIpLimiter = limiter({
   message: 'Too many failed attempts from your network. Please try again in 15 minutes.',
 });
 
+export const usernameCheckLimiter = limiter({
+  name: 'username-check-ip',
+  windowMs: 10 * 60 * 1000,
+  max: 60,
+  message: 'Too many username checks. Please wait a few minutes and try again.',
+});
+
 export const oauthLoginLimiter = limiter({
   name: 'oauth-login-ip',
   windowMs: OAUTH_LOGIN_WINDOW_MS,

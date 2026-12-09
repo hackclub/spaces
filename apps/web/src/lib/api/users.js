@@ -19,6 +19,9 @@ export const login = (body) => unwrap(api.POST('/users/login', { body }));
 /** @param {BodyOf<'/users/signup', 'post'>} body */
 export const signup = (body) => unwrap(api.POST('/users/signup', { body }));
 
+/** @param {string} username */
+export const checkUsername = (username) => unwrap(api.POST('/users/username/check', { body: { username } }));
+
 export const getLimits = () => unwrap(api.GET('/users/limits'));
 
 export const listSessions = () => unwrap(api.GET('/users/sessions'));

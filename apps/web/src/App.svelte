@@ -11,6 +11,7 @@
   import { url, navigate, matchRoute, handleOAuthReturn } from './lib/router.js';
   import { theme } from './stores/theme.svelte.js';
   import HackatimePrompt from './lib/HackatimePrompt.svelte';
+  import UsernamePrompt from './lib/UsernamePrompt.svelte';
   import ConfirmDialog from './lib/components/ConfirmDialog.svelte';
   import AppHeader from './lib/components/AppHeader.svelte';
 
@@ -82,7 +83,9 @@
 </script>
 
 {#if ready && signedIn}
-  {#if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== 'settings'}
+  {#if userData.user.username_state === 'choose' && !userData.user.viewing_as}
+    <UsernamePrompt />
+  {:else if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== 'settings'}
     <HackatimePrompt onclose={() => (hackatimePromptClosed = true)} />
   {/if}
   <AppHeader

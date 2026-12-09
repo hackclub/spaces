@@ -64,6 +64,16 @@ describe('usernames', { skip: needsDatabase }, () => {
     assert.equal(await state(first), 'locked');
   });
 
+  test('the availability check explains why a name cannot be used', async () => {
+    const check = async (username) =>
+      (await request('POST', '/users/username/check', { body: { username } })).body.data;
+    assert.deepEqual(await check('fresh_name'), { available: true });
+    assert.equal((await check('NOVA')).code, 'username_taken');
+    assert.equal((await check('pixel_fox')).code, 'username_taken');
+    assert.equal((await check('support')).code, 'username_unavailable');
+    assert.equal((await check('x')).code, 'username_invalid');
+  });
+
   test("made-up names come from the person's name, or user when it is too short or reserved", async () => {
     const { placeholderUsername } = await import('../../src/modules/users/username.service.js');
     assert.match(await placeholderUsername('Wally Smith'), /^wallysmith[0-9a-f]{8}$/);
