@@ -93,7 +93,7 @@ describe('event codes', { skip: needsDatabase }, () => {
     assert.equal((await request('POST', '/users/send', { body: { email, eventCode: event.code } })).status, 200);
 
     const signedUp = await request('POST', '/users/signup', {
-      body: { email, username: 'visitor', verificationCode: emailedCode(email), eventCode: event.code },
+      body: { email, verificationCode: emailedCode(email), eventCode: event.code },
     });
     assert.equal(signedUp.status, 201);
     const cookie = sessionCookie(signedUp);
@@ -103,7 +103,7 @@ describe('event codes', { skip: needsDatabase }, () => {
     const attendees = await request('GET', `/admin/events/${event.id}/attendees`, { cookie: organizer });
     assert.deepEqual(
       attendees.body.data.attendees.map((attendee) => [attendee.username, attendee.spaces]),
-      [['visitor', 0]],
+      [[user.username, 0]],
     );
 
     assert.ok(cookie);
@@ -132,11 +132,11 @@ describe('event codes', { skip: needsDatabase }, () => {
       body: { email, verificationCode: emailedCode(email), eventCode: event.code },
     });
     assert.equal(login.status, 200);
-    assert.equal(login.body.data.username, 'visitor');
+    assert.equal(login.body.data.email, email);
   });
 
   test('removing someone from an event is logged with every other change', async () => {
-    const user = await api.pg('users').where({ username: 'visitor' }).first();
+    const user = await api.pg('users').where({ email: 'visitor@example.com' }).first();
     const removed = await request('DELETE', `/admin/events/${event.id}/attendees/${user.id}`, { cookie: organizer });
     assert.equal(removed.status, 200);
     assert.equal(

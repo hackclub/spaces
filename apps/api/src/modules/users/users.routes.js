@@ -1,6 +1,6 @@
 import express from 'express';
-import { validate, parse } from '../../lib/http/validate.js';
-import { z, username as usernameSchema, hackatimeKey, extensionList } from '../../lib/schemas.js';
+import { validate } from '../../lib/http/validate.js';
+import { z, hackatimeKey, extensionList } from '../../lib/schemas.js';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { resolveAccess, isStaffPermissionList, grantableRoles } from '../roles/permissions.service.js';
 import { githubOAuthConfigured } from '../../integrations/github.js';
@@ -12,15 +12,9 @@ import {
   readHackatimeKey,
   sealHackatimeKey,
 } from '../../integrations/hackatime.js';
-import { Conflict } from '../../lib/errors.js';
-import {
-  countUserSpaces,
-  markHackatimePromptAnswered,
-  findOtherUserByUsername,
-  updateUser,
-  findUserById,
-} from './users.repo.js';
+import { countUserSpaces, markHackatimePromptAnswered, updateUser, findUserById } from './users.repo.js';
 import { THEME_KEYS } from './editor-themes.js';
+import { chooseUsername, usernameState } from './username.service.js';
 import { applyThemeToRunningSpaces } from '../spaces/editor-theme.service.js';
 import { getUserPrimaryMembership } from '../clubs/clubs.service.js';
 
@@ -39,6 +33,7 @@ router.get('/me', requireAuth, async (req, res) => {
     success: true,
     data: {
       username: user.username,
+      username_state: usernameState(user),
       email: user.email,
       slack_display_name: user.slack_display_name || null,
       slack_avatar_url: user.slack_avatar_url || null,
@@ -106,15 +101,8 @@ const updateProfile = async (req, res) => {
 
   const updates = {};
 
-  if (username !== undefined && username.trim() !== user.username) {
-    const newUsername = parse(usernameSchema, username);
-
-    const existingUser = await findOtherUserByUsername(newUsername, user.id);
-
-    if (existingUser) {
-      throw new Conflict('Username already taken');
-    }
-    updates.username = newUsername;
+  if (username !== undefined) {
+    await chooseUsername(user, username);
   }
 
   let replacedHackatimeToken = null;
@@ -151,6 +139,7 @@ const updateProfile = async (req, res) => {
     message: 'Profile updated successfully',
     data: {
       username: updatedUser.username,
+      username_state: usernameState(updatedUser),
       email: updatedUser.email,
       has_hackatime_key: Boolean(updatedUser.hackatime_api_key),
       vscode_extensions: updatedUser.vscode_extensions,

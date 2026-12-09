@@ -174,10 +174,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, username, verificationCode]
+              required: [email, verificationCode]
               properties:
                 email: { type: string, format: email }
-                username: { $ref: '#/components/schemas/Username' }
                 verificationCode: { $ref: '#/components/schemas/Code' }
                 eventCode: { $ref: '#/components/schemas/EventCode' }
       responses:
@@ -2887,7 +2886,11 @@ components:
         requestId: { type: string, description: 'Also in the X-Request-Id header' }
     Username:
       type: string
-      pattern: '^[a-zA-Z0-9_-]{3,30}$'
+      description: 3 to 24 letters, numbers, _ and -. Unique regardless of case, and not a reserved name.
+      pattern: '^[a-zA-Z0-9_-]{3,24}$'
+    UsernameState:
+      enum: [choose, can_change, locked]
+      description: 'choose: the account still has a made-up name and should pick one; can_change: picked, one change left; locked: changed once already'
     Code:
       type: string
       pattern: '^\d{6}$'
@@ -3300,9 +3303,12 @@ components:
         - github_linked
         - github_reconnect
         - club
+        - username_state
       properties:
         username:
           type: string
+        username_state:
+          $ref: '#/components/schemas/UsernameState'
         email:
           type: string
           format: email
@@ -3404,6 +3410,7 @@ components:
       type: object
       required:
         - username
+        - username_state
         - email
         - has_hackatime_key
         - vscode_extensions
@@ -3411,6 +3418,8 @@ components:
       properties:
         username:
           type: string
+        username_state:
+          $ref: '#/components/schemas/UsernameState'
         email:
           type: string
           format: email

@@ -27,10 +27,18 @@ export const ensureHackclubVerified = async (user) => {
   }
 };
 
-export const createUser = async ({ email, username, hackclub = null }) => {
+export const createUser = async ({
+  email,
+  username,
+  usernameChosen = false,
+  emailVerified = true,
+  hackclub = null,
+}) => {
   const [user] = await insertUser({
     email,
     username,
+    username_chosen_at: usernameChosen ? new Date() : null,
+    email_verified_at: emailVerified ? new Date() : null,
     ...(hackclub
       ? {
           hackclub_id: hackclub.id,

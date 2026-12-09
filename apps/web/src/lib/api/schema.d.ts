@@ -226,7 +226,6 @@ export interface paths {
                     "application/json": {
                         /** Format: email */
                         email: string;
-                        username: components["schemas"]["Username"];
                         verificationCode: components["schemas"]["Code"];
                         eventCode?: components["schemas"]["EventCode"];
                     };
@@ -5014,7 +5013,13 @@ export interface components {
             /** @description Also in the X-Request-Id header */
             requestId: string;
         };
+        /** @description 3 to 24 letters, numbers, _ and -. Unique regardless of case, and not a reserved name. */
         Username: string;
+        /**
+         * @description choose: the account still has a made-up name and should pick one; can_change: picked, one change left; locked: changed once already
+         * @enum {unknown}
+         */
+        UsernameState: "choose" | "can_change" | "locked";
         Code: string;
         /** @description One of your spaces. Spaces still being created are left out. A locked space also has `locked: true` and `locked_reason`; an unlocked one has neither key. */
         SpaceListItem: {
@@ -5189,6 +5194,7 @@ export interface components {
         };
         UserMe: {
             username: string;
+            username_state: components["schemas"]["UsernameState"];
             /** Format: email */
             email: string;
             /** @description Slack display name, null when there is no Slack profile. */
@@ -5239,6 +5245,7 @@ export interface components {
         };
         UserProfile: {
             username: string;
+            username_state: components["schemas"]["UsernameState"];
             /** Format: email */
             email: string;
             /** @description Whether a Hackatime API key is saved on the account. */

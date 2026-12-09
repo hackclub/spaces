@@ -25,6 +25,7 @@ export const createUser = async (fields = {}) => {
       email: `person${userCount}@example.com`,
       username: `person${userCount}`,
       hackclub_verification_status: 'verified_eligible',
+      email_verified_at: new Date(),
       ...fields,
     })
     .returning('*');

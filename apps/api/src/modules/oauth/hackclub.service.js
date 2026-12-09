@@ -1,14 +1,13 @@
-import crypto from 'crypto';
 import {
   findUserById,
   findUserByEmail,
-  findUserByUsername,
   findUserByHackclubId,
   findOtherUserByHackclubId,
   findOtherUserByEmail,
   updateUser,
 } from '../users/users.repo.js';
 import { createUser } from '../users/users.service.js';
+import { placeholderUsername } from '../users/username.service.js';
 
 const linkFields = (hackclubId, verificationStatus) => ({
   hackclub_id: hackclubId,
@@ -18,8 +17,11 @@ const linkFields = (hackclubId, verificationStatus) => ({
 
 const linkUser = async (user, { hackclubId, email, verificationStatus }) => {
   const fields = linkFields(hackclubId, verificationStatus);
-  if (user.email !== email && !(await findOtherUserByEmail(email, user.id))) {
+  if (user.email === email) {
+    fields.email_verified_at = user.email_verified_at ?? new Date();
+  } else if (!(await findOtherUserByEmail(email, user.id))) {
     fields.email = email;
+    fields.email_verified_at = new Date();
   }
   await updateUser(user.id, fields);
   return findUserById(user.id);
@@ -60,15 +62,7 @@ const signInOrSignUp = async ({ hackclubId, email, firstName, verificationStatus
     return { user: await linkUser(user, { hackclubId, email, verificationStatus }), hasSession: false };
   }
 
-  let username = firstName.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (username.length < 3) {
-    username = 'user' + crypto.randomBytes(4).toString('hex');
-  }
-
-  const existingUsername = await findUserByUsername(username);
-  if (existingUsername) {
-    username = username + crypto.randomBytes(4).toString('hex');
-  }
+  const username = await placeholderUsername(firstName);
 
   const newUser = await createUser({ email, username, hackclub: { id: hackclubId, verificationStatus } });
 

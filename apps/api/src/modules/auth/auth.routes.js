@@ -3,7 +3,7 @@ import { sendEmail } from './verification.service.js';
 import { checkCode, useCode, signUpWithCode, accountData } from './signup.service.js';
 import { sendCodeIpLimiter, sendCodeGlobalLimiter, authLimiter, accountIpLimiter } from '../../lib/http/rate-limit.js';
 import { validate } from '../../lib/http/validate.js';
-import { z, email, username, verificationCode, eventCode } from '../../lib/schemas.js';
+import { z, email, verificationCode, eventCode } from '../../lib/schemas.js';
 import { getRequestToken } from './auth.middleware.js';
 import { createSession, deleteSession, setSessionCookie } from '../sessions/sessions.service.js';
 import { Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
@@ -95,13 +95,13 @@ router.post(
   '/signup',
   accountIpLimiter,
   authLimiter,
-  validate({ body: z.object({ email, username, verificationCode, eventCode: eventCode.optional() }) }),
+  validate({ body: z.object({ email, verificationCode, eventCode: eventCode.optional() }) }),
   async (req, res) => {
-    const { email, username, verificationCode } = req.body;
+    const { email, verificationCode } = req.body;
 
     const codeId = await checkCode(email, verificationCode);
     const event = await checkAccess(email, req.body.eventCode);
-    const newUser = await signUpWithCode({ email, username, codeId });
+    const newUser = await signUpWithCode({ email, codeId });
     const method = await afterSignIn(newUser, event);
     setSessionCookie(res, await createSession(newUser.id, method, req));
 
