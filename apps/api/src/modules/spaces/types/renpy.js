@@ -42,7 +42,7 @@ export default {
     selkiesBaseVersion(),
   ],
   build: {
-    tag: `spaces-renpy:${RENPY_VERSION}-6`,
+    tag: `spaces-renpy:${RENPY_VERSION}-7`,
     dockerfile: renderImageFile(new URL('../../../../../space-runtime/images/renpy/Dockerfile', import.meta.url), {
       values: {
         BASE_IMAGE: SELKIES_IMAGE,

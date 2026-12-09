@@ -17,4 +17,4 @@ class Editor(renpy.editor.Editor):
             self.args.append(filename)
 
     def end(self, **kwargs):
-        subprocess.Popen(["codium", "--no-sandbox", "--disable-gpu", "--disable-workspace-trust", "--reuse-window"] + self.args)
+        subprocess.Popen(["codium", "--no-sandbox", "--disable-gpu", "--disable-workspace-trust", "--password-store=basic", "--reuse-window"] + self.args)
