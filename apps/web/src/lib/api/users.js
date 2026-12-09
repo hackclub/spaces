@@ -22,6 +22,15 @@ export const signup = (body) => unwrap(api.POST('/users/signup', { body }));
 /** @param {string} username */
 export const checkUsername = (username) => unwrap(api.POST('/users/username/check', { body: { username } }));
 
+export const sendEmailCode = () => unwrap(api.POST('/users/me/email/send'));
+
+/** @param {string} verificationCode */
+export const verifyEmail = (verificationCode) =>
+  unwrap(api.POST('/users/me/email/verify', { body: { verificationCode } }));
+
+/** @param {string} email */
+export const changeEmail = (email) => unwrap(api.PATCH('/users/me/email', { body: { email } }));
+
 export const getLimits = () => unwrap(api.GET('/users/limits'));
 
 export const listSessions = () => unwrap(api.GET('/users/sessions'));

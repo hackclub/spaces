@@ -35,6 +35,7 @@ router.get('/me', requireAuth, async (req, res) => {
       username: user.username,
       username_state: usernameState(user),
       email: user.email,
+      email_verified: Boolean(user.email_verified_at),
       slack_display_name: user.slack_display_name || null,
       slack_avatar_url: user.slack_avatar_url || null,
       is_admin: isStaffPermissionList(permissions) || access.grants.length > 0 || Boolean(access.viewingAs),

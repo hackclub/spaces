@@ -386,6 +386,92 @@ paths:
                   data:
                     $ref: '#/components/schemas/UserProfile'
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /users/me/email:
+    patch:
+      tags: [Account]
+      summary: Change the email of an account whose email isn't verified yet
+      description: For fixing a typo before verifying. Refused with 409 `email_already_verified` once the email is verified, and 409 `email_taken` when another account owns the email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: The new email, still unverified
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/EmailState'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /users/me/email/send:
+    post:
+      tags: [Account]
+      summary: Email a code to confirm the account's email
+      responses:
+        '200':
+          description: Code sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/EmailState'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /users/me/email/verify:
+    post:
+      tags: [Account]
+      summary: Confirm the account's email with the emailed code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verificationCode]
+              properties:
+                verificationCode: { $ref: '#/components/schemas/Code' }
+      responses:
+        '200':
+          description: Email verified
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/EmailState'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /users/limits:
     get:
       tags: [Account]
@@ -3345,11 +3431,15 @@ components:
         - github_reconnect
         - club
         - username_state
+        - email_verified
       properties:
         username:
           type: string
         username_state:
           $ref: '#/components/schemas/UsernameState'
+        email_verified:
+          type: boolean
+          description: False only for accounts made at an event whose email hasn't been confirmed yet
         email:
           type: string
           format: email
@@ -4848,6 +4938,12 @@ components:
           type:
             - string
             - 'null'
+    EmailState:
+      type: object
+      required: [email, email_verified]
+      properties:
+        email: { type: string, format: email }
+        email_verified: { type: boolean }
     SignInIdentifier:
       type: string
       minLength: 1

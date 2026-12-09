@@ -5,6 +5,7 @@
   import * as spacesApi from '../api/spaces.js';
   import '../../styles/dashboard.css';
   import { userData } from '../../stores/user.svelte.js';
+  import EmailVerifyBanner from './EmailVerifyBanner.svelte';
   import { confirmAction } from '../confirm.svelte.js';
   import DashboardToolbar from './DashboardToolbar.svelte';
   import CreateSpaceDialog from './CreateSpaceDialog.svelte';
@@ -304,6 +305,8 @@
 
 <div class="page">
   <h1 class="visually-hidden">Your spaces</h1>
+
+  <EmailVerifyBanner />
 
   <DashboardToolbar
     bind:viewMode
