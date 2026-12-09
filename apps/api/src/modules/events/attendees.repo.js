@@ -34,3 +34,9 @@ export const removeAttendee = (eventId, userId) =>
 
 export const userEvents = (userId) =>
   pg('event_attendees').where('user_id', userId).orderBy('last_signed_in_at', 'desc').select('event_id', 'event_name');
+
+export const attendeeCount = async (eventId) =>
+  Number((await pg('event_attendees').where('event_id', eventId).count('* as count').first()).count);
+
+export const isAttendee = async (eventId, userId) =>
+  Boolean(await pg('event_attendees').where({ event_id: eventId, user_id: userId }).first());

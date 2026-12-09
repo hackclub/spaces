@@ -168,6 +168,52 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /users/event/join:
+    post:
+      tags: [Sign-in]
+      summary: Create an account at an event with its code, a username and an email
+      description: "The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`). The email isn't verified yet; the account asks for that on its dashboard. An email that already belongs to a verified account is refused with 409 `email_has_account`, so that person signs in and adds the code instead. Signs the new account in."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, username, email]
+              properties:
+                code: { $ref: '#/components/schemas/EventCode' }
+                username: { type: string, maxLength: 64 }
+                email: { type: string, format: email }
+      responses:
+        '201':
+          description: Account created and signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/UserAccount'
+                      - type: object
+                        required: [event]
+                        properties:
+                          event:
+                            type: object
+                            required: [name]
+                            properties:
+                              name: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /users/username/check:
     post:
       tags: [Sign-in]
@@ -472,6 +518,49 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /users/me/event:
+    post:
+      tags: [Account]
+      summary: Add an event's code to your account
+      description: Gives the account access through the event while it's Active and for 2 days after it ends. Same 403 codes as joining.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { $ref: '#/components/schemas/EventCode' }
+      responses:
+        '200':
+          description: The event and the account's access now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    required: [event, access]
+                    properties:
+                      event:
+                        type: object
+                        required: [name]
+                        properties:
+                          name: { type: string }
+                      access:
+                        $ref: '#/components/schemas/SpaceAccess'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /users/limits:
     get:
       tags: [Account]

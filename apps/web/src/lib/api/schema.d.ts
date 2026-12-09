@@ -203,6 +203,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/event/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an account at an event with its code, a username and an email
+         * @description The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`). The email isn't verified yet; the account asks for that on its dashboard. An email that already belongs to a verified account is refused with 409 `email_has_account`, so that person signs in and adds the code instead. Signs the new account in.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: components["schemas"]["EventCode"];
+                        username: string;
+                        /** Format: email */
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Account created and signed in */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["UserAccount"] & {
+                                event: {
+                                    name: string;
+                                };
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+                429: components["responses"]["TooManyRequests"];
+                503: components["responses"]["Unavailable"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/username/check": {
         parameters: {
             query?: never;
@@ -744,6 +806,66 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an event's code to your account
+         * @description Gives the account access through the event while it's Active and for 2 days after it ends. Same 403 codes as joining.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: components["schemas"]["EventCode"];
+                    };
+                };
+            };
+            responses: {
+                /** @description The event and the account's access now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: {
+                                event: {
+                                    name: string;
+                                };
+                                access: components["schemas"]["SpaceAccess"];
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                429: components["responses"]["TooManyRequests"];
+                503: components["responses"]["Unavailable"];
             };
         };
         delete?: never;

@@ -13,6 +13,7 @@ import clubs from './modules/clubs/clubs.routes.js';
 import cron from './modules/cron/cron.routes.js';
 import events from './modules/events/events.routes.js';
 import userEmail from './modules/users/email.routes.js';
+import eventJoin from './modules/events/join.routes.js';
 
 const router = express.Router();
 
@@ -21,6 +22,7 @@ router.use('/users/', users);
 router.use('/users/', sessions);
 router.use('/users/', auth);
 router.use('/users/', userEmail);
+router.use('/users/', eventJoin);
 router.use('/admin/moderation/', moderation);
 router.use('/admin/roles/', roles);
 router.use('/admin/events/', events);
