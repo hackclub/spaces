@@ -814,6 +814,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep an event account with the link from its end-of-access email
+         * @description Confirms the account's email and signs it in. 404 `claim_invalid` when the link expired or was used, 409 `email_taken` when another account confirmed the email first.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        token: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Signed in */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["UserAccount"];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                429: components["responses"]["TooManyRequests"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me/event": {
         parameters: {
             query?: never;
@@ -5253,6 +5307,38 @@ export interface paths {
         /**
          * Delete logins and space runs after a year and admin log entries after two
          * @description Daily at 04:40 UTC.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Ok"];
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cron/event-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Handle accounts whose access from an event has ended
+         * @description Hourly at :50. Stops their running spaces. An account with an unconfirmed email that still has spaces gets one notice in the `Spaces Notices` table, with a link to keep the account that works for 14 days. Unconfirmed accounts that weren't kept are deleted with their spaces 30 days after access ended.
          */
         get: {
             parameters: {

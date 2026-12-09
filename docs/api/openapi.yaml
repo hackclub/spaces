@@ -518,6 +518,40 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /users/claim:
+    post:
+      tags: [Sign-in]
+      summary: Keep an event account with the link from its end-of-access email
+      description: Confirms the account's email and signs it in. 404 `claim_invalid` when the link expired or was used, 409 `email_taken` when another account confirmed the email first.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, maxLength: 128 }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/UserAccount'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /users/me/event:
     post:
       tags: [Account]
@@ -3039,6 +3073,16 @@ paths:
       tags: [Cron]
       summary: Delete logins and space runs after a year and admin log entries after two
       description: Daily at 04:40 UTC.
+      security:
+        - cronSecret: []
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /cron/event-access:
+    get:
+      tags: [Cron]
+      summary: Handle accounts whose access from an event has ended
+      description: "Hourly at :50. Stops their running spaces. An account with an unconfirmed email that still has spaces gets one notice in the `Spaces Notices` table, with a link to keep the account that works for 14 days. Unconfirmed accounts that weren't kept are deleted with their spaces 30 days after access ended."
       security:
         - cronSecret: []
       responses:

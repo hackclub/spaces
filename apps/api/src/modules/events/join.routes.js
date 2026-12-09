@@ -12,6 +12,7 @@ import { createUser } from '../users/users.service.js';
 import { requireUsableUsername, USERNAME_TAKEN } from '../users/username.service.js';
 import { spaceAccess } from '../spaces/access.service.js';
 import { noteAttendance, requireOpenEvent } from './events.service.js';
+import { claimAccount } from './access-end.service.js';
 
 const router = express.Router();
 
@@ -45,6 +46,18 @@ router.post(
       message: `Welcome to ${event.name}`,
       data: { ...accountData(user), event: { name: event.name } },
     });
+  },
+);
+
+router.post(
+  '/claim',
+  accountIpLimiter,
+  authLimiter,
+  validate({ body: z.object({ token: z.string('Missing link').trim().min(1, 'Missing link').max(128) }) }),
+  async (req, res) => {
+    const user = await claimAccount(req.body.token);
+    setSessionCookie(res, await createSession(user.id, 'email', req));
+    res.status(200).json({ success: true, message: 'Your account is yours to keep', data: accountData(user) });
   },
 );
 
