@@ -1,7 +1,9 @@
 <script>
+  import { tick } from 'svelte';
   import Modal from '../components/Modal.svelte';
   import { errorMessage } from '../api/client.js';
   import { linkHackClub, refreshVerification } from '../api/oauth.js';
+  import { addEventCode } from '../api/users.js';
   import { userData } from '../../stores/user.svelte.js';
   import { accessPopup } from '../../stores/access.svelte.js';
   import { formatDateTime } from '../dates.js';
@@ -9,6 +11,10 @@
   let busy = $state('');
   let error = $state('');
   let notice = $state('');
+  let codeOpen = $state(false);
+  let code = $state('');
+  let codeError = $state('');
+  let codeInput = $state();
 
   const access = $derived(userData.user?.access);
   const event = $derived(access?.event ?? null);
@@ -32,6 +38,28 @@
       window.location.href = data.url;
     } catch (err) {
       error = errorMessage(err, "Couldn't start connecting Hack Club. Please try again.");
+      busy = '';
+    }
+  }
+
+  async function openCode() {
+    codeOpen = true;
+    await tick();
+    codeInput?.focus();
+  }
+
+  async function addCode() {
+    busy = 'code';
+    codeError = '';
+    try {
+      await addEventCode(code.trim());
+      await userData.refresh();
+      code = '';
+      codeOpen = false;
+      accessPopup.open = false;
+    } catch (err) {
+      codeError = errorMessage(err, "Couldn't add that event code. Please try again.");
+    } finally {
       busy = '';
     }
   }
@@ -83,6 +111,43 @@
       </p>
     {/if}
 
+    {#if codeOpen}
+      <form
+        class="event-code"
+        onsubmit={(submit) => {
+          submit.preventDefault();
+          addCode();
+        }}
+      >
+        <label class="form-label" for="access-event-code">Event code</label>
+        <div class="event-code-row">
+          <input
+            class="form-input"
+            id="access-event-code"
+            bind:this={codeInput}
+            bind:value={code}
+            oninput={() => (codeError = '')}
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            maxlength="32"
+            aria-invalid={codeError ? 'true' : undefined}
+            aria-describedby={codeError ? 'access-event-code-error' : undefined}
+          />
+          <button class="btn btn-secondary" type="submit" disabled={Boolean(busy) || !code.trim()}>
+            {busy === 'code' ? 'Adding...' : 'Add'}
+          </button>
+        </div>
+        {#if codeError}
+          <p class="event-code-error" id="access-event-code-error" role="alert">{codeError}</p>
+        {/if}
+      </form>
+    {:else}
+      <button class="link-button event-code-toggle" type="button" onclick={openCode} disabled={Boolean(busy)}>
+        At an event? Add its code
+      </button>
+    {/if}
+
     {#if notice}<p class="access-notice" role="status">{notice}</p>{/if}
     {#if error}<div class="error-message" role="alert">{error}</div>{/if}
 
@@ -109,6 +174,34 @@
 {/if}
 
 <style>
+  .event-code-toggle {
+    margin: 0 0 16px;
+    font-size: var(--font-size-sm);
+  }
+
+  .event-code {
+    margin: 0 0 16px;
+  }
+
+  .event-code-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .event-code-row .form-input {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-mono, monospace);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .event-code-error {
+    margin: 6px 0 0;
+    font-size: var(--font-size-sm);
+    color: var(--ui-danger);
+  }
+
   .access-notice {
     margin: 0 0 12px;
     font-size: var(--font-size-sm);

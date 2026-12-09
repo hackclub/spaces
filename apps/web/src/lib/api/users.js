@@ -22,6 +22,15 @@ export const signup = (body) => unwrap(api.POST('/users/signup', { body }));
 /** @param {string} username */
 export const checkUsername = (username) => unwrap(api.POST('/users/username/check', { body: { username } }));
 
+/** @param {string} code */
+export const checkEventCode = (code) => unwrap(api.POST('/users/event', { body: { code } }));
+
+/** @param {BodyOf<'/users/event/join', 'post'>} body */
+export const joinEvent = (body) => unwrap(api.POST('/users/event/join', { body }));
+
+/** @param {string} code */
+export const addEventCode = (code) => unwrap(api.POST('/users/me/event', { body: { code } }));
+
 export const sendEmailCode = () => unwrap(api.POST('/users/me/email/send'));
 
 /** @param {string} verificationCode */

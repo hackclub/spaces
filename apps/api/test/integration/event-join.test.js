@@ -80,6 +80,7 @@ describe('joining an event', { skip: needsDatabase }, () => {
     const full = await join({ username: 'late_comer', email: 'late@example.com' });
     assert.equal(full.status, 403);
     assert.equal(full.body.code, 'event_full');
+    assert.equal((await request('POST', '/users/event', { body: { code: event.code } })).body.code, 'event_full');
 
     const attendee = await api.pg('users').where({ username: 'Pixel_Fox' }).first();
     const again = await request('POST', '/users/me/event', {

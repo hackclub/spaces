@@ -16,7 +16,7 @@ import { createSession, deleteSession, setSessionCookie } from '../sessions/sess
 import { BadRequest, Conflict, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { checkLeaderStatus, checkMemberStatus, syncClubMembership } from '../clubs/clubs.service.js';
 import { findUserByEmail, findUserByUsername, findUnverifiedUsersByEmail, updateUser } from '../users/users.repo.js';
-import { findActiveEvent } from '../events/events.service.js';
+import { requireOpenEvent } from '../events/events.service.js';
 import { usernameProblem } from '../users/username.service.js';
 import { logger } from '../../lib/logger.js';
 
@@ -47,16 +47,6 @@ const requireClubMember = async (address) => {
       USE_HACK_CLUB,
     );
   }
-};
-
-const requireActiveEvent = async (code) => {
-  const event = await findActiveEvent(code);
-  if (!event) {
-    throw new Forbidden("That event code isn't active. Check it with the event's organizers.", {
-      code: 'event_inactive',
-    });
-  }
-  return event;
 };
 
 const findClub = (userId) =>
@@ -97,7 +87,7 @@ router.post(
 );
 
 router.post('/event', authLimiter, validate({ body: z.object({ code: eventCode }) }), async (req, res) => {
-  const event = await requireActiveEvent(req.body.code);
+  const event = await requireOpenEvent(req.body.code);
   res.status(200).json({ success: true, data: { name: event.name } });
 });
 

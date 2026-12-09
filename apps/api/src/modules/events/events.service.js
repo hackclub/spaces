@@ -1,8 +1,8 @@
 import crypto from 'crypto';
 import { createRecord, listRecords, updateRecord } from '../../integrations/airtable.js';
-import { Conflict, NotFound, ServiceUnavailable } from '../../lib/errors.js';
+import { Conflict, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
-import { attendeeCounts, recordAttendance, userEvents } from './attendees.repo.js';
+import { attendeeCount, attendeeCounts, isAttendee, recordAttendance, userEvents } from './attendees.repo.js';
 
 export const EVENTS_TABLE = 'Events';
 export const EVENT_STATUSES = ['Upcoming', 'Active', 'Ended'];
@@ -69,6 +69,23 @@ export const findActiveEvent = async (code) => {
   if (!wanted) return null;
   const events = await listEvents();
   return events.find((event) => event.code === wanted && event.status === 'Active') ?? null;
+};
+
+export const requireOpenEvent = async (code, userId = null) => {
+  const event = await findActiveEvent(code);
+  if (!event) {
+    throw new Forbidden("That event code isn't active. Check it with the event's organizers.", {
+      code: 'event_inactive',
+    });
+  }
+  if (event.maxPeople && !(userId && (await isAttendee(event.id, userId)))) {
+    if ((await attendeeCount(event.id)) >= event.maxPeople) {
+      throw new Forbidden("This event is full, so its code can't add anyone else. Ask the event's organizers.", {
+        code: 'event_full',
+      });
+    }
+  }
+  return event;
 };
 
 export const eventAccessFor = async (userId, now = Date.now()) => {

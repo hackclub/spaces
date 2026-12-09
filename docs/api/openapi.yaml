@@ -134,8 +134,8 @@ paths:
   /users/event:
     post:
       tags: [Sign-in]
-      summary: Check an event code before signing in with it
-      description: "Answers with the event's name when the code belongs to an active event, and 403 with `code: event_inactive` otherwise. Codes ignore case, spaces and dashes."
+      summary: Check an event code before joining with it
+      description: "Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once it has reached its Max people. Codes ignore case, spaces and dashes."
       security: []
       requestBody:
         required: true

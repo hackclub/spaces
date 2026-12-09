@@ -5,8 +5,7 @@
   import { errorMessage } from './api/client.js';
   import { hackClubLoginUrl } from './api/oauth.js';
   import { login, requestLoginCode, signup } from './api/users.js';
-  import AuthPhoto from './components/AuthPhoto.svelte';
-  import '../styles/auth.css';
+  import AuthShell from './components/AuthShell.svelte';
   import FlagIcon from '../assets/flag.svg?raw';
 
   const RESEND_COOLDOWN_SECONDS = 60;
@@ -115,132 +114,104 @@
   }
 </script>
 
-<div class="auth-page">
-  <a href="https://hackclub.com/">
-    <img class="flag-banner" src="https://assets.hackclub.com/flag-orpheus-top.svg" alt="Hack Club" />
-  </a>
+<AuthShell
+  title="Club member sign-in"
+  subtitle="For club members without a Hack Club account. Use the email your club leader added you with."
+  verify={step === 'verify'}
+>
+  {#if step === 'email'}
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        sendCode();
+      }}
+    >
+      <div class="form-group">
+        <label class="form-label" for="email">Email</label>
+        <input
+          class="form-input"
+          id="email"
+          type="email"
+          autocomplete="email"
+          bind:value={email}
+          required
+          placeholder="your@email.com"
+        />
+      </div>
 
-  <div class="auth-container" class:verify-mode={step === 'verify'}>
-    <div class="auth-panel auth-form-panel">
-      <div class="auth-form-content">
-        <div class="auth-header">
-          <div class="auth-logo" role="img" aria-label="Hack Club">{@html FlagIcon}</div>
-          <h1 class="auth-title">Club member sign-in</h1>
-          <p class="auth-subtitle">
-            For club members without a Hack Club account. Use the email your club leader added you with.
-          </p>
-        </div>
+      {#if error}
+        <div class="error-message">{error}</div>
+      {/if}
 
-        {#if step === 'email'}
-          <form
-            onsubmit={(event) => {
-              event.preventDefault();
-              sendCode();
-            }}
-          >
-            <div class="form-group">
-              <label class="form-label" for="email">Email</label>
-              <input
-                class="form-input"
-                id="email"
-                type="email"
-                autocomplete="email"
-                bind:value={email}
-                required
-                placeholder="your@email.com"
-              />
-            </div>
+      <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !email}>
+        {loading ? 'Sending code...' : 'Email me a code'}
+      </button>
+    </form>
+  {:else}
+    <div class="verification-notice">
+      <p class="verification-title">Check your email</p>
+      <p class="verification-text">We sent a code to <strong>{email}</strong></p>
+    </div>
 
-            {#if error}
-              <div class="error-message">{error}</div>
-            {/if}
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        handleLogin();
+      }}
+    >
+      <div class="form-group">
+        <label class="form-label" for="code">Code</label>
+        <input
+          class="form-input"
+          id="code"
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          bind:value={verificationCode}
+          required
+          maxlength="6"
+          placeholder="6-digit code"
+        />
+      </div>
 
-            <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !email}>
-              {loading ? 'Sending code...' : 'Email me a code'}
-            </button>
-          </form>
-        {:else}
-          <div class="verification-notice">
-            <p class="verification-title">Check your email</p>
-            <p class="verification-text">We sent a code to <strong>{email}</strong></p>
-          </div>
-
-          <form
-            onsubmit={(event) => {
-              event.preventDefault();
-              handleLogin();
-            }}
-          >
-            <div class="form-group">
-              <label class="form-label" for="code">Code</label>
-              <input
-                class="form-input"
-                id="code"
-                type="text"
-                inputmode="numeric"
-                autocomplete="one-time-code"
-                bind:value={verificationCode}
-                required
-                maxlength="6"
-                placeholder="6-digit code"
-              />
-            </div>
-
-            {#if error}
-              <div class="error-message">{error}</div>
-              {#if useHackClub}
-                <button
-                  class="btn btn-primary btn-lg btn-block hackclub-button"
-                  type="button"
-                  onclick={loginWithHackClub}
-                >
-                  <span class="hackclub-icon" aria-hidden="true">{@html FlagIcon}</span>
-                  Continue with Hack Club
-                </button>
-              {/if}
-            {/if}
-
-            {#if !useHackClub}
-              <button
-                class="btn btn-primary btn-lg btn-block primary-button"
-                type="submit"
-                disabled={loading || !verificationCode}
-              >
-                {loading ? 'Signing in...' : 'Sign in'}
-              </button>
-
-              <button
-                class="btn btn-secondary btn-lg btn-block secondary-button"
-                type="button"
-                onclick={resendCode}
-                disabled={resending || resendCooldown > 0}
-              >
-                {resending ? 'Sending...' : resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
-              </button>
-
-              <p class="resend-status" role="status">{resendNotice}</p>
-            {/if}
-
-            <button class="btn btn-quiet btn-block quiet-button" type="button" onclick={useDifferentEmail}>
-              Use a different email
-            </button>
-          </form>
+      {#if error}
+        <div class="error-message">{error}</div>
+        {#if useHackClub}
+          <button class="btn btn-primary btn-lg btn-block hackclub-button" type="button" onclick={loginWithHackClub}>
+            <span class="hackclub-icon" aria-hidden="true">{@html FlagIcon}</span>
+            Continue with Hack Club
+          </button>
         {/if}
+      {/if}
 
-        <div class="auth-mode-switch">
-          <button type="button" class="link-button" onclick={() => onback?.()}>Back to sign-in</button>
-        </div>
-      </div>
-    </div>
+      {#if !useHackClub}
+        <button
+          class="btn btn-primary btn-lg btn-block primary-button"
+          type="submit"
+          disabled={loading || !verificationCode}
+        >
+          {loading ? 'Signing in...' : 'Sign in'}
+        </button>
 
-    <div class="auth-panel auth-image-panel">
-      <div class="auth-image-content">
-        <AuthPhoto />
-        <div class="image-caption">
-          Hackers at <a href="https://shipwrecked.hackclub.com" target="_blank" rel="noopener noreferrer">Shipwrecked</a
-          >, 2025
-        </div>
-      </div>
-    </div>
+        <button
+          class="btn btn-secondary btn-lg btn-block secondary-button"
+          type="button"
+          onclick={resendCode}
+          disabled={resending || resendCooldown > 0}
+        >
+          {resending ? 'Sending...' : resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
+        </button>
+
+        <p class="resend-status" role="status">{resendNotice}</p>
+      {/if}
+
+      <button class="btn btn-quiet btn-block quiet-button" type="button" onclick={useDifferentEmail}>
+        Use a different email
+      </button>
+    </form>
+  {/if}
+
+  <div class="auth-mode-switch">
+    <button type="button" class="link-button" onclick={() => onback?.()}>Back to sign-in</button>
   </div>
-</div>
+</AuthShell>

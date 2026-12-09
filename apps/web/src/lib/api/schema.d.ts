@@ -158,8 +158,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Check an event code before signing in with it
-         * @description Answers with the event's name when the code belongs to an active event, and 403 with `code: event_inactive` otherwise. Codes ignore case, spaces and dashes.
+         * Check an event code before joining with it
+         * @description Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once it has reached its Max people. Codes ignore case, spaces and dashes.
          */
         post: {
             parameters: {

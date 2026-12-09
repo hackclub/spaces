@@ -5,33 +5,15 @@ import { accountIpLimiter, authLimiter } from '../../lib/http/rate-limit.js';
 import { validate } from '../../lib/http/validate.js';
 import { z, email, eventCode } from '../../lib/schemas.js';
 import { normalizeEmail } from '../../lib/validation.js';
-import { Conflict, Forbidden } from '../../lib/errors.js';
+import { Conflict } from '../../lib/errors.js';
 import { createSession, setSessionCookie } from '../sessions/sessions.service.js';
 import { findUserByEmail } from '../users/users.repo.js';
 import { createUser } from '../users/users.service.js';
 import { requireUsableUsername, USERNAME_TAKEN } from '../users/username.service.js';
 import { spaceAccess } from '../spaces/access.service.js';
-import { findActiveEvent, noteAttendance } from './events.service.js';
-import { attendeeCount, isAttendee } from './attendees.repo.js';
+import { noteAttendance, requireOpenEvent } from './events.service.js';
 
 const router = express.Router();
-
-const requireOpenEvent = async (code, userId = null) => {
-  const event = await findActiveEvent(code);
-  if (!event) {
-    throw new Forbidden("That event code isn't active. Check it with the event's organizers.", {
-      code: 'event_inactive',
-    });
-  }
-  if (event.maxPeople && !(userId && (await isAttendee(event.id, userId)))) {
-    if ((await attendeeCount(event.id)) >= event.maxPeople) {
-      throw new Forbidden("This event is full, so its code can't add anyone else. Ask the event's organizers.", {
-        code: 'event_full',
-      });
-    }
-  }
-  return event;
-};
 
 router.post(
   '/event/join',
