@@ -7,6 +7,7 @@
   import UsageTab from './UsageTab.svelte';
   import HackatimeTab from './HackatimeTab.svelte';
   import SpaceTypesTab from './SpaceTypesTab.svelte';
+  import EventsTab from './EventsTab.svelte';
   import LogsTab from './LogsTab.svelte';
   import RolesTab from './RolesTab.svelte';
   import GiveRolesTab from './GiveRolesTab.svelte';
@@ -49,12 +50,14 @@
     hackatime: 'Hackatime',
     logs: 'Logs',
     types: 'Space types',
+    events: 'Events',
     roles: 'Roles',
     give: 'Give roles',
   };
   const TABS = [
     (can('stats.view') || can('sandbox.view')) && 'analytics',
     can('users.view') && 'users',
+    can('events.manage') && 'events',
     can('spaces.view') && 'spaces',
     can('usage.view') && 'usage',
     can('hackatime.view') && 'hackatime',
@@ -65,7 +68,7 @@
   ].filter(Boolean);
   const TAB_GROUPS = [
     { label: 'Overview', tabs: ['analytics', 'usage', 'hackatime'] },
-    { label: 'People', tabs: ['users', 'roles', 'give'] },
+    { label: 'People', tabs: ['users', 'events', 'roles', 'give'] },
     { label: 'Spaces', tabs: ['spaces', 'types'] },
     { label: 'Records', tabs: ['logs'] },
   ]
@@ -368,6 +371,10 @@
 
       {#if activeTab === 'hackatime' && can('hackatime.view')}
         <HackatimeTab canImport={Boolean(me?.is_superadmin)} />
+      {/if}
+
+      {#if activeTab === 'events' && can('events.manage')}
+        <EventsTab />
       {/if}
 
       {#if activeTab === 'types' && can('templates.manage')}

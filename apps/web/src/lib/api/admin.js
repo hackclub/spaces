@@ -140,6 +140,29 @@ export const getLogs = (filters = {}) =>
     }),
   );
 
+export const listEvents = () => unwrap(api.GET('/admin/events'), 'Failed to load events');
+
+/** @param {BodyOf<'/admin/events', 'post'>} body */
+export const createEvent = (body) => unwrap(api.POST('/admin/events', { body }), FALLBACK);
+
+/**
+ * @param {string} eventId
+ * @param {BodyOf<'/admin/events/{eventId}', 'patch'>} body
+ */
+export const updateEvent = (eventId, body) =>
+  unwrap(api.PATCH('/admin/events/{eventId}', { params: { path: { eventId } }, body }), FALLBACK);
+
+/** @param {string} eventId */
+export const listEventAttendees = (eventId) =>
+  unwrap(api.GET('/admin/events/{eventId}/attendees', { params: { path: { eventId } } }), 'Failed to load attendees');
+
+/**
+ * @param {string} eventId
+ * @param {number} userId
+ */
+export const removeEventAttendee = (eventId, userId) =>
+  unwrap(api.DELETE('/admin/events/{eventId}/attendees/{userId}', { params: { path: { eventId, userId } } }), FALLBACK);
+
 export const listSpaceTypes = () => unwrap(api.GET('/admin/space-types'), 'Failed to load space types');
 
 /**

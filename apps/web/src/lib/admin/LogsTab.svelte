@@ -29,6 +29,9 @@
     'hackatime.import': 'Imported old server Hackatime time',
     rebuild_templates: 'Rebuilt space type templates',
     'space_type.beta': 'Changed whether a space type is beta',
+    'event.create': 'Created event',
+    'event.update': 'Edited event',
+    'event.remove_attendee': 'Removed someone from an event',
   };
 
   let entries = $state([]);
@@ -115,6 +118,15 @@
         return '';
       case 'hackatime.import':
         return `${d.users ?? 0} ${d.users === 1 ? 'person' : 'people'} to import`;
+      case 'event.create':
+        return `${d.name} (${d.code}, ${d.status})`;
+      case 'event.update':
+        return [
+          d.name,
+          ...Object.entries(d.changes ?? {}).map(([key, change]) => `${key} ${change.from} → ${change.to}`),
+        ].join(', ');
+      case 'event.remove_attendee':
+        return `${d.username} from ${d.name}`;
       case 'space_type.beta':
         return `${d.title ?? d.type}: ${d.to ? 'made beta' : 'launched for everyone'}`;
       case 'rebuild_templates':
