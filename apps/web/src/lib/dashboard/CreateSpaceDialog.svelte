@@ -4,6 +4,7 @@
   import * as spacesApi from '../api/spaces.js';
   import { listGithubRepos } from '../api/oauth.js';
   import { userData } from '../../stores/user.svelte.js';
+  import { accessPopup, isAccessError } from '../../stores/access.svelte.js';
   import Modal from '../components/Modal.svelte';
   import ProgressNotice from '../components/ProgressNotice.svelte';
   import RepoPicker from '../components/RepoPicker.svelte';
@@ -159,6 +160,12 @@
       nameFromType = '';
       await loadSpaces();
     } catch (err) {
+      if (isAccessError(err)) {
+        open = false;
+        await userData.refresh();
+        accessPopup.show();
+        return;
+      }
       error = errorMessage(err, ERROR_MESSAGES.CREATE_FAILED);
       if (err.data?.reason === 'running_limit') {
         await loadSpaces();

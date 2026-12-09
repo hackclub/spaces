@@ -6,6 +6,8 @@
   import '../../styles/dashboard.css';
   import { userData } from '../../stores/user.svelte.js';
   import EmailVerifyBanner from './EmailVerifyBanner.svelte';
+  import AccessPopup from './AccessPopup.svelte';
+  import { accessPopup, isAccessError } from '../../stores/access.svelte.js';
   import { confirmAction } from '../confirm.svelte.js';
   import DashboardToolbar from './DashboardToolbar.svelte';
   import CreateSpaceDialog from './CreateSpaceDialog.svelte';
@@ -215,7 +217,12 @@
       await holdFinishedBar();
       await loadSpaces();
     } catch (err) {
-      actionError[spaceId] = errorMessage(err, ERROR_MESSAGES.START_FAILED);
+      if (isAccessError(err)) {
+        await userData.refresh();
+        accessPopup.show();
+      } else {
+        actionError[spaceId] = errorMessage(err, ERROR_MESSAGES.START_FAILED);
+      }
     } finally {
       delete actionLoading[spaceId];
       delete startDone[spaceId];
@@ -237,6 +244,10 @@
   }
 
   async function restartSpace(spaceId) {
+    if (userData.user?.access && !userData.user.access.ok) {
+      accessPopup.show();
+      return;
+    }
     await stopSpace(spaceId);
     if (!actionError[spaceId]) await startSpace(spaceId);
   }
@@ -307,6 +318,7 @@
   <h1 class="visually-hidden">Your spaces</h1>
 
   <EmailVerifyBanner />
+  <AccessPopup />
 
   <DashboardToolbar
     bind:viewMode
@@ -314,7 +326,10 @@
     bind:filterType
     bind:filterStatus
     types={spaceTypeOptions}
-    oncreate={() => (showCreateForm = true)}
+    oncreate={() => {
+      if (userData.user?.access && !userData.user.access.ok) accessPopup.show();
+      else showCreateForm = true;
+    }}
     onrefresh={refreshAll}
     refreshing={refreshingAll}
   />

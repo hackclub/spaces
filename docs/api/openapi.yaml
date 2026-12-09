@@ -2336,6 +2336,7 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 100 }
                 code: { $ref: '#/components/schemas/EventCode' }
                 status: { $ref: '#/components/schemas/EventStatus' }
+                maxPeople: { type: [integer, 'null'], minimum: 1 }
       responses:
         '201':
           description: The new event
@@ -2374,6 +2375,7 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 100 }
                 code: { $ref: '#/components/schemas/EventCode' }
                 status: { $ref: '#/components/schemas/EventStatus' }
+                maxPeople: { type: [integer, 'null'], minimum: 1 }
       responses:
         '200':
           description: The event after the change
@@ -3432,6 +3434,7 @@ components:
         - club
         - username_state
         - email_verified
+        - access
       properties:
         username:
           type: string
@@ -3440,6 +3443,8 @@ components:
         email_verified:
           type: boolean
           description: False only for accounts made at an event whose email hasn't been confirmed yet
+        access:
+          $ref: '#/components/schemas/SpaceAccess'
         email:
           type: string
           format: email
@@ -4944,6 +4949,27 @@ components:
       properties:
         email: { type: string, format: email }
         email_verified: { type: boolean }
+    SpaceAccess:
+      type: object
+      description: 'Whether the account can create and start spaces. Allowed through the skip-verification perk, a club, an event that is Active or ended less than 2 days ago, or Hack Club ID verification (only trusted for accounts with Hack Club linked or a verified email). Creating or starting a space without access answers 403 with `code: access_required` and the same `reason` and `event`.'
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+        via:
+          enum: [perk, club, event, hackclub]
+        reason:
+          enum: [needs_hackclub, needs_verification]
+        verification_status:
+          type: [string, 'null']
+        event:
+          description: With access through an event, that event and when access ends (null while it's Active). Without access, the event whose access ended most recently, if any.
+          oneOf:
+            - type: object
+              required: [name, until]
+              properties:
+                name: { type: string }
+                until: { type: [string, 'null'], format: date-time }
+            - type: 'null'
     SignInIdentifier:
       type: string
       minLength: 1
@@ -4959,7 +4985,7 @@ components:
       description: Only Active events' codes let people sign in
     Event:
       type: object
-      required: [id, name, code, status]
+      required: [id, name, code, status, endedAt, accessEndsAt, maxPeople]
       properties:
         id:
           type: string
@@ -4970,6 +4996,17 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/EventStatus'
+        endedAt:
+          type: [string, 'null']
+          format: date-time
+          description: When the event was set to Ended; null otherwise
+        accessEndsAt:
+          type: [string, 'null']
+          format: date-time
+          description: When attendees lose access, 2 days after endedAt; null while the event isn't Ended
+        maxPeople:
+          type: [integer, 'null']
+          description: How many accounts the code can create; null for no limit
     AdminEvent:
       allOf:
         - $ref: '#/components/schemas/Event'

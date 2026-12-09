@@ -3939,6 +3939,7 @@ export interface paths {
                         name: string;
                         code?: components["schemas"]["EventCode"];
                         status?: components["schemas"]["EventStatus"];
+                        maxPeople?: number | null;
                     };
                 };
             };
@@ -4000,6 +4001,7 @@ export interface paths {
                         name?: string;
                         code?: components["schemas"]["EventCode"];
                         status?: components["schemas"]["EventStatus"];
+                        maxPeople?: number | null;
                     };
                 };
             };
@@ -5404,6 +5406,7 @@ export interface components {
             username_state: components["schemas"]["UsernameState"];
             /** @description False only for accounts made at an event whose email hasn't been confirmed yet */
             email_verified: boolean;
+            access: components["schemas"]["SpaceAccess"];
             /** Format: email */
             email: string;
             /** @description Slack display name, null when there is no Slack profile. */
@@ -6082,6 +6085,21 @@ export interface components {
             email: string;
             email_verified: boolean;
         };
+        /** @description Whether the account can create and start spaces. Allowed through the skip-verification perk, a club, an event that is Active or ended less than 2 days ago, or Hack Club ID verification (only trusted for accounts with Hack Club linked or a verified email). Creating or starting a space without access answers 403 with `code: access_required` and the same `reason` and `event`. */
+        SpaceAccess: {
+            ok: boolean;
+            /** @enum {unknown} */
+            via?: "perk" | "club" | "event" | "hackclub";
+            /** @enum {unknown} */
+            reason?: "needs_hackclub" | "needs_verification";
+            verification_status?: string | null;
+            /** @description With access through an event, that event and when access ends (null while it's Active). Without access, the event whose access ended most recently, if any. */
+            event?: {
+                name: string;
+                /** Format: date-time */
+                until: string | null;
+            } | null;
+        };
         /** @description An email (anything with @) or a username */
         SignInIdentifier: string;
         /** @description An event's code. Case, spaces and dashes are ignored. */
@@ -6097,6 +6115,18 @@ export interface components {
             name: string;
             code: string;
             status: components["schemas"]["EventStatus"];
+            /**
+             * Format: date-time
+             * @description When the event was set to Ended; null otherwise
+             */
+            endedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When attendees lose access, 2 days after endedAt; null while the event isn't Ended
+             */
+            accessEndsAt: string | null;
+            /** @description How many accounts the code can create; null for no limit */
+            maxPeople: number | null;
         };
         AdminEvent: components["schemas"]["Event"] & {
             /** @description People who signed in with this event's code */

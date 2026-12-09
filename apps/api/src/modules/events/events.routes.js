@@ -33,6 +33,12 @@ const code = z
   .max(64, 'Keep the code under 64 characters')
   .refine((value) => normalizeEventCode(value).length >= 4, 'Codes need at least 4 letters or numbers');
 const status = z.enum(EVENT_STATUSES, 'Status must be Upcoming, Active or Ended');
+const maxPeople = z
+  .number('Max people must be a number')
+  .int('Max people must be a whole number')
+  .min(1, 'Max people must be at least 1')
+  .max(100000, 'Max people is too large')
+  .nullable();
 
 router.get('/', async (req, res) => {
   res.status(200).json({ success: true, data: await listEventsWithAttendees() });
@@ -40,7 +46,14 @@ router.get('/', async (req, res) => {
 
 router.post(
   '/',
-  validate({ body: z.object({ name, code: code.optional(), status: status.default('Upcoming') }) }),
+  validate({
+    body: z.object({
+      name,
+      code: code.optional(),
+      status: status.default('Upcoming'),
+      maxPeople: maxPeople.optional(),
+    }),
+  }),
   async (req, res) => {
     const event = await createEvent(req.body);
     await logAdminAction(req.user, 'event.create', {
@@ -55,13 +68,18 @@ router.patch(
   validate({
     params: eventParams,
     body: z
-      .object({ name: name.optional(), code: code.optional(), status: status.optional() })
+      .object({
+        name: name.optional(),
+        code: code.optional(),
+        status: status.optional(),
+        maxPeople: maxPeople.optional(),
+      })
       .refine((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change'),
   }),
   async (req, res) => {
     const { before, after } = await updateEvent(req.params.eventId, req.body);
     const changes = Object.fromEntries(
-      ['name', 'code', 'status']
+      ['name', 'code', 'status', 'maxPeople']
         .filter((key) => before[key] !== after[key])
         .map((key) => [key, { from: before[key], to: after[key] }]),
     );

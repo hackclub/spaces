@@ -43,6 +43,8 @@ describe('event codes', { skip: needsDatabase }, () => {
       Name: 'Library workshop',
       Code: event.code,
       Status: 'Upcoming',
+      'Max people': null,
+      'Ended at': null,
     });
 
     const listed = await request('GET', '/admin/events', { cookie: organizer });

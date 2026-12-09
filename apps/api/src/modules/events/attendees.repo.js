@@ -32,10 +32,5 @@ export const listAttendees = (eventId) =>
 export const removeAttendee = (eventId, userId) =>
   pg('event_attendees').where({ event_id: eventId, user_id: userId }).delete();
 
-export const attendsAny = async (userId, eventIds) => {
-  if (!eventIds.length) return false;
-  return Boolean(await pg('event_attendees').where('user_id', userId).whereIn('event_id', eventIds).first());
-};
-
 export const userEvents = (userId) =>
   pg('event_attendees').where('user_id', userId).orderBy('last_signed_in_at', 'desc').select('event_id', 'event_name');

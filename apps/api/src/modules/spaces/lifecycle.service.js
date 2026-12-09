@@ -1,9 +1,6 @@
 import pg from '../../lib/db.js';
-import { ensureHackclubVerified, isVerifiedStatus } from '../users/users.service.js';
-import { getUserPrimaryMembership } from '../clubs/clubs.service.js';
 import { recordRunStart, recordRunStop } from './space-runs.repo.js';
 import { findTemplate } from './templates.service.js';
-import { hasPermission } from '../roles/permissions.service.js';
 import { currentHackatimeKey } from '../oauth/hackatime.service.js';
 import { newSpaceSecret, sealSpaceSecret } from '../../lib/space-tickets.js';
 import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailable } from '../../lib/errors.js';
@@ -29,7 +26,7 @@ import {
 } from '../../integrations/vercel-sandbox.js';
 import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
 import { betaOverrides } from './type-settings.repo.js';
-import { attendsActiveEvent } from '../events/events.service.js';
+import { requireSpaceAccess } from './access.service.js';
 import { syncSpaceGithub, signSpaceOut } from './space-github.service.js';
 import { currentGithubLogin } from '../oauth/github.service.js';
 import {
@@ -216,19 +213,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
 
   const user = { ...actor };
 
-  if (!(await hasPermission(user, 'spaces.skip_verification'))) {
-    const membership = await getUserPrimaryMembership(user.id);
-    const atEvent = !membership && (await attendsActiveEvent(user.id).catch(() => false));
-    if (!membership && !atEvent) {
-      const verificationStatus = await ensureHackclubVerified(user);
-      if (!isVerifiedStatus(verificationStatus)) {
-        throw new Forbidden(
-          'You must be a verified Hack Club member, a club member or signed in with an active event code to create a space. Please link your Hack Club account and complete verification, or link to a club.',
-          { code: 'verification_required' },
-        );
-      }
-    }
-  }
+  await requireSpaceAccess(user);
 
   const typeLower = type.toLowerCase();
 
@@ -376,6 +361,8 @@ export const startSpace = async (actor, spaceId) => {
     if (space.creating) {
       throw new Conflict('This space is still being created.');
     }
+
+    await requireSpaceAccess(user);
 
     await reserveSpaceSlot(user, { spaceId: space.id });
     reserved = true;

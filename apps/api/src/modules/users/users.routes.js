@@ -15,6 +15,7 @@ import {
 import { countUserSpaces, markHackatimePromptAnswered, updateUser, findUserById } from './users.repo.js';
 import { THEME_KEYS } from './editor-themes.js';
 import { chooseUsername, usernameState } from './username.service.js';
+import { spaceAccess } from '../spaces/access.service.js';
 import { applyThemeToRunningSpaces } from '../spaces/editor-theme.service.js';
 import { getUserPrimaryMembership } from '../clubs/clubs.service.js';
 
@@ -27,7 +28,7 @@ router.get('/me', requireAuth, async (req, res) => {
   const hackatimeAvailable = hackatimeOAuthConfigured();
   const hackatimeLinked = Boolean(user.hackatime_linked_at);
   const github = githubStatus(user);
-  const membership = await getUserPrimaryMembership(user.id);
+  const [membership, spaceAccessState] = await Promise.all([getUserPrimaryMembership(user.id), spaceAccess(user)]);
 
   return res.status(200).json({
     success: true,
@@ -36,6 +37,7 @@ router.get('/me', requireAuth, async (req, res) => {
       username_state: usernameState(user),
       email: user.email,
       email_verified: Boolean(user.email_verified_at),
+      access: spaceAccessState,
       slack_display_name: user.slack_display_name || null,
       slack_avatar_url: user.slack_avatar_url || null,
       is_admin: isStaffPermissionList(permissions) || access.grants.length > 0 || Boolean(access.viewingAs),

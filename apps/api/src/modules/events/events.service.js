@@ -2,12 +2,13 @@ import crypto from 'crypto';
 import { createRecord, listRecords, updateRecord } from '../../integrations/airtable.js';
 import { Conflict, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
-import { attendeeCounts, attendsAny, recordAttendance } from './attendees.repo.js';
+import { attendeeCounts, recordAttendance, userEvents } from './attendees.repo.js';
 
 export const EVENTS_TABLE = 'Events';
 export const EVENT_STATUSES = ['Upcoming', 'Active', 'Ended'];
 
 const CACHE_MS = 15 * 1000;
+export const GRACE_MS = 2 * 24 * 60 * 60 * 1000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 8;
 
@@ -21,12 +22,31 @@ export const normalizeEventCode = (code) =>
 export const generateEventCode = () =>
   Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)]).join('');
 
-const toEvent = (record) => ({
-  id: record.id,
-  name: String(record.fields.Name ?? '').trim(),
-  code: normalizeEventCode(record.fields.Code),
-  status: EVENT_STATUSES.includes(record.fields.Status) ? record.fields.Status : 'Upcoming',
-});
+const toEvent = (record) => {
+  const status = EVENT_STATUSES.includes(record.fields.Status) ? record.fields.Status : 'Upcoming';
+  const endedAt =
+    status === 'Ended' && record.fields['Ended at'] ? new Date(record.fields['Ended at']).toISOString() : null;
+  const max = Number(record.fields['Max people']);
+  return {
+    id: record.id,
+    name: String(record.fields.Name ?? '').trim(),
+    code: normalizeEventCode(record.fields.Code),
+    status,
+    endedAt,
+    accessEndsAt: endedAt ? new Date(new Date(endedAt).getTime() + GRACE_MS).toISOString() : null,
+    maxPeople: Number.isInteger(max) && max > 0 ? max : null,
+  };
+};
+
+const recordEndings = (events) =>
+  events.map((event) => {
+    if (event.status !== 'Ended' || event.endedAt) return event;
+    const endedAt = new Date().toISOString();
+    updateRecord(EVENTS_TABLE, event.id, { 'Ended at': endedAt }).catch((err) =>
+      logger.error(`Failed to record when event ${event.id} ended`, { err }),
+    );
+    return { ...event, endedAt, accessEndsAt: new Date(Date.parse(endedAt) + GRACE_MS).toISOString() };
+  });
 
 const forget = () => {
   cache = null;
@@ -35,7 +55,7 @@ const forget = () => {
 export const listEvents = async ({ fresh = false } = {}) => {
   if (!fresh && cache && Date.now() - cache.at < CACHE_MS) return cache.events;
   try {
-    const events = (await listRecords(EVENTS_TABLE)).map(toEvent);
+    const events = recordEndings((await listRecords(EVENTS_TABLE)).map(toEvent));
     cache = { at: Date.now(), events };
     return events;
   } catch (err) {
@@ -51,10 +71,29 @@ export const findActiveEvent = async (code) => {
   return events.find((event) => event.code === wanted && event.status === 'Active') ?? null;
 };
 
-export const activeEventIds = async () =>
-  (await listEvents()).filter((event) => event.status === 'Active').map((event) => event.id);
-
-export const attendsActiveEvent = async (userId) => attendsAny(userId, await activeEventIds());
+export const eventAccessFor = async (userId, now = Date.now()) => {
+  const rows = await userEvents(userId);
+  if (!rows.length) return { current: null, lastEnded: null };
+  const events = new Map((await listEvents()).map((event) => [event.id, event]));
+  let current = null;
+  let lastEnded = null;
+  for (const row of rows) {
+    const event = events.get(row.event_id);
+    if (!event) continue;
+    if (event.status === 'Active') {
+      current = { name: event.name, until: null };
+      break;
+    }
+    if (event.status !== 'Ended' || !event.accessEndsAt) continue;
+    const until = event.accessEndsAt;
+    if (Date.parse(until) > now) {
+      if (!current || Date.parse(until) > Date.parse(current.until)) current = { name: event.name, until };
+    } else if (!lastEnded || Date.parse(until) > Date.parse(lastEnded.until)) {
+      lastEnded = { name: event.name, until };
+    }
+  }
+  return { current, lastEnded };
+};
 
 export const noteAttendance = (event, userId) => recordAttendance(event.id, userId, event.name);
 
@@ -69,11 +108,19 @@ const requireUniqueCode = (events, code, exceptId = null) => {
   }
 };
 
-export const createEvent = async ({ name, code, status }) => {
+const endingFields = (status) => ({ 'Ended at': status === 'Ended' ? new Date().toISOString() : null });
+
+export const createEvent = async ({ name, code, status, maxPeople = null }) => {
   const events = await listEvents({ fresh: true });
   const finalCode = normalizeEventCode(code) || generateEventCode();
   requireUniqueCode(events, finalCode);
-  const record = await createRecord(EVENTS_TABLE, { Name: name, Code: finalCode, Status: status });
+  const record = await createRecord(EVENTS_TABLE, {
+    Name: name,
+    Code: finalCode,
+    Status: status,
+    'Max people': maxPeople,
+    ...endingFields(status),
+  });
   forget();
   return toEvent(record);
 };
@@ -90,7 +137,11 @@ export const updateEvent = async (eventId, changes) => {
   if (!current) throw new NotFound('Event not found');
   const fields = {};
   if (changes.name !== undefined) fields.Name = changes.name;
-  if (changes.status !== undefined) fields.Status = changes.status;
+  if (changes.status !== undefined && changes.status !== current.status) {
+    fields.Status = changes.status;
+    Object.assign(fields, endingFields(changes.status));
+  }
+  if (changes.maxPeople !== undefined) fields['Max people'] = changes.maxPeople;
   if (changes.code !== undefined) {
     const code = normalizeEventCode(changes.code);
     requireUniqueCode(events, code, eventId);

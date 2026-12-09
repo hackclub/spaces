@@ -6,6 +6,7 @@ import { getMe } from '../lib/api/users.js';
  * @property {'choose' | 'can_change' | 'locked'} username_state
  * @property {string} email
  * @property {boolean} email_verified
+ * @property {{ ok: boolean, via?: string, reason?: 'needs_hackclub' | 'needs_verification', verification_status?: string | null, event?: { name: string, until: string | null } | null }} access
  * @property {string | null} slack_display_name
  * @property {string | null} slack_avatar_url
  * @property {boolean} is_admin
