@@ -5163,8 +5163,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Stop running spaces of event attendees whose access has ended
-         * @description Hourly at :50. Only stops spaces of attendees with no other access (club, Hack Club verification or perk). Accounts and spaces are kept.
+         * Stop running spaces whose owner no longer has access
+         * @description Hourly at :50. Checks the owner of every running space, so spaces of people whose event ended, or whose event was deleted or who were removed from it, stop unless they have other access (club, HCA verification or perk). Accounts and spaces are kept.
          */
         get: {
             parameters: {

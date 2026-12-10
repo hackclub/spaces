@@ -293,6 +293,8 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
       syncSpaceGithub(sandbox, { id: reservedId, type: typeLower }, user),
     ]);
 
+    await requireSpaceAccess(user);
+
     const [newSpace] = await pg('spaces')
       .where('id', reservedId)
       .update({
@@ -392,6 +394,11 @@ export const startSpace = async (actor, spaceId) => {
       syncSpaceGithub(sandbox, space, user),
       isEditor && setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
     ]);
+
+    await requireSpaceAccess(user).catch(async (err) => {
+      await sandbox.stop().catch(() => {});
+      throw err;
+    });
 
     await pg('spaces')
       .where('id', space.id)

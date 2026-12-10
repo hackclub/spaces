@@ -79,4 +79,11 @@ describe('when access from an event ends', { skip: needsDatabase }, () => {
 
     assert.deepEqual(await runJob(), { stopped: 0, failed: 0 });
   });
+
+  test('a running space whose owner lost access is stopped even after the event and its attendee list are gone', async () => {
+    const orphan = await api.createUser({ hackclub_verification_status: null });
+    await api.createSpace(orphan, { sandbox_name: `orphan-${orphan.id}`, running: true });
+    assert.deepEqual(await runJob(), { stopped: 1, failed: 0 });
+    assert.equal(await running(orphan), undefined);
+  });
 });

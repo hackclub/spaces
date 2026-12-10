@@ -7,12 +7,8 @@ import { spaceAccess } from '../spaces/access.service.js';
 
 const log = logger.child({ job: 'event-access-end' });
 
-const attendeesWithRunningSpaces = async () =>
-  (
-    await pg.raw(
-      'select distinct a.user_id from event_attendees a join spaces s on s.user_id = a.user_id where s.running order by a.user_id',
-    )
-  ).rows.map((row) => row.user_id);
+const ownersOfRunningSpaces = async () =>
+  (await pg.raw('select distinct user_id from spaces where running order by user_id')).rows.map((row) => row.user_id);
 
 export const stopSpacesWithoutAccess = async (userIds) => {
   const summary = { stopped: 0, failed: 0 };
@@ -37,4 +33,4 @@ export const stopSpacesWithoutAccess = async (userIds) => {
   return summary;
 };
 
-export const stopEndedEventSpaces = async () => stopSpacesWithoutAccess(await attendeesWithRunningSpaces());
+export const stopEndedEventSpaces = async () => stopSpacesWithoutAccess(await ownersOfRunningSpaces());
