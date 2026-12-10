@@ -28,6 +28,11 @@
     'space.release': 'Stopped space after moderation',
     'hackatime.import': 'Imported old server Hackatime time',
     rebuild_templates: 'Rebuilt space type templates',
+    'space_type.beta': 'Changed whether a space type is beta',
+    'event.create': 'Created event',
+    'event.update': 'Edited event',
+    'event.remove_attendee': 'Removed someone from an event',
+    'event.delete': 'Deleted event',
   };
 
   let entries = $state([]);
@@ -114,9 +119,28 @@
         return '';
       case 'hackatime.import':
         return `${d.users ?? 0} ${d.users === 1 ? 'person' : 'people'} to import`;
+      case 'event.create':
+        return `${d.name} (${[d.code, d.status, d.maxPeople && `max ${d.maxPeople} people`].filter(Boolean).join(', ')})`;
+      case 'event.update':
+        return [
+          d.name,
+          ...Object.entries(d.changes ?? {}).map(
+            ([key, change]) =>
+              `${key === 'maxPeople' ? 'max people' : key} ${change.from ?? 'none'} → ${change.to ?? 'none'}`,
+          ),
+        ].join(', ');
+      case 'event.remove_attendee':
+        return `${d.username} from ${d.name}`;
+      case 'event.delete':
+        return `${d.name} (${d.code}), ${d.attendees ?? 0} ${d.attendees === 1 ? 'person' : 'people'} lost access${d.stopped ? `, ${d.stopped} running ${d.stopped === 1 ? 'space' : 'spaces'} stopped` : ''}`;
+      case 'space_type.beta':
+        return `${d.title ?? d.type}: ${d.to ? 'made beta' : 'launched for everyone'}`;
       case 'rebuild_templates':
         return (d.templates ?? [])
-          .map((template) => (template.ok ? template.type : `${template.type} failed: ${template.error}`))
+          .map((template) => {
+            const name = template.region ? `${template.type} (${template.region})` : template.type;
+            return template.ok ? name : `${name} failed: ${template.error}`;
+          })
           .join(', ');
       default:
         return fallback(d);

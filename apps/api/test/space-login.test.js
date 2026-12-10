@@ -25,7 +25,7 @@ describe('space tickets', () => {
   test('the API never imports space runtime code, since the deploy bundler would rewrite those files before they are uploaded', () => {
     const source = path.join(apps, 'api/src');
     const offenders = fs
-      .readdirSync(source, { recursive: true })
+      .readdirSync(source, { recursive: true, encoding: 'utf8' })
       .filter((file) => /\.(c|m)?js$/.test(file))
       .filter((file) =>
         /(?:import|export)[^'"]*from\s*['"][^'"]*space-runtime\/|import\(\s*['"][^'"]*space-runtime\//.test(
@@ -124,6 +124,13 @@ describe('in-space login servers', () => {
   before(async () => {
     const upstreamPort = await freePort();
     upstream = http.createServer((req, res) => {
+      if (req.url === '/index.html') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ETag: '"page"' });
+        res.end(
+          `<html><head><title>Desktop</title></head><body>${req.headers['accept-encoding'] ?? 'identity'}</body></html>`,
+        );
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ authorization: req.headers.authorization ?? null, cookie: req.headers.cookie ?? null }));
     });
@@ -163,6 +170,31 @@ describe('in-space login servers', () => {
     const seen = JSON.parse(inside.body);
     assert.equal(seen.cookie, 'other=1');
     assert.equal(seen.authorization, `Basic ${Buffer.from(`abc:${secret}`).toString('base64')}`);
+  });
+
+  test('the desktop page gets the ping indicator, and the ping endpoint answers only signed-in visitors', async () => {
+    assert.equal((await request(desktop.port, '/__spaces/ping')).status, 401);
+    assert.equal((await request(desktop.port, '/__spaces/ping.js')).status, 401);
+
+    const cookie = await signIn(desktop.port, secret);
+    const ping = await request(desktop.port, '/__spaces/ping', { cookie });
+    assert.equal(ping.status, 204);
+    assert.equal(ping.headers['cache-control'], 'no-store');
+
+    const script = await request(desktop.port, '/__spaces/ping.js', { cookie });
+    assert.equal(script.status, 200);
+    assert.match(script.headers['content-type'], /javascript/);
+    assert.doesNotThrow(() => new Function(script.body));
+
+    const page = await request(desktop.port, '/index.html', { cookie, 'accept-encoding': 'gzip, br' });
+    assert.equal(page.status, 200);
+    assert.match(page.body, /<script src="\/__spaces\/ping\.js" defer><\/script><\/head>/);
+    assert.match(page.body, /<body>identity<\/body>/);
+    assert.equal(page.headers.etag, undefined);
+    assert.equal(Number(page.headers['content-length']), Buffer.byteLength(page.body));
+
+    const json = await request(desktop.port, '/', { cookie });
+    assert.doesNotMatch(json.body, /ping\.js/);
   });
 
   test('the LÖVE editor asks for a ticket, then opens its project API', async () => {

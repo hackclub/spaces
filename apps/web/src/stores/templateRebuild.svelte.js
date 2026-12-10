@@ -25,10 +25,10 @@ export async function rebuildTemplate(type = null, title = type) {
     templateRebuild.message =
       ok && !failed.length
         ? type
-          ? `${title} template rebuilt.`
+          ? `${title} templates rebuilt in every region.`
           : 'All templates rebuilt.'
         : failed.length
-          ? `Couldn't rebuild ${failed.map((result) => result.type).join(', ')}: ${failed[0].error}`
+          ? `Couldn't rebuild ${failed.map((result) => (result.region ? `${result.type} (${result.region})` : result.type)).join(', ')}: ${failed[0].error}`
           : data.message || 'Failed to rebuild';
   } catch {
     templateRebuild.message = 'Failed to rebuild';

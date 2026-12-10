@@ -1,12 +1,17 @@
 <script>
   import { onMount } from 'svelte';
-  import { listSpaceTypes } from '../api/admin.js';
+  import { errorMessage } from '../api/client.js';
+  import { listSpaceTypes, setSpaceTypeBeta } from '../api/admin.js';
+  import { confirmAction } from '../confirm.svelte.js';
   import { formatDateTime } from '../dates.js';
   import { templateRebuild, rebuildTemplate } from '../../stores/templateRebuild.svelte.js';
+
+  let { canSetBeta = false } = $props();
 
   let types = $state([]);
   let loading = $state(true);
   let error = $state('');
+  let betaMessage = $state('');
 
   $effect(() => {
     if (templateRebuild.types) {
@@ -16,6 +21,8 @@
   });
 
   const KIND_LABELS = { editor: 'Code editor', gui: 'Desktop app', web: 'Web app' };
+  /** @type {Intl.DateTimeFormatOptions} */
+  const SHORT_DATE = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
 
   function formatBytes(bytes) {
     if (!bytes) return '—';
@@ -29,12 +36,16 @@
     return `${value.toFixed(unit ? 1 : 0)} ${units[unit]}`;
   }
 
+  const shortDate = (value) => new Date(value).toLocaleString(undefined, SHORT_DATE);
+
   function versionText(item, version) {
     if (version.current) return version.current;
     if (!version.fromTemplate) return 'always the newest';
     if (item.template?.current) return 'not recorded yet, rebuild to see it';
     return 'unknown until the template is built';
   }
+
+  const regionStatus = (template) => (template.current ? 'Ready' : template.builtAt ? 'Outdated' : 'Not built');
 
   function templateStatus(template) {
     if (template.current) return 'Ready';
@@ -52,6 +63,29 @@
     }
   }
 
+  async function toggleBeta(item) {
+    const beta = !item.beta;
+    betaMessage = '';
+    await confirmAction({
+      title: beta ? `Make ${item.title} beta?` : `Launch ${item.title} for everyone?`,
+      message: beta
+        ? `Only beta testers will see ${item.title} when they create a space. Spaces people already have keep working.`
+        : `Everyone will see ${item.title} when they create a space, not only beta testers.`,
+      confirmLabel: beta ? 'Make beta' : 'Launch',
+      busyLabel: beta ? 'Making beta...' : 'Launching...',
+      icon: 'warning',
+      action: async () => {
+        try {
+          const result = await setSpaceTypeBeta(item.type, beta);
+          types = result.data;
+          betaMessage = result.message;
+        } catch (err) {
+          throw new Error(errorMessage(err, 'Something went wrong. Try again in a moment.'), { cause: err });
+        }
+      },
+    });
+  }
+
   onMount(load);
 </script>
 
@@ -60,9 +94,9 @@
     <div>
       <h2>Space types</h2>
       <p class="note">
-        Desktop apps start from templates, so they skip installing and downloading the app. Templates rebuild by
-        themselves once a week, or within a day when a type's image changes. Rebuilding picks up the newest version of
-        linuxserver images.
+        Desktop apps start from templates, so they skip installing and downloading the app. Each server location keeps
+        its own copy, and a space created where its template isn't ready takes the slow path. Templates rebuild by
+        themselves once a week, or within a day when a type's image changes.
       </p>
     </div>
     <button class="btn btn-secondary" onclick={() => rebuildTemplate()} disabled={templateRebuild.running !== ''}>
@@ -71,6 +105,7 @@
   </div>
 
   {#if templateRebuild.message}<p class="note result">{templateRebuild.message}</p>{/if}
+  {#if betaMessage}<p class="note result" role="status">{betaMessage}</p>{/if}
 
   {#if loading}
     <p class="note">Loading space types...</p>
@@ -79,22 +114,30 @@
   {:else}
     <div class="table-wrap">
       <table>
+        <colgroup>
+          <col class="col-type" />
+          <col class="col-versions" />
+          <col class="col-template" />
+          <col class="col-actions" />
+        </colgroup>
         <thead>
           <tr>
             <th>Type</th>
             <th>Versions</th>
             <th>Template</th>
-            <th></th>
+            <th><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
         <tbody>
           {#each types as item (item.type)}
             <tr>
               <td>
-                <strong>{item.title}</strong>
-                {#if item.beta}<span class="tag beta">Beta</span>{/if}
+                <div class="type-name">
+                  <strong>{item.title}</strong>
+                  {#if item.beta}<span class="tag beta">Beta</span>{/if}
+                </div>
                 <span class="sub">{item.category} · {KIND_LABELS[item.kind] ?? item.kind}</span>
-                {#if item.source}<code>{item.source}</code>{/if}
+                {#if item.source}<code title={item.source}>{item.source}</code>{/if}
               </td>
               <td>
                 <ul class="versions">
@@ -124,7 +167,21 @@
                 </ul>
               </td>
               <td>
-                {#if item.template}
+                {#if item.templates?.length}
+                  <ul class="region-templates">
+                    {#each item.templates as template (template.region)}
+                      <li>
+                        <span class="region-id">{template.region}</span>
+                        <span class:ok={template.current} class="status">{regionStatus(template)}</span>
+                        {#if template.builtAt}
+                          <span class="sub" title={formatDateTime(template.builtAt)}>{shortDate(template.builtAt)}</span
+                          >
+                          <span class="sub">{formatBytes(template.sizeBytes)}</span>
+                        {/if}
+                      </li>
+                    {/each}
+                  </ul>
+                {:else if item.template}
                   <span class:ok={item.template.current} class="status">{templateStatus(item.template)}</span>
                   <span class="sub">Built {formatDateTime(item.template.builtAt)}</span>
                   <span class="sub">{formatBytes(item.template.sizeBytes)}</span>
@@ -133,15 +190,22 @@
                 {/if}
               </td>
               <td>
-                {#if item.template}
-                  <button
-                    class="btn btn-secondary btn-sm"
-                    onclick={() => rebuildTemplate(item.type, item.title)}
-                    disabled={templateRebuild.running !== ''}
-                  >
-                    {templateRebuild.running === item.type ? 'Rebuilding...' : 'Rebuild'}
-                  </button>
-                {/if}
+                <div class="actions">
+                  {#if item.template}
+                    <button
+                      class="btn btn-secondary btn-sm"
+                      onclick={() => rebuildTemplate(item.type, item.title)}
+                      disabled={templateRebuild.running !== ''}
+                    >
+                      {templateRebuild.running === item.type ? 'Rebuilding...' : 'Rebuild'}
+                    </button>
+                  {/if}
+                  {#if canSetBeta}
+                    <button class="btn btn-secondary btn-sm" onclick={() => toggleBeta(item)}>
+                      {item.beta ? 'Launch for everyone' : 'Make beta'}
+                    </button>
+                  {/if}
+                </div>
               </td>
             </tr>
           {/each}
@@ -189,16 +253,41 @@
 
   table {
     width: 100%;
+    min-width: 820px;
+    table-layout: fixed;
     border-collapse: collapse;
     font-size: var(--font-size-md);
+  }
+
+  .col-type {
+    width: 24%;
+  }
+
+  .col-versions {
+    width: 34%;
+  }
+
+  .col-template {
+    width: 26%;
+  }
+
+  .col-actions {
+    width: 16%;
   }
 
   th,
   td {
     text-align: left;
     vertical-align: top;
-    padding: 12px 10px;
+    padding: 10px 10px;
     border-bottom: 1px solid var(--ui-border-soft);
+  }
+
+  .type-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
   }
 
   .sub {
@@ -211,11 +300,13 @@
   code {
     display: block;
     margin-top: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: var(--font-size-xs);
   }
 
   .tag {
-    margin-left: 6px;
     padding: 1px 6px;
     border-radius: 4px;
     font-size: var(--font-size-2xs);
@@ -233,7 +324,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
   }
 
   .version-name {
@@ -267,5 +358,44 @@
 
   .status.ok {
     color: var(--ui-success);
+  }
+
+  .region-templates {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 8px 12px;
+  }
+
+  .region-templates li {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .region-templates .sub {
+    margin-top: 0;
+    white-space: nowrap;
+  }
+
+  .region-id {
+    font-family: var(--font-mono, monospace);
+    font-size: var(--font-size-sm);
+    color: var(--ui-text-secondary);
+  }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .actions .btn {
+    padding-block: 6px;
+    white-space: normal;
+    text-align: center;
   }
 </style>

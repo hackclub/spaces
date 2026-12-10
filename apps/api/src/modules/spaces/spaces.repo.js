@@ -33,6 +33,7 @@ export const listUserSpaceRows = (userId) =>
       'id',
       'sandbox_name',
       'type',
+      'region',
       'description',
       'access_url',
       'ticket_login',

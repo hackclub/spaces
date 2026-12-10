@@ -70,13 +70,14 @@ export const startApi = async () => {
   /**
    * @param {string} method
    * @param {string} path
-   * @param {{ cookie?: string, body?: unknown }} [options]
+   * @param {{ cookie?: string, body?: unknown, headers?: Record<string, string> }} [options]
    */
-  const request = async (method, path, { cookie, body: given } = {}) => {
+  const request = async (method, path, { cookie, body: given, headers: extra = {} } = {}) => {
     const body = method === 'GET' ? undefined : given;
     const response = await fetch(`${baseUrl}${path}`, {
       method,
       headers: {
+        ...extra,
         ...(cookie ? { cookie } : {}),
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
       },

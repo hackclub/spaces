@@ -1,9 +1,6 @@
 import pg from '../../lib/db.js';
-import { ensureHackclubVerified, isVerifiedStatus } from '../users/users.service.js';
-import { getUserPrimaryMembership } from '../clubs/clubs.service.js';
 import { recordRunStart, recordRunStop } from './space-runs.repo.js';
 import { findTemplate } from './templates.service.js';
-import { hasPermission } from '../roles/permissions.service.js';
 import { currentHackatimeKey } from '../oauth/hackatime.service.js';
 import { newSpaceSecret, sealSpaceSecret } from '../../lib/space-tickets.js';
 import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailable } from '../../lib/errors.js';
@@ -12,6 +9,7 @@ import { config as appConfig } from '../../lib/config.js';
 import {
   GUI_PORT,
   GUI_VCPUS,
+  matchVcpus,
   sandboxNameFor,
   createSandbox,
   findSandbox,
@@ -20,12 +18,15 @@ import {
   setUpEditor,
   startGuiApp,
   startLoveApp,
+  cloneGodotProject,
   ensureHackatime,
   writeHackatimeConfig,
   hackatimeMachineFor,
   clearHackatimeKey,
 } from '../../integrations/vercel-sandbox.js';
-import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes } from './catalog.js';
+import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
+import { betaOverrides } from './type-settings.repo.js';
+import { requireSpaceAccess } from './access.service.js';
 import { syncSpaceGithub, signSpaceOut } from './space-github.service.js';
 import { currentGithubLogin } from '../oauth/github.service.js';
 import {
@@ -41,6 +42,7 @@ import { findSpaceById } from './spaces.repo.js';
 import { RESERVATION_MS, lockUserSpaces, isBusy, busyError, claimSpace, releaseSpace } from './transitions.js';
 import { logger } from '../../lib/logger.js';
 import { editorThemeFor } from '../users/editor-themes.js';
+import { DEFAULT_REGION, REGIONS, REGION_IDS, isRegion } from './regions.js';
 
 export const startSpaceApp = async (sandbox, space, password, { alongside = null } = {}) => {
   const config = configFor(space.type);
@@ -81,10 +83,12 @@ export const removeSpaceCredentials = async (sandbox, space) => {
 const writeSpaceHackatime = (sandbox, config, apiKey, spaceId) =>
   writeHackatimeConfig(sandbox, apiKey, hackatimeMachineFor(spaceId), { inHome: config.kind !== 'gui' });
 
-const createGuiSandbox = async (sandboxName, type, config) => {
-  const options = { port: GUI_PORT, vcpus: config.vcpus ?? GUI_VCPUS };
-  const template = await findTemplate(type, config).catch((err) => {
-    logger.error(`Failed to look up the ${type} template`, { err });
+const placement = (region) => ({ region, failoverRegions: REGIONS[region].failoverRegions });
+
+const createGuiSandbox = async (sandboxName, type, config, region) => {
+  const options = { port: GUI_PORT, vcpus: config.vcpus ?? GUI_VCPUS, ...placement(region) };
+  const template = await findTemplate(type, config, region).catch((err) => {
+    logger.error(`Failed to look up the ${type} template in ${region}`, { err });
     return null;
   });
 
@@ -192,7 +196,7 @@ const lifecycleStep = async (failure, task) => {
  * @param {string} name
  * @param {string | null} [repo]
  */
-export const createSpace = async (actor, type, name, repo = null) => {
+export const createSpace = async (actor, type, name, repo = null, region = DEFAULT_REGION) => {
   if (appConfig.spacesCreationPaused) {
     throw new ServiceUnavailable(
       'Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.',
@@ -203,34 +207,28 @@ export const createSpace = async (actor, type, name, repo = null) => {
     throw new BadRequest('Missing space type');
   }
 
+  if (!isRegion(region)) {
+    throw new BadRequest('Unknown server location', { data: { regions: REGION_IDS } });
+  }
+
   const user = { ...actor };
 
-  if (!(await hasPermission(user, 'spaces.skip_verification'))) {
-    const membership = await getUserPrimaryMembership(user.id);
-    if (!membership) {
-      const verificationStatus = await ensureHackclubVerified(user);
-      if (!isVerifiedStatus(verificationStatus)) {
-        throw new Forbidden(
-          'You must be a verified Hack Club member or a club member to create a space. Please link your Hack Club account and complete verification, or link to a club.',
-          { code: 'verification_required' },
-        );
-      }
-    }
-  }
+  await requireSpaceAccess(user);
 
   const typeLower = type.toLowerCase();
 
   const config = spaceConfigs[typeLower];
-  if (!config || (config.beta && !hasBetaAccess(user))) {
+  const betas = await betaOverrides();
+  if (!config || (isBeta(typeLower, betas) && !hasBetaAccess(user))) {
     throw new BadRequest('Invalid space type', {
-      data: { validTypes: availableSpaceTypes(user).map((spaceType) => spaceType.value) },
+      data: { validTypes: availableSpaceTypes(user, { betas }).map((spaceType) => spaceType.value) },
     });
   }
 
   const isGui = config.kind === 'gui';
   const isEditor = config.kind === 'editor';
   const secret = newSpaceSecret();
-  const githubRepo = isEditor ? parseGithubRepo(repo) : null;
+  const githubRepo = isEditor || config.repo ? parseGithubRepo(repo) : null;
   const spaceName = isGui ? null : sanitizeSpaceName(name) || sanitizeSpaceName(githubRepo?.name);
   const displayName = isGui && typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 64) : '';
   if (!isGui && !spaceName) {
@@ -243,6 +241,7 @@ export const createSpace = async (actor, type, name, repo = null) => {
   const reservedId = await reserveSpaceSlot(user, {
     placeholder: {
       sandbox_name: sandboxName,
+      region,
       type: typeLower,
       name: spaceName ?? (displayName || config.label),
       description: config.description,
@@ -259,7 +258,9 @@ export const createSpace = async (actor, type, name, repo = null) => {
   cloneLogin.catch(() => {});
 
   try {
-    sandbox = isGui ? await createGuiSandbox(sandboxName, typeLower, config) : await createSandbox(sandboxName);
+    sandbox = isGui
+      ? await createGuiSandbox(sandboxName, typeLower, config, region)
+      : await createSandbox(sandboxName, placement(region));
 
     user.hackatime_api_key = await hackatimeKey;
     if (isEditor) {
@@ -276,7 +277,16 @@ export const createSpace = async (actor, type, name, repo = null) => {
       sandbox,
       { type: typeLower, workspace_dir: workspaceDir, name: spaceName },
       secret,
-      { alongside: config.hackatime ? writeSpaceHackatime(sandbox, config, user.hackatime_api_key, reservedId) : null },
+      {
+        alongside: Promise.all([
+          config.hackatime ? writeSpaceHackatime(sandbox, config, user.hackatime_api_key, reservedId) : null,
+          isGui && githubRepo
+            ? cloneLogin.then((login) =>
+                cloneGodotProject(sandbox, { repoUrl: githubRepo.url, folder: githubRepo.name, token: login?.token }),
+              )
+            : null,
+        ]),
+      },
     );
     await Promise.all([
       isEditor && setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
@@ -352,6 +362,8 @@ export const startSpace = async (actor, spaceId) => {
       throw new Conflict('This space is still being created.');
     }
 
+    await requireSpaceAccess(user);
+
     await reserveSpaceSlot(user, { spaceId: space.id });
     reserved = true;
 
@@ -365,6 +377,7 @@ export const startSpace = async (actor, spaceId) => {
     const secret = newSpaceSecret();
 
     const config = configFor(space.type);
+    if (config?.kind === 'gui') await matchVcpus(sandbox, config.vcpus ?? GUI_VCPUS);
     user.hackatime_api_key = await hackatimeKey;
 
     const access_url = await startSpaceApp(sandbox, space, secret, {

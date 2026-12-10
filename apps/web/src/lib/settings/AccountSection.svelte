@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { errorMessage } from '../api/client.js';
   import * as usersApi from '../api/users.js';
+  import { confirmAction } from '../confirm.svelte.js';
 
   let { user, refreshUser } = $props();
 
@@ -15,9 +16,19 @@
   });
   let isHackclubLinked = $derived(!!user.hackclub_id);
 
+  let usernameState = $derived(user.username_state);
+
   async function saveProfile() {
     message = '';
     error = '';
+    if (usernameState === 'can_change') {
+      const confirmed = await confirmAction({
+        title: `Change your username to ${username.trim()}?`,
+        message: "You can only change it once. After this it's locked.",
+        confirmLabel: 'Change username',
+      });
+      if (!confirmed) return;
+    }
     savingProfile = true;
 
     try {
@@ -47,12 +58,27 @@
       }}
     >
       <label class="row-label" for="username">Username</label>
-      <div class="field-inline">
-        <input type="text" id="username" bind:value={username} autocomplete="username" spellcheck="false" />
-        <button type="submit" class="btn btn-primary" disabled={!usernameChanged || savingProfile}>
-          {savingProfile ? 'Saving…' : 'Save'}
-        </button>
-      </div>
+      {#if usernameState === 'locked'}
+        <p class="value row-full">{user.username}</p>
+      {:else}
+        <div class="field-inline">
+          <input
+            type="text"
+            id="username"
+            bind:value={username}
+            autocomplete="username"
+            spellcheck="false"
+            maxlength="24"
+            aria-describedby="username-detail"
+          />
+          <button type="submit" class="btn btn-primary" disabled={!usernameChanged || savingProfile}>
+            {savingProfile ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+        <p class="row-detail row-full" id="username-detail">
+          {usernameState === 'can_change' ? 'You can change it once.' : 'Pick the one you want to keep.'}
+        </p>
+      {/if}
       {#if message}<p class="notice notice-success row-full" role="status">{message}</p>{/if}
       {#if error}<p class="notice notice-error row-full" role="alert">{error}</p>{/if}
     </form>

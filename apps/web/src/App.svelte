@@ -3,14 +3,18 @@
   import Landing from './lib/Landing.svelte';
   import Auth from './lib/Auth.svelte';
   import ClubMemberAuth from './lib/ClubMemberAuth.svelte';
+  import Signup from './lib/Signup.svelte';
+  import JoinEvent from './lib/JoinEvent.svelte';
   import Dashboard from './lib/dashboard/Dashboard.svelte';
   import Settings from './lib/settings/Settings.svelte';
   import Clubs from './lib/clubs/Clubs.svelte';
   import { onUnauthorized } from './lib/api/client.js';
   import { signOut } from './lib/api/users.js';
-  import { url, navigate, matchRoute, handleOAuthReturn } from './lib/router.js';
+  import { url, navigate, matchRoute, handleOAuthReturn, takeReturn } from './lib/router.js';
+  import { rememberSignedIn, signedInBefore } from './lib/signedInBefore.js';
   import { theme } from './stores/theme.svelte.js';
   import HackatimePrompt from './lib/HackatimePrompt.svelte';
+  import UsernamePrompt from './lib/UsernamePrompt.svelte';
   import ConfirmDialog from './lib/components/ConfirmDialog.svelte';
   import AppHeader from './lib/components/AppHeader.svelte';
 
@@ -50,18 +54,24 @@
 
   onMount(async () => {
     isAuthenticated = await userData.refresh();
+    if (isAuthenticated) rememberSignedIn();
     if (isAuthenticated) theme.adoptAccount(userData.user?.theme);
     handleOAuthReturn(isAuthenticated);
+    if (isAuthenticated) {
+      const next = takeReturn();
+      if (next) navigate(next, { replace: true });
+    }
     ready = true;
   });
 
   async function handleAuthenticated() {
     isAuthenticated = await userData.refresh();
+    if (isAuthenticated) rememberSignedIn();
     if (isAuthenticated) {
       sessionEnded = false;
       theme.adoptAccount(userData.user?.theme);
     }
-    if (isAuthenticated && route?.access === 'guest') navigate('/', { replace: true });
+    if (isAuthenticated && route?.access === 'guest') navigate(takeReturn() ?? '/', { replace: true });
   }
 
   async function handleSignOut() {
@@ -82,7 +92,9 @@
 </script>
 
 {#if ready && signedIn}
-  {#if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== 'settings'}
+  {#if userData.user.username_state === 'choose' && !userData.user.viewing_as}
+    <UsernamePrompt />
+  {:else if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== 'settings'}
     <HackatimePrompt onclose={() => (hackatimePromptClosed = true)} />
   {/if}
   <AppHeader
@@ -108,6 +120,8 @@
       <Settings />
     {:else if page === 'club'}
       <Clubs />
+    {:else if page === 'join'}
+      <JoinEvent signedIn />
     {:else if page === 'home'}
       <Dashboard bind:spaces onsettings={() => navigate('/settings')} />
     {/if}
@@ -117,10 +131,14 @@
     {/if}
     {#if page === 'club-signin'}
       <ClubMemberAuth onauthenticated={handleAuthenticated} onback={() => navigate('/signin')} />
+    {:else if page === 'signup'}
+      <Signup />
+    {:else if page === 'join'}
+      <JoinEvent onauthenticated={handleAuthenticated} />
     {:else if page === 'home'}
-      <Landing ongetstarted={() => navigate('/signin')} />
+      <Landing ongetstarted={() => navigate(signedInBefore() ? '/signin' : '/signup')} />
     {:else if route}
-      <Auth onclubmember={() => navigate('/signin/club')} />
+      <Auth onauthenticated={handleAuthenticated} />
     {/if}
   {/if}
 </main>

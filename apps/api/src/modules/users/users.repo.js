@@ -14,13 +14,10 @@ export const findUserById = (id) => pg('users').where({ id }).first();
 
 export const findUserByEmail = (email) => pg('users').where('email', email).first();
 
-export const findUserByEmailOrUsername = (email, username) =>
-  pg('users').where('email', email).orWhere('username', username).first();
-
-export const findUserByUsername = (username) => pg('users').where({ username }).first();
-
-export const findOtherUserByUsername = (username, userId) =>
-  pg('users').where('username', username).whereNot('id', userId).first();
+export const findUserByUsername = (username) =>
+  pg('users')
+    .whereRaw('lower(username) = ?', [String(username).trim().toLowerCase()])
+    .first();
 
 export const findOtherUserByEmail = (email, userId) => pg('users').where({ email }).whereNot({ id: userId }).first();
 

@@ -5,11 +5,12 @@
   import SpaceMenu from './SpaceMenu.svelte';
   import Tooltip from '../components/Tooltip.svelte';
   import { formatFullDate, timeAgo } from '../dates.js';
-  import { isGuiType, kindOf, startSeconds, typeLabel } from './spaceTypes.js';
+  import { isGuiType, kindOf, regionName, startSeconds, typeLabel } from './spaceTypes.js';
 
   let {
     space,
     spaceTypes = [],
+    regions = [],
     now = Date.now(),
     listMode = false,
     loading = null,
@@ -222,6 +223,10 @@
       </span>
     {:else}
       <span>Never opened</span>
+    {/if}
+    {#if space.region}
+      <span class="space-region" aria-hidden="true">·</span>
+      <span class="space-region">{regionName(regions, space.region)}</span>
     {/if}
   </p>
 

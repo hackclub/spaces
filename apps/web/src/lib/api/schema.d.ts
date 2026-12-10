@@ -106,7 +106,7 @@ export interface paths {
         put?: never;
         /**
          * Email a sign-in code
-         * @description Codes are sent to any email, but only club members can use them to sign in (see POST /users/login).
+         * @description Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, and only a masked version of the address comes back (`w***y@h*******.com`).
          */
         post: {
             parameters: {
@@ -117,7 +117,7 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Email"];
             responses: {
-                /** @description Code sent; echoes the normalized (trimmed, lowercased) email. */
+                /** @description Code sent. For an email, echoes the normalized (trimmed, lowercased) email; for a username, a masked version of the account's email. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -130,6 +130,172 @@ export interface paths {
                             data: {
                                 /** Format: email */
                                 email: string;
+                            } | {
+                                masked_email: string;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                429: components["responses"]["TooManyRequests"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an event code before joining with it
+         * @description Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once joined people and held spots reach its Max people. With `reserve`, an event with Max people also holds a spot until the event ends and answers with its `hold` token; sending that token back keeps the same spot. Codes ignore case, spaces and dashes.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: components["schemas"]["EventCode"];
+                        reserve?: boolean;
+                        hold?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description The code belongs to an active event. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                name: string;
+                                /** @description The held spot's token, or null when nothing was held (no `reserve`, or the event has no Max people) */
+                                hold: string | null;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                429: components["responses"]["TooManyRequests"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/event/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join an event with its code and an emailed code
+         * @description Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in. An email that already has an account signs in to it and gets the event (200). A new email gets an account that still has to choose its username (201). Either way the account is signed in.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: components["schemas"]["EventCode"];
+                        /** Format: email */
+                        email: string;
+                        verificationCode: components["schemas"]["Code"];
+                        /** @description The token from POST /users/event, so a full event still lets this person in */
+                        hold?: string | null;
+                    };
+                };
+            };
+            responses: {
+                200: components["responses"]["EventJoined"];
+                201: components["responses"]["EventJoined"];
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                429: components["responses"]["TooManyRequests"];
+                503: components["responses"]["Unavailable"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/username/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check whether a username can be chosen
+         * @description Checks the format, reserved names and names already taken or reserved, ignoring case. Rate-limited per network.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        username: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Whether the username is available, and why not when it isn't. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                available: boolean;
+                                /** @enum {unknown} */
+                                code?: "username_invalid" | "username_unavailable" | "username_taken";
+                                message?: string;
                             };
                         };
                     };
@@ -155,7 +321,7 @@ export interface paths {
         put?: never;
         /**
          * Create an account with an emailed code and sign in
-         * @description Email sign-in is only for club members who are not leaders. Everyone else gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead. Spaces also looks up your club after you sign in.
+         * @description Creates an account from an emailed code. Only club members who are not leaders can sign up by email; everyone else gets 403 with `code: use_hackclub` and signs up with Hack Club Auth instead. The new account gets a made-up username to change after signing in. Spaces looks up your club after you sign up.
          */
         post: {
             parameters: {
@@ -169,7 +335,6 @@ export interface paths {
                     "application/json": {
                         /** Format: email */
                         email: string;
-                        username: components["schemas"]["Username"];
                         verificationCode: components["schemas"]["Code"];
                     };
                 };
@@ -213,7 +378,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with an emailed code
-         * @description Email sign-in is only for club members who are not leaders. Everyone else gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead. Spaces also looks up your club after you sign in.
+         * @description Signs in with an emailed code, by email or username. Any account can sign in this way. 404 with `code: no_account` means no account uses the email.
          */
         post: {
             parameters: {
@@ -241,6 +406,7 @@ export interface paths {
                 400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
                 503: components["responses"]["Unavailable"];
             };
@@ -482,6 +648,66 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an event's code to your account
+         * @description Gives the account access through the event while it's Active and for 2 days after it ends. Same 403 codes as joining.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: components["schemas"]["EventCode"];
+                    };
+                };
+            };
+            responses: {
+                /** @description The event and the account's access now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: {
+                                event: {
+                                    name: string;
+                                };
+                                access: components["schemas"]["SpaceAccess"];
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                429: components["responses"]["TooManyRequests"];
+                503: components["responses"]["Unavailable"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -904,6 +1130,12 @@ export interface paths {
                             success: true;
                             data: {
                                 types: components["schemas"]["SpaceType"][];
+                                regions: components["schemas"]["Region"][];
+                                /**
+                                 * @description The region nearest to this request, used when a new space doesn't name one
+                                 * @enum {unknown}
+                                 */
+                                suggestedRegion: "iad1" | "arn1" | "bom1";
                             };
                         };
                     };
@@ -3442,7 +3674,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rebuild one template, or every one that's out of date */
+        /** Rebuild one type's templates in every region, or every template */
         post: {
             parameters: {
                 query?: never;
@@ -3554,6 +3786,350 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/space-types/{type}/beta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a space type beta, or launch it for everyone
+         * @description Needs both permissions. A beta type is only listed for, and can only be created by, people with beta access; spaces people already have keep working. Setting a type back to the value in its code removes the override.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Space type key */
+                    type: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        beta: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Message and every space type with its new beta state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["AdminSpaceType"][];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List every event with how many people signed in with its code */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Events from the Events table in Airtable */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminEvent"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                503: components["responses"]["Unavailable"];
+            };
+        };
+        put?: never;
+        /**
+         * Create an event
+         * @description Without a code, an 8-character code is generated. Codes are stored in capitals without spaces or dashes and must be unique.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        code?: components["schemas"]["EventCode"];
+                        status?: components["schemas"]["EventStatus"];
+                        maxPeople?: number | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description The new event */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["AdminEvent"];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+                503: components["responses"]["Unavailable"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an event
+         * @description Removes the event from Airtable, so its code stops working. People who joined lose access from it right away, and their running spaces stop unless they have access another way. Their accounts and spaces stay. Held spots are cleared.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    eventId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: {
+                                /** @description How many people had joined with the event's code */
+                                attendees: number;
+                                /** @description Running spaces stopped because their owner lost access */
+                                stopped: number;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                503: components["responses"]["Unavailable"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Rename an event, change its code or change its status */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Airtable record ID of the event */
+                    eventId: components["parameters"]["eventId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        code?: components["schemas"]["EventCode"];
+                        status?: components["schemas"]["EventStatus"];
+                        maxPeople?: number | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description The event after the change */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["Event"];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                503: components["responses"]["Unavailable"];
+            };
+        };
+        trace?: never;
+    };
+    "/admin/events/{eventId}/attendees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the people who signed in with an event's code */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Airtable record ID of the event */
+                    eventId: components["parameters"]["eventId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The event and its attendees, newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                event: components["schemas"]["Event"];
+                                attendees: components["schemas"]["EventAttendee"][];
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                503: components["responses"]["Unavailable"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events/{eventId}/attendees/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove someone from an event
+         * @description They can no longer create spaces through this event. Their account, spaces and sessions stay.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Airtable record ID of the event */
+                    eventId: components["parameters"]["eventId"];
+                    userId: components["parameters"]["userId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                503: components["responses"]["Unavailable"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4579,6 +5155,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cron/event-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stop running spaces of event attendees whose access has ended
+         * @description Hourly at :50. Only stops spaces of attendees with no other access (club, Hack Club verification or perk). Accounts and spaces are kept.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Ok"];
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/refresh": {
         parameters: {
             query?: never;
@@ -4648,7 +5256,13 @@ export interface components {
             /** @description Also in the X-Request-Id header */
             requestId: string;
         };
+        /** @description 3 to 24 letters, numbers, _ and -. Unique regardless of case, and not a reserved name. */
         Username: string;
+        /**
+         * @description choose: the account still has a made-up name and should pick one; can_change: picked, one change left; locked: changed once already
+         * @enum {unknown}
+         */
+        UsernameState: "choose" | "can_change" | "locked";
         Code: string;
         /** @description One of your spaces. Spaces still being created are left out. A locked space also has `locked: true` and `locked_reason`; an unlocked one has neither key. */
         SpaceListItem: {
@@ -4657,6 +5271,8 @@ export interface components {
             sandbox_name: string;
             /** @description The space type, a `value` from GET /spaces/types */
             type: string;
+            /** @description The region the space runs in, an `id` from GET /spaces/types `regions` */
+            region: string;
             /** @description The space type's description when the space was created, e.g. `VS Code` */
             description: string | null;
             /** @description The space's address with any login removed; null for a locked space or one that never got an address */
@@ -4703,10 +5319,22 @@ export interface components {
             tracksHackatime: boolean;
             /** @description Whether the space can sign in to GitHub */
             github: boolean;
-            /** @description Whether a current prebuilt template exists; always false for non-desktop types */
+            /** @description Whether a new space of this type can start from a GitHub repo (`repo` when creating) */
+            repo: boolean;
+            /** @description Whether a current prebuilt template exists in `suggestedRegion`; always false for non-desktop types */
             ready: boolean;
+            /** @description The regions with a current prebuilt template; always empty for non-desktop types */
+            readyRegions: ("iad1" | "arn1" | "bom1")[];
             /** @description The main tool's version, from the type's config or its template, or null when unknown */
             version: string | null;
+        };
+        Region: {
+            /** @enum {unknown} */
+            id: "iad1" | "arn1" | "bom1";
+            /** @description A short name such as `US East` */
+            label: string;
+            /** @description The city the region is in, such as `Washington, D.C.` */
+            place: string;
         };
         SpaceLifecycleResult: {
             spaceId: number;
@@ -4778,7 +5406,7 @@ export interface components {
          */
         UserTheme: "light" | "dark" | "darkPurple" | "catppuccin" | "nord" | "darkGradient" | "lgbtq" | "sunset" | "ocean" | "forest" | null;
         /** @enum {string} */
-        UserPermission: "stats.view" | "usage.view" | "hackatime.view" | "users.view" | "spaces.view" | "users.limits" | "users.sign_out" | "users.stop_spaces" | "spaces.delete" | "users.delete" | "beta.manage" | "spaces.skip_verification" | "moderation.lock" | "moderation.files" | "moderation.full_access" | "logs.view" | "sandbox.view" | "templates.manage";
+        UserPermission: "stats.view" | "usage.view" | "hackatime.view" | "users.view" | "spaces.view" | "users.limits" | "users.sign_out" | "users.stop_spaces" | "spaces.delete" | "users.delete" | "beta.manage" | "events.manage" | "spaces.skip_verification" | "moderation.lock" | "moderation.files" | "moderation.full_access" | "logs.view" | "sandbox.view" | "templates.manage";
         UserRoleRef: {
             id: number;
             name: string;
@@ -4809,6 +5437,8 @@ export interface components {
         };
         UserMe: {
             username: string;
+            username_state: components["schemas"]["UsernameState"];
+            access: components["schemas"]["SpaceAccess"];
             /** Format: email */
             email: string;
             /** @description Slack display name, null when there is no Slack profile. */
@@ -4859,6 +5489,7 @@ export interface components {
         };
         UserProfile: {
             username: string;
+            username_state: components["schemas"]["UsernameState"];
             /** Format: email */
             email: string;
             /** @description Whether a Hackatime API key is saved on the account. */
@@ -5441,6 +6072,11 @@ export interface components {
         AdminTemplate: {
             /** @description Space type key */
             type: string;
+            /**
+             * @description The region this template is stored in; each region keeps its own
+             * @enum {unknown}
+             */
+            region: "iad1" | "arn1" | "bom1";
             label: string;
             /** @description Image or build tag the template should be built from */
             source: string;
@@ -5467,6 +6103,75 @@ export interface components {
             sizeBytes: number | null;
             version: string | null;
         };
+        AdminRegionTemplate: {
+            /** @enum {unknown} */
+            region: "iad1" | "arn1" | "bom1";
+            current: boolean;
+            /** Format: date-time */
+            builtAt: string | null;
+            sizeBytes: number | null;
+            version: string | null;
+        };
+        /** @description Whether the account can create and start spaces. Allowed through the skip-verification perk, a club, an event that is Active or ended less than 2 days ago, or Hack Club ID verification (only trusted for accounts with Hack Club linked or a verified email). Creating or starting a space without access answers 403 with `code: access_required` and the same `reason` and `event`. */
+        SpaceAccess: {
+            ok: boolean;
+            /** @enum {unknown} */
+            via?: "perk" | "club" | "event" | "hackclub";
+            /** @enum {unknown} */
+            reason?: "needs_hackclub" | "needs_verification";
+            verification_status?: string | null;
+            /** @description With access through an event, that event and when access ends (null while it's Active). Without access, the event whose access ended most recently, if any. */
+            event?: {
+                name: string;
+                /** Format: date-time */
+                until: string | null;
+            } | null;
+        };
+        /** @description An email (anything with @) or a username */
+        SignInIdentifier: string;
+        /** @description An event's code. Case, spaces and dashes are ignored. */
+        EventCode: string;
+        /**
+         * @description Only Active events' codes let people sign in
+         * @enum {unknown}
+         */
+        EventStatus: "Upcoming" | "Active" | "Ended";
+        Event: {
+            /** @description Airtable record ID */
+            id: string;
+            name: string;
+            code: string;
+            status: components["schemas"]["EventStatus"];
+            /**
+             * Format: date-time
+             * @description When the event was set to Ended; null otherwise
+             */
+            endedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When attendees lose access, 2 days after endedAt; null while the event isn't Ended
+             */
+            accessEndsAt: string | null;
+            /** @description How many accounts the code can create; null for no limit */
+            maxPeople: number | null;
+        };
+        AdminEvent: components["schemas"]["Event"] & {
+            /** @description People who joined with this event's code */
+            attendees: number;
+            /** @description Spots held by people who entered the code but haven't finished joining. They count toward Max people. */
+            holds: number;
+        };
+        EventAttendee: {
+            id: number;
+            username: string;
+            email: string;
+            /** Format: date-time */
+            first_signed_in_at: string;
+            /** Format: date-time */
+            last_signed_in_at: string;
+            /** @description Spaces they have now */
+            spaces: number;
+        };
         AdminSpaceType: {
             /** @description Space type key */
             type: string;
@@ -5478,13 +6183,17 @@ export interface components {
             /** @description Template source for desktop (gui) types, otherwise null */
             source: string | null;
             versions: components["schemas"]["AdminSpaceTypeVersion"][];
-            /** @description Template state for desktop (gui) types, otherwise null */
+            /** @description Template state across every region for desktop (gui) types, otherwise null: current only when every region is, the oldest build time and the total size */
             template: components["schemas"]["AdminSpaceTypeTemplate"] | null;
+            /** @description Template state in each region for desktop (gui) types; empty for other types */
+            templates: components["schemas"]["AdminRegionTemplate"][];
         };
         AdminTemplateRebuildResult: {
             /** @constant */
             ok: true;
             type: string;
+            /** @enum {unknown} */
+            region: "iad1" | "arn1" | "bom1";
             source: string;
             snapshotId: string;
             /** @description Snapshot size in bytes */
@@ -5546,6 +6255,26 @@ export interface components {
                 [name: string]: unknown;
             };
             content?: never;
+        };
+        /** @description Signed in and on the event (200 for an account that already had the email, 201 for a new one) */
+        EventJoined: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @constant */
+                    success: true;
+                    message: string;
+                    data: components["schemas"]["UserAccount"] & {
+                        event: {
+                            name: string;
+                        };
+                        /** @description True when the account was just made and still has to choose its username */
+                        new_account: boolean;
+                    };
+                };
+            };
         };
         /** @description The request is missing something or has something wrong (`code` is `invalid_input` for bad fields) */
         BadRequest: {
@@ -5614,6 +6343,8 @@ export interface components {
     parameters: {
         spaceId: number;
         userId: number;
+        /** @description Airtable record ID of the event */
+        eventId: string;
         roleId: number;
         sessionId: number;
         /** @description The last ID of the previous page, from `next_cursor` */
@@ -5627,16 +6358,16 @@ export interface components {
         Email: {
             content: {
                 "application/json": {
-                    /** Format: email */
-                    email: string;
+                    identifier: components["schemas"]["SignInIdentifier"];
+                    /** @description While joining an event, its code. Codes sent for an active event count against that event's limit instead of the network's, since attendees usually share one network. */
+                    event?: components["schemas"]["EventCode"];
                 };
             };
         };
         EmailCode: {
             content: {
                 "application/json": {
-                    /** Format: email */
-                    email: string;
+                    identifier: components["schemas"]["SignInIdentifier"];
                     verificationCode: components["schemas"]["Code"];
                 };
             };
@@ -5659,8 +6390,13 @@ export interface components {
                     /** @description A space type from GET /spaces/types */
                     type: string;
                     name?: string;
-                    /** @description A GitHub repo to clone */
+                    /** @description A GitHub repo to clone, for types whose `repo` is true. VS Code opens it as the workspace; Godot clones it into the home folder and lists it in the Project Manager. */
                     repo?: string | null;
+                    /**
+                     * @description Where the space runs, an `id` from GET /spaces/types `regions`. Left out, the nearest region to the request is used. A space stays in its region.
+                     * @enum {unknown}
+                     */
+                    region?: "iad1" | "arn1" | "bom1";
                 };
             };
         };

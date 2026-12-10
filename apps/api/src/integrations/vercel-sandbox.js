@@ -12,8 +12,6 @@ import { CODE_SERVER, TERMINAL_WAKATIME, WAKATIME_CLI } from './sandbox-tools.js
 export const CODE_SERVER_PORT = 8080;
 export const SANDBOX_IMAGE = 'vercel/sandbox/universal';
 export const SANDBOX_ROOT = '/vercel/sandbox';
-export const SANDBOX_REGION = 'arn1';
-export const SANDBOX_FAILOVER_REGIONS = ['fra1'];
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -44,13 +42,16 @@ const SET_HACKATIME_KEY =
 const TAG_HACKATIME_HOSTNAME =
   '[ -z "$MACHINE" ] || { if grep -q "^hostname" "$FILE"; then sed -i "s/^hostname.*/hostname = $MACHINE/" "$FILE"; else sed -i "/^\\[settings\\]/a hostname = $MACHINE" "$FILE"; fi; }';
 
-export const createSandbox = (name, { port = CODE_SERVER_PORT, vcpus = VCPUS, snapshotId = null } = {}) =>
+export const createSandbox = (
+  name,
+  { port = CODE_SERVER_PORT, vcpus = VCPUS, snapshotId = null, region, failoverRegions = [] },
+) =>
   Sandbox.create({
     ...credentials(),
     name,
     ...(snapshotId ? { source: { type: 'snapshot', snapshotId } } : { image: SANDBOX_IMAGE }),
-    region: SANDBOX_REGION,
-    failoverRegions: SANDBOX_FAILOVER_REGIONS,
+    region,
+    failoverRegions,
     ports: [port],
     timeout: SESSION_TIMEOUT_MS,
     resources: { vcpus },
@@ -220,8 +221,9 @@ const createWorkspace = (sandbox, workspacePath) =>
     { env: { WORKSPACE: workspacePath, FILE: 'README.md', CONTENT: fs.readFileSync(WELCOME_FILE, 'utf8') } },
   );
 
-const cloneAttempt = (sandbox, { repoUrl, workspacePath, token = null }) =>
+const cloneAttempt = (sandbox, { repoUrl, workspacePath, token = null, sudo = false }) =>
   run(sandbox, 'git clone --quiet -- "$REPO" "$WORKSPACE"', {
+    sudo,
     env: {
       REPO: repoUrl,
       WORKSPACE: workspacePath,
@@ -237,9 +239,9 @@ const cloneAttempt = (sandbox, { repoUrl, workspacePath, token = null }) =>
     timeoutMs: 5 * MINUTE,
   });
 
-const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null }) => {
+const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null, sudo = false }) => {
   try {
-    await cloneAttempt(sandbox, { repoUrl, workspacePath });
+    await cloneAttempt(sandbox, { repoUrl, workspacePath, sudo });
     return;
   } catch (err) {
     if (!token) {
@@ -251,7 +253,7 @@ const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null }) => {
     }
   }
   try {
-    await cloneAttempt(sandbox, { repoUrl, workspacePath, token });
+    await cloneAttempt(sandbox, { repoUrl, workspacePath, token, sudo });
   } catch (err) {
     logger.error(`Failed to clone ${repoUrl}`, { err });
     throw new BadRequest(
@@ -402,6 +404,17 @@ export const startCodeServer = async (sandbox, { password, workspacePath }) => {
 
 export const GUI_PORT = 3000;
 export const GUI_VCPUS = 2;
+
+export const matchVcpus = async (sandbox, vcpus) => {
+  if (!vcpus || sandbox.vcpus === vcpus) return false;
+  try {
+    await sandbox.update({ resources: { vcpus } });
+    return true;
+  } catch (err) {
+    logger.error(`Failed to resize ${sandbox.name} to ${vcpus} vCPUs`, { err });
+    return false;
+  }
+};
 export const GUI_USERNAME = 'abc';
 const GUI_CONFIG_PATH = `${SANDBOX_ROOT}/config`;
 const GUI_CONTAINER = 'space-app';
@@ -421,6 +434,31 @@ const SET_UP_GUI = [
   'mkdir -p "$CONFIG" && chown 1000:1000 "$CONFIG" || exit 1',
   '[ -z "$TAG" ] || docker image inspect "$TAG" >/dev/null 2>&1 || { dir=$(mktemp -d) && printf "%s" "$DOCKERFILE" > "$dir/Dockerfile" && docker build -q -t "$TAG" "$dir" >/dev/null && rm -rf "$dir"; } || { echo "couldn\'t build $TAG"; exit 1; }',
 ].join('\n');
+
+const GODOT_PROJECT_LIST = `${GUI_CONFIG_PATH}/.local/share/godot/projects.cfg`;
+
+const FINISH_GODOT_CLONE = [
+  'set -e',
+  'grep -qxF "**/addons/spaces_uploads/" "$REPO/.git/info/exclude" 2>/dev/null || printf "\\n%s\\n%s\\n" "**/addons/spaces_uploads/" "**/addons/godot_super-wakatime/" >> "$REPO/.git/info/exclude"',
+  'project=$(find "$REPO" -maxdepth 3 -name .git -prune -o -name project.godot -print | head -n 1)',
+  'if [ -n "$project" ]; then',
+  '  dir=${project%/project.godot}',
+  '  entry="/config${dir#"$CONFIG"}"',
+  '  mkdir -p "$(dirname "$LIST")"',
+  '  grep -qxF "[$entry]" "$LIST" 2>/dev/null || printf "[%s]\\n\\nfavorite=false\\n\\n" "$entry" >> "$LIST"',
+  'fi',
+  'chown -R 1000:1000 "$REPO"',
+  '[ ! -d "$CONFIG/.local" ] || chown -R 1000:1000 "$CONFIG/.local"',
+].join('\n');
+
+export const cloneGodotProject = async (sandbox, { repoUrl, folder, token = null }) => {
+  const repoPath = `${GUI_CONFIG_PATH}/${folder}`;
+  await cloneRepo(sandbox, { repoUrl, workspacePath: repoPath, token, sudo: true });
+  await run(sandbox, FINISH_GODOT_CLONE, {
+    sudo: true,
+    env: { REPO: repoPath, CONFIG: GUI_CONFIG_PATH, LIST: GODOT_PROJECT_LIST },
+  });
+};
 
 export const setupGuiApp = async (sandbox, { image, build }) => {
   await run(sandbox, SET_UP_GUI, {
@@ -652,12 +690,12 @@ const imageVersion = async (sandbox, image) => {
   }
 };
 
-export const buildTemplateSnapshot = async (type, { image, build, vcpus }) => {
+export const buildTemplateSnapshot = async (type, { image, build, vcpus }, region) => {
   const sandbox = await Sandbox.create({
     ...credentials(),
-    name: `spaces-template-${type}-${Date.now()}`,
+    name: `spaces-template-${type}-${region}-${Date.now()}`,
     image: SANDBOX_IMAGE,
-    region: SANDBOX_REGION,
+    region,
     timeout: 30 * MINUTE,
     resources: { vcpus: vcpus ?? GUI_VCPUS },
     persistent: false,

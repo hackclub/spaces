@@ -4,10 +4,32 @@ const ROUTES = [
   { path: '/', page: 'home', access: 'any' },
   { path: '/signin', page: 'signin', access: 'guest' },
   { path: '/signin/club', page: 'club-signin', access: 'guest' },
+  { path: '/signup', page: 'signup', access: 'guest' },
+  { path: '/join', page: 'join', access: 'any' },
   { path: '/settings', page: 'settings', access: 'user' },
   { path: '/club', page: 'club', access: 'user' },
   { path: '/admin', page: 'admin', access: 'user', nested: true },
 ];
+
+const RETURN_KEY = 'spaces-after-sign-in';
+
+export function rememberReturn(path) {
+  try {
+    sessionStorage.setItem(RETURN_KEY, path);
+  } catch {
+    return;
+  }
+}
+
+export function takeReturn() {
+  try {
+    const path = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    return path?.startsWith('/') && !path.startsWith('//') ? path : null;
+  } catch {
+    return null;
+  }
+}
 
 const here = () => window.location.pathname + window.location.search;
 

@@ -24,7 +24,7 @@ export default {
   title: "Ren'Py",
   summary: 'Visual novel engine',
   about:
-    "Ren'Py is a free and open-source engine for making visual novels and story-driven games in its own Python-based scripting language. This space has the Ren'Py launcher and VSCodium with the Ren'Py language extension and the Hackatime extension, so the time you spend writing your game is tracked on Hackatime.",
+    "Ren'Py is a free and open-source engine for making visual novels and story-driven games in its own Python-based scripting language. This space has the Ren'Py launcher and VSCodium with the Ren'Py language extension.",
   description: "Ren'Py Visual Novel Engine",
   vcpus: 4,
   hackatime: true,
@@ -42,7 +42,7 @@ export default {
     selkiesBaseVersion(),
   ],
   build: {
-    tag: `spaces-renpy:${RENPY_VERSION}-5`,
+    tag: `spaces-renpy:${RENPY_VERSION}-7`,
     dockerfile: renderImageFile(new URL('../../../../../space-runtime/images/renpy/Dockerfile', import.meta.url), {
       values: {
         BASE_IMAGE: SELKIES_IMAGE,
@@ -56,6 +56,7 @@ export default {
       files: {
         run: new URL('../../../../../space-runtime/images/renpy/run.sh', import.meta.url),
         editor: new URL('../../../../../space-runtime/images/renpy/codium.edit.py', import.meta.url),
+        launcher: new URL('../../../../../space-runtime/images/renpy/spaces.rpy', import.meta.url),
         menu: OPENBOX_MENU,
       },
     }),

@@ -7,22 +7,54 @@
   let copied = $state(false);
   let root = $state();
   let button = $state();
-  let firstItem = $state();
+  let list = $state();
   let copiedTimer;
 
-  async function toggle() {
-    open = !open;
+  const items = () => [...(list?.querySelectorAll('[role="menuitem"]') ?? [])];
+
+  async function openMenu(focus = 'first') {
+    open = true;
     copied = false;
-    if (open) {
-      await tick();
-      firstItem?.focus();
-    }
+    await tick();
+    const all = items();
+    (focus === 'last' ? all.at(-1) : all[0])?.focus();
+  }
+
+  function toggle() {
+    if (open) close();
+    else openMenu();
   }
 
   function close(returnFocus = false) {
     open = false;
     copied = false;
     if (returnFocus) button?.focus();
+  }
+
+  function onButtonKeydown(event) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      openMenu(event.key === 'ArrowUp' ? 'last' : 'first');
+    }
+  }
+
+  function onMenuKeydown(event) {
+    const all = items();
+    const index = all.indexOf(document.activeElement);
+    const moves = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: all.length - 1 };
+    if (event.key in moves && all.length) {
+      event.preventDefault();
+      all[(moves[event.key] + all.length) % all.length].focus();
+    } else if (event.key === 'Delete') {
+      event.preventDefault();
+      remove();
+    } else if (event.key === 'Tab') {
+      close(true);
+    }
+  }
+
+  function onFocusOut(event) {
+    if (open && event.relatedTarget && !root.contains(event.relatedTarget)) close();
   }
 
   async function copyId() {
@@ -38,7 +70,7 @@
 
   function remove() {
     close(true);
-    ondelete?.();
+    ondelete?.({ focusConfirm: true });
   }
 
   onDestroy(() => clearTimeout(copiedTimer));
@@ -49,7 +81,7 @@
   onkeydown={(e) => open && e.key === 'Escape' && close(true)}
 />
 
-<div class="space-menu" bind:this={root}>
+<div class="space-menu" bind:this={root} onfocusout={onFocusOut}>
   <button
     type="button"
     class="btn btn-icon"
@@ -58,14 +90,22 @@
     aria-expanded={open}
     bind:this={button}
     onclick={toggle}
+    onkeydown={onButtonKeydown}
   >
     <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"
       ><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg
     >
   </button>
   {#if open}
-    <div class="space-menu-list" role="menu" aria-label={`Actions for ${label}`}>
-      <button type="button" class="space-menu-item" role="menuitem" bind:this={firstItem} onclick={copyId}>
+    <div
+      class="space-menu-list"
+      role="menu"
+      tabindex="-1"
+      aria-label={`Actions for ${label}`}
+      bind:this={list}
+      onkeydown={onMenuKeydown}
+    >
+      <button type="button" class="space-menu-item" role="menuitem" tabindex="-1" onclick={copyId}>
         <span class="space-menu-label"
           ><svg class="space-menu-icon" viewBox="0 0 24 24" aria-hidden="true"
             ><rect x="9" y="9" width="12" height="12" rx="2" /><path
@@ -75,7 +115,14 @@
         >
         <span class="space-menu-hint">{space.id}</span>
       </button>
-      <button type="button" class="space-menu-item danger" role="menuitem" onclick={remove}>
+      <button
+        type="button"
+        class="space-menu-item danger"
+        role="menuitem"
+        tabindex="-1"
+        aria-keyshortcuts="Delete"
+        onclick={remove}
+      >
         <span class="space-menu-label"
           ><svg class="space-menu-icon" viewBox="0 0 24 24" aria-hidden="true"
             ><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path
@@ -83,6 +130,7 @@
             /><path d="M10 11v6" /><path d="M14 11v6" /></svg
           >Delete space</span
         >
+        <kbd class="space-menu-hint" aria-hidden="true">Del</kbd>
       </button>
     </div>
   {/if}

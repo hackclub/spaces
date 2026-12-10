@@ -20,8 +20,9 @@ export default {
   title: 'Blender',
   summary: '3D modeling and animation',
   about:
-    'Blender is a free and open-source 3D creation suite for modeling, sculpting, animation, rendering and video editing. This space comes with Blender Hackatime, so the time you spend in Blender is tracked on Hackatime.',
+    'Blender is a free and open-source 3D creation suite for modeling, sculpting, animation, rendering and video editing.',
   description: 'Blender 3D',
+  vcpus: 4,
   hackatime: true,
   versions: [
     ...linuxserverVersions('Blender', 'docker-blender'),

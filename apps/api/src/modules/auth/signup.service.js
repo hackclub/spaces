@@ -1,6 +1,7 @@
 import { verifyCode, consumeCode } from './verification.service.js';
 import { BadRequest, Conflict } from '../../lib/errors.js';
-import { findUserByEmailOrUsername } from '../users/users.repo.js';
+import { findUserByEmail } from '../users/users.repo.js';
+import { placeholderUsername } from '../users/username.service.js';
 import { createUser } from '../users/users.service.js';
 
 const INVALID_CODE = 'Invalid or expired verification code';
@@ -19,15 +20,14 @@ export const useCode = async (codeId) => {
   }
 };
 
-export const signUpWithCode = async ({ email, username, codeId }) => {
-  const existingUser = await findUserByEmailOrUsername(email, username);
-  if (existingUser) {
-    throw new Conflict(existingUser.email === email ? 'Email already registered' : 'Username already taken');
+export const signUpWithCode = async ({ email, codeId }) => {
+  if (await findUserByEmail(email)) {
+    throw new Conflict('Email already registered');
   }
 
   await useCode(codeId);
 
-  return createUser({ email, username });
+  return createUser({ email, username: await placeholderUsername(email.split('@')[0]) });
 };
 
 export const accountData = (user, extra = {}) => ({

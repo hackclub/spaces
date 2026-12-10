@@ -19,6 +19,21 @@ export const login = (body) => unwrap(api.POST('/users/login', { body }));
 /** @param {BodyOf<'/users/signup', 'post'>} body */
 export const signup = (body) => unwrap(api.POST('/users/signup', { body }));
 
+/** @param {string} username */
+export const checkUsername = (username) => unwrap(api.POST('/users/username/check', { body: { username } }));
+
+/**
+ * @param {string} code
+ * @param {{ reserve?: boolean, hold?: string | null }} [options]
+ */
+export const checkEventCode = (code, options = {}) => unwrap(api.POST('/users/event', { body: { code, ...options } }));
+
+/** @param {BodyOf<'/users/event/join', 'post'>} body */
+export const joinEvent = (body) => unwrap(api.POST('/users/event/join', { body }));
+
+/** @param {string} code */
+export const addEventCode = (code) => unwrap(api.POST('/users/me/event', { body: { code } }));
+
 export const getLimits = () => unwrap(api.GET('/users/limits'));
 
 export const listSessions = () => unwrap(api.GET('/users/sessions'));

@@ -29,6 +29,7 @@ export default {
   vcpus: 4,
   hackatime: true,
   github: true,
+  repo: true,
   versions: [
     { name: 'Godot', current: GODOT_VERSION, latestUrl: 'https://github.com/godotengine/godot/releases/latest' },
     {

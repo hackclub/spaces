@@ -5,6 +5,8 @@
   import * as spacesApi from '../api/spaces.js';
   import '../../styles/dashboard.css';
   import { userData } from '../../stores/user.svelte.js';
+  import AccessPopup from './AccessPopup.svelte';
+  import { accessPopup, isAccessError } from '../../stores/access.svelte.js';
   import { confirmAction } from '../confirm.svelte.js';
   import DashboardToolbar from './DashboardToolbar.svelte';
   import CreateSpaceDialog from './CreateSpaceDialog.svelte';
@@ -54,12 +56,17 @@
     { value: 'freecad', label: 'FreeCAD', description: 'CAD software', kind: 'gui', category: 'CAD design' },
   ]);
 
+  let regions = $state([]);
+  let suggestedRegion = $state('');
+
   async function loadSpaceTypes() {
     try {
       const data = await spacesApi.listSpaceTypes();
       if (Array.isArray(data.types) && data.types.length) {
         spaceTypes = data.types;
       }
+      if (Array.isArray(data.regions)) regions = data.regions;
+      if (data.suggestedRegion) suggestedRegion = data.suggestedRegion;
     } catch (err) {
       console.error('Failed to load space types:', err);
     }
@@ -209,7 +216,12 @@
       await holdFinishedBar();
       await loadSpaces();
     } catch (err) {
-      actionError[spaceId] = errorMessage(err, ERROR_MESSAGES.START_FAILED);
+      if (isAccessError(err)) {
+        await userData.refresh();
+        accessPopup.show();
+      } else {
+        actionError[spaceId] = errorMessage(err, ERROR_MESSAGES.START_FAILED);
+      }
     } finally {
       delete actionLoading[spaceId];
       delete startDone[spaceId];
@@ -231,6 +243,10 @@
   }
 
   async function restartSpace(spaceId) {
+    if (userData.user?.access && !userData.user.access.ok) {
+      accessPopup.show();
+      return;
+    }
     await stopSpace(spaceId);
     if (!actionError[spaceId]) await startSpace(spaceId);
   }
@@ -257,7 +273,7 @@
     }
   }
 
-  async function askDelete(space) {
+  async function askDelete(space, { focusConfirm = false } = {}) {
     const deleted = await confirmAction({
       icon: 'trash',
       title: `Delete ${space.name || typeLabel(spaceTypes, space.type)}?`,
@@ -270,6 +286,7 @@
           : '',
       confirmLabel: 'Delete space',
       busyLabel: 'Deleting…',
+      focusConfirm,
       action: () => deleteSpace(space),
     });
     if (!deleted) return;
@@ -299,13 +316,18 @@
 <div class="page">
   <h1 class="visually-hidden">Your spaces</h1>
 
+  <AccessPopup />
+
   <DashboardToolbar
     bind:viewMode
     bind:searchQuery
     bind:filterType
     bind:filterStatus
     types={spaceTypeOptions}
-    oncreate={() => (showCreateForm = true)}
+    oncreate={() => {
+      if (userData.user?.access && !userData.user.access.ok) accessPopup.show();
+      else showCreateForm = true;
+    }}
     onrefresh={refreshAll}
     refreshing={refreshingAll}
   />
@@ -314,6 +336,8 @@
     bind:open={showCreateForm}
     bind:stoppingId={stoppingForCreate}
     {spaceTypes}
+    {regions}
+    {suggestedRegion}
     {spaces}
     {loadSpaces}
     stopSpace={stopForCreate}
@@ -323,6 +347,7 @@
   <SpaceList
     {spaces}
     {spaceTypes}
+    {regions}
     {viewMode}
     {actionLoading}
     {actionError}
@@ -338,7 +363,7 @@
     onstop={(detail) => stopSpace(detail.id)}
     onrestart={(detail) => restartSpace(detail.id)}
     onrefresh={(detail) => refreshStatus(detail.id)}
-    ondelete={(detail) => askDelete(detail)}
+    ondelete={(detail, options) => askDelete(detail, options)}
     onfavorite={(detail) => toggleFavorite(detail.id)}
     onrenamestart={(detail) => openNameEditor(detail)}
     onrenamecancel={closeNameEditor}

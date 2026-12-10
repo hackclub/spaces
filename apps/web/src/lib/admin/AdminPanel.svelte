@@ -7,6 +7,7 @@
   import UsageTab from './UsageTab.svelte';
   import HackatimeTab from './HackatimeTab.svelte';
   import SpaceTypesTab from './SpaceTypesTab.svelte';
+  import EventsTab from './EventsTab.svelte';
   import LogsTab from './LogsTab.svelte';
   import RolesTab from './RolesTab.svelte';
   import GiveRolesTab from './GiveRolesTab.svelte';
@@ -49,12 +50,14 @@
     hackatime: 'Hackatime',
     logs: 'Logs',
     types: 'Space types',
+    events: 'Events',
     roles: 'Roles',
     give: 'Give roles',
   };
   const TABS = [
     (can('stats.view') || can('sandbox.view')) && 'analytics',
     can('users.view') && 'users',
+    can('events.manage') && 'events',
     can('spaces.view') && 'spaces',
     can('usage.view') && 'usage',
     can('hackatime.view') && 'hackatime',
@@ -63,6 +66,14 @@
     me?.is_superadmin && 'roles',
     !me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && 'give',
   ].filter(Boolean);
+  const TAB_GROUPS = [
+    { label: 'Overview', tabs: ['analytics', 'usage', 'hackatime'] },
+    { label: 'People', tabs: ['users', 'events', 'roles', 'give'] },
+    { label: 'Spaces', tabs: ['spaces', 'types'] },
+    { label: 'Records', tabs: ['logs'] },
+  ]
+    .map((group) => ({ ...group, tabs: group.tabs.filter((tab) => TABS.includes(tab)) }))
+    .filter((group) => group.tabs.length > 0);
   const USAGE_PERIODS = [1, 7, 30];
   const STATS_PERIODS = [7, 30, 90];
   let activeTab = $state(TABS[0]);
@@ -286,79 +297,103 @@
     </div>
   {/if}
 
-  <div class="tabs">
-    {#each TABS as tab}
-      <button
-        class:active={activeTab === tab}
-        aria-current={activeTab === tab ? 'page' : undefined}
-        use:reveal={activeTab === tab}
-        onclick={() => navigate(tabPath(tab))}>{TAB_LABELS[tab]}</button
-      >
-    {/each}
-  </div>
-
   {#if TABS.length === 0}
     <p class="stat-sub">Your roles don't include anything in the admin panel yet.</p>
   {/if}
 
-  {#if activeTab === 'analytics'}
-    <AnalyticsTab {can} {analytics} {loadingAnalytics} {sandboxStats} {loadingSandboxStats} bind:stats bind:statsDays />
-  {/if}
+  <div class="admin-layout" class:empty={TABS.length === 0}>
+    {#if TABS.length > 0}
+      <nav class="admin-nav" aria-label="Admin sections">
+        {#each TAB_GROUPS as group (group.label)}
+          <div class="nav-group">
+            <p class="nav-group-label">{group.label}</p>
+            {#each group.tabs as tab (tab)}
+              <button
+                class="nav-item"
+                class:active={activeTab === tab}
+                aria-current={activeTab === tab ? 'page' : undefined}
+                use:reveal={activeTab === tab}
+                onclick={() => navigate(tabPath(tab))}>{TAB_LABELS[tab]}</button
+              >
+            {/each}
+          </div>
+        {/each}
+      </nav>
+    {/if}
 
-  {#if activeTab === 'users'}
-    <UsersTab
-      {users}
-      {loadingUsers}
-      bind:userSearch
-      bind:userFilter
-      bind:userSort
-      bind:userLimit
-      onmanage={(detail) => (managing = detail)}
-      onshowspaces={(detail) => showSpacesOf(detail)}
-    />
-  {/if}
+    <div class="admin-content">
+      {#if activeTab === 'analytics'}
+        <AnalyticsTab
+          {can}
+          {analytics}
+          {loadingAnalytics}
+          {sandboxStats}
+          {loadingSandboxStats}
+          bind:stats
+          bind:statsDays
+        />
+      {/if}
 
-  {#if activeTab === 'spaces'}
-    <SpacesTab
-      {can}
-      {canModerate}
-      {spaces}
-      {loadingSpaces}
-      inactiveDays={analytics.inactiveDays}
-      bind:spaceSearch
-      bind:spaceType
-      bind:spaceStatus
-      bind:spaceSort
-      bind:spaceLimit
-      bind:selectedSpaces
-      onmoderate={(detail) => (moderating = detail)}
-      ondeleted={(detail) => removeSpacesLocally(detail)}
-    />
-  {/if}
+      {#if activeTab === 'users'}
+        <UsersTab
+          {users}
+          {loadingUsers}
+          bind:userSearch
+          bind:userFilter
+          bind:userSort
+          bind:userLimit
+          onmanage={(detail) => (managing = detail)}
+          onshowspaces={(detail) => showSpacesOf(detail)}
+        />
+      {/if}
 
-  {#if activeTab === 'usage' && can('usage.view')}
-    <UsageTab bind:usage bind:usageDays onshowspaces={(detail) => showSpacesOf(detail)} />
-  {/if}
+      {#if activeTab === 'spaces'}
+        <SpacesTab
+          {can}
+          {canModerate}
+          {spaces}
+          {loadingSpaces}
+          inactiveDays={analytics.inactiveDays}
+          bind:spaceSearch
+          bind:spaceType
+          bind:spaceStatus
+          bind:spaceSort
+          bind:spaceLimit
+          bind:selectedSpaces
+          onmoderate={(detail) => (moderating = detail)}
+          ondeleted={(detail) => removeSpacesLocally(detail)}
+        />
+      {/if}
 
-  {#if activeTab === 'hackatime' && can('hackatime.view')}
-    <HackatimeTab canImport={Boolean(me?.is_superadmin)} />
-  {/if}
+      {#if activeTab === 'usage' && can('usage.view')}
+        <UsageTab bind:usage bind:usageDays onshowspaces={(detail) => showSpacesOf(detail)} />
+      {/if}
 
-  {#if activeTab === 'types' && can('templates.manage')}
-    <SpaceTypesTab />
-  {/if}
+      {#if activeTab === 'hackatime' && can('hackatime.view')}
+        <HackatimeTab canImport={Boolean(me?.is_superadmin)} />
+      {/if}
 
-  {#if activeTab === 'logs' && can('logs.view')}
-    <LogsTab />
-  {/if}
+      {#if activeTab === 'events' && can('events.manage')}
+        <EventsTab />
+      {/if}
 
-  {#if activeTab === 'give'}
-    <GiveRolesTab {users} onchanged={loadUsers} />
-  {/if}
+      {#if activeTab === 'types' && can('templates.manage')}
+        <SpaceTypesTab canSetBeta={can('beta.manage')} />
+      {/if}
 
-  {#if activeTab === 'roles' && me?.is_superadmin}
-    <RolesTab {users} onchanged={loadUsers} onviewas={(detail) => viewAs(detail)} />
-  {/if}
+      {#if activeTab === 'logs' && can('logs.view')}
+        <LogsTab />
+      {/if}
+
+      {#if activeTab === 'give'}
+        <GiveRolesTab {users} onchanged={loadUsers} />
+      {/if}
+
+      {#if activeTab === 'roles' && me?.is_superadmin}
+        <RolesTab {users} onchanged={loadUsers} onviewas={(detail) => viewAs(detail)} />
+      {/if}
+    </div>
+  </div>
 </div>
 
 {#if moderating}
@@ -383,46 +418,141 @@
 {/if}
 
 <style>
-  .tabs {
+  .admin-panel {
+    --page-width: 1440px;
+  }
+
+  .admin-layout {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+  }
+
+  .admin-layout.empty {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-nav {
+    position: sticky;
+    top: 24px;
     display: flex;
-    gap: 10px;
-    margin-bottom: 20px;
-    border-bottom: 2px solid var(--ui-border);
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-direction: column;
+    gap: 20px;
+    padding-right: 20px;
+    border-right: 1px solid var(--ui-border-soft);
   }
 
-  .tabs::-webkit-scrollbar {
-    display: none;
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 
-  .tabs button {
-    flex-shrink: 0;
-    padding: 10px 20px;
-    background: none;
-    border: none;
-    cursor: pointer;
-    font-size: var(--font-size-lg);
-    white-space: nowrap;
-    border-bottom: 3px solid transparent;
-  }
-
-  @media (max-width: 600px) {
-    .tabs {
-      gap: 0;
-      margin: 0 -16px 20px;
-      padding: 0 8px;
-    }
-
-    .tabs button {
-      padding: 10px 12px;
-      font-size: var(--font-size-base);
-    }
-  }
-
-  .tabs button.active {
-    border-bottom-color: var(--ui-accent);
+  .nav-group-label {
+    margin: 0 0 6px;
+    padding: 0 12px;
+    font-size: var(--font-size-xs);
     font-weight: bold;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ui-text-muted);
+  }
+
+  .nav-item {
+    position: relative;
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: var(--ui-text-secondary);
+    font: inherit;
+    font-size: var(--font-size-base);
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background 0.12s ease-in-out,
+      color 0.12s ease-in-out;
+  }
+
+  .nav-item:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+  }
+
+  .nav-item:focus-visible {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 2px;
+  }
+
+  .nav-item.active {
+    background: color-mix(in srgb, var(--ui-accent) 14%, transparent);
+    color: var(--ui-text);
+    font-weight: bold;
+  }
+
+  .nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--ui-accent);
+  }
+
+  @media (max-width: 900px) {
+    .admin-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+
+    .admin-nav {
+      position: static;
+      flex-direction: row;
+      gap: 4px;
+      margin: 0 calc(-1 * var(--page-gutter));
+      padding: 0 calc(var(--page-gutter) - 8px) 8px;
+      border-right: none;
+      border-bottom: 1px solid var(--ui-border-soft);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .admin-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-group {
+      flex-direction: row;
+      flex-shrink: 0;
+    }
+
+    .nav-group-label {
+      display: none;
+    }
+
+    .nav-item {
+      width: auto;
+    }
+
+    .nav-item.active::before {
+      left: 12px;
+      right: 12px;
+      top: auto;
+      bottom: -9px;
+      width: auto;
+      height: 3px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-item {
+      transition: none;
+    }
   }
 
   .view-as-banner {

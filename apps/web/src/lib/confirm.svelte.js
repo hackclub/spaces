@@ -10,10 +10,22 @@ class ConfirmState {
     busyLabel = '',
     icon = 'warning',
     action = null,
+    focusConfirm = false,
   }) {
     return new Promise((resolve) => {
       this.request?.resolve(false);
-      this.request = { title, subtitle, message, warning, confirmLabel, busyLabel, icon, action, resolve };
+      this.request = {
+        title,
+        subtitle,
+        message,
+        warning,
+        confirmLabel,
+        busyLabel,
+        icon,
+        action,
+        focusConfirm,
+        resolve,
+      };
     });
   }
 

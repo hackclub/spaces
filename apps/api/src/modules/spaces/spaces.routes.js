@@ -2,7 +2,9 @@ import express from 'express';
 import { createSpace, startSpace, stopSpace, deleteSpace } from './lifecycle.service.js';
 import { getSpaceStatus, getUserSpaces, spaceOpenLink, lockedError } from './spaces.service.js';
 import { availableSpaceTypes, spaceConfigs } from './catalog.js';
-import { readyTemplateTypes, templateVersions } from './templates.service.js';
+import { betaOverrides } from './type-settings.repo.js';
+import { readyTemplateRegions, templateVersions } from './templates.service.js';
+import { regionFromRequest, regionList } from './regions.js';
 import { findOwnedSpace, toggleOwnedFavorite, renameOwnedSpace } from './spaces.repo.js';
 import { spaceOpsLimiter } from '../../lib/http/rate-limit.js';
 import { requireAuth } from '../auth/auth.middleware.js';
@@ -18,8 +20,8 @@ router.use(requireAuth);
 const sendResult = (res, { message, ...data }) => res.json({ success: true, message, data });
 
 router.post(['/', '/create'], spaceOpsLimiter, async (req, res) => {
-  const { type, name, repo } = req.body;
-  sendResult(res, await createSpace(req.user, type, name, repo));
+  const { type, name, repo, region } = req.body;
+  sendResult(res, await createSpace(req.user, type, name, repo, region ?? regionFromRequest(req)));
 });
 
 router.post(['/:spaceId/start', '/start/:spaceId'], spaceOpsLimiter, async (req, res) => {
@@ -36,11 +38,20 @@ router.get(['/:spaceId/status', '/status/:spaceId'], spaceOpsLimiter, async (req
 
 router.get('/types', async (req, res) => {
   const { user } = req;
-  const [readyTypes, versions] = await Promise.all([
-    readyTemplateTypes(spaceConfigs).catch(() => new Set()),
+  const suggestedRegion = regionFromRequest(req);
+  const [readyRegions, versions, betas] = await Promise.all([
+    readyTemplateRegions(spaceConfigs).catch(() => new Map()),
     templateVersions(spaceConfigs).catch(() => new Map()),
+    betaOverrides(),
   ]);
-  res.json({ success: true, data: { types: availableSpaceTypes(user, readyTypes, versions) } });
+  res.json({
+    success: true,
+    data: {
+      types: availableSpaceTypes(user, { readyRegions, versions, region: suggestedRegion, betas }),
+      regions: regionList(),
+      suggestedRegion,
+    },
+  });
 });
 
 router.get(['/', '/list'], async (req, res) => {

@@ -94,13 +94,13 @@ paths:
     post:
       tags: [Sign-in]
       summary: Email a sign-in code
-      description: Codes are sent to any email, but only club members can use them to sign in (see POST /users/login).
+      description: "Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, and only a masked version of the address comes back (`w***y@h*******.com`)."
       security: []
       requestBody:
         $ref: '#/components/requestBodies/Email'
       responses:
         '200':
-          description: Code sent; echoes the normalized (trimmed, lowercased) email.
+          description: Code sent. For an email, echoes the normalized (trimmed, lowercased) email; for a username, a masked version of the account's email.
           content:
             application/json:
               schema:
@@ -115,13 +115,128 @@ paths:
                   message:
                     type: string
                   data:
+                    oneOf:
+                      - type: object
+                        required: [email]
+                        properties:
+                          email:
+                            type: string
+                            format: email
+                      - type: object
+                        required: [masked_email]
+                        properties:
+                          masked_email:
+                            type: string
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /users/event:
+    post:
+      tags: [Sign-in]
+      summary: Check an event code before joining with it
+      description: "Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once joined people and held spots reach its Max people. With `reserve`, an event with Max people also holds a spot until the event ends and answers with its `hold` token; sending that token back keeps the same spot. Codes ignore case, spaces and dashes."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { $ref: '#/components/schemas/EventCode' }
+                reserve: { type: boolean }
+                hold: { type: [string, 'null'], maxLength: 128 }
+      responses:
+        '200':
+          description: The code belongs to an active event.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
                     type: object
-                    required:
-                      - email
+                    required: [name, hold]
                     properties:
-                      email:
-                        type: string
-                        format: email
+                      name: { type: string }
+                      hold:
+                        type: [string, 'null']
+                        description: The held spot's token, or null when nothing was held (no `reserve`, or the event has no Max people)
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /users/event/join:
+    post:
+      tags: [Sign-in]
+      summary: Join an event with its code and an emailed code
+      description: 'Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in. An email that already has an account signs in to it and gets the event (200). A new email gets an account that still has to choose its username (201). Either way the account is signed in.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, email, verificationCode]
+              properties:
+                code: { $ref: '#/components/schemas/EventCode' }
+                email: { type: string, format: email }
+                verificationCode: { $ref: '#/components/schemas/Code' }
+                hold:
+                  type: [string, 'null']
+                  maxLength: 128
+                  description: The token from POST /users/event, so a full event still lets this person in
+      responses:
+        '200':
+          $ref: '#/components/responses/EventJoined'
+        '201':
+          $ref: '#/components/responses/EventJoined'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /users/username/check:
+    post:
+      tags: [Sign-in]
+      summary: Check whether a username can be chosen
+      description: Checks the format, reserved names and names already taken or reserved, ignoring case. Rate-limited per network.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username]
+              properties:
+                username: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Whether the username is available, and why not when it isn't.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [available]
+                    properties:
+                      available: { type: boolean }
+                      code:
+                        enum: [username_invalid, username_unavailable, username_taken]
+                      message: { type: string }
         '400': { $ref: '#/components/responses/BadRequest' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /users/signup:
@@ -135,10 +250,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, username, verificationCode]
+              required: [email, verificationCode]
               properties:
                 email: { type: string, format: email }
-                username: { $ref: '#/components/schemas/Username' }
                 verificationCode: { $ref: '#/components/schemas/Code' }
       responses:
         '201':
@@ -165,7 +279,7 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503':
           $ref: '#/components/responses/Unavailable'
-      description: 'Email sign-in is only for club members who are not leaders. Everyone else gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead. Spaces also looks up your club after you sign in.'
+      description: 'Creates an account from an emailed code. Only club members who are not leaders can sign up by email; everyone else gets 403 with `code: use_hackclub` and signs up with Hack Club Auth instead. The new account gets a made-up username to change after signing in. Spaces looks up your club after you sign up.'
   /users/login:
     post:
       tags: [Sign-in]
@@ -195,10 +309,11 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503':
           $ref: '#/components/responses/Unavailable'
-      description: 'Email sign-in is only for club members who are not leaders. Everyone else gets 403 with `code: use_hackclub` and signs in with Hack Club Auth instead. Spaces also looks up your club after you sign in.'
+      description: 'Signs in with an emailed code, by email or username. Any account can sign in this way. 404 with `code: no_account` means no account uses the email.'
   /users/signout:
     post:
       tags: [Sign-in]
@@ -306,6 +421,49 @@ paths:
                   data:
                     $ref: '#/components/schemas/UserProfile'
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /users/me/event:
+    post:
+      tags: [Account]
+      summary: Add an event's code to your account
+      description: Gives the account access through the event while it's Active and for 2 days after it ends. Same 403 codes as joining.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { $ref: '#/components/schemas/EventCode' }
+      responses:
+        '200':
+          description: The event and the account's access now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    required: [event, access]
+                    properties:
+                      event:
+                        type: object
+                        required: [name]
+                        properties:
+                          name: { type: string }
+                      access:
+                        $ref: '#/components/schemas/SpaceAccess'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /users/limits:
     get:
       tags: [Account]
@@ -578,11 +736,20 @@ paths:
                     type: object
                     required:
                       - types
+                      - regions
+                      - suggestedRegion
                     properties:
                       types:
                         type: array
                         items:
                           $ref: '#/components/schemas/SpaceType'
+                      regions:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Region'
+                      suggestedRegion:
+                        enum: [iad1, arn1, bom1]
+                        description: The region nearest to this request, used when a new space doesn't name one
         '401': { $ref: '#/components/responses/Unauthorized' }
   /spaces/{spaceId}:
     patch:
@@ -1996,7 +2163,7 @@ paths:
   /admin/templates/rebuild:
     post:
       tags: [Admin]
-      summary: Rebuild one template, or every one that's out of date
+      summary: Rebuild one type's templates in every region, or every template
       x-permission: templates.manage
       requestBody:
         content:
@@ -2076,6 +2243,250 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/space-types/{type}/beta:
+    post:
+      tags: [Admin]
+      summary: Make a space type beta, or launch it for everyone
+      description: Needs both permissions. A beta type is only listed for, and can only be created by, people with beta access; spaces people already have keep working. Setting a type back to the value in its code removes the override.
+      x-permission: [templates.manage, beta.manage]
+      parameters:
+        - name: type
+          in: path
+          required: true
+          description: Space type key
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [beta]
+              properties:
+                beta: { type: boolean }
+      responses:
+        '200':
+          description: Message and every space type with its new beta state
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminSpaceType'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/events:
+    get:
+      tags: [Admin]
+      summary: List every event with how many people signed in with its code
+      x-permission: events.manage
+      responses:
+        '200':
+          description: Events from the Events table in Airtable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminEvent'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [Admin]
+      summary: Create an event
+      description: Without a code, an 8-character code is generated. Codes are stored in capitals without spaces or dashes and must be unique.
+      x-permission: events.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                code: { $ref: '#/components/schemas/EventCode' }
+                status: { $ref: '#/components/schemas/EventStatus' }
+                maxPeople: { type: [integer, 'null'], minimum: 1 }
+      responses:
+        '201':
+          description: The new event
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AdminEvent'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/events/{eventId}:
+    patch:
+      tags: [Admin]
+      summary: Rename an event, change its code or change its status
+      x-permission: events.manage
+      parameters:
+        - $ref: '#/components/parameters/eventId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                code: { $ref: '#/components/schemas/EventCode' }
+                status: { $ref: '#/components/schemas/EventStatus' }
+                maxPeople: { type: [integer, 'null'], minimum: 1 }
+      responses:
+        '200':
+          description: The event after the change
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Event'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [Admin]
+      summary: Delete an event
+      description: Removes the event from Airtable, so its code stops working. People who joined lose access from it right away, and their running spaces stop unless they have access another way. Their accounts and spaces stay. Held spots are cleared.
+      x-permission: events.manage
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    required: [attendees, stopped]
+                    properties:
+                      attendees:
+                        type: integer
+                        description: How many people had joined with the event's code
+                      stopped:
+                        type: integer
+                        description: Running spaces stopped because their owner lost access
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/events/{eventId}/attendees:
+    get:
+      tags: [Admin]
+      summary: List the people who signed in with an event's code
+      x-permission: events.manage
+      parameters:
+        - $ref: '#/components/parameters/eventId'
+      responses:
+        '200':
+          description: The event and its attendees, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [event, attendees]
+                    properties:
+                      event:
+                        $ref: '#/components/schemas/Event'
+                      attendees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/EventAttendee'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/events/{eventId}/attendees/{userId}:
+    delete:
+      tags: [Admin]
+      summary: Remove someone from an event
+      description: They can no longer create spaces through this event. Their account, spaces and sessions stay.
+      x-permission: events.manage
+      parameters:
+        - $ref: '#/components/parameters/eventId'
+        - $ref: '#/components/parameters/userId'
+      responses:
+        '200':
+          description: Removed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /admin/logs:
     get:
       tags: [Admin]
@@ -2574,6 +2985,16 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /cron/event-access:
+    get:
+      tags: [Cron]
+      summary: Stop running spaces of event attendees whose access has ended
+      description: Hourly at :50. Only stops spaces of attendees with no other access (club, Hack Club verification or perk). Accounts and spaces are kept.
+      security:
+        - cronSecret: []
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /clubs/refresh:
     post:
       tags:
@@ -2634,7 +3055,11 @@ components:
         requestId: { type: string, description: 'Also in the X-Request-Id header' }
     Username:
       type: string
-      pattern: '^[a-zA-Z0-9_-]{3,30}$'
+      description: 3 to 24 letters, numbers, _ and -. Unique regardless of case, and not a reserved name.
+      pattern: '^[a-zA-Z0-9_-]{3,24}$'
+    UsernameState:
+      enum: [choose, can_change, locked]
+      description: 'choose: the account still has a made-up name and should pick one; can_change: picked, one change left; locked: changed once already'
     Code:
       type: string
       pattern: '^\d{6}$'
@@ -2645,6 +3070,7 @@ components:
         - id
         - sandbox_name
         - type
+        - region
         - description
         - access_url
         - created_at
@@ -2664,6 +3090,9 @@ components:
         type:
           type: string
           description: The space type, a `value` from GET /spaces/types
+        region:
+          type: string
+          description: The region the space runs in, an `id` from GET /spaces/types `regions`
         description:
           type:
             - string
@@ -2722,7 +3151,9 @@ components:
         - beta
         - tracksHackatime
         - github
+        - repo
         - ready
+        - readyRegions
         - version
       properties:
         value:
@@ -2753,14 +3184,37 @@ components:
         github:
           type: boolean
           description: Whether the space can sign in to GitHub
+        repo:
+          type: boolean
+          description: Whether a new space of this type can start from a GitHub repo (`repo` when creating)
         ready:
           type: boolean
-          description: Whether a current prebuilt template exists; always false for non-desktop types
+          description: Whether a current prebuilt template exists in `suggestedRegion`; always false for non-desktop types
+        readyRegions:
+          type: array
+          items:
+            enum: [iad1, arn1, bom1]
+          description: The regions with a current prebuilt template; always empty for non-desktop types
         version:
           type:
             - string
             - 'null'
           description: The main tool's version, from the type's config or its template, or null when unknown
+    Region:
+      type: object
+      required:
+        - id
+        - label
+        - place
+      properties:
+        id:
+          enum: [iad1, arn1, bom1]
+        label:
+          type: string
+          description: A short name such as `US East`
+        place:
+          type: string
+          description: The city the region is in, such as `Washington, D.C.`
     SpaceLifecycleResult:
       type: object
       required:
@@ -2925,6 +3379,7 @@ components:
         - spaces.delete
         - users.delete
         - beta.manage
+        - events.manage
         - spaces.skip_verification
         - moderation.lock
         - moderation.files
@@ -3017,9 +3472,15 @@ components:
         - github_linked
         - github_reconnect
         - club
+        - username_state
+        - access
       properties:
         username:
           type: string
+        username_state:
+          $ref: '#/components/schemas/UsernameState'
+        access:
+          $ref: '#/components/schemas/SpaceAccess'
         email:
           type: string
           format: email
@@ -3121,6 +3582,7 @@ components:
       type: object
       required:
         - username
+        - username_state
         - email
         - has_hackatime_key
         - vscode_extensions
@@ -3128,6 +3590,8 @@ components:
       properties:
         username:
           type: string
+        username_state:
+          $ref: '#/components/schemas/UsernameState'
         email:
           type: string
           format: email
@@ -4410,6 +4874,7 @@ components:
       type: object
       required:
         - type
+        - region
         - label
         - source
         - current
@@ -4419,6 +4884,9 @@ components:
         type:
           type: string
           description: Space type key
+        region:
+          enum: [iad1, arn1, bom1]
+          description: The region this template is stored in; each region keeps its own
         label:
           type: string
         source:
@@ -4485,6 +4953,121 @@ components:
           type:
             - string
             - 'null'
+    AdminRegionTemplate:
+      type: object
+      required:
+        - region
+        - current
+        - builtAt
+        - sizeBytes
+        - version
+      properties:
+        region:
+          enum: [iad1, arn1, bom1]
+        current:
+          type: boolean
+        builtAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        sizeBytes:
+          type:
+            - integer
+            - 'null'
+        version:
+          type:
+            - string
+            - 'null'
+    SpaceAccess:
+      type: object
+      description: 'Whether the account can create and start spaces. Allowed through the skip-verification perk, a club, an event that is Active or ended less than 2 days ago, or Hack Club ID verification (only trusted for accounts with Hack Club linked or a verified email). Creating or starting a space without access answers 403 with `code: access_required` and the same `reason` and `event`.'
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+        via:
+          enum: [perk, club, event, hackclub]
+        reason:
+          enum: [needs_hackclub, needs_verification]
+        verification_status:
+          type: [string, 'null']
+        event:
+          description: With access through an event, that event and when access ends (null while it's Active). Without access, the event whose access ended most recently, if any.
+          oneOf:
+            - type: object
+              required: [name, until]
+              properties:
+                name: { type: string }
+                until: { type: [string, 'null'], format: date-time }
+            - type: 'null'
+    SignInIdentifier:
+      type: string
+      minLength: 1
+      maxLength: 254
+      description: An email (anything with @) or a username
+    EventCode:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: An event's code. Case, spaces and dashes are ignored.
+    EventStatus:
+      enum: [Upcoming, Active, Ended]
+      description: Only Active events' codes let people sign in
+    Event:
+      type: object
+      required: [id, name, code, status, endedAt, accessEndsAt, maxPeople]
+      properties:
+        id:
+          type: string
+          description: Airtable record ID
+        name:
+          type: string
+        code:
+          type: string
+        status:
+          $ref: '#/components/schemas/EventStatus'
+        endedAt:
+          type: [string, 'null']
+          format: date-time
+          description: When the event was set to Ended; null otherwise
+        accessEndsAt:
+          type: [string, 'null']
+          format: date-time
+          description: When attendees lose access, 2 days after endedAt; null while the event isn't Ended
+        maxPeople:
+          type: [integer, 'null']
+          description: How many accounts the code can create; null for no limit
+    AdminEvent:
+      allOf:
+        - $ref: '#/components/schemas/Event'
+        - type: object
+          required: [attendees, holds]
+          properties:
+            attendees:
+              type: integer
+              description: People who joined with this event's code
+            holds:
+              type: integer
+              description: Spots held by people who entered the code but haven't finished joining. They count toward Max people.
+    EventAttendee:
+      type: object
+      required: [id, username, email, first_signed_in_at, last_signed_in_at, spaces]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+        first_signed_in_at:
+          type: string
+          format: date-time
+        last_signed_in_at:
+          type: string
+          format: date-time
+        spaces:
+          type: integer
+          description: Spaces they have now
     AdminSpaceType:
       type: object
       required:
@@ -4496,6 +5079,7 @@ components:
         - source
         - versions
         - template
+        - templates
       properties:
         type:
           type: string
@@ -4524,12 +5108,18 @@ components:
           oneOf:
             - $ref: '#/components/schemas/AdminSpaceTypeTemplate'
             - type: 'null'
-          description: Template state for desktop (gui) types, otherwise null
+          description: 'Template state across every region for desktop (gui) types, otherwise null: current only when every region is, the oldest build time and the total size'
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminRegionTemplate'
+          description: Template state in each region for desktop (gui) types; empty for other types
     AdminTemplateRebuildResult:
       type: object
       required:
         - ok
         - type
+        - region
         - source
         - snapshotId
         - sizeBytes
@@ -4538,6 +5128,8 @@ components:
           const: true
         type:
           type: string
+        region:
+          enum: [iad1, arn1, bom1]
         source:
           type: string
         snapshotId:
@@ -4658,6 +5250,12 @@ components:
       in: path
       required: true
       schema: { type: integer, minimum: 1 }
+    eventId:
+      name: eventId
+      in: path
+      required: true
+      description: Airtable record ID of the event
+      schema: { type: string, pattern: '^rec[A-Za-z0-9]+$' }
     roleId:
       name: roleId
       in: path
@@ -4697,18 +5295,21 @@ components:
         application/json:
           schema:
             type: object
-            required: [email]
+            required: [identifier]
             properties:
-              email: { type: string, format: email }
+              identifier: { $ref: '#/components/schemas/SignInIdentifier' }
+              event:
+                $ref: '#/components/schemas/EventCode'
+                description: While joining an event, its code. Codes sent for an active event count against that event's limit instead of the network's, since attendees usually share one network.
     EmailCode:
       required: true
       content:
         application/json:
           schema:
             type: object
-            required: [email, verificationCode]
+            required: [identifier, verificationCode]
             properties:
-              email: { type: string, format: email }
+              identifier: { $ref: '#/components/schemas/SignInIdentifier' }
               verificationCode: { $ref: '#/components/schemas/Code' }
     Profile:
       required: true
@@ -4735,7 +5336,12 @@ components:
             properties:
               type: { type: string, description: 'A space type from GET /spaces/types' }
               name: { type: string }
-              repo: { type: [string, 'null'], description: A GitHub repo to clone }
+              repo:
+                type: [string, 'null']
+                description: A GitHub repo to clone, for types whose `repo` is true. VS Code opens it as the workspace; Godot clones it into the home folder and lists it in the Project Manager.
+              region:
+                enum: [iad1, arn1, bom1]
+                description: Where the space runs, an `id` from GET /spaces/types `regions`. Left out, the nearest region to the request is used. A space stays in its region.
     Rename:
       required: true
       content:
@@ -4845,6 +5451,32 @@ components:
       description: Signed in; the answer sets the `auth_token` cookie
     Redirect:
       description: Redirects to Hack Club Auth, GitHub, Hackatime or back to the website
+    EventJoined:
+      description: Signed in and on the event (200 for an account that already had the email, 201 for a new one)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, message, data]
+            properties:
+              success:
+                const: true
+              message:
+                type: string
+              data:
+                allOf:
+                  - $ref: '#/components/schemas/UserAccount'
+                  - type: object
+                    required: [event, new_account]
+                    properties:
+                      event:
+                        type: object
+                        required: [name]
+                        properties:
+                          name: { type: string }
+                      new_account:
+                        type: boolean
+                        description: True when the account was just made and still has to choose its username
     BadRequest:
       description: The request is missing something or has something wrong (`code` is `invalid_input` for bad fields)
       content:

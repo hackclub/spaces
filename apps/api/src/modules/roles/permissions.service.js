@@ -12,10 +12,11 @@ export const PERMISSIONS = [
   { key: 'spaces.delete', category: 'User management', label: 'Delete spaces' },
   { key: 'users.delete', category: 'User management', label: 'Delete accounts and all their spaces' },
   { key: 'beta.manage', category: 'Access', label: 'Give or remove beta access' },
+  { key: 'events.manage', category: 'Access', label: 'Manage events and the people who signed in with their codes' },
   {
     key: 'spaces.skip_verification',
     category: 'Access',
-    label: 'Create spaces without Hack Club verification',
+    label: 'Create spaces without HCA verification',
     perk: true,
   },
   { key: 'moderation.lock', category: 'Moderation', label: 'Lock and unlock spaces' },

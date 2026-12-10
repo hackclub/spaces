@@ -62,6 +62,17 @@ flowchart LR
 
 Each type is a file in `apps/api/src/modules/spaces/types/`.
 
+VS Code and Godot can start from a public GitHub repo. VS Code opens it as the workspace. Godot clones it into the home folder, lists it in the Project Manager, and adds the two plugins Spaces puts into every project (`addons/spaces_uploads/` and `addons/godot_super-wakatime/`) to the clone's local `.git/info/exclude`, so they don't end up in the person's repo. The `project.godot` change that enables them still shows in `git status`.
+
+## Regions
+
+Spaces run in one of three Vercel regions: `iad1` (Washington, D.C.), `arn1` (Stockholm) and `bom1` (Mumbai), listed in `apps/api/src/modules/spaces/regions.js`.
+
+- A new space goes to the region nearest the person creating it, from Vercel's `x-vercel-ip-continent` and `x-vercel-ip-country` headers, unless they pick one in the create window. Only the chosen region is stored, never the location.
+- A space stays in its region for good, because its snapshot only resumes there. Each region has a backup region Vercel can fall back to.
+- Desktop templates are kept per type and region in `space_type_templates`, and the template cron builds every type in every region.
+- The API and database stay in Europe, so each setup step for a space elsewhere takes a little longer; the stream itself goes straight from the browser to the space.
+
 ## Opening a space
 
 A space's URL is public, so every space has its own secret and only opens with a ticket signed by it.
@@ -71,7 +82,7 @@ A space's URL is public, so every space has its own secret and only opens with a
 3. The browser goes to `/__spaces/enter?ticket=…` on the space. The sign-in server checks the signature, the expiry and that the nonce is new, then sets its own session cookie and redirects to the tool.
 4. Anything without that cookie gets a page that says to open the space from Spaces.
 
-`apps/space-runtime/shared/space-login.mjs` has both halves; the API signs with it and the sandbox verifies with it, so they can't drift apart.
+The sandbox verifies tickets with `apps/space-runtime/shared/space-login.mjs`, and the API signs them with its own copy in `apps/api/src/lib/space-tickets.js`. The API must never import from `apps/space-runtime`: the deploy bundler would trim any file it imports, and the API uploads those files into spaces. A test checks both rules, and another checks that the API's tickets pass the sandbox's verifier.
 
 ## Signing in to Spaces
 
@@ -83,13 +94,14 @@ Admin access comes from roles: each role is a list of permissions, and superadmi
 
 Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are in `vercel.json`, in UTC).
 
-| Route                    | When             | What it does                                                                          |
-| ------------------------ | ---------------- | ------------------------------------------------------------------------------------- |
-| `/api/v1/cron/auto-stop` | Every 5 minutes  | Stops spaces that ran for 3 hours, deletes expired sessions and sign-in codes         |
-| `/api/v1/cron/templates` | Daily at 04:00   | Rebuilds out-of-date desktop snapshot templates                                       |
-| `/api/v1/cron/hackatime` | Hourly at :20    | Imports coding time per space from Hackatime                                          |
-| `/api/v1/cron/slack`     | Every 10 minutes | Finds Slack accounts by email and refreshes Slack names and pictures older than a day |
-| `/api/v1/cron/retention` | Daily at 04:40   | Deletes logins and space runs after a year, admin log entries after two               |
+| Route                       | When             | What it does                                                                          |
+| --------------------------- | ---------------- | ------------------------------------------------------------------------------------- |
+| `/api/v1/cron/auto-stop`    | Every 5 minutes  | Stops spaces that ran for 3 hours, deletes expired sessions and sign-in codes         |
+| `/api/v1/cron/templates`    | Daily at 04:00   | Rebuilds out-of-date desktop snapshot templates                                       |
+| `/api/v1/cron/hackatime`    | Hourly at :20    | Imports coding time per space from Hackatime                                          |
+| `/api/v1/cron/slack`        | Every 10 minutes | Finds Slack accounts by email and refreshes Slack names and pictures older than a day |
+| `/api/v1/cron/retention`    | Daily at 04:40   | Deletes logins and space runs after a year, admin log entries after two               |
+| `/api/v1/cron/event-access` | Hourly at :50    | Stops running spaces of event attendees whose access has ended                        |
 
 ## Outside services
 

@@ -4,19 +4,26 @@
   import * as spacesApi from '../api/spaces.js';
   import { listGithubRepos } from '../api/oauth.js';
   import { userData } from '../../stores/user.svelte.js';
+  import { accessPopup, isAccessError } from '../../stores/access.svelte.js';
   import Modal from '../components/Modal.svelte';
   import ProgressNotice from '../components/ProgressNotice.svelte';
   import RepoPicker from '../components/RepoPicker.svelte';
   import SpaceTypePicker from './SpaceTypePicker.svelte';
   import SpaceTypeLogo from '../components/SpaceTypeLogo.svelte';
+  import Tooltip from '../components/Tooltip.svelte';
 
+  const TRACKING_TIP = 'The time you spend in this space is tracked on Hackatime automatically.';
+  const BETA_TIP = 'This space type is in beta, so things may still change or break.';
+  const TIP_WIDTH = 260;
   const versionText = (version) => (/^v?\d/.test(version) ? `v${version.replace(/^v/, '')}` : version);
   import RunningConflict from './RunningConflict.svelte';
-  import { createSeconds, isGuiType, isReadyType, kindOf, spaceLabel } from './spaceTypes.js';
+  import { createSeconds, isGuiType, isReadyType, kindOf, regionName, spaceLabel } from './spaceTypes.js';
 
   let {
     open = $bindable(false),
     spaceTypes = [],
+    regions = [],
+    suggestedRegion = '',
     spaces = [],
     stoppingId = $bindable(null),
     loadSpaces,
@@ -27,6 +34,8 @@
   let newSpaceType = $state('code-server');
   let newSpaceName = $state('');
   let newSpaceRepo = $state('');
+  let newSpaceRegion = $state('');
+  let effectiveRegion = $derived(newSpaceRegion || suggestedRegion || null);
   let nameFromRepo = '';
   let nameFromType = '';
   let githubRepos = $state([]);
@@ -38,15 +47,31 @@
   let typeSearch = $state('');
   let typeCategory = $state('All');
   let runningConflict = $state([]);
+  let tipAlign = $state({ track: 'start', beta: 'start' });
+
+  function placeTip(key, event) {
+    const badge = event.currentTarget.getBoundingClientRect();
+    const panel = event.currentTarget.closest('.type-summary')?.getBoundingClientRect();
+    if (!panel) return;
+    const middle = badge.left + badge.width / 2;
+    tipAlign[key] =
+      badge.left + TIP_WIDTH <= panel.right
+        ? 'start'
+        : badge.right - TIP_WIDTH >= panel.left
+          ? 'end'
+          : middle - TIP_WIDTH / 2 >= panel.left && middle + TIP_WIDTH / 2 <= panel.right
+            ? 'center'
+            : 'start';
+  }
 
   const holdFinishedBar = () => new Promise((resolve) => setTimeout(resolve, 800));
 
-  const createSteps = (spaceTypes, type) =>
+  const createSteps = (spaceTypes, type, region) =>
     kindOf(spaceTypes, type) === 'editor'
       ? ['Creating your machine...', 'Installing VS Code...', 'Starting VS Code...']
       : kindOf(spaceTypes, type) === 'web'
         ? ['Creating your machine...', 'Installing the editor...', 'Starting the editor...']
-        : isReadyType(spaceTypes, type)
+        : isReadyType(spaceTypes, type, region)
           ? ['Creating your machine...', 'Starting the desktop...']
           : ['Creating your machine...', 'Downloading the app, this is the slow part...', 'Starting the desktop...'];
 
@@ -91,8 +116,8 @@
 
   function handleRepoInput() {
     const repoName = repoNameFrom(newSpaceRepo);
-    if (!newSpaceName.trim() || newSpaceName === nameFromRepo) {
-      newSpaceName = repoName;
+    if (!newSpaceName.trim() || newSpaceName === nameFromRepo || newSpaceName === nameFromType) {
+      newSpaceName = repoName || nameFromType;
       nameFromRepo = repoName;
     }
   }
@@ -119,9 +144,8 @@
       return;
     }
     body.name = newSpaceName.trim();
-    if (kindOf(spaceTypes, newSpaceType) === 'editor') {
-      if (newSpaceRepo.trim()) body.repo = newSpaceRepo.trim();
-    }
+    if (newSpaceRegion) body.region = newSpaceRegion;
+    if (acceptsRepo && newSpaceRepo.trim()) body.repo = newSpaceRepo.trim();
 
     loading = true;
 
@@ -136,6 +160,12 @@
       nameFromType = '';
       await loadSpaces();
     } catch (err) {
+      if (isAccessError(err)) {
+        open = false;
+        await userData.refresh();
+        accessPopup.show();
+        return;
+      }
       error = errorMessage(err, ERROR_MESSAGES.CREATE_FAILED);
       if (err.data?.reason === 'running_limit') {
         await loadSpaces();
@@ -151,6 +181,7 @@
       newSpaceType = spaceTypes[0].value;
   });
   let selectedType = $derived(spaceTypes.find((type) => type.value === newSpaceType) || spaceTypes[0]);
+  let acceptsRepo = $derived(selectedType?.repo ?? kindOf(spaceTypes, newSpaceType) === 'editor');
   $effect.pre(() => {
     if (open) applyTypeName(newSpaceType);
   });
@@ -184,7 +215,40 @@
           <SpaceTypeLogo type={selectedType.value} size={40} />
           <h3 class="type-summary-title">{selectedType.label}</h3>
           {#if selectedType.version}<span class="type-version">{versionText(selectedType.version)}</span>{/if}
-          {#if selectedType.beta}<span class="beta-badge">Beta</span>{/if}
+          {#if selectedType.tracksHackatime}
+            <Tooltip text={TRACKING_TIP} align={tipAlign.track} labelled>
+              <button
+                type="button"
+                class="tracking-badge"
+                aria-label={`Tracks your time. ${TRACKING_TIP}`}
+                onpointerenter={(event) => placeTip('track', event)}
+                onfocus={(event) => placeTip('track', event)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg
+                >Tracks time
+              </button>
+            </Tooltip>
+          {/if}
+          {#if selectedType.beta}
+            <Tooltip text={BETA_TIP} align={tipAlign.beta} labelled>
+              <button
+                type="button"
+                class="beta-badge badge-button"
+                aria-label={`Beta. ${BETA_TIP}`}
+                onpointerenter={(event) => placeTip('beta', event)}
+                onfocus={(event) => placeTip('beta', event)}>Beta</button
+              >
+            </Tooltip>
+          {/if}
         </div>
         <p class="type-summary-text">
           {selectedType.details &&
@@ -194,16 +258,10 @@
             : selectedType.description}
         </p>
 
-        {#if selectedType.beta}
-          <p class="type-summary-note">This space type is in beta, so things may still change or break.</p>
-        {/if}
-
         {#if selectedType.tracksHackatime && userData.user.hackatime_available && !userData.user.hackatime_linked}
           <div class="warn-message">Connect Hackatime in Settings to track the time you spend in this space.</div>
         {:else if selectedType.tracksHackatime && !userData.user.has_hackatime_key}
           <div class="warn-message">Hackatime tracking isn't set up for your account yet.</div>
-        {:else if selectedType.tracksHackatime}
-          <p class="type-summary-note">Time you spend in this space is tracked on Hackatime.</p>
         {/if}
 
         <div class="form-group">
@@ -226,7 +284,28 @@
           </p>
         </div>
 
-        {#if kindOf(spaceTypes, newSpaceType) === 'editor'}
+        {#if regions.length > 1}
+          <div class="form-group">
+            <label class="form-label" for="spaceRegion">Server location</label>
+            <select
+              class="form-input"
+              id="spaceRegion"
+              bind:value={newSpaceRegion}
+              disabled={loading}
+              aria-describedby="spaceRegionHint"
+            >
+              <option value="">Automatic ({regionName(regions, suggestedRegion)})</option>
+              {#each regions as region (region.id)}
+                <option value={region.id}>{region.label} ({region.place})</option>
+              {/each}
+            </select>
+            <p class="form-hint" id="spaceRegionHint">
+              A server near you makes the space feel faster. The space stays in this location.
+            </p>
+          </div>
+        {/if}
+
+        {#if acceptsRepo}
           <div class="form-group">
             <label class="form-label" for="spaceRepo"
               >Start from a GitHub repo <span class="optional-mark">(optional)</span></label
@@ -257,6 +336,9 @@
               {:else}
                 Public repos only. It's copied into your space so you can keep working on it.
               {/if}
+              {#if isGuiType(spaceTypes, newSpaceType)}
+                It shows up in the Project Manager, ready to open.
+              {/if}
             </p>
           </div>
         {/if}
@@ -278,8 +360,8 @@
 
       {#if loading}
         <ProgressNotice
-          expectedSeconds={createSeconds(spaceTypes, newSpaceType)}
-          steps={createSteps(spaceTypes, newSpaceType)}
+          expectedSeconds={createSeconds(spaceTypes, newSpaceType, effectiveRegion)}
+          steps={createSteps(spaceTypes, newSpaceType, effectiveRegion)}
           done={createDone}
         />
       {/if}

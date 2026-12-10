@@ -6,6 +6,7 @@
   let {
     spaces = [],
     spaceTypes = [],
+    regions = [],
     viewMode = 'grid',
     actionLoading = {},
     actionError = {},
@@ -74,6 +75,7 @@
         <SpaceCard
           {space}
           {spaceTypes}
+          {regions}
           {now}
           listMode={viewMode === 'list'}
           loading={actionLoading[space.id]}
@@ -87,7 +89,7 @@
           onstop={() => onstop?.(space)}
           onrestart={() => onrestart?.(space)}
           onrefresh={() => onrefresh?.(space)}
-          ondelete={() => ondelete?.(space)}
+          ondelete={(options) => ondelete?.(space, options)}
           onfavorite={() => onfavorite?.(space)}
           onrenamestart={() => onrenamestart?.(space)}
           onrenamecancel={() => onrenamecancel?.(space)}
