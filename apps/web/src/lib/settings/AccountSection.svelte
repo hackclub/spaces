@@ -77,9 +77,7 @@
           </button>
         </div>
         <p class="row-detail row-full" id="username-detail">
-          {usernameState === 'can_change'
-            ? 'You sign in with this. You can change it once.'
-            : 'You sign in with this. Pick the one you want to keep.'}
+          {usernameState === 'can_change' ? 'You can change it once.' : 'Pick the one you want to keep.'}
         </p>
       {/if}
       {#if message}<p class="notice notice-success row-full" role="status">{message}</p>{/if}
