@@ -14,7 +14,7 @@ import {
   normalizeEventCode,
   updateEvent,
 } from './events.service.js';
-import { listAttendees, removeAllAttendees, removeAttendee } from './attendees.repo.js';
+import { listAttendees, removeAllAttendees, removeAttendee, restoreAttendee } from './attendees.repo.js';
 import { clearHolds } from './holds.repo.js';
 import { stopSpacesWithoutAccess } from './access-end.service.js';
 
@@ -130,11 +130,29 @@ router.delete(
     if (!target || !(await removeAttendee(event.id, target.id))) {
       throw new NotFound('That person never signed in with this event');
     }
+    await stopSpacesWithoutAccess([target.id]);
     await logAdminAction(req.user, 'event.remove_attendee', {
       targetUser: target,
       details: { event_id: event.id, name: event.name, username: target.username },
     });
     res.status(200).json({ success: true, message: `${target.username} removed from ${event.name}` });
+  },
+);
+
+router.post(
+  '/:eventId/attendees/:userId/restore',
+  validate({ params: eventParams.extend({ userId: id('Invalid user ID') }) }),
+  async (req, res) => {
+    const event = await findEvent(req.params.eventId);
+    const target = await findUserById(req.params.userId);
+    if (!target || !(await restoreAttendee(event.id, target.id))) {
+      throw new NotFound("That person wasn't removed from this event");
+    }
+    await logAdminAction(req.user, 'event.restore_attendee', {
+      targetUser: target,
+      details: { event_id: event.id, name: event.name, username: target.username },
+    });
+    res.status(200).json({ success: true, message: `${target.username} can use ${event.name}'s code again` });
   },
 );
 

@@ -218,7 +218,7 @@ export interface paths {
         put?: never;
         /**
          * Join an event with its code and an emailed code
-         * @description Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in. An email that already has an account signs in to it and gets the event (200). A new email gets an account that still has to choose its username (201). Either way the account is signed in.
+         * @description Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in, and people an admin removed from it are refused (403 `event_removed`). An email that already has an account signs in to it and gets the event (200). A new email gets an account that still has to choose its username (201). Either way the account is signed in.
          */
         post: {
             parameters: {
@@ -4095,7 +4095,7 @@ export interface paths {
         post?: never;
         /**
          * Remove someone from an event
-         * @description They can no longer create spaces through this event. Their account, spaces and sessions stay.
+         * @description They lose access from this event right away, and their running spaces stop unless they have access another way. They can't use the event's code again until an admin allows them back (403 `event_removed`). Their account, spaces and sessions stay.
          */
         delete: {
             parameters: {
@@ -4130,6 +4130,58 @@ export interface paths {
                 503: components["responses"]["Unavailable"];
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events/{eventId}/attendees/{userId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Allow someone back into an event they were removed from
+         * @description Gives them the event's access again, and lets them use its code.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Airtable record ID of the event */
+                    eventId: components["parameters"]["eventId"];
+                    userId: components["parameters"]["userId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Allowed back */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                503: components["responses"]["Unavailable"];
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6165,6 +6217,11 @@ export interface components {
             id: number;
             username: string;
             email: string;
+            /**
+             * Format: date-time
+             * @description When an admin removed them. Removed people can't use the event's code again until an admin allows them back.
+             */
+            removed_at: string | null;
             /** Format: date-time */
             first_signed_in_at: string;
             /** Format: date-time */

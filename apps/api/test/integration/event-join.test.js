@@ -154,7 +154,7 @@ describe('joining an event', { skip: needsDatabase }, () => {
     assert.deepEqual([done.attendees, done.holds], [1, 0]);
   });
 
-  test('removing someone from an event is logged with every other change', async () => {
+  test("someone removed from an event loses access, can't rejoin with its code until allowed back, and it's all logged", async () => {
     const user = await api.pg('users').where({ email: 'early@example.com' }).first();
     const removed = await request('DELETE', `/admin/events/${event.id}/attendees/${user.id}`, { cookie: organizer });
     assert.equal(removed.status, 200);
@@ -163,7 +163,30 @@ describe('joining an event', { skip: needsDatabase }, () => {
       404,
     );
     const left = (await request('GET', `/admin/events/${event.id}/attendees`, { cookie: organizer })).body.data;
-    assert.equal(left.attendees.length, 3);
+    assert.equal(left.attendees.length, 4);
+    assert.ok(left.attendees.find((person) => person.id === user.id).removed_at);
+    const listed = (await request('GET', '/admin/events', { cookie: organizer })).body.data;
+    assert.equal(listed.find((item) => item.id === event.id).attendees, 3);
+
+    const cookie = await api.signIn(user);
+    assert.equal((await request('GET', '/users/me', { cookie })).body.data.access.ok, false);
+    const rejoin = await request('POST', '/users/me/event', { cookie, body: { code: event.code } });
+    assert.equal(rejoin.status, 403);
+    assert.equal(rejoin.body.code, 'event_removed');
+    const byEmail = await join('early@example.com');
+    assert.equal(byEmail.status, 403);
+    assert.equal(byEmail.body.code, 'event_removed');
+
+    const restored = await request('POST', `/admin/events/${event.id}/attendees/${user.id}/restore`, {
+      cookie: organizer,
+    });
+    assert.equal(restored.status, 200);
+    assert.equal(
+      (await request('POST', `/admin/events/${event.id}/attendees/${user.id}/restore`, { cookie: organizer })).status,
+      404,
+    );
+    assert.equal((await request('GET', '/users/me', { cookie })).body.data.access.via, 'event');
+    assert.equal((await request('POST', '/users/me/event', { cookie, body: { code: event.code } })).status, 200);
 
     const actions = await api.pg('admin_actions').where('action', 'like', 'event.%').orderBy('id').pluck('action');
     assert.deepEqual(actions, [
@@ -172,6 +195,7 @@ describe('joining an event', { skip: needsDatabase }, () => {
       'event.update',
       'event.create',
       'event.remove_attendee',
+      'event.restore_attendee',
     ]);
   });
 

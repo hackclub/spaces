@@ -2,7 +2,14 @@ import crypto from 'crypto';
 import { createRecord, deleteRecords, listRecords, updateRecord } from '../../integrations/airtable.js';
 import { Conflict, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
-import { attendeeCount, attendeeCounts, isAttendee, recordAttendance, userEvents } from './attendees.repo.js';
+import {
+  attendeeCount,
+  attendeeCounts,
+  isAttendee,
+  isRemoved,
+  recordAttendance,
+  userEvents,
+} from './attendees.repo.js';
 import { createHold, findHold, holdCount, holdCounts, takeHold } from './holds.repo.js';
 import pg from '../../lib/db.js';
 
@@ -77,6 +84,14 @@ const EVENT_FULL = "This event is full, so its code can't add anyone else. Ask t
 
 const eventFull = () => new Forbidden(EVENT_FULL, { code: 'event_full' });
 
+const removedFromEvent = () =>
+  new Forbidden(
+    "You were removed from this event, so its code doesn't work for your account. Ask the event's organizers.",
+    {
+      code: 'event_removed',
+    },
+  );
+
 const hasRoom = async (event, db = pg) =>
   (await attendeeCount(event.id, db)) + (await holdCount(event.id, db)) < event.maxPeople;
 
@@ -93,6 +108,7 @@ export const requireOpenEvent = async (code, { userId = null, hold = null } = {}
       code: 'event_inactive',
     });
   }
+  if (userId && (await isRemoved(event.id, userId))) throw removedFromEvent();
   if (!event.maxPeople) return event;
   if (userId && (await isAttendee(event.id, userId))) return event;
   if (await findHold(event.id, hold)) return event;
@@ -112,6 +128,7 @@ export const holdSpot = async (code, hold = null) => {
 
 export const admitToEvent = (event, { user = null, makeUser = null, hold = null } = {}) =>
   lockedTo(event, async (trx) => {
+    if (user && (await isRemoved(event.id, user.id, trx))) throw removedFromEvent();
     const held = await takeHold(event.id, hold, trx);
     const returning = user ? await isAttendee(event.id, user.id, trx) : false;
     if (event.maxPeople && !held && !returning && !(await hasRoom(event, trx))) throw eventFull();

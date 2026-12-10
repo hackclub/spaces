@@ -177,7 +177,7 @@ paths:
     post:
       tags: [Sign-in]
       summary: Join an event with its code and an emailed code
-      description: 'Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in. An email that already has an account signs in to it and gets the event (200). A new email gets an account that still has to choose its username (201). Either way the account is signed in.'
+      description: 'Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in, and people an admin removed from it are refused (403 `event_removed`). An email that already has an account signs in to it and gets the event (200). A new email gets an account that still has to choose its username (201). Either way the account is signed in.'
       security: []
       requestBody:
         required: true
@@ -2464,7 +2464,7 @@ paths:
     delete:
       tags: [Admin]
       summary: Remove someone from an event
-      description: They can no longer create spaces through this event. Their account, spaces and sessions stay.
+      description: They lose access from this event right away, and their running spaces stop unless they have access another way. They can't use the event's code again until an admin allows them back (403 `event_removed`). Their account, spaces and sessions stay.
       x-permission: events.manage
       parameters:
         - $ref: '#/components/parameters/eventId'
@@ -2472,6 +2472,33 @@ paths:
       responses:
         '200':
           description: Removed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/events/{eventId}/attendees/{userId}/restore:
+    post:
+      tags: [Admin]
+      summary: Allow someone back into an event they were removed from
+      description: Gives them the event's access again, and lets them use its code.
+      x-permission: events.manage
+      parameters:
+        - $ref: '#/components/parameters/eventId'
+        - $ref: '#/components/parameters/userId'
+      responses:
+        '200':
+          description: Allowed back
           content:
             application/json:
               schema:
@@ -5051,7 +5078,7 @@ components:
               description: Spots held in the last 30 minutes by people who entered the code but haven't finished joining. They count toward Max people.
     EventAttendee:
       type: object
-      required: [id, username, email, first_signed_in_at, last_signed_in_at, spaces]
+      required: [id, username, email, first_signed_in_at, last_signed_in_at, removed_at, spaces]
       properties:
         id:
           type: integer
@@ -5059,6 +5086,10 @@ components:
           type: string
         email:
           type: string
+        removed_at:
+          type: [string, 'null']
+          format: date-time
+          description: When an admin removed them. Removed people can't use the event's code again until an admin allows them back.
         first_signed_in_at:
           type: string
           format: date-time

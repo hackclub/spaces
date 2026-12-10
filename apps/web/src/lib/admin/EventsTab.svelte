@@ -7,6 +7,7 @@
     listEventAttendees,
     listEvents,
     removeEventAttendee,
+    restoreEventAttendee,
     updateEvent,
   } from '../api/admin.js';
   import { confirmAction } from '../confirm.svelte.js';
@@ -154,7 +155,7 @@
     await confirmAction({
       title: `Remove ${person.username} from ${item.name}?`,
       message:
-        "They won't be able to create spaces through this event anymore. Their account, spaces and sessions stay.",
+        "They lose access from this event and can't use its code again unless you allow them back. Their account, spaces and sessions stay.",
       confirmLabel: 'Remove',
       busyLabel: 'Removing...',
       action: async () => {
@@ -163,13 +164,27 @@
         } catch (err) {
           throw new Error(errorMessage(err, 'Something went wrong. Try again in a moment.'), { cause: err });
         }
-        attendees = attendees.filter((attendee) => attendee.id !== person.id);
+        attendees = attendees.map((attendee) =>
+          attendee.id === person.id ? { ...attendee, removed_at: new Date().toISOString() } : attendee,
+        );
         events = events.map((event) =>
           event.id === item.id ? { ...event, attendees: Math.max(0, event.attendees - 1) } : event,
         );
         say(`${person.username} removed from ${item.name}.`);
       },
     });
+  }
+
+  async function allowBack(item, person) {
+    try {
+      await restoreEventAttendee(item.id, person.id);
+    } catch (err) {
+      fail(err, "Couldn't allow them back.");
+      return;
+    }
+    attendees = attendees.map((attendee) => (attendee.id === person.id ? { ...attendee, removed_at: null } : attendee));
+    events = events.map((event) => (event.id === item.id ? { ...event, attendees: event.attendees + 1 } : event));
+    say(`${person.username} can use ${item.name}'s code again.`);
   }
 
   async function removeEvent(item) {
@@ -430,18 +445,29 @@
                       </thead>
                       <tbody>
                         {#each attendees as person (person.id)}
-                          <tr>
-                            <td>{person.username}</td>
+                          <tr class:removed={person.removed_at}>
+                            <td>
+                              {person.username}
+                              {#if person.removed_at}<span class="removed-tag">Removed</span>{/if}
+                            </td>
                             <td class="email">{person.email}</td>
                             <td>{formatDateTime(person.first_signed_in_at)}</td>
                             <td>{formatDateTime(person.last_signed_in_at)}</td>
                             <td>{person.spaces}</td>
                             <td>
-                              <button
-                                class="btn btn-secondary btn-sm"
-                                type="button"
-                                onclick={() => remove(item, person)}>Remove</button
-                              >
+                              {#if person.removed_at}
+                                <button
+                                  class="btn btn-secondary btn-sm"
+                                  type="button"
+                                  onclick={() => allowBack(item, person)}>Allow back</button
+                                >
+                              {:else}
+                                <button
+                                  class="btn btn-secondary btn-sm"
+                                  type="button"
+                                  onclick={() => remove(item, person)}>Remove</button
+                                >
+                              {/if}
                             </td>
                           </tr>
                         {/each}
@@ -636,6 +662,17 @@
   .cap-input {
     min-height: 32px;
     padding-block: 4px;
+  }
+
+  tr.removed td {
+    color: var(--ui-text-muted);
+  }
+
+  .removed-tag {
+    margin-left: 6px;
+    font-size: var(--font-size-xs);
+    font-weight: bold;
+    color: var(--ui-danger);
   }
 
   .actions {

@@ -167,6 +167,16 @@ export const removeEventAttendee = (eventId, userId) =>
 export const deleteEvent = (eventId) =>
   unwrap(api.DELETE('/admin/events/{eventId}', { params: { path: { eventId } } }), FALLBACK);
 
+/**
+ * @param {string} eventId
+ * @param {number} userId
+ */
+export const restoreEventAttendee = (eventId, userId) =>
+  unwrap(
+    api.POST('/admin/events/{eventId}/attendees/{userId}/restore', { params: { path: { eventId, userId } } }),
+    FALLBACK,
+  );
+
 export const listSpaceTypes = () => unwrap(api.GET('/admin/space-types'), 'Failed to load space types');
 
 /**
