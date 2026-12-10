@@ -25,6 +25,8 @@ export const createHold = async (eventId) => {
   return token;
 };
 
+export const clearHolds = (eventId) => pg('event_holds').where('event_id', eventId).delete();
+
 export const releaseHold = (eventId, token) =>
   token
     ? pg('event_holds')

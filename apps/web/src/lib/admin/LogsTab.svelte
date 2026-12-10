@@ -32,6 +32,7 @@
     'event.create': 'Created event',
     'event.update': 'Edited event',
     'event.remove_attendee': 'Removed someone from an event',
+    'event.delete': 'Deleted event',
   };
 
   let entries = $state([]);
@@ -130,6 +131,8 @@
         ].join(', ');
       case 'event.remove_attendee':
         return `${d.username} from ${d.name}`;
+      case 'event.delete':
+        return `${d.name} (${d.code}), ${d.attendees ?? 0} ${d.attendees === 1 ? 'person' : 'people'} lost access${d.stopped ? `, ${d.stopped} running ${d.stopped === 1 ? 'space' : 'spaces'} stopped` : ''}`;
       case 'space_type.beta':
         return `${d.title ?? d.type}: ${d.to ? 'made beta' : 'launched for everyone'}`;
       case 'rebuild_templates':

@@ -8,12 +8,15 @@ import { findUserById } from '../users/users.repo.js';
 import {
   EVENT_STATUSES,
   createEvent,
+  deleteEvent,
   findEvent,
   listEventsWithAttendees,
   normalizeEventCode,
   updateEvent,
 } from './events.service.js';
-import { listAttendees, removeAttendee } from './attendees.repo.js';
+import { listAttendees, removeAllAttendees, removeAttendee } from './attendees.repo.js';
+import { clearHolds } from './holds.repo.js';
+import { stopSpacesWithoutAccess } from './access-end.service.js';
 
 const router = express.Router();
 
@@ -97,6 +100,21 @@ router.patch(
     res.status(200).json({ success: true, message: `${after.name} updated`, data: after });
   },
 );
+
+router.delete('/:eventId', validate({ params: eventParams }), async (req, res) => {
+  const event = await deleteEvent(req.params.eventId);
+  const userIds = await removeAllAttendees(event.id);
+  await clearHolds(event.id);
+  const { stopped } = await stopSpacesWithoutAccess(userIds);
+  await logAdminAction(req.user, 'event.delete', {
+    details: { event_id: event.id, name: event.name, code: event.code, attendees: userIds.length, stopped },
+  });
+  res.status(200).json({
+    success: true,
+    message: `${event.name} deleted`,
+    data: { attendees: userIds.length, stopped },
+  });
+});
 
 router.get('/:eventId/attendees', validate({ params: eventParams }), async (req, res) => {
   const event = await findEvent(req.params.eventId);

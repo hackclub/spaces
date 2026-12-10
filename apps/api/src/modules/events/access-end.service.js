@@ -14,9 +14,9 @@ const attendeesWithRunningSpaces = async () =>
     )
   ).rows.map((row) => row.user_id);
 
-export const stopEndedEventSpaces = async () => {
+export const stopSpacesWithoutAccess = async (userIds) => {
   const summary = { stopped: 0, failed: 0 };
-  for (const userId of await attendeesWithRunningSpaces()) {
+  for (const userId of userIds) {
     try {
       const user = await findUserById(userId);
       if (!user || (await spaceAccess(user)).ok) continue;
@@ -36,3 +36,5 @@ export const stopEndedEventSpaces = async () => {
   }
   return summary;
 };
+
+export const stopEndedEventSpaces = async () => stopSpacesWithoutAccess(await attendeesWithRunningSpaces());

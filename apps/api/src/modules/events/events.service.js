@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { createRecord, listRecords, updateRecord } from '../../integrations/airtable.js';
+import { createRecord, deleteRecords, listRecords, updateRecord } from '../../integrations/airtable.js';
 import { Conflict, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { attendeeCount, attendeeCounts, isAttendee, recordAttendance, userEvents } from './attendees.repo.js';
@@ -152,6 +152,13 @@ export const createEvent = async ({ name, code, status, maxPeople = null }) => {
   });
   forget();
   return toEvent(record);
+};
+
+export const deleteEvent = async (eventId) => {
+  const event = await findEvent(eventId);
+  await deleteRecords(EVENTS_TABLE, [event.id]);
+  forget();
+  return event;
 };
 
 export const findEvent = async (eventId) => {

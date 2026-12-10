@@ -1,7 +1,14 @@
 <script>
   import { onMount } from 'svelte';
   import { errorMessage } from '../api/client.js';
-  import { createEvent, listEventAttendees, listEvents, removeEventAttendee, updateEvent } from '../api/admin.js';
+  import {
+    createEvent,
+    deleteEvent,
+    listEventAttendees,
+    listEvents,
+    removeEventAttendee,
+    updateEvent,
+  } from '../api/admin.js';
   import { confirmAction } from '../confirm.svelte.js';
   import { formatDateTime } from '../dates.js';
 
@@ -161,6 +168,29 @@
           event.id === item.id ? { ...event, attendees: Math.max(0, event.attendees - 1) } : event,
         );
         say(`${person.username} removed from ${item.name}.`);
+      },
+    });
+  }
+
+  async function removeEvent(item) {
+    const people = item.attendees;
+    await confirmAction({
+      title: `Delete ${item.name}?`,
+      message: people
+        ? `Its code stops working, and the ${people} ${people === 1 ? 'person who joined loses' : 'people who joined lose'} access from it right away. Running spaces stop unless their owner has access another way. Accounts and spaces stay.`
+        : 'Its code stops working.',
+      warning: "This can't be undone.",
+      confirmLabel: 'Delete event',
+      busyLabel: 'Deleting...',
+      action: async () => {
+        try {
+          await deleteEvent(item.id);
+        } catch (err) {
+          throw new Error(errorMessage(err, 'Something went wrong. Try again in a moment.'), { cause: err });
+        }
+        events = events.filter((event) => event.id !== item.id);
+        if (open === item.id) open = null;
+        say(`${item.name} deleted.`);
       },
     });
   }
@@ -371,6 +401,9 @@
                   {:else}
                     <button class="btn btn-secondary btn-sm" type="button" onclick={() => startEditing(item)}
                       >Edit</button
+                    >
+                    <button class="btn btn-secondary btn-sm" type="button" onclick={() => removeEvent(item)}
+                      >Delete</button
                     >
                   {/if}
                 </div>

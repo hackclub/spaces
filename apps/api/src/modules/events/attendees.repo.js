@@ -29,6 +29,9 @@ export const listAttendees = (eventId) =>
       pg.raw('coalesce(s.spaces, 0)::int as spaces'),
     );
 
+export const removeAllAttendees = async (eventId) =>
+  (await pg('event_attendees').where('event_id', eventId).delete().returning('user_id')).map((row) => row.user_id);
+
 export const removeAttendee = (eventId, userId) =>
   pg('event_attendees').where({ event_id: eventId, user_id: userId }).delete();
 

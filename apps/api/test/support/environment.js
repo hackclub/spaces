@@ -8,6 +8,7 @@ export const needsDatabase = testDatabaseUrl
 
 export const airtableRecords = [];
 export const sandboxCalls = [];
+let airtableIds = 0;
 
 class FakeAirtableTable {
   constructor(name) {
@@ -15,12 +16,17 @@ class FakeAirtableTable {
   }
 
   async create(fields) {
-    const id = `rec${airtableRecords.length + 1}`;
+    airtableIds += 1;
+    const id = `rec${airtableIds}`;
     airtableRecords.push({ table: this.name, id, fields });
     return { id, fields };
   }
 
   async destroy(ids) {
+    for (const id of ids) {
+      const index = airtableRecords.findIndex((record) => record.table === this.name && record.id === id);
+      if (index !== -1) airtableRecords.splice(index, 1);
+    }
     return ids.map((id) => ({ id }));
   }
 

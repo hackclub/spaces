@@ -2389,6 +2389,44 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [Admin]
+      summary: Delete an event
+      description: Removes the event from Airtable, so its code stops working. People who joined lose access from it right away, and their running spaces stop unless they have access another way. Their accounts and spaces stay. Held spots are cleared.
+      x-permission: events.manage
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    required: [attendees, stopped]
+                    properties:
+                      attendees:
+                        type: integer
+                        description: How many people had joined with the event's code
+                      stopped:
+                        type: integer
+                        description: Running spaces stopped because their owner lost access
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /admin/events/{eventId}/attendees:
     get:
       tags: [Admin]

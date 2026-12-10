@@ -205,4 +205,46 @@ describe('joining an event', { skip: needsDatabase }, () => {
     assert.equal((await check()).status, 429);
     assert.equal((await check(await api.signIn(await api.createUser()))).status, 200);
   });
+
+  test('deleting an event ends its access right away, stops spaces of people left without access, and keeps accounts', async () => {
+    const doomed = (
+      await request('POST', '/admin/events', {
+        cookie: organizer,
+        body: { name: 'Doomed jam', status: 'Active', maxPeople: 5 },
+      })
+    ).body.data;
+    const attendee = await api.createUser({ hackclub_verification_status: null });
+    const verified = await api.createUser({ hackclub_verification_status: 'verified_eligible' });
+    for (const user of [attendee, verified]) {
+      await api.pg('event_attendees').insert({ event_id: doomed.id, user_id: user.id, event_name: doomed.name });
+      await api.createSpace(user, { sandbox_name: `doomed-${user.id}`, running: true });
+    }
+    await api.pg('rate_limits').delete();
+    await request('POST', '/users/event', { body: { code: doomed.code, reserve: true } });
+    const cookie = await api.signIn(attendee);
+    assert.equal((await request('GET', '/users/me', { cookie })).body.data.access.via, 'event');
+
+    const refused = await request('DELETE', `/admin/events/${doomed.id}`, { cookie });
+    assert.equal(refused.status, 403);
+
+    const deleted = await request('DELETE', `/admin/events/${doomed.id}`, { cookie: organizer });
+    assert.equal(deleted.status, 200);
+    assert.deepEqual(deleted.body.data, { attendees: 2, stopped: 1 });
+
+    assert.equal((await request('GET', '/users/me', { cookie })).body.data.access.ok, false);
+    assert.equal((await api.pg('spaces').where('user_id', attendee.id).first()).running, false);
+    assert.equal((await api.pg('spaces').where('user_id', verified.id).first()).running, true);
+    assert.ok(await api.pg('users').where('id', attendee.id).first());
+    assert.equal((await api.pg('event_holds').where('event_id', doomed.id)).length, 0);
+    assert.equal((await request('POST', '/users/event', { body: { code: doomed.code } })).body.code, 'event_inactive');
+    const listed = (await request('GET', '/admin/events', { cookie: organizer })).body.data;
+    assert.equal(
+      listed.some((item) => item.id === doomed.id),
+      false,
+    );
+    assert.equal((await request('DELETE', `/admin/events/${doomed.id}`, { cookie: organizer })).status, 404);
+
+    const logged = await api.pg('admin_actions').where('action', 'event.delete').first();
+    assert.equal(logged.details.attendees, 2);
+  });
 });
