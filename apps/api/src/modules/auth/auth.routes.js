@@ -2,7 +2,6 @@ import express from 'express';
 import { sendEmail } from './verification.service.js';
 import { checkCode, useCode, signUpWithCode, accountData } from './signup.service.js';
 import {
-  sendCodeIpLimiter,
   sendCodeGlobalLimiter,
   authLimiter,
   accountIpLimiter,
@@ -11,12 +10,18 @@ import {
 import { validate } from '../../lib/http/validate.js';
 import { z, email, verificationCode, eventCode, eventHold } from '../../lib/schemas.js';
 import { maskSignInEmail, normalizeEmail } from '../../lib/validation.js';
-import { getRequestToken } from './auth.middleware.js';
+import { getRequestToken, getRequestUser } from './auth.middleware.js';
 import { createSession, deleteSession, setSessionCookie } from '../sessions/sessions.service.js';
 import { BadRequest, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { checkLeaderStatus, checkMemberStatus, syncClubMembership } from '../clubs/clubs.service.js';
 import { findUserByEmail, findUserByUsername } from '../users/users.repo.js';
 import { holdSpot, requireOpenEvent } from '../events/events.service.js';
+import {
+  eventCheckLimiter,
+  eventCodeGuessLimiter,
+  eventSendLimiter,
+  sendCodeIpLimiterOutsideEvents,
+} from '../events/event-limits.js';
 import { usernameProblem } from '../users/username.service.js';
 import { logger } from '../../lib/logger.js';
 
@@ -69,6 +74,10 @@ const resolveIdentifier = async (value) => {
 
 router.post(
   '/username/check',
+  async (req, res, next) => {
+    req.user = (await getRequestUser(req)) ?? undefined;
+    next();
+  },
   usernameCheckLimiter,
   validate({ body: z.object({ username: z.string('Choose a username').max(64) }) }),
   async (req, res) => {
@@ -82,7 +91,8 @@ router.post(
 
 router.post(
   '/event',
-  authLimiter,
+  eventCodeGuessLimiter,
+  eventCheckLimiter,
   validate({ body: z.object({ code: eventCode, reserve: z.boolean().optional(), hold: eventHold }) }),
   async (req, res) => {
     if (!req.body.reserve) {
@@ -96,9 +106,10 @@ router.post(
 
 router.post(
   '/send',
-  sendCodeIpLimiter,
+  sendCodeIpLimiterOutsideEvents,
+  eventSendLimiter,
   sendCodeGlobalLimiter,
-  validate({ body: z.object({ identifier }) }),
+  validate({ body: z.object({ identifier, event: eventCode.optional() }) }),
   async (req, res) => {
     const target = await resolveIdentifier(req.body.identifier);
     const result = await sendEmail(target.email);

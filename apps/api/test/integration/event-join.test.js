@@ -170,4 +170,39 @@ describe('joining an event', { skip: needsDatabase }, () => {
       'event.remove_attendee',
     ]);
   });
+
+  test('people on one network can all join a busy event, while limits outside events stay', async () => {
+    await api.pg('rate_limits').delete();
+    const busy = (
+      await request('POST', '/admin/events', { cookie: organizer, body: { name: 'Big workshop', status: 'Active' } })
+    ).body.data;
+
+    for (let i = 0; i < 12; i++) {
+      assert.equal((await request('POST', '/users/event', { body: { code: busy.code } })).status, 200);
+    }
+    for (let i = 0; i < 25; i++) {
+      const sent = await request('POST', '/users/send', {
+        body: { identifier: `crowd${i}@example.com`, event: busy.code },
+      });
+      assert.equal(sent.status, 200);
+    }
+
+    const statuses = [];
+    for (let i = 0; i < 21; i++) {
+      statuses.push((await request('POST', '/users/send', { body: { identifier: `solo${i}@example.com` } })).status);
+    }
+    assert.equal(statuses.at(-1), 429);
+    assert.equal(statuses.filter((status) => status === 200).length, 20);
+
+    const guesses = [];
+    for (let i = 0; i < 21; i++) {
+      guesses.push((await request('POST', '/users/event', { body: { code: `NOPE${i}` } })).status);
+    }
+    assert.equal(guesses.at(-1), 429);
+
+    const check = (cookie) => request('POST', '/users/username/check', { cookie, body: { username: 'crowd_kid' } });
+    for (let i = 0; i < 60; i++) await check();
+    assert.equal((await check()).status, 429);
+    assert.equal((await check(await api.signIn(await api.createUser()))).status, 200);
+  });
 });

@@ -106,7 +106,7 @@ export interface paths {
         put?: never;
         /**
          * Email a sign-in code
-         * @description Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, which must be verified, and only a masked version of the address comes back (`w****@h*******.com`).
+         * @description Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, and only a masked version of the address comes back (`w****@h*******.com`).
          */
         post: {
             parameters: {
@@ -6319,6 +6319,8 @@ export interface components {
             content: {
                 "application/json": {
                     identifier: components["schemas"]["SignInIdentifier"];
+                    /** @description While joining an event, its code. Codes sent for an active event count against that event's limit instead of the network's, since attendees usually share one network. */
+                    event?: components["schemas"]["EventCode"];
                 };
             };
         };

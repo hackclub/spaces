@@ -27,7 +27,7 @@ export const anonymousKey = (req) => {
 /**
  * @param {{ name: string, windowMs: number, max: number, message?: string, key?: (req: any) => string, handler?: (req: any, res: any, next: any) => void } & Record<string, any>} options
  */
-const limiter = ({ name, windowMs, max, message, key = ipKey, handler, ...options }) =>
+export const limiter = ({ name, windowMs, max, message, key = ipKey, handler, ...options }) =>
   rateLimit({
     windowMs,
     limit: max,
@@ -47,14 +47,14 @@ export const apiLimiter = limiter({
   message: 'Too many requests. Please slow down and try again shortly.',
 });
 
-export const sendCodeIpLimiter = limiter({
+export const SEND_CODE_IP = {
   name: 'send-code-ip',
   windowMs: SEND_CODE_WINDOW_MS,
   max: SEND_CODE_PER_IP,
   skipFailedRequests: true,
   message:
     'Too many verification codes were requested from your network. Please try again in an hour, or continue with Hack Club.',
-});
+};
 
 export const sendCodeGlobalLimiter = limiter({
   name: 'send-code-global',
@@ -75,18 +75,21 @@ export const authLimiter = limiter({
   message: 'Too many authentication attempts. Please try again in 15 minutes.',
 });
 
-export const accountIpLimiter = limiter({
+export const ACCOUNT_IP = {
   name: 'account-ip',
   windowMs: ACCOUNT_WINDOW_MS,
   max: ACCOUNT_FAILURES_PER_IP,
   skipSuccessfulRequests: true,
   message: 'Too many failed attempts from your network. Please try again in 15 minutes.',
-});
+};
+
+export const accountIpLimiter = limiter(ACCOUNT_IP);
 
 export const usernameCheckLimiter = limiter({
-  name: 'username-check-ip',
+  name: 'username-check',
   windowMs: 10 * 60 * 1000,
   max: 60,
+  key: requesterKey,
   message: 'Too many username checks. Please wait a few minutes and try again.',
 });
 

@@ -107,7 +107,7 @@
   }
 
   async function send() {
-    const result = (await requestLoginCode({ identifier: email.trim() })).data;
+    const result = (await requestLoginCode({ identifier: email.trim(), event: code.trim() })).data;
     sentTo = result && 'email' in result ? result.email : email.trim();
   }
 

@@ -1,7 +1,8 @@
 import express from 'express';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { accountData, checkCode, useCode } from '../auth/signup.service.js';
-import { accountIpLimiter, authLimiter } from '../../lib/http/rate-limit.js';
+import { authLimiter } from '../../lib/http/rate-limit.js';
+import { accountIpLimiterOutsideEvents, eventJoinLimiter } from './event-limits.js';
 import { validate } from '../../lib/http/validate.js';
 import { z, email, eventCode, eventHold, verificationCode } from '../../lib/schemas.js';
 import { normalizeEmail } from '../../lib/validation.js';
@@ -16,7 +17,8 @@ const router = express.Router();
 
 router.post(
   '/event/join',
-  accountIpLimiter,
+  accountIpLimiterOutsideEvents,
+  eventJoinLimiter,
   authLimiter,
   validate({ body: z.object({ code: eventCode, email, verificationCode, hold: eventHold }) }),
   async (req, res) => {
