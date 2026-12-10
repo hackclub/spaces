@@ -1,39 +1,66 @@
 <script>
   let { signedIn = false, onauthenticated = undefined } = $props();
 
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { errorMessage } from './api/client.js';
-  import { addEventCode, checkEventCode, joinEvent } from './api/users.js';
+  import { addEventCode, checkEventCode, joinEvent, requestLoginCode, updateUser } from './api/users.js';
   import { navigate, rememberReturn } from './router.js';
   import { userData } from '../stores/user.svelte.js';
+  import { suggestedUsername } from './usernames.js';
   import AuthShell from './components/AuthShell.svelte';
   import UsernameField from './components/UsernameField.svelte';
 
+  const RESEND_COOLDOWN_SECONDS = 60;
+
   const linkCode = new URLSearchParams(window.location.search).get('code') ?? '';
+  let step = $state('code');
   let code = $state(linkCode);
   let eventName = $state('');
-  let username = $state('');
-  let usernameReady = $state(false);
   let email = $state('');
+  let sentTo = $state('');
+  let verificationCode = $state('');
+  let username = $state('');
+  let placeholder = $state('');
+  let usernameReady = $state(false);
   let error = $state('');
-  let errorCode = $state('');
   let loading = $state(false);
   let checkingLink = $state(Boolean(linkCode.trim()));
+  let resending = $state(false);
+  let resendNotice = $state('');
+  let resendCooldown = $state(0);
+  let resendTimer;
 
-  const title = $derived(eventName ? `Join ${eventName}` : 'Join an event');
+  const title = $derived(
+    step === 'username' ? 'Choose your username' : eventName ? `Join ${eventName}` : 'Join an event',
+  );
+  const subtitle = $derived.by(() => {
+    if (step === 'code') {
+      return signedIn
+        ? "Enter the code your event's organizers gave you to add it to your account."
+        : "Enter the code your event's organizers gave you.";
+    }
+    if (step === 'email') return "Enter your email and we'll send you a code.";
+    if (step === 'username') return 'You can change it once later.';
+    return '';
+  });
 
   onMount(() => {
     if (linkCode.trim()) checkCode();
   });
 
-  function showError(err, fallback) {
-    errorCode = err?.data?.code ?? '';
-    error = errorMessage(err, fallback);
-  }
+  onDestroy(() => clearInterval(resendTimer));
 
   function clearError() {
     error = '';
-    errorCode = '';
+  }
+
+  function startResendCooldown() {
+    clearInterval(resendTimer);
+    resendCooldown = RESEND_COOLDOWN_SECONDS;
+    resendTimer = setInterval(() => {
+      resendCooldown -= 1;
+      if (resendCooldown <= 0) clearInterval(resendTimer);
+    }, 1000);
   }
 
   async function checkCode() {
@@ -41,8 +68,9 @@
     loading = true;
     try {
       eventName = (await checkEventCode(code.trim())).data.name;
+      step = signedIn ? 'add' : 'email';
     } catch (err) {
-      showError(err, "Couldn't check that code.");
+      error = errorMessage(err, "Couldn't check that code.");
     } finally {
       loading = false;
       checkingLink = false;
@@ -51,18 +79,88 @@
 
   function changeCode() {
     eventName = '';
+    step = 'code';
     clearError();
+  }
+
+  async function send() {
+    const result = (await requestLoginCode({ identifier: email.trim() })).data;
+    sentTo = result && 'email' in result ? result.email : email.trim();
+  }
+
+  async function sendCode() {
+    clearError();
+    resendNotice = '';
+    loading = true;
+    try {
+      await send();
+      verificationCode = '';
+      step = 'verify';
+      startResendCooldown();
+    } catch (err) {
+      error = errorMessage(err, "Couldn't send a code.");
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function resendCode() {
+    if (resending || resendCooldown > 0) return;
+    clearError();
+    resendNotice = '';
+    resending = true;
+    try {
+      await send();
+      resendNotice = 'Code sent';
+      startResendCooldown();
+    } catch (err) {
+      error = errorMessage(err, "Couldn't send a code.");
+    } finally {
+      resending = false;
+    }
+  }
+
+  function changeEmail() {
+    step = 'email';
+    clearError();
+    resendNotice = '';
+  }
+
+  async function finish() {
+    await onauthenticated?.();
+    navigate('/', { replace: true });
   }
 
   async function join() {
     clearError();
     loading = true;
     try {
-      await joinEvent({ code: code.trim(), username: username.trim(), email: email.trim() });
-      await onauthenticated?.();
-      navigate('/', { replace: true });
+      const joined = (
+        await joinEvent({ code: code.trim(), email: email.trim(), verificationCode: verificationCode.trim() })
+      ).data;
+      if (joined.new_account) {
+        placeholder = joined.username;
+        username = suggestedUsername(joined.username);
+        step = 'username';
+      } else {
+        await finish();
+      }
     } catch (err) {
-      showError(err, "Couldn't create your account.");
+      error = errorMessage(err, "Couldn't add you to the event.");
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function saveUsername() {
+    if (!usernameReady) return;
+    clearError();
+    loading = true;
+    try {
+      await updateUser({ username: username.trim() });
+      await finish();
+    } catch (err) {
+      error = errorMessage(err, "Couldn't save your username. Please try again.");
     } finally {
       loading = false;
     }
@@ -76,30 +174,17 @@
       await userData.refresh();
       navigate('/', { replace: true });
     } catch (err) {
-      showError(err, "Couldn't add the event.");
+      error = errorMessage(err, "Couldn't add the event.");
     } finally {
       loading = false;
     }
   }
-
-  function signInFirst() {
-    rememberReturn(`/join?code=${encodeURIComponent(code.trim())}`);
-    navigate('/signin');
-  }
 </script>
 
-<AuthShell
-  {title}
-  banner={!signedIn}
-  subtitle={eventName
-    ? ''
-    : signedIn
-      ? "Enter the code your event's organizers gave you to add it to your account."
-      : "Enter the code your event's organizers gave you."}
->
+<AuthShell {title} {subtitle} banner={!signedIn} verify={step === 'verify'}>
   {#if checkingLink}
     <p class="info-message" role="status">Checking your event code...</p>
-  {:else if !eventName}
+  {:else if step === 'code'}
     <form
       onsubmit={(event) => {
         event.preventDefault();
@@ -127,7 +212,7 @@
         {loading ? 'Checking...' : 'Continue'}
       </button>
     </form>
-  {:else if signedIn}
+  {:else if step === 'add'}
     <div class="event-found">
       You're signed in as <strong>{userData.user?.username}</strong>
     </div>
@@ -148,15 +233,13 @@
     <button class="btn btn-quiet btn-block quiet-button" type="button" onclick={() => navigate('/')} disabled={loading}>
       Go to my dashboard
     </button>
-  {:else}
+  {:else if step === 'email'}
     <form
       onsubmit={(event) => {
         event.preventDefault();
-        join();
+        sendCode();
       }}
     >
-      <UsernameField id="join-username" bind:value={username} bind:ready={usernameReady} large />
-
       <div class="form-group">
         <label class="form-label" for="join-email">Email</label>
         <input
@@ -169,45 +252,101 @@
           required
           placeholder="your@email.com"
         />
-        <p class="field-hint">
-          You'll confirm it from your dashboard. Then you can sign in anywhere and keep your spaces after the event.
-        </p>
       </div>
 
-      {#if error}
-        <div class="error-message" role="alert">{error}</div>
-        {#if errorCode === 'email_has_account'}
-          <button class="btn btn-primary btn-lg btn-block primary-button" type="button" onclick={signInFirst}>
-            Sign in
-          </button>
-        {/if}
-      {/if}
+      {#if error}<div class="error-message" role="alert">{error}</div>{/if}
 
-      {#if errorCode !== 'email_has_account'}
-        <button
-          class="btn btn-primary btn-lg btn-block primary-button"
-          type="submit"
-          disabled={loading || !usernameReady || !email.trim()}
-        >
-          {loading ? 'Joining...' : `Join ${eventName}`}
-        </button>
-      {/if}
+      <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !email.trim()}>
+        {loading ? 'Sending code...' : 'Email me a code'}
+      </button>
     </form>
 
     <button class="btn btn-quiet btn-block quiet-button" type="button" onclick={changeCode} disabled={loading}>
-      Use a different code
+      Use a different event code
     </button>
+  {:else if step === 'verify'}
+    <div class="verification-notice">
+      <p class="verification-title">Check your email</p>
+      <p class="verification-text">We sent a code to <strong>{sentTo}</strong></p>
+    </div>
+
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        join();
+      }}
+    >
+      <div class="form-group">
+        <label class="form-label" for="join-code">Code</label>
+        <input
+          class="form-input"
+          id="join-code"
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          bind:value={verificationCode}
+          oninput={clearError}
+          required
+          maxlength="6"
+          placeholder="6-digit code"
+        />
+      </div>
+
+      {#if error}<div class="error-message" role="alert">{error}</div>{/if}
+
+      <button
+        class="btn btn-primary btn-lg btn-block primary-button"
+        type="submit"
+        disabled={loading || !verificationCode.trim()}
+      >
+        {loading ? 'Joining...' : `Join ${eventName}`}
+      </button>
+
+      <button
+        class="btn btn-secondary btn-lg btn-block secondary-button"
+        type="button"
+        onclick={resendCode}
+        disabled={resending || resendCooldown > 0}
+      >
+        {resending ? 'Sending...' : resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
+      </button>
+
+      <p class="resend-status" role="status">{resendNotice}</p>
+
+      <button class="btn btn-quiet btn-block quiet-button" type="button" onclick={changeEmail} disabled={loading}>
+        Use a different email
+      </button>
+    </form>
+  {:else}
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        saveUsername();
+      }}
+    >
+      <UsernameField id="join-username" bind:value={username} bind:ready={usernameReady} current={placeholder} large />
+
+      {#if error}<div class="error-message" role="alert">{error}</div>{/if}
+
+      <button
+        class="btn btn-primary btn-lg btn-block primary-button"
+        type="submit"
+        disabled={loading || !usernameReady}
+      >
+        {loading ? 'Saving...' : 'Continue'}
+      </button>
+    </form>
   {/if}
 
-  {#if !signedIn}
+  {#if !signedIn && (step === 'code' || step === 'email')}
     <p class="auth-mode-switch">
       Already have an account? <a
         class="link-button"
         href="/signin"
         onclick={(event) => {
           event.preventDefault();
-          if (eventName) signInFirst();
-          else navigate('/signin');
+          if (eventName) rememberReturn(`/join?code=${encodeURIComponent(code.trim())}`);
+          navigate('/signin');
         }}>Sign in</a
       >
     </p>

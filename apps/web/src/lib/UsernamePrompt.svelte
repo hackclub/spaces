@@ -5,14 +5,10 @@
   import { errorMessage } from './api/client.js';
   import { updateUser } from './api/users.js';
   import { userData } from '../stores/user.svelte.js';
+  import { suggestedUsername } from './usernames.js';
 
   const current = untrack(() => userData.user?.username ?? '');
-  const startingPoint = (name) => {
-    if (/^user[0-9a-f]{8}$/.test(name)) return '';
-    return name.replace(/[0-9a-f]{8}$/, '').length >= 3 ? name.replace(/[0-9a-f]{8}$/, '') : name;
-  };
-
-  let username = $state(startingPoint(current));
+  let username = $state(suggestedUsername(current));
   let ready = $state(false);
   let saving = $state(false);
   let error = $state('');

@@ -396,10 +396,7 @@
                         {#each attendees as person (person.id)}
                           <tr>
                             <td>{person.username}</td>
-                            <td class="email">
-                              {person.email}
-                              {#if !person.email_verified}<span class="unconfirmed">Unconfirmed</span>{/if}
-                            </td>
+                            <td class="email">{person.email}</td>
                             <td>{formatDateTime(person.first_signed_in_at)}</td>
                             <td>{formatDateTime(person.last_signed_in_at)}</td>
                             <td>{person.spaces}</td>
@@ -603,17 +600,6 @@
   .cap-input {
     min-height: 32px;
     padding-block: 4px;
-  }
-
-  .unconfirmed {
-    display: inline-block;
-    margin-left: 6px;
-    padding: 1px 6px;
-    border: 1px solid var(--ui-border);
-    border-radius: 999px;
-    font-size: var(--font-size-xs);
-    color: var(--ui-text-muted);
-    white-space: nowrap;
   }
 
   .actions {

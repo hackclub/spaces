@@ -171,8 +171,8 @@ paths:
   /users/event/join:
     post:
       tags: [Sign-in]
-      summary: Create an account at an event with its code, a username and an email
-      description: "The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`). The email isn't verified yet; the account asks for that on its dashboard. An email that already belongs to a verified account is refused with 409 `email_has_account`, so that person signs in and adds the code instead. Signs the new account in."
+      summary: Join an event with its code and an emailed code
+      description: 'Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in. An email that already has an account signs in to it and gets the event (200). A new email gets an account that still has to choose its username (201). Either way the account is signed in.'
       security: []
       requestBody:
         required: true
@@ -180,38 +180,18 @@ paths:
           application/json:
             schema:
               type: object
-              required: [code, username, email]
+              required: [code, email, verificationCode]
               properties:
                 code: { $ref: '#/components/schemas/EventCode' }
-                username: { type: string, maxLength: 64 }
                 email: { type: string, format: email }
+                verificationCode: { $ref: '#/components/schemas/Code' }
       responses:
+        '200':
+          $ref: '#/components/responses/EventJoined'
         '201':
-          description: Account created and signed in
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [success, message, data]
-                properties:
-                  success:
-                    const: true
-                  message:
-                    type: string
-                  data:
-                    allOf:
-                      - $ref: '#/components/schemas/UserAccount'
-                      - type: object
-                        required: [event]
-                        properties:
-                          event:
-                            type: object
-                            required: [name]
-                            properties:
-                              name: { type: string }
+          $ref: '#/components/responses/EventJoined'
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /users/username/check:
@@ -324,7 +304,7 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503':
           $ref: '#/components/responses/Unavailable'
-      description: "Signs in with an emailed code, by email or username. Any account with a verified email can sign in this way. An account made at an event whose email isn't verified yet gets it verified by this sign-in, unless several such accounts share the email (409 `email_ambiguous`). 404 with `code: no_account` means no account uses the email."
+      description: 'Signs in with an emailed code, by email or username. Any account can sign in this way. 404 with `code: no_account` means no account uses the email.'
   /users/signout:
     post:
       tags: [Sign-in]
@@ -432,92 +412,6 @@ paths:
                   data:
                     $ref: '#/components/schemas/UserProfile'
         '401': { $ref: '#/components/responses/Unauthorized' }
-  /users/me/email:
-    patch:
-      tags: [Account]
-      summary: Change the email of an account whose email isn't verified yet
-      description: For fixing a typo before verifying. Refused with 409 `email_already_verified` once the email is verified, and 409 `email_taken` when another account owns the email.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [email]
-              properties:
-                email: { type: string, format: email }
-      responses:
-        '200':
-          description: The new email, still unverified
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [success, message, data]
-                properties:
-                  success:
-                    const: true
-                  message:
-                    type: string
-                  data:
-                    $ref: '#/components/schemas/EmailState'
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '409': { $ref: '#/components/responses/Conflict' }
-  /users/me/email/send:
-    post:
-      tags: [Account]
-      summary: Email a code to confirm the account's email
-      responses:
-        '200':
-          description: Code sent
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [success, message, data]
-                properties:
-                  success:
-                    const: true
-                  message:
-                    type: string
-                  data:
-                    $ref: '#/components/schemas/EmailState'
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-  /users/me/email/verify:
-    post:
-      tags: [Account]
-      summary: Confirm the account's email with the emailed code
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [verificationCode]
-              properties:
-                verificationCode: { $ref: '#/components/schemas/Code' }
-      responses:
-        '200':
-          description: Email verified
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [success, message, data]
-                properties:
-                  success:
-                    const: true
-                  message:
-                    type: string
-                  data:
-                    $ref: '#/components/schemas/EmailState'
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
   /users/me/event:
     post:
       tags: [Account]
@@ -3532,16 +3426,12 @@ components:
         - github_reconnect
         - club
         - username_state
-        - email_verified
         - access
       properties:
         username:
           type: string
         username_state:
           $ref: '#/components/schemas/UsernameState'
-        email_verified:
-          type: boolean
-          description: False only for accounts made at an event whose email hasn't been confirmed yet
         access:
           $ref: '#/components/schemas/SpaceAccess'
         email:
@@ -5042,12 +4932,6 @@ components:
           type:
             - string
             - 'null'
-    EmailState:
-      type: object
-      required: [email, email_verified]
-      properties:
-        email: { type: string, format: email }
-        email_verified: { type: boolean }
     SpaceAccess:
       type: object
       description: 'Whether the account can create and start spaces. Allowed through the skip-verification perk, a club, an event that is Active or ended less than 2 days ago, or Hack Club ID verification (only trusted for accounts with Hack Club linked or a verified email). Creating or starting a space without access answers 403 with `code: access_required` and the same `reason` and `event`.'
@@ -5117,7 +5001,7 @@ components:
               description: People who signed in with this event's code
     EventAttendee:
       type: object
-      required: [id, username, email, email_verified, first_signed_in_at, last_signed_in_at, spaces]
+      required: [id, username, email, first_signed_in_at, last_signed_in_at, spaces]
       properties:
         id:
           type: integer
@@ -5125,8 +5009,6 @@ components:
           type: string
         email:
           type: string
-        email_verified:
-          type: boolean
         first_signed_in_at:
           type: string
           format: date-time
@@ -5516,6 +5398,32 @@ components:
       description: Signed in; the answer sets the `auth_token` cookie
     Redirect:
       description: Redirects to Hack Club Auth, GitHub, Hackatime or back to the website
+    EventJoined:
+      description: Signed in and on the event (200 for an account that already had the email, 201 for a new one)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, message, data]
+            properties:
+              success:
+                const: true
+              message:
+                type: string
+              data:
+                allOf:
+                  - $ref: '#/components/schemas/UserAccount'
+                  - type: object
+                    required: [event, new_account]
+                    properties:
+                      event:
+                        type: object
+                        required: [name]
+                        properties:
+                          name: { type: string }
+                      new_account:
+                        type: boolean
+                        description: True when the account was just made and still has to choose its username
     BadRequest:
       description: The request is missing something or has something wrong (`code` is `invalid_input` for bad fields)
       content:

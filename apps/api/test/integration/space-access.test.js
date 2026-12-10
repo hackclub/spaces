@@ -67,15 +67,8 @@ describe('who can create and start spaces', { skip: needsDatabase }, () => {
     assert.equal(state.verification_status, 'needs_submission');
   });
 
-  test("a verified status on an unconfirmed email that isn't linked to Hack Club doesn't count", async () => {
-    const cookie = await api.signIn(
-      await api.createUser({ email_verified_at: null, hackclub_verification_status: 'verified_eligible' }),
-    );
-    assert.equal((await access(cookie)).ok, false);
-  });
-
   test('an attendee has access while the event is active and for 2 days after it ends, then not to start spaces', async () => {
-    const attendee = await api.createUser({ hackclub_verification_status: null, email_verified_at: null });
+    const attendee = await api.createUser({ hackclub_verification_status: null });
     await api.pg('event_attendees').insert({ event_id: event.id, user_id: attendee.id, event_name: event.name });
     const space = await api.createSpace(attendee);
     const cookie = await api.signIn(attendee);

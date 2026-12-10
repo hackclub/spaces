@@ -213,8 +213,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create an account at an event with its code, a username and an email
-         * @description The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`). The email isn't verified yet; the account asks for that on its dashboard. An email that already belongs to a verified account is refused with 409 `email_has_account`, so that person signs in and adds the code instead. Signs the new account in.
+         * Join an event with its code and an emailed code
+         * @description Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in. An email that already has an account signs in to it and gets the event (200). A new email gets an account that still has to choose its username (201). Either way the account is signed in.
          */
         post: {
             parameters: {
@@ -227,34 +227,17 @@ export interface paths {
                 content: {
                     "application/json": {
                         code: components["schemas"]["EventCode"];
-                        username: string;
                         /** Format: email */
                         email: string;
+                        verificationCode: components["schemas"]["Code"];
                     };
                 };
             };
             responses: {
-                /** @description Account created and signed in */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @constant */
-                            success: true;
-                            message: string;
-                            data: components["schemas"]["UserAccount"] & {
-                                event: {
-                                    name: string;
-                                };
-                            };
-                        };
-                    };
-                };
+                200: components["responses"]["EventJoined"];
+                201: components["responses"]["EventJoined"];
                 400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
-                409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
                 503: components["responses"]["Unavailable"];
             };
@@ -389,7 +372,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with an emailed code
-         * @description Signs in with an emailed code, by email or username. Any account with a verified email can sign in this way. An account made at an event whose email isn't verified yet gets it verified by this sign-in, unless several such accounts share the email (409 `email_ambiguous`). 404 with `code: no_account` means no account uses the email.
+         * @description Signs in with an emailed code, by email or username. Any account can sign in this way. 404 with `code: no_account` means no account uses the email.
          */
         post: {
             parameters: {
@@ -659,155 +642,6 @@ export interface paths {
             };
         };
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/me/email": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Change the email of an account whose email isn't verified yet
-         * @description For fixing a typo before verifying. Refused with 409 `email_already_verified` once the email is verified, and 409 `email_taken` when another account owns the email.
-         */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** Format: email */
-                        email: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description The new email, still unverified */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @constant */
-                            success: true;
-                            message: string;
-                            data: components["schemas"]["EmailState"];
-                        };
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                409: components["responses"]["Conflict"];
-            };
-        };
-        trace?: never;
-    };
-    "/users/me/email/send": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Email a code to confirm the account's email */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Code sent */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @constant */
-                            success: true;
-                            message: string;
-                            data: components["schemas"]["EmailState"];
-                        };
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                409: components["responses"]["Conflict"];
-                429: components["responses"]["TooManyRequests"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/me/email/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirm the account's email with the emailed code */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        verificationCode: components["schemas"]["Code"];
-                    };
-                };
-            };
-            responses: {
-                /** @description Email verified */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @constant */
-                            success: true;
-                            message: string;
-                            data: components["schemas"]["EmailState"];
-                        };
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                409: components["responses"]["Conflict"];
-                429: components["responses"]["TooManyRequests"];
-            };
-        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5558,8 +5392,6 @@ export interface components {
         UserMe: {
             username: string;
             username_state: components["schemas"]["UsernameState"];
-            /** @description False only for accounts made at an event whose email hasn't been confirmed yet */
-            email_verified: boolean;
             access: components["schemas"]["SpaceAccess"];
             /** Format: email */
             email: string;
@@ -6234,11 +6066,6 @@ export interface components {
             sizeBytes: number | null;
             version: string | null;
         };
-        EmailState: {
-            /** Format: email */
-            email: string;
-            email_verified: boolean;
-        };
         /** @description Whether the account can create and start spaces. Allowed through the skip-verification perk, a club, an event that is Active or ended less than 2 days ago, or Hack Club ID verification (only trusted for accounts with Hack Club linked or a verified email). Creating or starting a space without access answers 403 with `code: access_required` and the same `reason` and `event`. */
         SpaceAccess: {
             ok: boolean;
@@ -6290,7 +6117,6 @@ export interface components {
             id: number;
             username: string;
             email: string;
-            email_verified: boolean;
             /** Format: date-time */
             first_signed_in_at: string;
             /** Format: date-time */
@@ -6381,6 +6207,26 @@ export interface components {
                 [name: string]: unknown;
             };
             content?: never;
+        };
+        /** @description Signed in and on the event (200 for an account that already had the email, 201 for a new one) */
+        EventJoined: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @constant */
+                    success: true;
+                    message: string;
+                    data: components["schemas"]["UserAccount"] & {
+                        event: {
+                            name: string;
+                        };
+                        /** @description True when the account was just made and still has to choose its username */
+                        new_account: boolean;
+                    };
+                };
+            };
         };
         /** @description The request is missing something or has something wrong (`code` is `invalid_input` for bad fields) */
         BadRequest: {

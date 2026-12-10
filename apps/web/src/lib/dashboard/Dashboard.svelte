@@ -5,7 +5,6 @@
   import * as spacesApi from '../api/spaces.js';
   import '../../styles/dashboard.css';
   import { userData } from '../../stores/user.svelte.js';
-  import EmailVerifyBanner from './EmailVerifyBanner.svelte';
   import AccessPopup from './AccessPopup.svelte';
   import { accessPopup, isAccessError } from '../../stores/access.svelte.js';
   import { confirmAction } from '../confirm.svelte.js';
@@ -317,7 +316,6 @@
 <div class="page">
   <h1 class="visually-hidden">Your spaces</h1>
 
-  <EmailVerifyBanner />
   <AccessPopup />
 
   <DashboardToolbar

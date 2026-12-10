@@ -48,35 +48,12 @@ describe('signing in with an email or a username', { skip: needsDatabase }, () =
     assert.equal((await login('joined-with-hca@example.com', 'joined-with-hca@example.com')).status, 200);
   });
 
-  test('an unknown username or an unverified one gets a clear answer and no email', async () => {
+  test('an unknown username gets a clear answer and no email', async () => {
     const before = airtableRecords.length;
     const unknown = await send('nobody_here');
     assert.equal(unknown.status, 404);
     assert.equal(unknown.body.code, 'username_not_found');
-
-    await api.createUser({ email: 'typo@example.com', username: 'attendee', email_verified_at: null });
-    const unverified = await send('attendee');
-    assert.equal(unverified.status, 409);
-    assert.equal(unverified.body.code, 'email_not_verified');
     assert.equal(airtableRecords.length, before);
-  });
-
-  test("signing in with an unverified account's email proves it and verifies it", async () => {
-    await api.createUser({ email: 'mine@example.com', username: 'eventkid', email_verified_at: null });
-    assert.equal((await send('mine@example.com')).status, 200);
-    const signedIn = await login('mine@example.com', 'mine@example.com');
-    assert.equal(signedIn.status, 200);
-    assert.equal(signedIn.body.data.username, 'eventkid');
-    assert.ok((await api.pg('users').where({ username: 'eventkid' }).first()).email_verified_at);
-  });
-
-  test('several unverified accounts on one email are not guessed between', async () => {
-    await api.createUser({ email: 'shared@example.com', username: 'first_kid', email_verified_at: null });
-    await api.createUser({ email: 'shared@example.com', username: 'second_kid', email_verified_at: null });
-    await send('shared@example.com');
-    const signedIn = await login('shared@example.com', 'shared@example.com');
-    assert.equal(signedIn.status, 409);
-    assert.equal(signedIn.body.code, 'email_ambiguous');
   });
 
   test('an email with no account at all says so, so the page can offer to sign up', async () => {

@@ -17,11 +17,8 @@ const linkFields = (hackclubId, verificationStatus) => ({
 
 const linkUser = async (user, { hackclubId, email, verificationStatus }) => {
   const fields = linkFields(hackclubId, verificationStatus);
-  if (user.email === email) {
-    fields.email_verified_at = user.email_verified_at ?? new Date();
-  } else if (!(await findOtherUserByEmail(email, user.id))) {
+  if (user.email !== email && !(await findOtherUserByEmail(email, user.id))) {
     fields.email = email;
-    fields.email_verified_at = new Date();
   }
   await updateUser(user.id, fields);
   return findUserById(user.id);

@@ -2,15 +2,12 @@ export async function up(knex) {
   const columns = {
     username_chosen_at: (table) => table.timestamp('username_chosen_at'),
     username_changed_at: (table) => table.timestamp('username_changed_at'),
-    email_verified_at: (table) => table.timestamp('email_verified_at'),
   };
   for (const [name, add] of Object.entries(columns)) {
     if (!(await knex.schema.hasColumn('users', name))) {
       await knex.schema.alterTable('users', add);
     }
   }
-
-  await knex.raw('update users set email_verified_at = coalesce(created_at, now()) where email_verified_at is null');
 
   await knex.raw(`
     update users set username_chosen_at = coalesce(created_at, now())
@@ -35,12 +32,6 @@ export async function up(knex) {
 
   await knex.raw('create unique index if not exists users_username_lower_unique on users (lower(username))');
 
-  await knex.raw('alter table users drop constraint if exists users_email_unique');
-  await knex.raw(
-    'create unique index if not exists users_verified_email_unique on users (email) where email_verified_at is not null',
-  );
-  await knex.raw('create index if not exists users_email_index on users (email)');
-
   if (!(await knex.schema.hasTable('reserved_usernames'))) {
     await knex.schema.createTable('reserved_usernames', (table) => {
       table.string('name_lower').primary();
@@ -52,11 +43,8 @@ export async function up(knex) {
 
 export async function down(knex) {
   await knex.schema.dropTableIfExists('reserved_usernames');
-  await knex.raw('drop index if exists users_email_index');
-  await knex.raw('drop index if exists users_verified_email_unique');
   await knex.raw('drop index if exists users_username_lower_unique');
-  await knex.raw('alter table users add constraint users_email_unique unique (email)');
-  for (const name of ['email_verified_at', 'username_changed_at', 'username_chosen_at']) {
+  for (const name of ['username_changed_at', 'username_chosen_at']) {
     if (await knex.schema.hasColumn('users', name)) {
       await knex.schema.alterTable('users', (table) => table.dropColumn(name));
     }

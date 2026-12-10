@@ -31,15 +31,6 @@ export const joinEvent = (body) => unwrap(api.POST('/users/event/join', { body }
 /** @param {string} code */
 export const addEventCode = (code) => unwrap(api.POST('/users/me/event', { body: { code } }));
 
-export const sendEmailCode = () => unwrap(api.POST('/users/me/email/send'));
-
-/** @param {string} verificationCode */
-export const verifyEmail = (verificationCode) =>
-  unwrap(api.POST('/users/me/email/verify', { body: { verificationCode } }));
-
-/** @param {string} email */
-export const changeEmail = (email) => unwrap(api.PATCH('/users/me/email', { body: { email } }));
-
 export const getLimits = () => unwrap(api.GET('/users/limits'));
 
 export const listSessions = () => unwrap(api.GET('/users/sessions'));

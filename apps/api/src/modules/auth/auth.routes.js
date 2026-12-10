@@ -13,9 +13,9 @@ import { z, email, verificationCode, eventCode } from '../../lib/schemas.js';
 import { maskSignInEmail, normalizeEmail } from '../../lib/validation.js';
 import { getRequestToken } from './auth.middleware.js';
 import { createSession, deleteSession, setSessionCookie } from '../sessions/sessions.service.js';
-import { BadRequest, Conflict, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
+import { BadRequest, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { checkLeaderStatus, checkMemberStatus, syncClubMembership } from '../clubs/clubs.service.js';
-import { findUserByEmail, findUserByUsername, findUnverifiedUsersByEmail, updateUser } from '../users/users.repo.js';
+import { findUserByEmail, findUserByUsername } from '../users/users.repo.js';
 import { requireOpenEvent } from '../events/events.service.js';
 import { usernameProblem } from '../users/username.service.js';
 import { logger } from '../../lib/logger.js';
@@ -63,12 +63,6 @@ const resolveIdentifier = async (value) => {
     throw new NotFound('No account uses that username. Check the spelling, or sign in with your email.', {
       code: 'username_not_found',
     });
-  }
-  if (!user.email_verified_at) {
-    throw new Conflict(
-      "This account's email isn't verified yet, so we can't send it a code. Use the device you signed up on, where you're still signed in.",
-      { code: 'email_not_verified' },
-    );
   }
   return { email: user.email, byUsername: true, user };
 };
@@ -139,24 +133,11 @@ router.post(
     const target = await resolveIdentifier(req.body.identifier);
 
     const codeId = await checkCode(target.email, req.body.verificationCode);
-    let user = target.user ?? (await findUserByEmail(target.email));
+    const user = target.user ?? (await findUserByEmail(target.email));
     if (!user) {
-      const unverified = await findUnverifiedUsersByEmail(target.email);
-      if (unverified.length > 1) {
-        throw new Conflict(
-          "More than one account was made with this email at an event, so we can't tell which one is yours. Ask the event's organizers for help.",
-          { code: 'email_ambiguous' },
-        );
-      }
-      if (!unverified.length) {
-        throw new NotFound('No account uses this email yet.', { code: 'no_account' });
-      }
-      [user] = unverified;
+      throw new NotFound('No account uses this email yet.', { code: 'no_account' });
     }
     await useCode(codeId);
-    if (!user.email_verified_at) {
-      await updateUser(user.id, { email_verified_at: new Date() });
-    }
     await findClub(user.id);
 
     setSessionCookie(res, await createSession(user.id, 'email', req));

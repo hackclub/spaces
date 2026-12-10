@@ -12,18 +12,14 @@ export const NEW_USER_FIELDS = [
 
 export const findUserById = (id) => pg('users').where({ id }).first();
 
-export const findUserByEmail = (email) => pg('users').where('email', email).whereNotNull('email_verified_at').first();
-
-export const findUnverifiedUsersByEmail = (email) =>
-  pg('users').where({ email }).whereNull('email_verified_at').orderBy('id');
+export const findUserByEmail = (email) => pg('users').where('email', email).first();
 
 export const findUserByUsername = (username) =>
   pg('users')
     .whereRaw('lower(username) = ?', [String(username).trim().toLowerCase()])
     .first();
 
-export const findOtherUserByEmail = (email, userId) =>
-  pg('users').where({ email }).whereNotNull('email_verified_at').whereNot({ id: userId }).first();
+export const findOtherUserByEmail = (email, userId) => pg('users').where({ email }).whereNot({ id: userId }).first();
 
 export const findUserByHackclubId = (hackclubId) => pg('users').where({ hackclub_id: hackclubId }).first();
 

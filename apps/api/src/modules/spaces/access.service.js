@@ -25,11 +25,8 @@ export const spaceAccess = async (user, { live = false } = {}) => {
   const events = await eventsOf(user.id);
   if (events.current) return { ok: true, via: 'event', event: events.current };
 
-  const trusted = Boolean(user.hackclub_id || user.email_verified_at);
-  if (trusted) {
-    const status = live ? await ensureHackclubVerified(user) : user.hackclub_verification_status;
-    if (isVerifiedStatus(status)) return { ok: true, via: 'hackclub' };
-  }
+  const status = live ? await ensureHackclubVerified(user) : user.hackclub_verification_status;
+  if (isVerifiedStatus(status)) return { ok: true, via: 'hackclub' };
 
   return {
     ok: false,
