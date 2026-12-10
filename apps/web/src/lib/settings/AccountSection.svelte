@@ -24,7 +24,7 @@
     if (usernameState === 'can_change') {
       const confirmed = await confirmAction({
         title: `Change your username to ${username.trim()}?`,
-        message: `You can only change it once. After this it's locked, and ${user.username} stays reserved so nobody else can take it.`,
+        message: "You can only change it once. After this it's locked.",
         confirmLabel: 'Change username',
       });
       if (!confirmed) return;
