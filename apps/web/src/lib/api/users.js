@@ -31,9 +31,6 @@ export const joinEvent = (body) => unwrap(api.POST('/users/event/join', { body }
 /** @param {string} code */
 export const addEventCode = (code) => unwrap(api.POST('/users/me/event', { body: { code } }));
 
-/** @param {string} token */
-export const claimAccount = (token) => unwrap(api.POST('/users/claim', { body: { token } }));
-
 export const sendEmailCode = () => unwrap(api.POST('/users/me/email/send'));
 
 /** @param {string} verificationCode */

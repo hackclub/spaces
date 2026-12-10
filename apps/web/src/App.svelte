@@ -5,7 +5,6 @@
   import ClubMemberAuth from './lib/ClubMemberAuth.svelte';
   import Signup from './lib/Signup.svelte';
   import JoinEvent from './lib/JoinEvent.svelte';
-  import ClaimAccount from './lib/ClaimAccount.svelte';
   import Dashboard from './lib/dashboard/Dashboard.svelte';
   import Settings from './lib/settings/Settings.svelte';
   import Clubs from './lib/clubs/Clubs.svelte';
@@ -120,8 +119,6 @@
       <Clubs />
     {:else if page === 'join'}
       <JoinEvent signedIn />
-    {:else if page === 'claim'}
-      <ClaimAccount signedIn />
     {:else if page === 'home'}
       <Dashboard bind:spaces onsettings={() => navigate('/settings')} />
     {/if}
@@ -135,8 +132,6 @@
       <Signup />
     {:else if page === 'join'}
       <JoinEvent onauthenticated={handleAuthenticated} />
-    {:else if page === 'claim'}
-      <ClaimAccount />
     {:else if page === 'home'}
       <Landing ongetstarted={() => navigate('/signin')} />
     {:else if route}

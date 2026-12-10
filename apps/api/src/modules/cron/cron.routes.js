@@ -6,7 +6,7 @@ import { stopExpiredSpaces } from '../spaces/auto-stop.service.js';
 import { deleteExpiredSessions } from '../sessions/sessions.repo.js';
 import { purgeVerificationCodes } from '../auth/verification.service.js';
 import { applyRetention } from '../admin/retention.service.js';
-import { processEndedEventAccess } from '../events/access-end.service.js';
+import { stopEndedEventSpaces } from '../events/access-end.service.js';
 import { rebuildTemplates } from '../spaces/templates.service.js';
 import { spaceConfigs } from '../spaces/catalog.js';
 import { syncSpacesActivity, typeDeletedSpacesActivity } from '../hackatime/activity.service.js';
@@ -53,7 +53,7 @@ router.get('/slack', requireCronSecret, async (req, res) => {
 });
 
 router.get('/event-access', requireCronSecret, async (req, res) => {
-  res.status(200).json({ success: true, data: await processEndedEventAccess() });
+  res.status(200).json({ success: true, data: await stopEndedEventSpaces() });
 });
 
 router.get('/retention', requireCronSecret, async (req, res) => {

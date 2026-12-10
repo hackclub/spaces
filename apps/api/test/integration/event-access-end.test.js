@@ -20,8 +20,7 @@ describe('when access from an event ends', { skip: needsDatabase }, () => {
     return response.body.data;
   };
 
-  const notices = () => airtableRecords.filter((record) => record.table === 'Spaces Notices');
-  const ending = (user) => api.pg('event_access_endings').where('user_id', user.id).first();
+  const running = (user) => api.pg('spaces').where({ user_id: user.id, running: true }).first();
 
   const attend = async (fields, spaces = []) => {
     const user = await api.createUser({ hackclub_verification_status: null, ...fields });
@@ -45,73 +44,39 @@ describe('when access from an event ends', { skip: needsDatabase }, () => {
       })
     ).body.data;
     people = {
-      unconfirmed: await attend({ email: 'fox@example.com', email_verified_at: null }, [
-        { name: 'robot', running: true },
+      attendee: await attend({ email: 'fox@example.com' }, [{ name: 'robot', running: true }]),
+      verified: await attend({ email: 'owl@example.com', hackclub_verification_status: 'verified_eligible' }, [
+        { name: 'garden', running: true },
       ]),
-      confirmed: await attend({ email: 'owl@example.com' }, [{ name: 'garden', running: true }]),
-      empty: await attend({ email: 'bee@example.com', email_verified_at: null }),
     };
   });
 
   after(() => stop?.());
 
-  test('nothing happens while the event is active', async () => {
-    assert.deepEqual(await runJob(), { ended: 0, noticed: 0, deleted: 0, restored: 0, failed: 0 });
+  test('nothing stops while the event is active', async () => {
+    assert.deepEqual(await runJob(), { stopped: 0, failed: 0 });
+    assert.ok(await running(people.attendee));
   });
 
-  test('after the 2 days, running spaces stop and one notice goes to unconfirmed emails with spaces', async () => {
+  test('nothing stops during the 2 days after the event ends', async () => {
     const record = airtableRecords.find((row) => row.id === event.id);
     record.fields.Status = 'Ended';
+    record.fields['Ended at'] = new Date(Date.now() - DAY).toISOString();
+    await request('GET', '/admin/events', { cookie: organizer });
+    assert.deepEqual(await runJob(), { stopped: 0, failed: 0 });
+  });
+
+  test('after the 2 days, running spaces of people without other access stop, and accounts stay', async () => {
+    const record = airtableRecords.find((row) => row.id === event.id);
     record.fields['Ended at'] = new Date(Date.now() - 3 * DAY).toISOString();
     await request('GET', '/admin/events', { cookie: organizer });
 
-    const summary = await runJob();
-    assert.equal(summary.ended, 3);
-    assert.equal(summary.noticed, 1);
-    assert.equal(await api.pg('spaces').where('running', true).first(), undefined);
+    assert.deepEqual(await runJob(), { stopped: 1, failed: 0 });
+    assert.equal(await running(people.attendee), undefined);
+    assert.ok(await running(people.verified));
+    assert.ok(await api.pg('users').where('id', people.attendee.id).first());
+    assert.ok(await api.pg('spaces').where('user_id', people.attendee.id).first());
 
-    assert.equal(notices().length, 1);
-    const [notice] = notices();
-    assert.equal(notice.fields.email, 'fox@example.com');
-    assert.equal(notice.fields.event, 'Library workshop');
-    assert.match(notice.fields.link, /\/claim\?token=[0-9a-f]{64}$/);
-    assert.equal(notice.fields.spaces, 'VS Code: robot');
-
-    assert.equal((await runJob()).noticed, 0);
-    assert.equal(notices().length, 1);
-  });
-
-  test('the link keeps the account, confirms its email and signs in, once', async () => {
-    const token = new URL(notices()[0].fields.link).searchParams.get('token');
-    const claimed = await request('POST', '/users/claim', { body: { token } });
-    assert.equal(claimed.status, 200);
-    assert.equal(claimed.body.data.username, people.unconfirmed.username);
-    const cookie = claimed.headers.get('set-cookie').split(';')[0];
-    assert.equal((await request('GET', '/users/me', { cookie })).body.data.email_verified, true);
-    assert.equal((await ending(people.unconfirmed)).notice_record_id, null);
-
-    const again = await request('POST', '/users/claim', { body: { token } });
-    assert.equal(again.status, 404);
-    assert.equal(again.body.code, 'claim_invalid');
-  });
-
-  test('30 days after access ends, only unkept unconfirmed accounts are deleted', async () => {
-    await api.pg('event_access_endings').update({ delete_after: new Date(Date.now() - DAY) });
-    const summary = await runJob();
-    assert.equal(summary.deleted, 1);
-    assert.equal(await api.pg('users').where('id', people.empty.id).first(), undefined);
-    assert.ok(await api.pg('users').where('id', people.unconfirmed.id).first());
-    assert.ok(await api.pg('users').where('id', people.confirmed.id).first());
-  });
-
-  test('an account that gets access again is no longer tracked', async () => {
-    const other = (
-      await request('POST', '/admin/events', { cookie: organizer, body: { name: 'Hackathon', status: 'Active' } })
-    ).body.data;
-    await api
-      .pg('event_attendees')
-      .insert({ event_id: other.id, user_id: people.confirmed.id, event_name: other.name });
-    assert.equal((await runJob()).restored, 1);
-    assert.equal(await ending(people.confirmed), undefined);
+    assert.deepEqual(await runJob(), { stopped: 0, failed: 0 });
   });
 });
