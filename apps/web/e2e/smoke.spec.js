@@ -54,16 +54,27 @@ const fakeApi = async (page, { signedIn }) => {
   return calls;
 };
 
-test('a visitor goes from the landing page to sign-in', async ({ page }) => {
+test('a new visitor goes from the landing page to sign-up', async ({ page }) => {
   await fakeApi(page, { signedIn: false });
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Hack Club Spaces' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Get started' }).click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page.getByRole('heading', { name: 'Create a Spaces account' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue with HCA' })).toBeVisible();
+});
+
+test('someone who signed in on this browser before goes from the landing page to sign-in', async ({ page }) => {
+  await fakeApi(page, { signedIn: false });
+  await page.addInitScript(() => localStorage.setItem('spaces-signed-in-before', '1'));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page).toHaveURL(/\/signin$/);
   await expect(page.getByRole('heading', { name: 'Sign in to Spaces' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Continue with Hack Club' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue with HCA' })).toBeVisible();
 });
 
 test('a signed-in person sees their spaces', async ({ page }) => {
