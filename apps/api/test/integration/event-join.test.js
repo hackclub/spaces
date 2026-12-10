@@ -19,6 +19,10 @@ describe('joining an event', { skip: needsDatabase }, () => {
     airtableRecords.filter((record) => record.table === 'Spaces Emails' && record.fields.email === address).at(-1)
       ?.fields.code;
 
+  /**
+   * @param {string} address
+   * @param {{ send?: boolean, code?: string }} [options]
+   */
   const join = async (address, { send = true, code } = {}) => {
     if (send) {
       await api
