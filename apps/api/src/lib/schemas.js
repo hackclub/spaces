@@ -84,6 +84,8 @@ export const reason = z.string('Give a reason').trim().max(1000, 'Keep the reaso
 
 export { z };
 
+export const eventHold = z.string().trim().max(128).nullish();
+
 export const eventCode = z
   .string('Enter the event code')
   .trim()

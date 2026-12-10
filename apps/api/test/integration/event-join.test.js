@@ -118,6 +118,38 @@ describe('joining an event', { skip: needsDatabase }, () => {
     assert.equal((await request('POST', '/users/me/event', { body: { code: event.code } })).status, 401);
   });
 
+  test('entering the code holds a spot until joining, so a full event still lets that person in', async () => {
+    await api.pg('rate_limits').delete();
+    const small = (
+      await request('POST', '/admin/events', {
+        cookie: organizer,
+        body: { name: 'Small workshop', status: 'Active', maxPeople: 1 },
+      })
+    ).body.data;
+    const check = (body) => request('POST', '/users/event', { body: { code: small.code, ...body } });
+
+    const first = await check({ reserve: true });
+    assert.equal(first.status, 200);
+    const { hold } = first.body.data;
+    assert.match(hold, /^[0-9a-f]{64}$/);
+    assert.equal((await check({ reserve: true })).body.code, 'event_full');
+    assert.equal((await check({})).body.code, 'event_full');
+    assert.equal((await check({ reserve: true, hold })).body.data.hold, hold);
+
+    const listed = (await request('GET', '/admin/events', { cookie: organizer })).body.data;
+    const row = listed.find((item) => item.id === small.id);
+    assert.deepEqual([row.attendees, row.holds], [0, 1]);
+
+    await request('POST', '/users/send', { body: { identifier: 'held@example.com' } });
+    const joined = await request('POST', '/users/event/join', {
+      body: { code: small.code, email: 'held@example.com', verificationCode: emailedCode('held@example.com'), hold },
+    });
+    assert.equal(joined.status, 201);
+    const after = (await request('GET', '/admin/events', { cookie: organizer })).body.data;
+    const done = after.find((item) => item.id === small.id);
+    assert.deepEqual([done.attendees, done.holds], [1, 0]);
+  });
+
   test('removing someone from an event is logged with every other change', async () => {
     const user = await api.pg('users').where({ email: 'early@example.com' }).first();
     const removed = await request('DELETE', `/admin/events/${event.id}/attendees/${user.id}`, { cookie: organizer });
@@ -130,6 +162,12 @@ describe('joining an event', { skip: needsDatabase }, () => {
     assert.equal(left.attendees.length, 3);
 
     const actions = await api.pg('admin_actions').where('action', 'like', 'event.%').orderBy('id').pluck('action');
-    assert.deepEqual(actions, ['event.create', 'event.update', 'event.update', 'event.remove_attendee']);
+    assert.deepEqual(actions, [
+      'event.create',
+      'event.update',
+      'event.update',
+      'event.create',
+      'event.remove_attendee',
+    ]);
   });
 });

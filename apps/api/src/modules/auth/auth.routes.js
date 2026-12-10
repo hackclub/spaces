@@ -9,14 +9,14 @@ import {
   usernameCheckLimiter,
 } from '../../lib/http/rate-limit.js';
 import { validate } from '../../lib/http/validate.js';
-import { z, email, verificationCode, eventCode } from '../../lib/schemas.js';
+import { z, email, verificationCode, eventCode, eventHold } from '../../lib/schemas.js';
 import { maskSignInEmail, normalizeEmail } from '../../lib/validation.js';
 import { getRequestToken } from './auth.middleware.js';
 import { createSession, deleteSession, setSessionCookie } from '../sessions/sessions.service.js';
 import { BadRequest, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { checkLeaderStatus, checkMemberStatus, syncClubMembership } from '../clubs/clubs.service.js';
 import { findUserByEmail, findUserByUsername } from '../users/users.repo.js';
-import { requireOpenEvent } from '../events/events.service.js';
+import { holdSpot, requireOpenEvent } from '../events/events.service.js';
 import { usernameProblem } from '../users/username.service.js';
 import { logger } from '../../lib/logger.js';
 
@@ -80,10 +80,19 @@ router.post(
   },
 );
 
-router.post('/event', authLimiter, validate({ body: z.object({ code: eventCode }) }), async (req, res) => {
-  const event = await requireOpenEvent(req.body.code);
-  res.status(200).json({ success: true, data: { name: event.name } });
-});
+router.post(
+  '/event',
+  authLimiter,
+  validate({ body: z.object({ code: eventCode, reserve: z.boolean().optional(), hold: eventHold }) }),
+  async (req, res) => {
+    if (!req.body.reserve) {
+      const event = await requireOpenEvent(req.body.code);
+      return res.status(200).json({ success: true, data: { name: event.name, hold: null } });
+    }
+    const { event, hold } = await holdSpot(req.body.code, req.body.hold);
+    res.status(200).json({ success: true, data: { name: event.name, hold } });
+  },
+);
 
 router.post(
   '/send',

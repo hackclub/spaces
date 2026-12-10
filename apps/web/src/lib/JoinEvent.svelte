@@ -25,6 +25,7 @@
   let error = $state('');
   let loading = $state(false);
   let checkingLink = $state(Boolean(linkCode.trim()));
+  let hold = $state(/** @type {string | null} */ (null));
   let resending = $state(false);
   let resendNotice = $state('');
   let resendCooldown = $state(0);
@@ -43,6 +44,25 @@
     if (step === 'username') return 'You can change it once later.';
     return '';
   });
+
+  const holdKey = () => `spaces-event-hold:${code.toUpperCase().replace(/[^A-Z0-9]/g, '')}`;
+
+  function savedHold() {
+    try {
+      return localStorage.getItem(holdKey());
+    } catch {
+      return null;
+    }
+  }
+
+  function keepHold(token) {
+    try {
+      if (token) localStorage.setItem(holdKey(), token);
+      else localStorage.removeItem(holdKey());
+    } catch {
+      return;
+    }
+  }
 
   onMount(() => {
     if (linkCode.trim()) checkCode();
@@ -67,7 +87,10 @@
     clearError();
     loading = true;
     try {
-      eventName = (await checkEventCode(code.trim())).data.name;
+      const found = (await checkEventCode(code.trim(), signedIn ? {} : { reserve: true, hold: savedHold() })).data;
+      eventName = found.name;
+      hold = found.hold;
+      if (!signedIn) keepHold(hold);
       step = signedIn ? 'add' : 'email';
     } catch (err) {
       error = errorMessage(err, "Couldn't check that code.");
@@ -136,8 +159,9 @@
     loading = true;
     try {
       const joined = (
-        await joinEvent({ code: code.trim(), email: email.trim(), verificationCode: verificationCode.trim() })
+        await joinEvent({ code: code.trim(), email: email.trim(), verificationCode: verificationCode.trim(), hold })
       ).data;
+      keepHold(null);
       if (joined.new_account) {
         placeholder = joined.username;
         username = suggestedUsername(joined.username);

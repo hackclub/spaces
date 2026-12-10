@@ -347,10 +347,13 @@
                     />
                   </label>
                 {:else if item.maxPeople}
-                  <span class="cap" class:full={item.attendees >= item.maxPeople}>
-                    {item.attendees >= item.maxPeople ? 'Full' : 'of'}
+                  <span class="cap" class:full={item.attendees + item.holds >= item.maxPeople}>
+                    {item.attendees + item.holds >= item.maxPeople ? 'Full' : 'of'}
                     {item.maxPeople} max
                   </span>
+                  {#if item.holds}
+                    <span class="cap">{item.holds} {item.holds === 1 ? 'spot' : 'spots'} held</span>
+                  {/if}
                 {/if}
               </td>
               <td>

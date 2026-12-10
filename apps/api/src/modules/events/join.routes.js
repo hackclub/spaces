@@ -3,7 +3,7 @@ import { requireAuth } from '../auth/auth.middleware.js';
 import { accountData, checkCode, useCode } from '../auth/signup.service.js';
 import { accountIpLimiter, authLimiter } from '../../lib/http/rate-limit.js';
 import { validate } from '../../lib/http/validate.js';
-import { z, email, eventCode, verificationCode } from '../../lib/schemas.js';
+import { z, email, eventCode, eventHold, verificationCode } from '../../lib/schemas.js';
 import { normalizeEmail } from '../../lib/validation.js';
 import { createSession, setSessionCookie } from '../sessions/sessions.service.js';
 import { findUserByEmail } from '../users/users.repo.js';
@@ -18,17 +18,17 @@ router.post(
   '/event/join',
   accountIpLimiter,
   authLimiter,
-  validate({ body: z.object({ code: eventCode, email, verificationCode }) }),
+  validate({ body: z.object({ code: eventCode, email, verificationCode, hold: eventHold }) }),
   async (req, res) => {
     const address = normalizeEmail(req.body.email);
     const codeId = await checkCode(address, req.body.verificationCode);
     const existing = await findUserByEmail(address);
-    const event = await requireOpenEvent(req.body.code, existing?.id ?? null);
+    const event = await requireOpenEvent(req.body.code, { userId: existing?.id ?? null, hold: req.body.hold });
 
     await useCode(codeId);
     const user =
       existing ?? (await createUser({ email: address, username: await placeholderUsername(address.split('@')[0]) }));
-    await noteAttendance(event, user.id);
+    await noteAttendance(event, user.id, req.body.hold);
     setSessionCookie(res, await createSession(user.id, existing ? 'email' : 'event', req));
 
     res.status(existing ? 200 : 201).json({
@@ -45,7 +45,7 @@ router.post(
   authLimiter,
   validate({ body: z.object({ code: eventCode }) }),
   async (req, res) => {
-    const event = await requireOpenEvent(req.body.code, req.user.id);
+    const event = await requireOpenEvent(req.body.code, { userId: req.user.id });
     await noteAttendance(event, req.user.id);
     res.status(200).json({
       success: true,

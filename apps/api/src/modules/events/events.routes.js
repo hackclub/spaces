@@ -65,7 +65,9 @@ router.post(
         maxPeople: event.maxPeople,
       },
     });
-    res.status(201).json({ success: true, message: `${event.name} created`, data: { ...event, attendees: 0 } });
+    res
+      .status(201)
+      .json({ success: true, message: `${event.name} created`, data: { ...event, attendees: 0, holds: 0 } });
   },
 );
 

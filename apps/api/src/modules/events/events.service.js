@@ -3,6 +3,7 @@ import { createRecord, listRecords, updateRecord } from '../../integrations/airt
 import { Conflict, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { attendeeCount, attendeeCounts, isAttendee, recordAttendance, userEvents } from './attendees.repo.js';
+import { createHold, findHold, holdCount, holdCounts, releaseHold } from './holds.repo.js';
 
 export const EVENTS_TABLE = 'Events';
 export const EVENT_STATUSES = ['Upcoming', 'Active', 'Ended'];
@@ -71,21 +72,29 @@ export const findActiveEvent = async (code) => {
   return events.find((event) => event.code === wanted && event.status === 'Active') ?? null;
 };
 
-export const requireOpenEvent = async (code, userId = null) => {
+const EVENT_FULL = "This event is full, so its code can't add anyone else. Ask the event's organizers.";
+
+const hasRoom = async (event) => (await attendeeCount(event.id)) + (await holdCount(event.id)) < event.maxPeople;
+
+export const requireOpenEvent = async (code, { userId = null, hold = null } = {}) => {
   const event = await findActiveEvent(code);
   if (!event) {
     throw new Forbidden("That event code isn't active. Check it with the event's organizers.", {
       code: 'event_inactive',
     });
   }
-  if (event.maxPeople && !(userId && (await isAttendee(event.id, userId)))) {
-    if ((await attendeeCount(event.id)) >= event.maxPeople) {
-      throw new Forbidden("This event is full, so its code can't add anyone else. Ask the event's organizers.", {
-        code: 'event_full',
-      });
-    }
-  }
+  if (!event.maxPeople) return event;
+  if (userId && (await isAttendee(event.id, userId))) return event;
+  if (await findHold(event.id, hold)) return event;
+  if (!(await hasRoom(event))) throw new Forbidden(EVENT_FULL, { code: 'event_full' });
   return event;
+};
+
+export const holdSpot = async (code, hold = null) => {
+  const event = await requireOpenEvent(code, { hold });
+  if (!event.maxPeople) return { event, hold: null };
+  if (await findHold(event.id, hold)) return { event, hold };
+  return { event, hold: await createHold(event.id) };
 };
 
 export const eventAccessFor = async (userId, now = Date.now()) => {
@@ -112,11 +121,14 @@ export const eventAccessFor = async (userId, now = Date.now()) => {
   return { current, lastEnded };
 };
 
-export const noteAttendance = (event, userId) => recordAttendance(event.id, userId, event.name);
+export const noteAttendance = async (event, userId, hold = null) => {
+  await recordAttendance(event.id, userId, event.name);
+  await releaseHold(event.id, hold);
+};
 
 export const listEventsWithAttendees = async () => {
-  const [events, counts] = await Promise.all([listEvents({ fresh: true }), attendeeCounts()]);
-  return events.map((event) => ({ ...event, attendees: counts.get(event.id) ?? 0 }));
+  const [events, counts, holds] = await Promise.all([listEvents({ fresh: true }), attendeeCounts(), holdCounts()]);
+  return events.map((event) => ({ ...event, attendees: counts.get(event.id) ?? 0, holds: holds.get(event.id) ?? 0 }));
 };
 
 const requireUniqueCode = (events, code, exceptId = null) => {

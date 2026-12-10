@@ -135,7 +135,7 @@ paths:
     post:
       tags: [Sign-in]
       summary: Check an event code before joining with it
-      description: "Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once it has reached its Max people. Codes ignore case, spaces and dashes."
+      description: "Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once joined people and held spots reach its Max people. With `reserve`, an event with Max people also holds a spot until the event ends and answers with its `hold` token; sending that token back keeps the same spot. Codes ignore case, spaces and dashes."
       security: []
       requestBody:
         required: true
@@ -146,6 +146,8 @@ paths:
               required: [code]
               properties:
                 code: { $ref: '#/components/schemas/EventCode' }
+                reserve: { type: boolean }
+                hold: { type: [string, 'null'], maxLength: 128 }
       responses:
         '200':
           description: The code belongs to an active event.
@@ -161,9 +163,12 @@ paths:
                     const: true
                   data:
                     type: object
-                    required: [name]
+                    required: [name, hold]
                     properties:
                       name: { type: string }
+                      hold:
+                        type: [string, 'null']
+                        description: The held spot's token, or null when nothing was held (no `reserve`, or the event has no Max people)
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -185,6 +190,10 @@ paths:
                 code: { $ref: '#/components/schemas/EventCode' }
                 email: { type: string, format: email }
                 verificationCode: { $ref: '#/components/schemas/Code' }
+                hold:
+                  type: [string, 'null']
+                  maxLength: 128
+                  description: The token from POST /users/event, so a full event still lets this person in
       responses:
         '200':
           $ref: '#/components/responses/EventJoined'
@@ -4994,11 +5003,14 @@ components:
       allOf:
         - $ref: '#/components/schemas/Event'
         - type: object
-          required: [attendees]
+          required: [attendees, holds]
           properties:
             attendees:
               type: integer
-              description: People who signed in with this event's code
+              description: People who joined with this event's code
+            holds:
+              type: integer
+              description: Spots held by people who entered the code but haven't finished joining. They count toward Max people.
     EventAttendee:
       type: object
       required: [id, username, email, first_signed_in_at, last_signed_in_at, spaces]

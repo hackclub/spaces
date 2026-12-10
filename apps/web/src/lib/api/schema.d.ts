@@ -159,7 +159,7 @@ export interface paths {
         put?: never;
         /**
          * Check an event code before joining with it
-         * @description Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once it has reached its Max people. Codes ignore case, spaces and dashes.
+         * @description Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once joined people and held spots reach its Max people. With `reserve`, an event with Max people also holds a spot until the event ends and answers with its `hold` token; sending that token back keeps the same spot. Codes ignore case, spaces and dashes.
          */
         post: {
             parameters: {
@@ -172,6 +172,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         code: components["schemas"]["EventCode"];
+                        reserve?: boolean;
+                        hold?: string | null;
                     };
                 };
             };
@@ -187,6 +189,8 @@ export interface paths {
                             success: true;
                             data: {
                                 name: string;
+                                /** @description The held spot's token, or null when nothing was held (no `reserve`, or the event has no Max people) */
+                                hold: string | null;
                             };
                         };
                     };
@@ -230,6 +234,8 @@ export interface paths {
                         /** Format: email */
                         email: string;
                         verificationCode: components["schemas"]["Code"];
+                        /** @description The token from POST /users/event, so a full event still lets this person in */
+                        hold?: string | null;
                     };
                 };
             };
@@ -6110,8 +6116,10 @@ export interface components {
             maxPeople: number | null;
         };
         AdminEvent: components["schemas"]["Event"] & {
-            /** @description People who signed in with this event's code */
+            /** @description People who joined with this event's code */
             attendees: number;
+            /** @description Spots held by people who entered the code but haven't finished joining. They count toward Max people. */
+            holds: number;
         };
         EventAttendee: {
             id: number;
