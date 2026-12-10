@@ -187,9 +187,9 @@
     <div>
       <h2>Events</h2>
       <p class="note">
-        People join an active event with its code, a username and an email. They can create and start spaces without HCA
-        verification or a club until 2 days after the event ends. Codes only work while their event is Active. Events
-        are kept in the Events table in Airtable.
+        People join an active event with its code, then confirm their email with a code we send them. They can create
+        and start spaces without HCA verification or a club until 2 days after the event ends. Codes only work while
+        their event is Active. Events are kept in the Events table in Airtable.
       </p>
     </div>
     {#if !creating}
