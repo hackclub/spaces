@@ -151,7 +151,7 @@
     {#if notice}<p class="access-notice" role="status">{notice}</p>{/if}
     {#if error}<div class="error-message" role="alert">{error}</div>{/if}
 
-    <div class="dialog-actions">
+    <div class="dialog-actions access-actions">
       <button class="btn btn-secondary" type="button" onclick={() => accessPopup.dismiss()} disabled={Boolean(busy)}
         >Not now</button
       >
@@ -200,6 +200,27 @@
     margin: 6px 0 0;
     font-size: var(--font-size-sm);
     color: var(--ui-danger);
+  }
+
+  .access-actions {
+    flex-wrap: nowrap;
+  }
+
+  .access-actions > :global(.btn) {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 480px) {
+    .access-actions {
+      gap: 6px;
+    }
+
+    .access-actions > :global(.btn) {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding-inline: 10px;
+      font-size: var(--font-size-sm);
+    }
   }
 
   .access-notice {
