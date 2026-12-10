@@ -6,7 +6,7 @@ You can use this just like VS Code on your own computer. Your space is a full Li
 
 - **Your space stops by itself after 3 hours.** Everything is saved when it stops: your files, the tools you install and your settings. Start it again from the dashboard and you're right back where you left off.
 - **Only one space can run at a time.** Stop this one before starting another.
-- **Previewing a website you're building:** run it, then open `/proxy/<port>/` on this space's address, for example `/proxy/3000/` for something running on port 3000.
+- **Previewing a website you're building:** run it, then open `/preview/<port>/` on this space's address, for example `/preview/3000/` for something running on port 3000. The Ports panel's "Open in Browser" uses the same address.
 
 #### Hackatime
 
