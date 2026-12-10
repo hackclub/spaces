@@ -27,7 +27,7 @@
         : 'Finish verifying with HCA'
       : event
         ? `Your access from ${event.name} has ended`
-        : 'Connect your Hack Club account',
+        : 'Connect your HCA account',
   );
 
   async function connect() {
@@ -37,7 +37,7 @@
       const data = await linkHackClub();
       window.location.href = data.url;
     } catch (err) {
-      error = errorMessage(err, "Couldn't start connecting Hack Club. Please try again.");
+      error = errorMessage(err, "Couldn't start connecting HCA. Please try again.");
       busy = '';
     }
   }
@@ -102,12 +102,11 @@
     {:else if event}
       <p class="dialog-text">
         {event.name} gave you access until {formatDateTime(event.until)}. To keep creating and starting spaces, connect
-        a Hack Club account and verify your identity. Your spaces and files are kept.
+        an HCA account and verify your identity. Your spaces and files are kept.
       </p>
     {:else}
       <p class="dialog-text">
-        To create and start spaces, connect a Hack Club account and verify your identity. Your spaces and files are
-        kept.
+        To create and start spaces, connect an HCA account and verify your identity. Your spaces and files are kept.
       </p>
     {/if}
 
@@ -166,7 +165,7 @@
         {/if}
       {:else}
         <button class="btn btn-primary" type="button" onclick={connect} disabled={Boolean(busy)}>
-          {busy === 'connect' ? 'Opening Hack Club...' : 'Connect Hack Club'}
+          {busy === 'connect' ? 'Opening HCA...' : 'Connect HCA'}
         </button>
       {/if}
     </div>

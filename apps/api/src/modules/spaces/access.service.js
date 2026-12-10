@@ -7,7 +7,7 @@ import { logger } from '../../lib/logger.js';
 
 export const ACCESS_MESSAGES = {
   needs_hackclub:
-    'Connect your Hack Club account and verify your identity to create and start spaces. Your spaces and files are kept.',
+    'Connect your HCA account and verify your identity to create and start spaces. Your spaces and files are kept.',
   needs_verification:
     'Finish verifying your identity with HCA to create and start spaces. Your spaces and files are kept.',
 };
