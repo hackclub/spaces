@@ -106,7 +106,7 @@ export interface paths {
         put?: never;
         /**
          * Email a sign-in code
-         * @description Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, and only a masked version of the address comes back (`w****@h*******.com`).
+         * @description Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, and only a masked version of the address comes back (`w***y@h*******.com`).
          */
         post: {
             parameters: {

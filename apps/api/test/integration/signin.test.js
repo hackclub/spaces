@@ -33,7 +33,7 @@ describe('signing in with an email or a username', { skip: needsDatabase }, () =
     await api.createUser({ email: 'wally@hackclub.com', username: 'Wally_HC', hackclub_id: 'hca-wally' });
     const sent = await send('wally_hc');
     assert.equal(sent.status, 200);
-    assert.deepEqual(sent.body.data, { masked_email: 'w****@h*******.com' });
+    assert.deepEqual(sent.body.data, { masked_email: 'w***y@h*******.com' });
     assert.ok(emailedCode('wally@hackclub.com'));
 
     const signedIn = await login('WALLY_HC', 'wally@hackclub.com');

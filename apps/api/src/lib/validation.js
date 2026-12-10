@@ -20,7 +20,8 @@ export const maskSignInEmail = (address) => {
   const dot = domain.indexOf('.');
   const label = dot === -1 ? domain : domain.slice(0, dot);
   const ending = dot === -1 ? '' : domain.slice(dot);
-  return `${name[0]}${stars(name.length - 1)}@${label[0]}${stars(label.length - 1)}${ending}`;
+  const shown = name.length <= 2 ? name : `${name[0]}${stars(name.length - 2)}${name.at(-1)}`;
+  return `${shown}@${label[0]}${stars(label.length - 1)}${ending}`;
 };
 
 export const likePattern = (text) => `%${text.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
