@@ -159,7 +159,7 @@ export interface paths {
         put?: never;
         /**
          * Check an event code before joining with it
-         * @description Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once joined people and held spots reach its Max people. With `reserve`, an event with Max people also holds a spot until the event ends and answers with its `hold` token; sending that token back keeps the same spot. Codes ignore case, spaces and dashes.
+         * @description Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once joined people and held spots reach its Max people. With `reserve`, an event with Max people also holds a spot for 30 minutes and answers with its `hold` token; sending that token back within 30 minutes keeps the same spot. Codes ignore case, spaces and dashes.
          */
         post: {
             parameters: {
@@ -6158,7 +6158,7 @@ export interface components {
         AdminEvent: components["schemas"]["Event"] & {
             /** @description People who joined with this event's code */
             attendees: number;
-            /** @description Spots held by people who entered the code but haven't finished joining. They count toward Max people. */
+            /** @description Spots held in the last 30 minutes by people who entered the code but haven't finished joining. They count toward Max people. */
             holds: number;
         };
         EventAttendee: {

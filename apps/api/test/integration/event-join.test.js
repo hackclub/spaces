@@ -175,6 +175,28 @@ describe('joining an event', { skip: needsDatabase }, () => {
     ]);
   });
 
+  test('a held spot frees up after 30 minutes', async () => {
+    await api.pg('rate_limits').delete();
+    const brief = (
+      await request('POST', '/admin/events', {
+        cookie: organizer,
+        body: { name: 'Brief workshop', status: 'Active', maxPeople: 1 },
+      })
+    ).body.data;
+    const check = (body) => request('POST', '/users/event', { body: { code: brief.code, ...body } });
+    const { hold } = (await check({ reserve: true })).body.data;
+    assert.equal((await check({ reserve: true })).body.code, 'event_full');
+
+    await api
+      .pg('event_holds')
+      .where('event_id', brief.id)
+      .update({ created_at: new Date(Date.now() - 31 * 60 * 1000) });
+    const again = await check({ reserve: true, hold });
+    assert.equal(again.status, 200);
+    assert.notEqual(again.body.data.hold, hold);
+    assert.equal((await api.pg('event_holds').where('event_id', brief.id)).length, 1);
+  });
+
   test('people on one network can all join a busy event, while limits outside events stay', async () => {
     await api.pg('rate_limits').delete();
     const busy = (
