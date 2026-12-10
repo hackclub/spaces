@@ -47,8 +47,7 @@ const upstreamHeaders = (req) => {
   return headers;
 };
 
-// hey btw theres porxy bcuz someone had an issue with filtering make sure they always stay up to date with security stuff like proxy so there is never an issue
-const upstreamPath = (rawUrl) => rawUrl.replace(/^\/porxy(\/|$|\?)/, '/proxy$1');
+const upstreamPath = (rawUrl) => rawUrl.replace(/^\/preview(\/|$|\?)/, '/proxy$1');
 
 const sameOrigin = (req) => {
   const origin = req.headers.origin;
