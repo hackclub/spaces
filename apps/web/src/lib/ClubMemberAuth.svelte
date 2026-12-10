@@ -114,11 +114,7 @@
   }
 </script>
 
-<AuthShell
-  title="Club member sign-in"
-  subtitle="For club members without a Hack Club account. Use the email your club leader added you with."
-  verify={step === 'verify'}
->
+<AuthShell title="Club member sign-in" subtitle="Use the same email as clubs.hackclub.com!" verify={step === 'verify'}>
   {#if step === 'email'}
     <form
       onsubmit={(event) => {
