@@ -9,7 +9,7 @@ export const ACCESS_MESSAGES = {
   needs_hackclub:
     'Connect your Hack Club account and verify your identity to create and start spaces. Your spaces and files are kept.',
   needs_verification:
-    'Finish verifying your identity with Hack Club to create and start spaces. Your spaces and files are kept.',
+    'Finish verifying your identity with HCA to create and start spaces. Your spaces and files are kept.',
 };
 
 const eventsOf = (userId) =>

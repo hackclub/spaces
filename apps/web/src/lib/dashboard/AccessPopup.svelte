@@ -24,7 +24,7 @@
     access?.reason === 'needs_verification'
       ? pending
         ? 'Your ID is being reviewed'
-        : 'Finish verifying with Hack Club'
+        : 'Finish verifying with HCA'
       : event
         ? `Your access from ${event.name} has ended`
         : 'Connect your Hack Club account',
@@ -74,7 +74,7 @@
       if (userData.user?.access?.ok) {
         accessPopup.open = false;
       } else {
-        notice = 'Still not verified. It can take a little while after you finish at Hack Club.';
+        notice = 'Still not verified. It can take a little while after you finish at HCA.';
       }
     } catch (err) {
       error = errorMessage(err, "Couldn't check your verification. Please try again.");
@@ -91,12 +91,12 @@
     {#if access.reason === 'needs_verification'}
       {#if pending}
         <p class="dialog-text">
-          Hack Club is checking the ID you sent. Once it's approved, you can create and start spaces. Your spaces and
-          files are kept.
+          HCA is checking the ID you sent. Once it's approved, you can create and start spaces. Your spaces and files
+          are kept.
         </p>
       {:else}
         <p class="dialog-text">
-          To create and start spaces, verify your identity at Hack Club. Your spaces and files are kept.
+          To create and start spaces, verify your identity at HCA. Your spaces and files are kept.
         </p>
       {/if}
     {:else if event}
@@ -161,7 +161,7 @@
         </button>
         {#if !pending}
           <a class="btn btn-primary" href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer"
-            >Verify at Hack Club</a
+            >Verify at HCA</a
           >
         {/if}
       {:else}

@@ -16,7 +16,7 @@ export const PERMISSIONS = [
   {
     key: 'spaces.skip_verification',
     category: 'Access',
-    label: 'Create spaces without Hack Club verification',
+    label: 'Create spaces without HCA verification',
     perk: true,
   },
   { key: 'moderation.lock', category: 'Moderation', label: 'Lock and unlock spaces' },
