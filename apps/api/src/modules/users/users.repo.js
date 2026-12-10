@@ -26,8 +26,8 @@ export const findUserByHackclubId = (hackclubId) => pg('users').where({ hackclub
 export const findOtherUserByHackclubId = (hackclubId, userId) =>
   pg('users').where({ hackclub_id: hackclubId }).whereNot({ id: userId }).first();
 
-export const insertUser = (fields) =>
-  pg('users')
+export const insertUser = (fields, db = pg) =>
+  db('users')
     .insert(fields)
     .returning(NEW_USER_FIELDS)
     .catch((error) => {

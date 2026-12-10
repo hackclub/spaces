@@ -27,18 +27,21 @@ export const ensureHackclubVerified = async (user) => {
   }
 };
 
-export const createUser = async ({ email, username, usernameChosen = false, hackclub = null }) => {
-  const [user] = await insertUser({
-    email,
-    username,
-    username_chosen_at: usernameChosen ? new Date() : null,
-    ...(hackclub
-      ? {
-          hackclub_id: hackclub.id,
-          hackclub_verification_status: hackclub.verificationStatus,
-          hackclub_linked_at: new Date(),
-        }
-      : {}),
-  });
+export const createUser = async ({ email, username, usernameChosen = false, hackclub = null, db = undefined }) => {
+  const [user] = await insertUser(
+    {
+      email,
+      username,
+      username_chosen_at: usernameChosen ? new Date() : null,
+      ...(hackclub
+        ? {
+            hackclub_id: hackclub.id,
+            hackclub_verification_status: hackclub.verificationStatus,
+            hackclub_linked_at: new Date(),
+          }
+        : {}),
+    },
+    db,
+  );
   return user;
 };

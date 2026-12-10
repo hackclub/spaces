@@ -3,7 +3,8 @@ import { createRecord, deleteRecords, listRecords, updateRecord } from '../../in
 import { Conflict, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { attendeeCount, attendeeCounts, isAttendee, recordAttendance, userEvents } from './attendees.repo.js';
-import { createHold, findHold, holdCount, holdCounts, releaseHold } from './holds.repo.js';
+import { createHold, findHold, holdCount, holdCounts, takeHold } from './holds.repo.js';
+import pg from '../../lib/db.js';
 
 export const EVENTS_TABLE = 'Events';
 export const EVENT_STATUSES = ['Upcoming', 'Active', 'Ended'];
@@ -74,7 +75,16 @@ export const findActiveEvent = async (code) => {
 
 const EVENT_FULL = "This event is full, so its code can't add anyone else. Ask the event's organizers.";
 
-const hasRoom = async (event) => (await attendeeCount(event.id)) + (await holdCount(event.id)) < event.maxPeople;
+const eventFull = () => new Forbidden(EVENT_FULL, { code: 'event_full' });
+
+const hasRoom = async (event, db = pg) =>
+  (await attendeeCount(event.id, db)) + (await holdCount(event.id, db)) < event.maxPeople;
+
+const lockedTo = (event, work) =>
+  pg.transaction(async (trx) => {
+    await trx.raw('select pg_advisory_xact_lock(hashtext(?))', [`event:${event.id}`]);
+    return work(trx);
+  });
 
 export const requireOpenEvent = async (code, { userId = null, hold = null } = {}) => {
   const event = await findActiveEvent(code);
@@ -86,16 +96,29 @@ export const requireOpenEvent = async (code, { userId = null, hold = null } = {}
   if (!event.maxPeople) return event;
   if (userId && (await isAttendee(event.id, userId))) return event;
   if (await findHold(event.id, hold)) return event;
-  if (!(await hasRoom(event))) throw new Forbidden(EVENT_FULL, { code: 'event_full' });
+  if (!(await hasRoom(event))) throw eventFull();
   return event;
 };
 
 export const holdSpot = async (code, hold = null) => {
   const event = await requireOpenEvent(code, { hold });
   if (!event.maxPeople) return { event, hold: null };
-  if (await findHold(event.id, hold)) return { event, hold };
-  return { event, hold: await createHold(event.id) };
+  return lockedTo(event, async (trx) => {
+    if (await findHold(event.id, hold, trx)) return { event, hold };
+    if (!(await hasRoom(event, trx))) throw eventFull();
+    return { event, hold: await createHold(event.id, trx) };
+  });
 };
+
+export const admitToEvent = (event, { user = null, makeUser = null, hold = null } = {}) =>
+  lockedTo(event, async (trx) => {
+    const held = await takeHold(event.id, hold, trx);
+    const returning = user ? await isAttendee(event.id, user.id, trx) : false;
+    if (event.maxPeople && !held && !returning && !(await hasRoom(event, trx))) throw eventFull();
+    const member = user ?? (await makeUser(trx));
+    await recordAttendance(event.id, member.id, event.name, trx);
+    return member;
+  });
 
 export const eventAccessFor = async (userId, now = Date.now()) => {
   const rows = await userEvents(userId);
@@ -119,11 +142,6 @@ export const eventAccessFor = async (userId, now = Date.now()) => {
     }
   }
   return { current, lastEnded };
-};
-
-export const noteAttendance = async (event, userId, hold = null) => {
-  await recordAttendance(event.id, userId, event.name);
-  await releaseHold(event.id, hold);
 };
 
 export const listEventsWithAttendees = async () => {

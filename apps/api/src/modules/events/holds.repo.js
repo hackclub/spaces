@@ -5,10 +5,10 @@ export const HOLD_MINUTES = 30;
 
 const liveSince = () => new Date(Date.now() - HOLD_MINUTES * 60 * 1000);
 
-export const holdCount = async (eventId) =>
+export const holdCount = async (eventId, db = pg) =>
   Number(
     (
-      await pg('event_holds')
+      await db('event_holds')
         .where('event_id', eventId)
         .where('created_at', '>', liveSince())
         .count('* as count')
@@ -27,26 +27,29 @@ export const holdCounts = async () =>
     ).map((row) => [row.event_id, Number(row.count)]),
   );
 
-export const findHold = (eventId, token) =>
+export const findHold = (eventId, token, db = pg) =>
   token
-    ? pg('event_holds')
+    ? db('event_holds')
         .where({ event_id: eventId, token_hash: hashToken(String(token)) })
         .where('created_at', '>', liveSince())
         .first()
     : null;
 
-export const createHold = async (eventId) => {
+export const createHold = async (eventId, db = pg) => {
   const token = randomHex(32);
-  await pg('event_holds').where('event_id', eventId).where('created_at', '<=', liveSince()).delete();
-  await pg('event_holds').insert({ event_id: eventId, token_hash: hashToken(token) });
+  await db('event_holds').where('event_id', eventId).where('created_at', '<=', liveSince()).delete();
+  await db('event_holds').insert({ event_id: eventId, token_hash: hashToken(token) });
   return token;
 };
 
 export const clearHolds = (eventId) => pg('event_holds').where('event_id', eventId).delete();
 
-export const releaseHold = (eventId, token) =>
+export const takeHold = async (eventId, token, db = pg) =>
   token
-    ? pg('event_holds')
-        .where({ event_id: eventId, token_hash: hashToken(String(token)) })
-        .delete()
-    : 0;
+    ? Boolean(
+        await db('event_holds')
+          .where({ event_id: eventId, token_hash: hashToken(String(token)) })
+          .where('created_at', '>', liveSince())
+          .delete(),
+      )
+    : false;

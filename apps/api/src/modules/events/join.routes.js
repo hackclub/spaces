@@ -11,7 +11,7 @@ import { findUserByEmail } from '../users/users.repo.js';
 import { createUser } from '../users/users.service.js';
 import { placeholderUsername } from '../users/username.service.js';
 import { spaceAccess } from '../spaces/access.service.js';
-import { noteAttendance, requireOpenEvent } from './events.service.js';
+import { admitToEvent, requireOpenEvent } from './events.service.js';
 
 const router = express.Router();
 
@@ -28,9 +28,12 @@ router.post(
     const event = await requireOpenEvent(req.body.code, { userId: existing?.id ?? null, hold: req.body.hold });
 
     await useCode(codeId);
-    const user =
-      existing ?? (await createUser({ email: address, username: await placeholderUsername(address.split('@')[0]) }));
-    await noteAttendance(event, user.id, req.body.hold);
+    const username = existing ? null : await placeholderUsername(address.split('@')[0]);
+    const user = await admitToEvent(event, {
+      user: existing,
+      hold: req.body.hold,
+      makeUser: (db) => createUser({ email: address, username, db }),
+    });
     setSessionCookie(res, await createSession(user.id, existing ? 'email' : 'event', req));
 
     res.status(existing ? 200 : 201).json({
@@ -48,7 +51,7 @@ router.post(
   validate({ body: z.object({ code: eventCode }) }),
   async (req, res) => {
     const event = await requireOpenEvent(req.body.code, { userId: req.user.id });
-    await noteAttendance(event, req.user.id);
+    await admitToEvent(event, { user: req.user });
     res.status(200).json({
       success: true,
       message: `You're in for ${event.name}`,

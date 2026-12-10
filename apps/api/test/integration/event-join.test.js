@@ -175,6 +175,30 @@ describe('joining an event', { skip: needsDatabase }, () => {
     ]);
   });
 
+  test('requests arriving together for the last spot only get one of them in', async () => {
+    await api.pg('rate_limits').delete();
+    const last = (
+      await request('POST', '/admin/events', {
+        cookie: organizer,
+        body: { name: 'Last spot jam', status: 'Active', maxPeople: 1 },
+      })
+    ).body.data;
+    const holds = await Promise.all(
+      Array.from({ length: 6 }, () => request('POST', '/users/event', { body: { code: last.code, reserve: true } })),
+    );
+    assert.equal(holds.filter((response) => response.status === 200).length, 1);
+    assert.equal((await api.pg('event_holds').where('event_id', last.id)).length, 1);
+
+    await api.pg('event_holds').where('event_id', last.id).delete();
+    const people = await Promise.all(Array.from({ length: 4 }, () => api.createUser()));
+    const cookies = await Promise.all(people.map((person) => api.signIn(person)));
+    const added = await Promise.all(
+      cookies.map((cookie) => request('POST', '/users/me/event', { cookie, body: { code: last.code } })),
+    );
+    assert.equal(added.filter((response) => response.status === 200).length, 1);
+    assert.equal((await api.pg('event_attendees').where('event_id', last.id)).length, 1);
+  });
+
   test('a held spot frees up after 30 minutes', async () => {
     await api.pg('rate_limits').delete();
     const brief = (
