@@ -60,7 +60,6 @@
       <label class="row-label" for="username">Username</label>
       {#if usernameState === 'locked'}
         <p class="value row-full">{user.username}</p>
-        <p class="row-detail row-full">You've already changed your username once, so it can't change again.</p>
       {:else}
         <div class="field-inline">
           <input
