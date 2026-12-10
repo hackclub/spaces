@@ -387,7 +387,7 @@ export const startCodeServer = async (sandbox, { password, workspacePath }) => {
     prepare: ['mkdir -p "$WORKSPACE" || exit 1'],
     oldProcess: '/usr/lib/code-server/',
     exec: `workspace=$WORKSPACE; unset OLD_PROCESS WORKSPACE; exec code-server --bind-addr 127.0.0.1:${CODE_SERVER_INTERNAL_PORT} --auth none --disable-telemetry --disable-update-check --ignore-last-opened "$workspace"`,
-    env: { WORKSPACE: workspacePath },
+    env: { WORKSPACE: workspacePath, VSCODE_PROXY_URI: './preview/{{port}}/' },
   });
 
   await run(
