@@ -176,7 +176,7 @@
         {#if useHackClub}
           <button class="btn btn-primary btn-lg btn-block hackclub-button" type="button" onclick={loginWithHackClub}>
             <span class="hackclub-icon" aria-hidden="true">{@html FlagIcon}</span>
-            Continue with Hack Club
+            Continue with HCA
           </button>
         {/if}
       {/if}

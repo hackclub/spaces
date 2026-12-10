@@ -53,7 +53,7 @@ export const SEND_CODE_IP = {
   max: SEND_CODE_PER_IP,
   skipFailedRequests: true,
   message:
-    'Too many verification codes were requested from your network. Please try again in an hour, or continue with Hack Club.',
+    'Too many verification codes were requested from your network. Please try again in an hour, or continue with HCA.',
 };
 
 export const sendCodeGlobalLimiter = limiter({
@@ -64,7 +64,7 @@ export const sendCodeGlobalLimiter = limiter({
   skipFailedRequests: true,
   standardHeaders: false,
   message:
-    "We're sending a lot of verification codes right now. Please try again in a little while, or continue with Hack Club.",
+    "We're sending a lot of verification codes right now. Please try again in a little while, or continue with HCA.",
 });
 
 export const authLimiter = limiter({

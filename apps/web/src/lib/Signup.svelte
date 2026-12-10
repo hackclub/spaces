@@ -17,7 +17,7 @@
     onclick={() => (window.location.href = hackClubLoginUrl())}
   >
     <span class="hackclub-icon" aria-hidden="true">{@html FlagIcon}</span>
-    Continue with Hack Club
+    Continue with HCA
   </button>
 
   <div class="divider"><span>or</span></div>

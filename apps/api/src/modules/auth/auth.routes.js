@@ -41,14 +41,11 @@ const requireClubMember = async (address) => {
     throw new ServiceUnavailable("Couldn't check your club right now. Please try again in a few minutes.");
   }
   if (leader.isLeader) {
-    throw new Forbidden(
-      'Club leaders sign in with Hack Club. Go back and choose Continue with Hack Club.',
-      USE_HACK_CLUB,
-    );
+    throw new Forbidden('Club leaders sign in with HCA. Go back and choose Continue with HCA.', USE_HACK_CLUB);
   }
   if (!member.isMember) {
     throw new Forbidden(
-      `Email sign-up is only for club members, and ${address} isn't on a club's member list. Continue with Hack Club instead.`,
+      `Email sign-up is only for club members, and ${address} isn't on a club's member list. Continue with HCA instead.`,
       USE_HACK_CLUB,
     );
   }
