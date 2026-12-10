@@ -6,6 +6,7 @@
   import { hackClubLoginUrl } from './api/oauth.js';
   import { login, requestLoginCode } from './api/users.js';
   import { navigate } from './router.js';
+  import { rememberSignupEmail } from './signupEmail.js';
   import AuthShell from './components/AuthShell.svelte';
   import FlagIcon from '../assets/flag.svg?raw';
 
@@ -219,7 +220,14 @@
         <div class="error-message" role="alert">
           {error}
           {#if errorCode === 'no_account'}
-            <a class="link-button" href="/signup" onclick={(event) => go(event, '/signup')}>Create an account</a>
+            <a
+              class="link-button"
+              href="/signup"
+              onclick={(event) => {
+                rememberSignupEmail(identifier.trim());
+                go(event, '/signup');
+              }}>Create an account</a
+            >
           {/if}
         </div>
       {/if}

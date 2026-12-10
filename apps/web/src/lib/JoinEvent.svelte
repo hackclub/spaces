@@ -7,6 +7,7 @@
   import { navigate, rememberReturn } from './router.js';
   import { userData } from '../stores/user.svelte.js';
   import { suggestedUsername } from './usernames.js';
+  import { signupEmail } from './signupEmail.js';
   import AuthShell from './components/AuthShell.svelte';
   import UsernameField from './components/UsernameField.svelte';
 
@@ -16,7 +17,7 @@
   let step = $state('code');
   let code = $state(linkCode);
   let eventName = $state('');
-  let email = $state('');
+  let email = $state(signupEmail());
   let sentTo = $state('');
   let verificationCode = $state('');
   let username = $state('');

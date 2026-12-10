@@ -6,12 +6,13 @@
   import { hackClubLoginUrl } from './api/oauth.js';
   import { login, requestLoginCode, signup } from './api/users.js';
   import AuthShell from './components/AuthShell.svelte';
+  import { signupEmail } from './signupEmail.js';
   import FlagIcon from '../assets/flag.svg?raw';
 
   const RESEND_COOLDOWN_SECONDS = 60;
 
   let step = $state('email');
-  let email = $state('');
+  let email = $state(signupEmail());
   let verificationCode = $state('');
   let error = $state('');
   let useHackClub = $state(false);
