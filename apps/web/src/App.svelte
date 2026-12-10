@@ -11,6 +11,7 @@
   import { onUnauthorized } from './lib/api/client.js';
   import { signOut } from './lib/api/users.js';
   import { url, navigate, matchRoute, handleOAuthReturn, takeReturn } from './lib/router.js';
+  import { rememberSignedIn, signedInBefore } from './lib/signedInBefore.js';
   import { theme } from './stores/theme.svelte.js';
   import HackatimePrompt from './lib/HackatimePrompt.svelte';
   import UsernamePrompt from './lib/UsernamePrompt.svelte';
@@ -53,6 +54,7 @@
 
   onMount(async () => {
     isAuthenticated = await userData.refresh();
+    if (isAuthenticated) rememberSignedIn();
     if (isAuthenticated) theme.adoptAccount(userData.user?.theme);
     handleOAuthReturn(isAuthenticated);
     if (isAuthenticated) {
@@ -64,6 +66,7 @@
 
   async function handleAuthenticated() {
     isAuthenticated = await userData.refresh();
+    if (isAuthenticated) rememberSignedIn();
     if (isAuthenticated) {
       sessionEnded = false;
       theme.adoptAccount(userData.user?.theme);
@@ -133,7 +136,7 @@
     {:else if page === 'join'}
       <JoinEvent onauthenticated={handleAuthenticated} />
     {:else if page === 'home'}
-      <Landing ongetstarted={() => navigate('/signin')} />
+      <Landing ongetstarted={() => navigate(signedInBefore() ? '/signin' : '/signup')} />
     {:else if route}
       <Auth onauthenticated={handleAuthenticated} />
     {/if}
