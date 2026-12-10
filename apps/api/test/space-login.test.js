@@ -117,6 +117,7 @@ describe('in-space login servers', () => {
   const secret = newSpaceSecret();
   const children = [];
   let upstream;
+  const upgrades = [];
   let desktop;
   let love;
   let dataDir;
@@ -132,7 +133,17 @@ describe('in-space login servers', () => {
         return;
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ authorization: req.headers.authorization ?? null, cookie: req.headers.cookie ?? null }));
+      res.end(
+        JSON.stringify({
+          url: req.url,
+          authorization: req.headers.authorization ?? null,
+          cookie: req.headers.cookie ?? null,
+        }),
+      );
+    });
+    upstream.on('upgrade', (req, socket) => {
+      upgrades.push(req.url);
+      socket.destroy();
     });
     await new Promise((resolve) => upstream.listen(upstreamPort, '127.0.0.1', resolve));
 
@@ -195,6 +206,36 @@ describe('in-space login servers', () => {
 
     const json = await request(desktop.port, '/', { cookie });
     assert.doesNotMatch(json.body, /ping\.js/);
+  });
+
+  test('/preview/ reaches the same port preview as /proxy/, only for signed-in visitors', async () => {
+    assert.equal((await request(desktop.port, '/preview/3000/')).status, 401);
+
+    const cookie = await signIn(desktop.port, secret);
+    const seen = async (pathname) => JSON.parse((await request(desktop.port, pathname, { cookie })).body).url;
+    assert.equal(await seen('/preview/3000/app/page?x=1'), '/proxy/3000/app/page?x=1');
+    assert.equal(await seen('/preview?x=1'), '/proxy?x=1');
+    assert.equal(await seen('/proxy/3000/'), '/proxy/3000/');
+    assert.equal(await seen('/previewer/3000/'), '/previewer/3000/');
+    assert.equal(await seen('/files/preview/3000/'), '/files/preview/3000/');
+
+    const socket = net.connect(desktop.port, '127.0.0.1');
+    await new Promise((resolve) => socket.on('connect', resolve));
+    socket.write(
+      [
+        'GET /preview/3000/live HTTP/1.1',
+        `Host: 127.0.0.1:${desktop.port}`,
+        `Cookie: ${cookie}`,
+        'Connection: Upgrade',
+        'Upgrade: websocket',
+        'Sec-WebSocket-Version: 13',
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+        '',
+        '',
+      ].join('\r\n'),
+    );
+    await new Promise((resolve) => socket.on('close', resolve));
+    assert.deepEqual(upgrades, ['/proxy/3000/live']);
   });
 
   test('the LÖVE editor asks for a ticket, then opens its project API', async () => {
