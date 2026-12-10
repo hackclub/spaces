@@ -156,18 +156,19 @@
 
   .auth-choices {
     display: grid;
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
   }
 
   .auth-choice {
     display: grid;
-    gap: 4px;
-    padding: 16px 18px;
+    place-items: center;
+    padding: 12px 14px;
     border: 2px solid var(--ui-border);
     border-radius: 12px;
     background: var(--ui-panel);
     color: var(--ui-text);
-    text-align: left;
+    text-align: center;
     font: inherit;
     cursor: pointer;
     transition:
@@ -185,17 +186,8 @@
   }
 
   .auth-choice-title {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: var(--font-size-xl);
+    font-size: var(--font-size-lg);
     font-weight: bold;
-  }
-
-  .auth-choice-text {
-    font-size: var(--font-size-md);
-    color: var(--ui-text-muted);
-    line-height: 1.45;
   }
 
   .event-found {
@@ -345,13 +337,6 @@
     width: 100%;
     height: 100%;
     fill: currentColor;
-  }
-
-  .method-hint {
-    margin: 8px 0 0;
-    font-size: var(--font-size-md);
-    color: var(--ui-text-muted);
-    text-align: center;
   }
 
   .method-tabs {

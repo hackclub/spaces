@@ -10,7 +10,7 @@
   }
 </script>
 
-<AuthShell title="Create a Spaces account" subtitle="You'll pick your username once you're in.">
+<AuthShell title="Create a Spaces account">
   <button
     class="btn btn-primary btn-lg btn-block hackclub-button"
     type="button"
@@ -19,18 +19,15 @@
     <span class="hackclub-icon" aria-hidden="true">{@html FlagIcon}</span>
     Continue with Hack Club
   </button>
-  <p class="method-hint">Works for anyone. It's also how you verify your identity to use Spaces.</p>
 
   <div class="divider"><span>or</span></div>
 
   <div class="auth-choices">
     <a class="auth-choice" href="/signin/club" onclick={(event) => go(event, '/signin/club')}>
-      <span class="auth-choice-title">I'm in a Hack Club club</span>
-      <span class="auth-choice-text">Sign up with the email your club leader added you with.</span>
+      <span class="auth-choice-title">I'm a club member</span>
     </a>
     <a class="auth-choice" href="/join" onclick={(event) => go(event, '/join')}>
       <span class="auth-choice-title">I'm at an event</span>
-      <span class="auth-choice-text">Use the code your event's organizers gave you.</span>
     </a>
   </div>
 
