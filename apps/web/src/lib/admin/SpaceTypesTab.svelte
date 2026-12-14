@@ -26,7 +26,7 @@
 
   function formatBytes(bytes) {
     if (!bytes) return '—';
-    const units = ['B', 'KB', 'MB', 'GB'];
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
     let value = bytes;
     let unit = 0;
     while (value >= 1024 && unit < units.length - 1) {
@@ -37,6 +37,11 @@
   }
 
   const shortDate = (value) => new Date(value).toLocaleString(undefined, SHORT_DATE);
+
+  const builtTemplates = $derived(
+    types.flatMap((item) => (item.templates ?? []).filter((template) => template.builtAt)),
+  );
+  const totalTemplateBytes = $derived(types.reduce((total, item) => total + (item.template?.sizeBytes ?? 0), 0));
 
   function versionText(item, version) {
     if (version.current) return version.current;
@@ -112,6 +117,16 @@
   {:else if error}
     <p class="note error">{error}</p>
   {:else}
+    <p class="storage-total">
+      <span class="storage-label">Template storage</span>
+      <strong>{totalTemplateBytes ? formatBytes(totalTemplateBytes) : 'None yet'}</strong>
+      {#if builtTemplates.length}
+        <span class="sub"
+          >{builtTemplates.length}
+          {builtTemplates.length === 1 ? 'template' : 'templates'} across every server location</span
+        >
+      {/if}
+    </p>
     <div class="table-wrap">
       <table>
         <colgroup>
@@ -244,6 +259,27 @@
 
   .note.error {
     color: var(--ui-danger);
+  }
+
+  .storage-total {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin: 12px 0 0;
+    font-size: var(--font-size-md);
+  }
+
+  .storage-total strong {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .storage-total .sub {
+    margin-top: 0;
+  }
+
+  .storage-label {
+    color: var(--ui-text-secondary);
   }
 
   .table-wrap {
