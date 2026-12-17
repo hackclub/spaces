@@ -16,6 +16,7 @@ import {
   setupCodeServer,
   startCodeServer,
   setUpEditor,
+  runStartupScript,
   startGuiApp,
   startLoveApp,
   cloneGodotProject,
@@ -415,6 +416,10 @@ export const startSpace = async (actor, spaceId) => {
     reserved = false;
 
     await recordRunStart(space);
+
+    if (isEditor || config?.kind === 'gui') {
+      await runStartupScript(sandbox, { desktop: config?.kind === 'gui' });
+    }
 
     return {
       message: 'Space started successfully',

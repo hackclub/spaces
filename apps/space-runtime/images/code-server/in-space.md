@@ -8,6 +8,12 @@ You can use this just like VS Code on your own computer. Your space is a full Li
 - **Only one space can run at a time.** Stop this one before starting another.
 - **Previewing a website you're building:** run it, then open `/preview/<port>/` on this space's address, for example `/preview/3000/` for something running on port 3000. The Ports panel's "Open in Browser" uses the same address.
 
+#### Run something every time your space starts
+
+Put your commands in `~/.spaces/startup.sh` and they run each time you start the space, after GitHub is signed in. It's handy for setup you'd otherwise repeat, like `git config` or starting a database. It runs as you, gets 10 minutes, and what it prints goes to `~/.spaces/startup.log`. Start anything that should keep running with `&` at the end of its line.
+
+If you connected GitHub in Settings, your space is already signed in to git with your GitHub name and email, so you don't need a script for that.
+
 #### Hackatime
 
 If you added your Hackatime API key in Settings before creating this space, Hackatime is already set up and tracking your time, under this space's name. If you added it later, install the "WakaTime" extension and paste your key when it asks.

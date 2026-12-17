@@ -303,6 +303,28 @@ const inDesktopApp = (script) =>
     'SPACES_SCRIPT',
   ].join('\n');
 
+export const STARTUP_SCRIPT_TIMEOUT_SECONDS = 600;
+
+const RUN_STARTUP_SCRIPT = [
+  'script="$HOME/.spaces/startup.sh"',
+  '[ -f "$script" ] || exit 0',
+  'cd "$HOME" || exit 0',
+  `{ echo "Started $(date -u '+%Y-%m-%d %H:%M:%S UTC')"; timeout ${STARTUP_SCRIPT_TIMEOUT_SECONDS} bash "$script" </dev/null; echo "Finished with exit code $?"; } > "$HOME/.spaces/startup.log" 2>&1`,
+].join('\n');
+
+export const runStartupScript = async (sandbox, { desktop = false } = {}) => {
+  try {
+    await sandbox.runCommand({
+      cmd: 'bash',
+      args: ['-lc', desktop ? inDesktopApp(RUN_STARTUP_SCRIPT) : RUN_STARTUP_SCRIPT],
+      sudo: desktop,
+      detached: true,
+    });
+  } catch (err) {
+    logger.error('Failed to start the startup script', { err });
+  }
+};
+
 export const signInGithub = async (sandbox, { token, login, id, name }, { desktop = false } = {}) => {
   try {
     await run(sandbox, desktop ? inDesktopApp(SIGN_IN_GITHUB) : SIGN_IN_GITHUB, {
