@@ -348,6 +348,14 @@
   max-width: 65ch;
 }
 
+.type-summary-hint {
+  margin: -12px 0 20px 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--slate);
+  max-width: 65ch;
+}
+
 .required-mark {
   color: var(--ui-danger);
 }

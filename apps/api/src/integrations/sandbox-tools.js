@@ -17,6 +17,6 @@ export const IMAGES = {
   selkies:
     'ghcr.io/linuxserver/baseimage-selkies:debiantrixie@sha256:793fc3628ad6e089aecfd9f862de3ad5d9df05f1db783363c812f77d6541ccc3',
   blender: 'linuxserver/blender:5.3.0-ls248@sha256:1dc6e3466575972b2521dc2ed84bd360383ab011142aa2aa247cbf855dcd389a',
-  kicad: 'linuxserver/kicad:10.0.3-r0-ls158@sha256:c7fcfc41f95eb29baa0c4f80ba2d03253f0792b09c2e362e6b8393d647850d77',
+  kicad: 'linuxserver/kicad:10.0.8-r0-ls162@sha256:ee6a06a7628d63d2a73f797b9be1c8b0751511fe83f863da5407ede056c2837c',
   freecad: 'linuxserver/freecad:1.1.4-ls160@sha256:443e044b994c8595af2ad850d64df1c341d593748ecbccd19906a2dcf73f2c34',
 };

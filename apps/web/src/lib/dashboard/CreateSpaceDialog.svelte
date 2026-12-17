@@ -261,6 +261,12 @@
             ? selectedType.details
             : selectedType.description}
         </p>
+        {#if isGuiType(spaceTypes, newSpaceType)}
+          <p class="type-summary-hint">
+            To save files to your computer, open the side panel from the small tab on the left edge of the desktop, then
+            choose Files and Download Files.
+          </p>
+        {/if}
 
         {#if selectedType.tracksHackatime && userData.user.hackatime_available && !userData.user.hackatime_linked}
           <div class="warn-message">Connect Hackatime in Settings to track the time you spend in this space.</div>
