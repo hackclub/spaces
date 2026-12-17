@@ -1,5 +1,6 @@
 import pg from '../../lib/db.js';
-import { findSandbox } from '../../integrations/vercel-sandbox.js';
+import { findSandbox, readSpaceActivity } from '../../integrations/vercel-sandbox.js';
+import { IDLE_LIMIT_MS, MAX_RUN_MS } from '../../lib/run-limits.js';
 import { recordRunStop } from './space-runs.repo.js';
 import { claimSpace, releaseSpace } from './transitions.js';
 import { Conflict } from '../../lib/errors.js';
@@ -7,62 +8,76 @@ import { logger } from '../../lib/logger.js';
 
 const log = logger.child({ job: 'auto-stop' });
 
-const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
+const SPACES_AT_ONCE = 5;
+
+// Why a running space should stop now, or null to leave it running.
+// `activity` is null when the space can't report it (for example a space
+// started before activity tracking existed): those only stop at the time limit.
+export const stopReasonFor = ({ startedAt, sandboxRunning, activity, now = Date.now() }) => {
+  if (!sandboxRunning) return 'timed-out';
+  const started = startedAt ? new Date(startedAt).getTime() : null;
+  if (started === null || Number.isNaN(started)) return null;
+  if (now - started >= MAX_RUN_MS) return 'time-limit';
+  if (!activity) return null;
+  const lastActive = Math.max(started, activity.lastInput, activity.lastBusy);
+  return now - lastActive >= IDLE_LIMIT_MS ? 'idle' : null;
+};
+
+const LOG_MESSAGES = {
+  idle: 'Stopped idle space',
+  'time-limit': 'Stopped space at the time limit',
+  'timed-out': 'Space was already stopped, marked it stopped',
+};
+
+const SUMMARY_KEYS = { idle: 'idle', 'time-limit': 'stopped', 'timed-out': 'reconciled' };
+
+const checkSpace = async (space, summary) => {
+  try {
+    const sandbox = await findSandbox(space.sandbox_name);
+    const sandboxRunning = Boolean(sandbox) && sandbox.status === 'running';
+    const activity = sandboxRunning ? await readSpaceActivity(sandbox).catch(() => null) : null;
+    const reason = stopReasonFor({ startedAt: space.started_at, sandboxRunning, activity });
+    if (!reason) return;
+
+    const current = await claimSpace(space, 'stopping');
+    if (!current.running) {
+      await releaseSpace(space.id);
+      return;
+    }
+
+    try {
+      if (sandboxRunning) {
+        await sandbox.stop();
+      }
+      await pg('spaces').where('id', space.id).update({ running: false, reserved_at: null, transition: null });
+    } catch (err) {
+      await releaseSpace(space.id).catch(() => {});
+      throw err;
+    }
+
+    summary[SUMMARY_KEYS[reason]]++;
+    log.info(LOG_MESSAGES[reason], { spaceId: space.id, sandbox: space.sandbox_name });
+    await recordRunStop(space.id, reason, { timedOut: reason === 'timed-out' });
+  } catch (err) {
+    if (err instanceof Conflict) {
+      summary.busy++;
+      return;
+    }
+    summary.failed++;
+    log.error('Failed to stop space', { spaceId: space.id, err });
+  }
+};
 
 export const stopExpiredSpaces = async () => {
-  const summary = { stopped: 0, reconciled: 0, busy: 0, failed: 0 };
+  const summary = { stopped: 0, idle: 0, reconciled: 0, busy: 0, failed: 0 };
 
   try {
-    const threeHoursAgo = new Date(Date.now() - THREE_HOURS_MS);
-
     const runningSpaces = await pg('spaces')
       .where('running', true)
       .select(['id', 'sandbox_name', 'user_id', 'type', 'started_at']);
 
-    for (const space of runningSpaces) {
-      try {
-        const sandbox = await findSandbox(space.sandbox_name);
-        const expired = space.started_at && new Date(space.started_at) < threeHoursAgo;
-
-        if (sandbox && sandbox.status === 'running' && !expired) {
-          continue;
-        }
-
-        const wasRunning = sandbox && sandbox.status === 'running';
-
-        const current = await claimSpace(space, 'stopping');
-        if (!current.running) {
-          await releaseSpace(space.id);
-          continue;
-        }
-
-        try {
-          if (wasRunning) {
-            await sandbox.stop();
-          }
-          await pg('spaces').where('id', space.id).update({ running: false, reserved_at: null, transition: null });
-        } catch (err) {
-          await releaseSpace(space.id).catch(() => {});
-          throw err;
-        }
-
-        if (wasRunning) {
-          summary.stopped++;
-          log.info('Stopped space after 3 hours', { spaceId: space.id, sandbox: space.sandbox_name });
-        } else {
-          summary.reconciled++;
-          log.info('Space was already stopped, marked it stopped', { spaceId: space.id });
-        }
-
-        await recordRunStop(space.id, wasRunning ? 'auto-stop' : 'timed-out', { timedOut: !wasRunning });
-      } catch (err) {
-        if (err instanceof Conflict) {
-          summary.busy++;
-          continue;
-        }
-        summary.failed++;
-        log.error('Failed to stop space', { spaceId: space.id, err });
-      }
+    for (let index = 0; index < runningSpaces.length; index += SPACES_AT_ONCE) {
+      await Promise.all(runningSpaces.slice(index, index + SPACES_AT_ONCE).map((space) => checkSpace(space, summary)));
     }
   } catch (err) {
     log.error('Failed to stop expired spaces', { err });
@@ -74,7 +89,7 @@ export const stopExpiredSpaces = async () => {
 export const startAutoStopJob = () => {
   const INTERVAL_MS = 5 * 60 * 1000;
 
-  log.info('Checking every 5 minutes for spaces running over 3 hours');
+  log.info('Checking every 5 minutes for idle spaces and spaces past the time limit');
 
   stopExpiredSpaces();
 

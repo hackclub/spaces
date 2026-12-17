@@ -7,6 +7,7 @@ import { createSpaceTicket } from '../lib/space-tickets.js';
 import { BadRequest } from '../lib/errors.js';
 import { config } from '../lib/config.js';
 import { logger } from '../lib/logger.js';
+import { ACTIVITY_FILE, IDLE_LIMIT_MS, MAX_RUN_MS, SESSION_TIMEOUT_MS } from '../lib/run-limits.js';
 import { CODE_SERVER, TERMINAL_WAKATIME, WAKATIME_CLI } from './sandbox-tools.js';
 
 export const CODE_SERVER_PORT = 8080;
@@ -14,9 +15,6 @@ export const SANDBOX_IMAGE = 'vercel/sandbox/universal';
 export const SANDBOX_ROOT = '/vercel/sandbox';
 
 const MINUTE = 60 * 1000;
-const HOUR = 60 * MINUTE;
-
-export const SESSION_TIMEOUT_MS = 3 * HOUR;
 
 const VCPUS = config.sandboxVcpus;
 
@@ -74,6 +72,36 @@ export const getSandboxStats = async () => {
     snapshots: stored.length,
     snapshotBytes: stored.reduce((total, snapshot) => total + snapshot.sizeBytes, 0),
   };
+};
+
+export const matchSessionTimeout = async (sandbox) => {
+  if (sandbox.timeout === SESSION_TIMEOUT_MS) return false;
+  try {
+    await sandbox.update({ timeout: SESSION_TIMEOUT_MS });
+    return true;
+  } catch (err) {
+    logger.error(`Failed to set the session length of ${sandbox.name}`, { err });
+    return false;
+  }
+};
+
+const ACTIVITY_ENV = {
+  SPACE_ACTIVITY_FILE: ACTIVITY_FILE,
+  SPACE_IDLE_LIMIT_MS: String(IDLE_LIMIT_MS),
+  SPACE_MAX_RUN_MS: String(MAX_RUN_MS),
+};
+
+const asTime = (value) => (Number.isFinite(value) && value > 0 ? value : 0);
+
+export const readSpaceActivity = async (sandbox) => {
+  const result = await sandbox.runCommand({ cmd: 'cat', args: [ACTIVITY_FILE] });
+  if (result.exitCode !== 0) return null;
+  try {
+    const data = JSON.parse(await result.stdout());
+    return { startedAt: asTime(data.startedAt), lastInput: asTime(data.lastInput), lastBusy: asTime(data.lastBusy) };
+  } catch {
+    return null;
+  }
 };
 
 export const findSandbox = async (name) => {
@@ -389,6 +417,7 @@ const launchSpaceLogin = (sandbox, { port, targetPort, secret, upstreamBasicAuth
       DESKTOP_USERNAME: GUI_USERNAME,
       UPSTREAM_BASIC_AUTH: upstreamBasicAuth ? '1' : '0',
       DASHBOARD_URL,
+      ...ACTIVITY_ENV,
     },
   });
 
@@ -678,6 +707,7 @@ export const startLoveApp = async (sandbox, { password, dataPath, firstProjectNa
       WAKATIME_CONFIG: HOME_WAKATIME_CONFIG,
       FIRST_PROJECT_NAME: firstProjectName || '',
       DASHBOARD_URL,
+      ...ACTIVITY_ENV,
     },
   });
 

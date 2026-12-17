@@ -85,6 +85,16 @@ const request = (port, pathname, headers = {}) =>
     req.on('error', reject);
   });
 
+const post = (port, pathname, headers = {}) =>
+  new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: pathname, method: 'POST', headers }, (res) => {
+      res.resume();
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+
 const waitForHealth = async (port) => {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     try {
@@ -152,12 +162,15 @@ describe('in-space login servers', () => {
       SPACE_PASSWORD: secret,
       TARGET_PORT: String(upstreamPort),
       UPSTREAM_BASIC_AUTH: '1',
+      SPACE_ACTIVITY_FILE: path.join(dataDir, 'desktop-activity.json'),
+      SPACE_IDLE_LIMIT_MS: String(30 * 60 * 1000),
     });
     love = await startServer('space-runtime/love/server.mjs', {
       SPACE_PASSWORD: secret,
       CUPID_DIR: path.join(apps, 'web/public/love'),
       DATA_DIR: dataDir,
       WAKATIME_CLI: '',
+      SPACE_ACTIVITY_FILE: path.join(dataDir, 'love-activity.json'),
     });
     children.push(desktop.child, love.child);
   });
@@ -199,7 +212,10 @@ describe('in-space login servers', () => {
 
     const page = await request(desktop.port, '/index.html', { cookie, 'accept-encoding': 'gzip, br' });
     assert.equal(page.status, 200);
-    assert.match(page.body, /<script src="\/__spaces\/ping\.js" defer><\/script><\/head>/);
+    assert.match(
+      page.body,
+      /<script src="\/__spaces\/ping\.js" defer><\/script><script src="\/__spaces\/idle\.js" defer><\/script><\/head>/,
+    );
     assert.match(page.body, /<body>identity<\/body>/);
     assert.equal(page.headers.etag, undefined);
     assert.equal(Number(page.headers['content-length']), Buffer.byteLength(page.body));
@@ -207,6 +223,41 @@ describe('in-space login servers', () => {
     const json = await request(desktop.port, '/', { cookie });
     assert.doesNotMatch(json.body, /ping\.js/);
   });
+
+  for (const { name, server, file, pagePath } of [
+    { name: 'desktop', server: () => desktop, file: 'desktop-activity.json', pagePath: '/index.html' },
+    { name: 'LÖVE', server: () => love, file: 'love-activity.json', pagePath: '/' },
+  ]) {
+    test(`the ${name} login records activity and reports when the space will stop, only for signed-in visitors`, async () => {
+      const { port } = server();
+      assert.equal((await request(port, '/__spaces/status')).status, 401);
+      assert.equal((await post(port, '/__spaces/activity')).status, 401);
+      const before = JSON.parse(fs.readFileSync(path.join(dataDir, file), 'utf8'));
+
+      const cookie = await signIn(port, secret);
+      const status = await request(port, '/__spaces/status', { cookie });
+      assert.equal(status.status, 200);
+      assert.equal(status.headers['cache-control'], 'no-store');
+      const body = JSON.parse(status.body);
+      assert.equal(body.idleLimitMs, 30 * 60 * 1000);
+      assert.equal(body.maxRunMs, 8 * 60 * 60 * 1000);
+      assert.ok(body.idleStopAt > body.now && body.limitStopAt > body.idleStopAt);
+
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      assert.equal((await post(port, '/__spaces/activity', { cookie })).status, 204);
+      const after = JSON.parse(fs.readFileSync(path.join(dataDir, file), 'utf8'));
+      assert.ok(after.lastInput > before.lastInput);
+      assert.equal(after.startedAt, before.startedAt);
+
+      const script = await request(port, '/__spaces/idle.js', { cookie });
+      assert.equal(script.status, 200);
+      assert.match(script.headers['content-type'], /javascript/);
+      assert.doesNotThrow(() => new Function(script.body));
+
+      const page = await request(port, pagePath, { cookie });
+      assert.match(page.body, /<script src="\/__spaces\/idle\.js" defer><\/script>/);
+    });
+  }
 
   test('/preview/ reaches the same port preview as /proxy/, only for signed-in visitors', async () => {
     assert.equal((await request(desktop.port, '/preview/3000/')).status, 401);

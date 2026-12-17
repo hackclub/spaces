@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import { ENTER_PATH, createSpaceLogin } from '../shared/space-login.mjs';
+import { IDLE_SCRIPT_TAG, createActivityTracker, handleActivityRequest } from '../shared/idle.mjs';
 
 const PORT = Number.parseInt(process.env.PORT, 10) || 8080;
 const PASSWORD = process.env.SPACE_PASSWORD || '';
@@ -67,6 +68,8 @@ const { loggedIn, handleEnter, sendPage } = createSpaceLogin({
   pageTitle: 'Open your LÖVE space from Spaces',
   dashboardUrl: DASHBOARD_URL,
 });
+
+const activity = createActivityTracker();
 
 let queue = Promise.resolve();
 const exclusive = (task) => {
@@ -527,7 +530,7 @@ const injectIndex = (html) =>
     .replace(/<script>window\.va = [^<]*<\/script>\s*/g, '')
     .replace(/<script defer src="\/_vercel\/insights\/script\.js"><\/script>\s*/g, '')
     .replace('</head>', '<style>#btn-share { display: none; }</style>\n</head>')
-    .replace('</body>', '<script type="module" src="spaces-activity.js"></script>\n</body>');
+    .replace('</body>', `<script type="module" src="spaces-activity.js"></script>\n${IDLE_SCRIPT_TAG}\n</body>`);
 
 const serveStatic = async (req, res, url) => {
   const file = staticFile(url.pathname);
@@ -586,6 +589,8 @@ const server = http.createServer(async (req, res) => {
       }
       throw httpError(401, 'Open this space from your Spaces dashboard first.');
     }
+
+    if (handleActivityRequest(activity, req, res, url)) return;
 
     if (url.pathname.startsWith('/api/')) {
       const site = req.headers['sec-fetch-site'];

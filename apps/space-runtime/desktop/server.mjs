@@ -2,6 +2,7 @@ import fs from 'fs';
 import http from 'http';
 import net from 'net';
 import { ENTER_PATH, createSpaceLogin } from '../shared/space-login.mjs';
+import { IDLE_SCRIPT_TAG, createActivityTracker, handleActivityRequest } from '../shared/idle.mjs';
 
 const PORT = Number.parseInt(process.env.PORT, 10) || 3000;
 const TARGET_PORT = Number.parseInt(process.env.TARGET_PORT, 10) || 3001;
@@ -14,14 +15,17 @@ const DASHBOARD_URL = process.env.DASHBOARD_URL || 'https://spaces.hackclub.com'
 const PING_PATH = '/__spaces/ping';
 const PING_SCRIPT_PATH = '/__spaces/ping.js';
 const PING_TAG = `<script src="${PING_SCRIPT_PATH}" defer></script>`;
+const SPACE_TAGS = `${PING_TAG}${IDLE_SCRIPT_TAG}`;
 
 const PING_SCRIPT = fs.readFileSync(new URL('./ping.js', import.meta.url), 'utf8');
 
+const activity = createActivityTracker();
+
 const withPing = (html) => {
   if (html.includes(PING_TAG)) return html;
-  if (/<\/head>/i.test(html)) return html.replace(/<\/head>/i, `${PING_TAG}</head>`);
-  if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, `${PING_TAG}</body>`);
-  return html + PING_TAG;
+  if (/<\/head>/i.test(html)) return html.replace(/<\/head>/i, `${SPACE_TAGS}</head>`);
+  if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, `${SPACE_TAGS}</body>`);
+  return html + SPACE_TAGS;
 };
 
 const isPage = (req, url) =>
@@ -101,6 +105,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(PING_SCRIPT);
   }
+
+  if (handleActivityRequest(activity, req, res, url)) return;
 
   const page = isPage(req, url);
   const headers = upstreamHeaders(req);

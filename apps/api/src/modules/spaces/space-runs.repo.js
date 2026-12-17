@@ -1,5 +1,6 @@
 import pg from '../../lib/db.js';
 import { logger } from '../../lib/logger.js';
+import { SESSION_TIMEOUT_MS } from '../../lib/run-limits.js';
 
 export const recordRunStop = async (spaceId, reason, { timedOut = false } = {}) => {
   try {
@@ -7,7 +8,9 @@ export const recordRunStop = async (spaceId, reason, { timedOut = false } = {}) 
       .where('space_id', spaceId)
       .whereNull('stopped_at')
       .update({
-        stopped_at: timedOut ? pg.raw("least(now(), started_at + interval '3 hours')") : new Date(),
+        stopped_at: timedOut
+          ? pg.raw("least(now(), started_at + ? * interval '1 millisecond')", [SESSION_TIMEOUT_MS])
+          : new Date(),
         stop_reason: reason,
       });
   } catch (err) {

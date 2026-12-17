@@ -4,7 +4,7 @@ You can use this just like VS Code on your own computer. Your space is a full Li
 
 #### Good to know
 
-- **Your space stops by itself after 3 hours.** Everything is saved when it stops: your files, the tools you install and your settings. Start it again from the dashboard and you're right back where you left off.
+- **Your space stops by itself when nothing is happening.** After 30 minutes without typing, clicking or heavy work like a long build, it stops, and you get a warning 5 minutes before. A space also runs for 8 hours at most each time you start it. Everything is saved when it stops: your files, the tools you install and your settings. Start it again from the dashboard and you're right back where you left off.
 - **Only one space can run at a time.** Stop this one before starting another.
 - **Previewing a website you're building:** run it, then open `/preview/<port>/` on this space's address, for example `/preview/3000/` for something running on port 3000. The Ports panel's "Open in Browser" uses the same address.
 

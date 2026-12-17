@@ -20,6 +20,7 @@ const browserFiles = [
   'apps/web/public/*.js',
   'apps/space-runtime/love/*.js',
   'apps/space-runtime/desktop/*.js',
+  'apps/space-runtime/shared/*.js',
 ];
 
 export default [

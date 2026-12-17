@@ -10,6 +10,7 @@ import {
   GUI_PORT,
   GUI_VCPUS,
   matchVcpus,
+  matchSessionTimeout,
   sandboxNameFor,
   createSandbox,
   findSandbox,
@@ -380,6 +381,7 @@ export const startSpace = async (actor, spaceId) => {
     const secret = newSpaceSecret();
 
     const config = configFor(space.type);
+    await matchSessionTimeout(sandbox);
     if (config?.kind === 'gui') await matchVcpus(sandbox, config.vcpus ?? GUI_VCPUS);
     user.hackatime_api_key = await hackatimeKey;
 
