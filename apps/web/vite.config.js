@@ -1,5 +1,17 @@
+import { createRequire } from 'node:module';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+
+// The plugin compiles with the svelte it finds, the site runs the svelte this package finds.
+// If npm installs two copies, the page breaks at runtime, so stop the build instead.
+const svelteVersion = (from) => createRequire(from)('svelte/package.json').version;
+const runtimeSvelte = svelteVersion(import.meta.url);
+const compilerSvelte = svelteVersion(import.meta.resolve('@sveltejs/vite-plugin-svelte'));
+if (runtimeSvelte !== compilerSvelte) {
+  throw new Error(
+    `Two copies of svelte are installed: the site uses ${runtimeSvelte}, but vite-plugin-svelte compiles with ${compilerSvelte}. Run \`npm dedupe\` so there is only one.`,
+  );
+}
 
 export default defineConfig({
   plugins: [svelte()],
