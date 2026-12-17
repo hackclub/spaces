@@ -44,11 +44,21 @@ const LOG_MESSAGES = {
 
 const SUMMARY_KEYS = { idle: 'idle', 'time-limit': 'stopped', 'timed-out': 'reconciled' };
 
+const ACTIVITY_DEADLINE_MS = 20 * 1000;
+
+export const withDeadline = (promise, ms) => {
+  let timer;
+  const deadline = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  return Promise.race([promise.catch(() => null), deadline]).finally(() => clearTimeout(timer));
+};
+
 const checkSpace = async (space, summary) => {
   try {
     const sandbox = await findSandbox(space.sandbox_name);
     const sandboxRunning = Boolean(sandbox) && sandbox.status === 'running';
-    const activity = sandboxRunning ? await readSpaceActivity(sandbox).catch(() => null) : null;
+    const activity = sandboxRunning ? await withDeadline(readSpaceActivity(sandbox), ACTIVITY_DEADLINE_MS) : null;
     const reason = stopReasonFor({ startedAt: space.started_at, sandboxRunning, activity });
     if (!reason) {
       const lastActive = lastActiveAt({ startedAt: space.started_at, activity });

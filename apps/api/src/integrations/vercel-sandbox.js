@@ -91,14 +91,27 @@ const ACTIVITY_ENV = {
   SPACE_MAX_RUN_MS: String(MAX_RUN_MS),
 };
 
-const asTime = (value) => (Number.isFinite(value) && value > 0 ? value : 0);
+const READ_ACTIVITY = '[ -f "$FILE" ] && [ ! -L "$FILE" ] || exit 3; timeout 5 head -c 4096 -- "$FILE"';
+const ACTIVITY_READ_TIMEOUT_MS = 15 * 1000;
 
-export const readSpaceActivity = async (sandbox) => {
-  const result = await sandbox.runCommand({ cmd: 'cat', args: [ACTIVITY_FILE] });
+const asTime = (value, now) => (Number.isFinite(value) && value > 0 ? Math.min(value, now) : 0);
+
+export const readSpaceActivity = async (sandbox, { now = Date.now() } = {}) => {
+  const result = await sandbox.runCommand({
+    cmd: 'bash',
+    args: ['-c', READ_ACTIVITY],
+    env: { FILE: ACTIVITY_FILE },
+    timeoutMs: ACTIVITY_READ_TIMEOUT_MS,
+    signal: AbortSignal.timeout(ACTIVITY_READ_TIMEOUT_MS),
+  });
   if (result.exitCode !== 0) return null;
   try {
-    const data = JSON.parse(await result.stdout());
-    return { startedAt: asTime(data.startedAt), lastInput: asTime(data.lastInput), lastBusy: asTime(data.lastBusy) };
+    const data = JSON.parse((await result.stdout()).slice(0, 4096));
+    return {
+      startedAt: asTime(data.startedAt, now),
+      lastInput: asTime(data.lastInput, now),
+      lastBusy: asTime(data.lastBusy, now),
+    };
   } catch {
     return null;
   }
