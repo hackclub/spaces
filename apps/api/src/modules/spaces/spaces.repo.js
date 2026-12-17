@@ -45,6 +45,8 @@ export const listUserSpaceRows = (userId) =>
       'workspace_dir',
       'locked_at',
       'locked_reason',
+      'started_at',
+      'last_active_at',
     ]);
 
 export const listRunningSpacesOf = (userId) =>

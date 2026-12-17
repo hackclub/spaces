@@ -13,13 +13,26 @@ const SPACES_AT_ONCE = 5;
 // Why a running space should stop now, or null to leave it running.
 // `activity` is null when the space can't report it (for example a space
 // started before activity tracking existed): those only stop at the time limit.
+const startTime = (startedAt) => {
+  const started = startedAt ? new Date(startedAt).getTime() : null;
+  return started === null || Number.isNaN(started) ? null : started;
+};
+
+// When the space was last used: its last input or heavy work, but never
+// earlier than this run's start (the activity file may be from an older run).
+export const lastActiveAt = ({ startedAt, activity }) => {
+  const started = startTime(startedAt);
+  if (started === null || !activity) return null;
+  return Math.max(started, activity.lastInput, activity.lastBusy);
+};
+
 export const stopReasonFor = ({ startedAt, sandboxRunning, activity, now = Date.now() }) => {
   if (!sandboxRunning) return 'timed-out';
-  const started = startedAt ? new Date(startedAt).getTime() : null;
-  if (started === null || Number.isNaN(started)) return null;
+  const started = startTime(startedAt);
+  if (started === null) return null;
   if (now - started >= MAX_RUN_MS) return 'time-limit';
-  if (!activity) return null;
-  const lastActive = Math.max(started, activity.lastInput, activity.lastBusy);
+  const lastActive = lastActiveAt({ startedAt, activity });
+  if (lastActive === null) return null;
   return now - lastActive >= IDLE_LIMIT_MS ? 'idle' : null;
 };
 
@@ -37,7 +50,15 @@ const checkSpace = async (space, summary) => {
     const sandboxRunning = Boolean(sandbox) && sandbox.status === 'running';
     const activity = sandboxRunning ? await readSpaceActivity(sandbox).catch(() => null) : null;
     const reason = stopReasonFor({ startedAt: space.started_at, sandboxRunning, activity });
-    if (!reason) return;
+    if (!reason) {
+      const lastActive = lastActiveAt({ startedAt: space.started_at, activity });
+      if (lastActive !== null) {
+        await pg('spaces')
+          .where({ id: space.id, running: true })
+          .update({ last_active_at: new Date(lastActive) });
+      }
+      return;
+    }
 
     const current = await claimSpace(space, 'stopping');
     if (!current.running) {

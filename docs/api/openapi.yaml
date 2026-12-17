@@ -3108,6 +3108,8 @@ components:
         - folder
         - needs_restart
         - status
+        - idle_stop_at
+        - limit_stop_at
       properties:
         id:
           type: integer
@@ -3158,6 +3160,18 @@ components:
             - running
             - stopped
             - locked
+        idle_stop_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When a running space stops if nobody uses it, as of the last activity check (every 5 minutes); null when it isn't running or hasn't been checked yet in this run
+        limit_stop_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When a running space stops at the time limit for one run, however busy it is; null when it isn't running
         locked:
           const: true
           description: Only present on a locked space

@@ -149,7 +149,13 @@ const APPLY_THEME_SCRIPT = fs.readFileSync(
   'utf8',
 );
 
+const APPLY_DEFAULTS_SCRIPT = fs.readFileSync(
+  new URL('../../../space-runtime/images/code-server/apply-defaults.cjs', import.meta.url),
+  'utf8',
+);
+
 const SET_UP_EDITOR = [
+  `printf '%s' "$APPLY_DEFAULTS_SCRIPT" | node - >>/tmp/spaces-extensions.log 2>&1`,
   `installed=" $(code-server --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr '\\n' ' ') "`,
   'for ext in $EXTENSIONS $THEME_EXTENSION; do',
   `  lower=$(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]')`,
@@ -161,9 +167,6 @@ const SET_UP_EDITOR = [
 
 export const setUpEditor = async (sandbox, { extensions = '', theme = null } = {}) => {
   const list = sanitizeExtensions(extensions);
-  if (!list.length && !theme) {
-    return;
-  }
 
   try {
     await sandbox.runCommand({
@@ -174,6 +177,7 @@ export const setUpEditor = async (sandbox, { extensions = '', theme = null } = {
         THEME_EXTENSION: theme?.extension ?? '',
         THEME_NAME: theme?.name ?? '',
         APPLY_THEME_SCRIPT: theme ? APPLY_THEME_SCRIPT : '',
+        APPLY_DEFAULTS_SCRIPT,
       },
       detached: true,
     });

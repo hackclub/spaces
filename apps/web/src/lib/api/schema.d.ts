@@ -5344,6 +5344,16 @@ export interface components {
             /** @enum {unknown} */
             status: "running" | "stopped" | "locked";
             /**
+             * Format: date-time
+             * @description When a running space stops if nobody uses it, as of the last activity check (every 5 minutes); null when it isn't running or hasn't been checked yet in this run
+             */
+            idle_stop_at: string | null;
+            /**
+             * Format: date-time
+             * @description When a running space stops at the time limit for one run, however busy it is; null when it isn't running
+             */
+            limit_stop_at: string | null;
+            /**
              * @description Only present on a locked space
              * @constant
              */

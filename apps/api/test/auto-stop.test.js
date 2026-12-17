@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { stopReasonFor } from '../src/modules/spaces/auto-stop.service.js';
+import { lastActiveAt, stopReasonFor } from '../src/modules/spaces/auto-stop.service.js';
+import { stopTimesFor } from '../src/modules/spaces/spaces.service.js';
 import { IDLE_LIMIT_MS, MAX_RUN_MS, SESSION_TIMEOUT_MS } from '../src/lib/run-limits.js';
 
 const MINUTE = 60 * 1000;
@@ -81,4 +82,33 @@ test('a space whose machine already stopped is marked stopped', () => {
     stopReasonFor({ startedAt: startedMinutesAgo(5), sandboxRunning: false, activity: null, now }),
     'timed-out',
   );
+});
+
+test('the last activity the job records is never before this run started', () => {
+  assert.equal(
+    lastActiveAt({ startedAt: startedMinutesAgo(10), activity: activity({ inputMinutesAgo: 600 }) }),
+    now - 10 * MINUTE,
+  );
+  assert.equal(
+    lastActiveAt({ startedAt: startedMinutesAgo(60), activity: activity({ inputMinutesAgo: 5, busyMinutesAgo: 2 }) }),
+    now - 2 * MINUTE,
+  );
+  assert.equal(lastActiveAt({ startedAt: startedMinutesAgo(60), activity: null }), null);
+});
+
+test('the dashboard gets when a running space will stop by itself', () => {
+  const startedAt = new Date(now - 60 * MINUTE).toISOString();
+  assert.deepEqual(stopTimesFor({ running: true, started_at: startedAt, last_active_at: null }), {
+    idle_stop_at: null,
+    limit_stop_at: new Date(now - 60 * MINUTE + MAX_RUN_MS).toISOString(),
+  });
+  const lastActive = new Date(now - 5 * MINUTE).toISOString();
+  assert.equal(
+    stopTimesFor({ running: true, started_at: startedAt, last_active_at: lastActive }).idle_stop_at,
+    new Date(now - 5 * MINUTE + IDLE_LIMIT_MS).toISOString(),
+  );
+  assert.deepEqual(stopTimesFor({ running: false, started_at: startedAt, last_active_at: lastActive }), {
+    idle_stop_at: null,
+    limit_stop_at: null,
+  });
 });

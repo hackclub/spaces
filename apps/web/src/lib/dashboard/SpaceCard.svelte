@@ -68,6 +68,32 @@
   $effect.pre(() => {
     if (status !== 'running') confirming = null;
   });
+  const MINUTE = 60 * 1000;
+  const LIMIT_WARNING_MS = 30 * MINUTE;
+  const IDLE_WARNING_MS = 10 * MINUTE;
+  const minutes = (ms) => {
+    const count = Math.max(1, Math.ceil(ms / MINUTE));
+    return `${count} minute${count === 1 ? '' : 's'}`;
+  };
+
+  function stopNoticeFor(space, status, now) {
+    if (status !== 'running') return '';
+    const limitAt = space.limit_stop_at ? Date.parse(space.limit_stop_at) : NaN;
+    const idleAt = space.idle_stop_at ? Date.parse(space.idle_stop_at) : NaN;
+    if (limitAt - now <= LIMIT_WARNING_MS) {
+      return limitAt > now
+        ? `This space reaches its time limit and stops in ${minutes(limitAt - now)}. Save your work.`
+        : 'This space reached its time limit and is stopping.';
+    }
+    if (idleAt - now <= IDLE_WARNING_MS) {
+      return idleAt > now
+        ? `Nobody has used this space for a while, so it stops in ${minutes(idleAt - now)}. Open it to keep it running.`
+        : 'Nobody has used this space for a while, so it is stopping.';
+    }
+    return '';
+  }
+
+  let stopNotice = $derived(stopNoticeFor(space, status, now));
   let refreshing = $derived(loading === 'refreshing');
   let canOpen = $derived(status === 'running' && Boolean(space.access_url) && !space.needs_restart);
 </script>
@@ -229,6 +255,10 @@
       <span class="space-region">{regionName(regions, space.region)}</span>
     {/if}
   </p>
+
+  {#if stopNotice && !space.locked}
+    <p class="restart-note" role="status">{stopNotice}</p>
+  {/if}
 
   {#if space.needs_restart && !space.locked && status === 'running'}
     <p class="restart-note">Restart this space once to open it with the new Spaces sign-in.</p>

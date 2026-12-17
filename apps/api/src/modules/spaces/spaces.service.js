@@ -9,6 +9,7 @@ import {
   listUserSpaceRows,
 } from './spaces.repo.js';
 import { logger } from '../../lib/logger.js';
+import { IDLE_LIMIT_MS, MAX_RUN_MS } from '../../lib/run-limits.js';
 
 export const lockedError = (space, action = 'used') =>
   new Forbidden(
@@ -92,31 +93,53 @@ export const getSpaceStatus = async (actor, spaceId) => {
   }
 };
 
+const toTime = (value) => {
+  const time = value ? new Date(value).getTime() : NaN;
+  return Number.isNaN(time) ? null : time;
+};
+
+// When a running space will stop by itself: after IDLE_LIMIT_MS without
+// activity (only known once the auto-stop job has read it), and at MAX_RUN_MS.
+export const stopTimesFor = ({ running, started_at, last_active_at }) => {
+  const started = toTime(started_at);
+  if (!running || started === null) return { idle_stop_at: null, limit_stop_at: null };
+  const lastActive = toTime(last_active_at);
+  return {
+    idle_stop_at: lastActive === null ? null : new Date(Math.max(lastActive, started) + IDLE_LIMIT_MS).toISOString(),
+    limit_stop_at: new Date(started + MAX_RUN_MS).toISOString(),
+  };
+};
+
 export const getUserSpaces = async (actor) => {
   try {
     const spaces = await listUserSpaceRows(actor.id);
 
-    return spaces.map(({ workspace_dir, locked_at, locked_reason, ticket_login, ...space }) => {
-      if (locked_at) {
+    return spaces.map(
+      ({ workspace_dir, locked_at, locked_reason, ticket_login, started_at, last_active_at, ...space }) => {
+        if (locked_at) {
+          return {
+            ...space,
+            access_url: null,
+            running: false,
+            folder: space.type === 'code-server' ? spaceNameFor(workspace_dir) : null,
+            needs_restart: false,
+            locked: true,
+            locked_reason,
+            status: 'locked',
+            idle_stop_at: null,
+            limit_stop_at: null,
+          };
+        }
         return {
           ...space,
-          access_url: null,
-          running: false,
+          access_url: withoutLogin(space.access_url),
           folder: space.type === 'code-server' ? spaceNameFor(workspace_dir) : null,
-          needs_restart: false,
-          locked: true,
-          locked_reason,
-          status: 'locked',
+          needs_restart: Boolean(space.running && !ticket_login),
+          status: space.running ? 'running' : 'stopped',
+          ...stopTimesFor({ running: space.running, started_at, last_active_at }),
         };
-      }
-      return {
-        ...space,
-        access_url: withoutLogin(space.access_url),
-        folder: space.type === 'code-server' ? spaceNameFor(workspace_dir) : null,
-        needs_restart: Boolean(space.running && !ticket_login),
-        status: space.running ? 'running' : 'stopped',
-      };
-    });
+      },
+    );
   } catch (err) {
     logger.error('Database error', { err });
     throw new Error('Failed to get user spaces', { cause: err });

@@ -31,9 +31,25 @@
 
   const holdFinishedBar = () => new Promise((resolve) => setTimeout(resolve, 800));
 
+  // A running space's card warns before it stops by itself, so keep its stop
+  // times fresh: reload when the tab comes back, and now and then while open.
+  const RUNNING_RELOAD_MS = 2 * 60 * 1000;
+
   onMount(() => {
     loadSpaces();
     loadSpaceTypes();
+
+    const reloadIfVisible = () => {
+      if (document.visibilityState === 'visible') loadSpaces();
+    };
+    const timer = setInterval(() => {
+      if (spaces.some((space) => space.running)) reloadIfVisible();
+    }, RUNNING_RELOAD_MS);
+    document.addEventListener('visibilitychange', reloadIfVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', reloadIfVisible);
+    };
   });
 
   let spaceTypes = $state([

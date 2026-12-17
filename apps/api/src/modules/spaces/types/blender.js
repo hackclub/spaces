@@ -34,7 +34,7 @@ export default {
     wakatimeCliVersion(),
   ],
   build: {
-    tag: `spaces-blender-hackatime:${BLENDER_HACKATIME_VERSION}-5`,
+    tag: `spaces-blender-hackatime:${BLENDER_HACKATIME_VERSION}-6`,
     dockerfile: renderImageFile(new URL('../../../../../space-runtime/images/blender/Dockerfile', import.meta.url), {
       values: {
         BASE_IMAGE: IMAGES.blender,
