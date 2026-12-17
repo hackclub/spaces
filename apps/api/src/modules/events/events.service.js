@@ -10,7 +10,7 @@ import {
   recordAttendance,
   userEvents,
 } from './attendees.repo.js';
-import { createHold, findHold, holdCount, holdCounts, takeHold } from './holds.repo.js';
+import { createHold, findHold, holdCap, holdCount, holdCounts, takeHold } from './holds.repo.js';
 import pg from '../../lib/db.js';
 
 export const EVENTS_TABLE = 'Events';
@@ -122,6 +122,7 @@ export const holdSpot = async (code, hold = null) => {
   return lockedTo(event, async (trx) => {
     if (await findHold(event.id, hold, trx)) return { event, hold };
     if (!(await hasRoom(event, trx))) throw eventFull();
+    if ((await holdCount(event.id, trx)) >= holdCap(event.maxPeople)) return { event, hold: null };
     return { event, hold: await createHold(event.id, trx) };
   });
 };

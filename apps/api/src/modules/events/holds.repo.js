@@ -1,7 +1,9 @@
 import pg from '../../lib/db.js';
 import { hashToken, randomHex } from '../../lib/crypto.js';
 
-export const HOLD_MINUTES = 30;
+export const HOLD_MINUTES = 10;
+
+export const holdCap = (maxPeople) => Math.max(2, Math.floor(maxPeople / 4));
 
 const liveSince = () => new Date(Date.now() - HOLD_MINUTES * 60 * 1000);
 
