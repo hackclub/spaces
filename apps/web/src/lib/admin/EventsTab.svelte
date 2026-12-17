@@ -408,18 +408,20 @@
                       class="btn btn-primary btn-sm"
                       type="button"
                       disabled={saving === item.id || !editing.name.trim()}
-                      onclick={() => saveEdit(item)}>{saving === item.id ? 'Saving...' : 'Save'}</button
+                      onclick={() => saveEdit(item)}
                     >
-                    <button class="btn btn-secondary btn-sm" type="button" onclick={() => (editing = null)}
-                      >Cancel</button
-                    >
+                      {saving === item.id ? 'Saving...' : 'Save'}
+                    </button>
+                    <button class="btn btn-secondary btn-sm" type="button" onclick={() => (editing = null)}>
+                      Cancel
+                    </button>
                   {:else}
-                    <button class="btn btn-secondary btn-sm" type="button" onclick={() => startEditing(item)}
-                      >Edit</button
-                    >
-                    <button class="btn btn-secondary btn-sm" type="button" onclick={() => removeEvent(item)}
-                      >Delete</button
-                    >
+                    <button class="btn btn-secondary btn-sm" type="button" onclick={() => startEditing(item)}>
+                      Edit
+                    </button>
+                    <button class="btn btn-secondary btn-sm" type="button" onclick={() => removeEvent(item)}>
+                      Delete
+                    </button>
                   {/if}
                 </div>
               </td>
@@ -459,14 +461,18 @@
                                 <button
                                   class="btn btn-secondary btn-sm"
                                   type="button"
-                                  onclick={() => allowBack(item, person)}>Allow back</button
+                                  onclick={() => allowBack(item, person)}
                                 >
+                                  Allow back
+                                </button>
                               {:else}
                                 <button
                                   class="btn btn-secondary btn-sm"
                                   type="button"
-                                  onclick={() => remove(item, person)}>Remove</button
+                                  onclick={() => remove(item, person)}
                                 >
+                                  Remove
+                                </button>
                               {/if}
                             </td>
                           </tr>

@@ -180,9 +180,9 @@
             bind:value={unlockNote}
             maxlength="1000"
           />
-          <button class="btn btn-secondary" disabled={busy !== ''} onclick={unlock}
-            >{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}</button
-          >
+          <button class="btn btn-secondary" disabled={busy !== ''} onclick={unlock}>
+            {busy === 'unlock' ? 'Unlocking...' : 'Unlock'}
+          </button>
         </div>
       {:else}
         <p class="note">
@@ -197,9 +197,9 @@
             bind:value={lockReason}
             maxlength="1000"
           />
-          <button class="btn btn-warning" disabled={busy !== ''} onclick={lock}
-            >{busy === 'lock' ? 'Locking...' : 'Lock space'}</button
-          >
+          <button class="btn btn-warning" disabled={busy !== ''} onclick={lock}>
+            {busy === 'lock' ? 'Locking...' : 'Lock space'}
+          </button>
         </div>
       {/if}
     </section>
@@ -210,16 +210,16 @@
       <h3>Hackatime stats</h3>
       {#if space.hackatime_excluded}
         <p class="note">This space's time is left out of the Hackatime tab. Hackatime itself still has it.</p>
-        <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => setHackatimeExcluded(false)}
-          >{busy === 'hackatime' ? 'Saving...' : 'Count it again'}</button
-        >
+        <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => setHackatimeExcluded(false)}>
+          {busy === 'hackatime' ? 'Saving...' : 'Count it again'}
+        </button>
       {:else}
         <p class="note">
           Leave this space's time out of the Hackatime tab, for test spaces. Hackatime itself still keeps it.
         </p>
-        <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => setHackatimeExcluded(true)}
-          >{busy === 'hackatime' ? 'Saving...' : 'Leave out of stats'}</button
-        >
+        <button class="btn btn-secondary" disabled={busy !== ''} onclick={() => setHackatimeExcluded(true)}>
+          {busy === 'hackatime' ? 'Saving...' : 'Leave out of stats'}
+        </button>
       {/if}
     </section>
   {/if}
@@ -244,9 +244,9 @@
           bind:value={accessReason}
           maxlength="1000"
         />
-        <button class="btn btn-secondary" disabled={opening} onclick={fullAccess}
-          >{opening ? 'Opening...' : 'Open space'}</button
-        >
+        <button class="btn btn-secondary" disabled={opening} onclick={fullAccess}>
+          {opening ? 'Opening...' : 'Open space'}
+        </button>
       </div>
       {#if opening}<p class="note">Starting the space if needed, this can take up to a minute...</p>{/if}
       {#if accessError}<p class="result error">{accessError}</p>{/if}

@@ -75,8 +75,9 @@
             x={xOf(i)}
             y={HEIGHT - 6}
             text-anchor={i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'}
-            >{formatShortDay(rows[i].day)}</text
           >
+            {formatShortDay(rows[i].day)}
+          </text>
         {/each}
 
         {#if kind === 'line'}

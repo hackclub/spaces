@@ -19,9 +19,9 @@
 >
   {@render children?.()}
   {#if text}
-    <span class="tooltip placement-{placement} align-{align}" class:open aria-hidden={labelled ? 'true' : undefined}
-      >{text}</span
-    >
+    <span class="tooltip placement-{placement} align-{align}" class:open aria-hidden={labelled ? 'true' : undefined}>
+      {text}
+    </span>
   {/if}
 </span>
 

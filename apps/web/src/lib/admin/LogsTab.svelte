@@ -240,9 +240,9 @@
     </table>
   </div>
   {#if hasMore}
-    <button class="btn btn-quiet show-more" disabled={loading} onclick={() => load(true)}
-      >{loading ? 'Loading...' : 'Show older'}</button
-    >
+    <button class="btn btn-quiet show-more" disabled={loading} onclick={() => load(true)}>
+      {loading ? 'Loading...' : 'Show older'}
+    </button>
   {/if}
 {/if}
 

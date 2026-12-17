@@ -54,10 +54,11 @@
                   stroke-linecap="round"
                   stroke-linejoin="round"
                   aria-hidden="true"
-                  ><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path
-                    d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"
-                  /></svg
                 >
+                  <path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path
+                    d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"
+                  />
+                </svg>
               </a>
             {/if}
             {#if ship.playUrl}
@@ -73,10 +74,11 @@
                   stroke-linecap="round"
                   stroke-linejoin="round"
                   aria-hidden="true"
-                  ><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path
-                    d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"
-                  /></svg
                 >
+                  <path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path
+                    d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"
+                  />
+                </svg>
               </a>
             {/if}
           </div>

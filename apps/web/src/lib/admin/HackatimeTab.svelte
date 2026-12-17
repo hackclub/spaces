@@ -162,19 +162,21 @@
           {#each report.byType as item (item.type)}
             <tr class:selected={type === item.type}>
               <td>
-                <button class="type-pick" aria-pressed={type === item.type} onclick={() => pickType(item.type)}
-                  >{item.label}</button
-                >
+                <button class="type-pick" aria-pressed={type === item.type} onclick={() => pickType(item.type)}>
+                  {item.label}
+                </button>
                 {#if item.tracksHackatime === false}<span
                     class="tag"
-                    title="No Hackatime plugin, so it never shows time">doesn't track</span
-                  >{/if}
+                    title="No Hackatime plugin, so it never shows time"
+                  >
+                    doesn't track
+                  </span>{/if}
               </td>
               <td>
                 {hours(item.seconds)}
-                <span class="bar" aria-hidden="true"
-                  ><span style="width: {(item.seconds / maxTypeSeconds) * 100}%"></span></span
-                >
+                <span class="bar" aria-hidden="true">
+                  <span style="width: {(item.seconds / maxTypeSeconds) * 100}%"></span>
+                </span>
               </td>
               <td>{percent(item.share)}</td>
               <td>{item.people}</td>
@@ -206,8 +208,9 @@
             onclick={recalculate}
             disabled={importing}
             title="Recounts every space's time from Hackatime, counting each gap between heartbeats up to 2 minutes like Hackatime does"
-            >Recalculate time</button
           >
+            Recalculate time
+          </button>
         </div>
         {#if importMessage}<p class="note" role="status">{importMessage}</p>{/if}
       </details>
@@ -245,8 +248,10 @@
                       stroke-width="2.5"
                       stroke-linecap="round"
                       stroke-linejoin="round"
-                      aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg
+                      aria-hidden="true"
                     >
+                      <path d="m9 6 6 6-6 6" />
+                    </svg>
                     {#if person.username}
                       <strong>{person.username}</strong> <span class="sub">{person.email}</span>
                     {:else}

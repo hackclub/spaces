@@ -178,16 +178,16 @@
     <ul class="auth-links">
       <li><a class="link-button" href="/join" onclick={(event) => go(event, '/join')}>Have an event code?</a></li>
       <li>
-        <a class="link-button" href="/signin/club" onclick={(event) => go(event, '/signin/club')}
-          >Club member without a Hack Club account?</a
-        >
+        <a class="link-button" href="/signin/club" onclick={(event) => go(event, '/signin/club')}>
+          Club member without a Hack Club account?
+        </a>
       </li>
     </ul>
 
     <p class="auth-mode-switch">
-      New to Spaces? <a class="link-button" href="/signup" onclick={(event) => go(event, '/signup')}
-        >Create an account</a
-      >
+      New to Spaces? <a class="link-button" href="/signup" onclick={(event) => go(event, '/signup')}>
+        Create an account
+      </a>
     </p>
   {:else}
     <div class="verification-notice">
@@ -226,8 +226,10 @@
               onclick={(event) => {
                 rememberSignupEmail(identifier.trim());
                 go(event, '/signup');
-              }}>Create an account</a
+              }}
             >
+              Create an account
+            </a>
           {/if}
         </div>
       {/if}

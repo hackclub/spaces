@@ -93,9 +93,9 @@
               <span class="string">"build something amazing"</span>;
             </div>
             <div class="code-line">
-              <span class="keyword">const</span> <span class="variable">tools</span> = [<span class="string"
-                >"VS Code"</span
-              >, <span class="string">"Blender"</span>, <span class="string">"KiCad"</span>];
+              <span class="keyword">const</span> <span class="variable">tools</span> = [<span class="string">
+                "VS Code"
+              </span>, <span class="string">"Blender"</span>, <span class="string">"KiCad"</span>];
             </div>
             <div class="code-line"></div>
             <div class="code-line">
@@ -178,8 +178,9 @@
             </div>
             <div class="code-line">
               <span class="keyword">const</span> <span class="variable">friends</span> =
-              <span class="keyword">await</span> <span class="function">fetch</span>(<span class="variable">slack</span
-              >);
+              <span class="keyword">await</span> <span class="function">fetch</span>(<span class="variable">
+                slack
+              </span>);
             </div>
             <div class="code-line"><span class="keyword">return</span> <span class="variable">friends</span>;</div>
             <div class="code-line">}</div>
@@ -212,9 +213,9 @@
                 <a href="https://github.com/hackclub/spaces" target="_blank" rel="noopener noreferrer">Source code</a>
               </li>
               <li>
-                <a href="https://github.com/hackclub/spaces/security/policy" target="_blank" rel="noopener noreferrer"
-                  >Report a security issue</a
-                >
+                <a href="https://github.com/hackclub/spaces/security/policy" target="_blank" rel="noopener noreferrer">
+                  Report a security issue
+                </a>
               </li>
             </ul>
           </div>
@@ -233,12 +234,12 @@
       </div>
       <div class="footer-bottom">
         <p>
-          Made with <svg class="footer-heart" viewBox="0 0 24 24" width="15" height="15" role="img" aria-label="love"
-            ><path
+          Made with <svg class="footer-heart" viewBox="0 0 24 24" width="15" height="15" role="img" aria-label="love">
+            <path
               fill="currentColor"
               d="M12 21s-7.5-4.6-9.6-9.3C1 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.2 4.3 2.4h2c.7-1.2 2.1-2.4 4.3-2.4 3.7 0 5.7 3.9 4.3 7.2C19.5 16.4 12 21 12 21z"
-            /></svg
-          >
+            />
+          </svg>
           by <a href="https://hackclub.com" target="_blank" rel="noopener noreferrer">Hack Club</a>
         </p>
         {#if buildDate}
@@ -246,8 +247,10 @@
             Build {buildDate}{#if buildCommit}&nbsp;·&nbsp;<a
                 href={`https://github.com/hackclub/spaces/commit/${buildCommit}`}
                 target="_blank"
-                rel="noopener noreferrer">{buildCommit.slice(0, 7)}</a
-              >{/if}
+                rel="noopener noreferrer"
+              >
+                {buildCommit.slice(0, 7)}
+              </a>{/if}
           </p>
         {/if}
       </div>

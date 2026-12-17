@@ -372,8 +372,10 @@
           event.preventDefault();
           if (eventName) rememberReturn(`/join?code=${encodeURIComponent(code.trim())}`);
           navigate('/signin');
-        }}>Sign in</a
+        }}
       >
+        Sign in
+      </a>
     </p>
   {/if}
 </AuthShell>

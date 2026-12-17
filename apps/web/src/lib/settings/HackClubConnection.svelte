@@ -84,9 +84,9 @@
       <div class="row-title">
         Hack Club
         {#if isHackclubLinked}
-          <span class="badge {getVerificationStatusClass(verificationStatus)}"
-            >{getVerificationStatusText(verificationStatus)}</span
-          >
+          <span class="badge {getVerificationStatusClass(verificationStatus)}">
+            {getVerificationStatusText(verificationStatus)}
+          </span>
         {/if}
       </div>
       <p class="row-detail">

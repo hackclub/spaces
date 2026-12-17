@@ -127,20 +127,18 @@
   <div class="badges">
     {#if user.is_superadmin}<span class="badge strong">Superadmin</span>{/if}
     {#each user.roles ?? [] as role}<span class="badge strong">{role.name}</span>{/each}
-    {#if user.club_leader}<span class="badge">Club leader</span>{:else if user.in_club}<span class="badge"
-        >Club member</span
-      >{/if}
-    <span class="badge"
-      >{user.hackclub_linked
-        ? `Hack Club: ${user.hackclub_verification_status || 'linked'}`
-        : 'No Hack Club account'}</span
-    >
+    {#if user.club_leader}<span class="badge">Club leader</span>{:else if user.in_club}<span class="badge">
+        Club member
+      </span>{/if}
+    <span class="badge">
+      {user.hackclub_linked ? `Hack Club: ${user.hackclub_verification_status || 'linked'}` : 'No Hack Club account'}
+    </span>
     {#if user.beta_access}<span class="badge">Beta tester</span>{/if}
-    <span class="badge"
-      >{user.spaceCount} space{user.spaceCount === 1 ? '' : 's'}{user.runningCount
+    <span class="badge">
+      {user.spaceCount} space{user.spaceCount === 1 ? '' : 's'}{user.runningCount
         ? `, ${user.runningCount} running`
-        : ''}</span
-    >
+        : ''}
+    </span>
   </div>
 
   {#if !canManage}
@@ -186,9 +184,9 @@
             <span class="setting-name">Roles</span>
             <span class="setting-desc">{(user.roles ?? []).map((role) => role.name).join(', ') || 'No roles'}</span>
           </div>
-          <button class="btn btn-link btn-sm" onclick={() => onopenroles?.()}
-            >Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}</button
-          >
+          <button class="btn btn-link btn-sm" onclick={() => onopenroles?.()}>
+            Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}
+          </button>
         </div>
       {/if}
 
@@ -294,9 +292,9 @@
       <div class="danger">
         <span class="setting-text">
           <span class="setting-name">Delete account</span>
-          <span class="setting-desc"
-            >With {user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`} and files. Can't be undone.</span
-          >
+          <span class="setting-desc">
+            With {user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`} and files. Can't be undone.
+          </span>
         </span>
         <button
           class="btn btn-danger"

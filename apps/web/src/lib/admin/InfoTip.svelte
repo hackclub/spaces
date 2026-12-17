@@ -22,8 +22,10 @@
       stroke-width="2"
       stroke-linecap="round"
       stroke-linejoin="round"
-      aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg
+      aria-hidden="true"
     >
+      <circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" />
+    </svg>
   </button>
   {#if open}
     <span class="bubble" class:end={align === 'end'} role="note">{@render children?.()}</span>

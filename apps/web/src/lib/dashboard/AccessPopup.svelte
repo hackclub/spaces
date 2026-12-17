@@ -151,17 +151,17 @@
     {#if error}<div class="error-message" role="alert">{error}</div>{/if}
 
     <div class="dialog-actions access-actions">
-      <button class="btn btn-secondary" type="button" onclick={() => accessPopup.dismiss()} disabled={Boolean(busy)}
-        >Not now</button
-      >
+      <button class="btn btn-secondary" type="button" onclick={() => accessPopup.dismiss()} disabled={Boolean(busy)}>
+        Not now
+      </button>
       {#if access.reason === 'needs_verification'}
         <button class="btn btn-secondary" type="button" onclick={checkAgain} disabled={Boolean(busy)}>
           {busy === 'check' ? 'Checking...' : 'Check again'}
         </button>
         {#if !pending}
-          <a class="btn btn-primary" href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer"
-            >Verify at HCA</a
-          >
+          <a class="btn btn-primary" href="https://auth.hackclub.com" target="_blank" rel="noopener noreferrer">
+            Verify at HCA
+          </a>
         {/if}
       {:else}
         <button class="btn btn-primary" type="button" onclick={connect} disabled={Boolean(busy)}>

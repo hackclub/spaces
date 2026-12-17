@@ -97,8 +97,10 @@
           onclick={() => {
             search = '';
             chosen = 'All';
-          }}>Show all</button
+          }}
         >
+          Show all
+        </button>
       </p>
     {/each}
   </div>

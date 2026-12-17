@@ -154,11 +154,11 @@
           <li>
             <span>
               {invite.email}
-              <span class="meta"
-                >{invite.role_name}{invite.granted_by ? ` · from ${invite.granted_by}` : ''} · {formatDate(
+              <span class="meta">
+                {invite.role_name}{invite.granted_by ? ` · from ${invite.granted_by}` : ''} · {formatDate(
                   invite.created_at,
-                )}</span
-              >
+                )}
+              </span>
             </span>
             <button
               class="btn btn-secondary btn-sm"

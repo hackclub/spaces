@@ -313,8 +313,10 @@
                 class:active={activeTab === tab}
                 aria-current={activeTab === tab ? 'page' : undefined}
                 use:reveal={activeTab === tab}
-                onclick={() => navigate(tabPath(tab))}>{TAB_LABELS[tab]}</button
+                onclick={() => navigate(tabPath(tab))}
               >
+                {TAB_LABELS[tab]}
+              </button>
             {/each}
           </div>
         {/each}

@@ -30,8 +30,9 @@
       <div class="auth-image-content">
         <AuthPhoto />
         <div class="image-caption">
-          Hackers at <a href="https://shipwrecked.hackclub.com" target="_blank" rel="noopener noreferrer">Shipwrecked</a
-          >, 2025
+          Hackers at <a href="https://shipwrecked.hackclub.com" target="_blank" rel="noopener noreferrer">
+            Shipwrecked
+          </a>, 2025
         </div>
       </div>
     </div>

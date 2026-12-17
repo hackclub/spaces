@@ -243,12 +243,12 @@
       {#each roles as role (role.id)}
         <button class="role-row" class:active={role.id === selectedId} onclick={() => pick(role)}>
           <span class="role-name">{role.name}</span>
-          <span class="role-meta"
-            >{role.permissions.length} permission{role.permissions.length === 1 ? '' : 's'}{(role.grants ?? []).length
+          <span class="role-meta">
+            {role.permissions.length} permission{role.permissions.length === 1 ? '' : 's'}{(role.grants ?? []).length
               ? ` · gives ${role.grants.length} role${role.grants.length === 1 ? '' : 's'}`
               : ''} · {role.memberCount}
-            {role.memberCount === 1 ? 'person' : 'people'}</span
-          >
+            {role.memberCount === 1 ? 'person' : 'people'}
+          </span>
           {#if role.description}<span class="role-meta">{role.description}</span>{/if}
         </button>
       {/each}
@@ -306,10 +306,10 @@
                     checked={draft.grants.includes(role.id)}
                     onchange={() => toggleGrant(role.id)}
                   />
-                  <span
-                    >{role.name}{#if role.description}
-                      <code>{role.description}</code>{/if}</span
-                  >
+                  <span>
+                    {role.name}{#if role.description}
+                      <code>{role.description}</code>{/if}
+                  </span>
                 </label>
               {/each}
             </fieldset>
@@ -359,8 +359,10 @@
                   <button
                     class="btn btn-secondary btn-sm"
                     disabled={busy !== ''}
-                    onclick={() => changeMember(user, true)}>Add</button
+                    onclick={() => changeMember(user, true)}
                   >
+                    Add
+                  </button>
                 </li>
               {/each}
             </ul>
@@ -371,8 +373,10 @@
                 <button
                   class="btn btn-secondary btn-sm"
                   disabled={busy !== ''}
-                  onclick={() => changeInvite(inviteEmail, true)}>Give when they sign in</button
+                  onclick={() => changeInvite(inviteEmail, true)}
                 >
+                  Give when they sign in
+                </button>
               </li>
             </ul>
           {:else if memberSearch.trim()}
@@ -411,9 +415,9 @@
                 <li>
                   <span>
                     {invite.email}
-                    <span class="role-meta"
-                      >{invite.granted_by ? `from ${invite.granted_by} · ` : ''}{formatDate(invite.created_at)}</span
-                    >
+                    <span class="role-meta">
+                      {invite.granted_by ? `from ${invite.granted_by} · ` : ''}{formatDate(invite.created_at)}
+                    </span>
                   </span>
                   <button
                     class="btn btn-secondary btn-sm"

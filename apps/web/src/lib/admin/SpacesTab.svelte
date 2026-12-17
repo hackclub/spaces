@@ -182,11 +182,11 @@
     {:else if bulkSummary}
       <span class="bulk-result" class:error={bulk.failed.length > 0}>
         {bulkSummary}
-        <button class="btn btn-icon btn-sm dismiss-btn" aria-label="Dismiss" onclick={() => (bulk = null)}
-          ><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
-            ><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg
-          ></button
-        >
+        <button class="btn btn-icon btn-sm dismiss-btn" aria-label="Dismiss" onclick={() => (bulk = null)}>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+          </svg>
+        </button>
       </span>
     {/if}
   </div>
@@ -198,15 +198,15 @@
     <table>
       <thead>
         <tr>
-          {#if can('spaces.delete')}<th
-              ><input
+          {#if can('spaces.delete')}<th>
+              <input
                 type="checkbox"
                 aria-label="Select all shown spaces"
                 checked={allSelected}
                 disabled={bulk?.running}
                 onchange={toggleSelectAll}
-              /></th
-            >{/if}
+              />
+            </th>{/if}
           <th>ID</th>
           <th>Name</th>
           <th>Type</th>
@@ -222,15 +222,15 @@
       <tbody>
         {#each shownSpaces as space (space.id)}
           <tr>
-            {#if can('spaces.delete')}<td
-                ><input
+            {#if can('spaces.delete')}<td>
+                <input
                   type="checkbox"
                   aria-label="Select space #{space.id}"
                   checked={selectedSpaces.has(space.id)}
                   disabled={bulk?.running}
                   onchange={() => toggleSpaceSelection(space.id)}
-                /></td
-              >{/if}
+                />
+              </td>{/if}
             <td>{space.id}</td>
             <td>{space.name ?? '—'}</td>
             <td class="nowrap">{space.type}</td>
@@ -262,8 +262,10 @@
                         stroke-width="2"
                         stroke-linecap="round"
                         stroke-linejoin="round"
-                        aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg
+                        aria-hidden="true"
                       >
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
                     {:else}
                       <svg
                         viewBox="0 0 24 24"
@@ -275,10 +277,11 @@
                         stroke-linecap="round"
                         stroke-linejoin="round"
                         aria-hidden="true"
-                        ><rect x="9" y="9" width="12" height="12" rx="2" /><path
-                          d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"
-                        /></svg
                       >
+                        <rect x="9" y="9" width="12" height="12" rx="2" /><path
+                          d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"
+                        />
+                      </svg>
                     {/if}
                   </button>
                 </span>
@@ -295,8 +298,10 @@
                   <button
                     onclick={() => deleteSpace(space)}
                     class="btn btn-quiet-danger btn-sm"
-                    disabled={bulk?.running}>Delete</button
+                    disabled={bulk?.running}
                   >
+                    Delete
+                  </button>
                 {/if}
               </td>
             {/if}

@@ -121,10 +121,10 @@
       <span class="storage-label">Template storage</span>
       <strong>{totalTemplateBytes ? formatBytes(totalTemplateBytes) : 'None yet'}</strong>
       {#if builtTemplates.length}
-        <span class="sub"
-          >{builtTemplates.length}
-          {builtTemplates.length === 1 ? 'template' : 'templates'} across every server location</span
-        >
+        <span class="sub">
+          {builtTemplates.length}
+          {builtTemplates.length === 1 ? 'template' : 'templates'} across every server location
+        </span>
       {/if}
     </p>
     <div class="table-wrap">
@@ -160,8 +160,8 @@
                     <li>
                       <span class="version-name">{version.name}</span>
                       <span class="version-value" class:muted={!version.current}>{versionText(item, version)}</span>
-                      <a href={version.latestUrl} target="_blank" rel="noopener noreferrer" class="latest-link"
-                        >Latest <svg
+                      <a href={version.latestUrl} target="_blank" rel="noopener noreferrer" class="latest-link">
+                        Latest <svg
                           viewBox="0 0 24 24"
                           width="13"
                           height="13"
@@ -171,11 +171,12 @@
                           stroke-linecap="round"
                           stroke-linejoin="round"
                           aria-hidden="true"
-                          ><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path
+                        >
+                          <path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path
                             d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"
-                          /></svg
-                        ></a
-                      >
+                          />
+                        </svg>
+                      </a>
                       {#if version.note}<span class="sub">{version.note}</span>{/if}
                     </li>
                   {/each}
@@ -189,8 +190,9 @@
                         <span class="region-id">{template.region}</span>
                         <span class:ok={template.current} class="status">{regionStatus(template)}</span>
                         {#if template.builtAt}
-                          <span class="sub" title={formatDateTime(template.builtAt)}>{shortDate(template.builtAt)}</span
-                          >
+                          <span class="sub" title={formatDateTime(template.builtAt)}>
+                            {shortDate(template.builtAt)}
+                          </span>
                           <span class="sub">{formatBytes(template.sizeBytes)}</span>
                         {/if}
                       </li>

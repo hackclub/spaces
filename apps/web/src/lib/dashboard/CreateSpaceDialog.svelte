@@ -233,8 +233,10 @@
                   stroke-width="2.5"
                   stroke-linecap="round"
                   stroke-linejoin="round"
-                  aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg
-                >Tracks time
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                </svg>Tracks time
               </button>
             </Tooltip>
           {/if}
@@ -245,8 +247,10 @@
                 class="beta-badge badge-button"
                 aria-label={`Beta. ${BETA_TIP}`}
                 onpointerenter={(event) => placeTip('beta', event)}
-                onfocus={(event) => placeTip('beta', event)}>Beta</button
+                onfocus={(event) => placeTip('beta', event)}
               >
+                Beta
+              </button>
             </Tooltip>
           {/if}
         </div>
@@ -307,9 +311,9 @@
 
         {#if acceptsRepo}
           <div class="form-group">
-            <label class="form-label" for="spaceRepo"
-              >Start from a GitHub repo <span class="optional-mark">(optional)</span></label
-            >
+            <label class="form-label" for="spaceRepo">
+              Start from a GitHub repo <span class="optional-mark">(optional)</span>
+            </label>
             <RepoPicker
               id="spaceRepo"
               describedby="spaceRepoHint"
@@ -326,13 +330,13 @@
               {#if userData.user.github_linked}
                 Pick one of your repos or paste a link to any public repo. Private repos aren't supported.
               {:else if userData.user.github_reconnect && userData.user.github_available}
-                Public repos only. <button type="button" class="link-button" onclick={() => onsettings?.()}
-                  >Reconnect GitHub in Settings</button
-                > to push your work.
+                Public repos only. <button type="button" class="link-button" onclick={() => onsettings?.()}>
+                  Reconnect GitHub in Settings
+                </button> to push your work.
               {:else if userData.user.github_available}
-                Public repos only. <button type="button" class="link-button" onclick={() => onsettings?.()}
-                  >Connect GitHub in Settings</button
-                > to push your work.
+                Public repos only. <button type="button" class="link-button" onclick={() => onsettings?.()}>
+                  Connect GitHub in Settings
+                </button> to push your work.
               {:else}
                 Public repos only. It's copied into your space so you can keep working on it.
               {/if}

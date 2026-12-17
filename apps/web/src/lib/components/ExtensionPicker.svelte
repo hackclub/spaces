@@ -179,9 +179,9 @@
               {#if extension.files?.icon}
                 <img src={extension.files.icon} alt="" loading="lazy" />
               {:else}
-                <span class="icon-fallback" aria-hidden="true"
-                  >{(extension.displayName || extension.name).slice(0, 1)}</span
-                >
+                <span class="icon-fallback" aria-hidden="true">
+                  {(extension.displayName || extension.name).slice(0, 1)}
+                </span>
               {/if}
               <span class="result-text">
                 <span class="result-name">{extension.displayName || extension.name}</span>
@@ -229,8 +229,10 @@
               stroke="currentColor"
               stroke-width="2.25"
               stroke-linecap="round"
-              aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg
+              aria-hidden="true"
             >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         </li>
       {/each}
