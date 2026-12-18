@@ -35,3 +35,7 @@ test('a failed resize does not stop the space from starting', async () => {
 test('Blender spaces get 4 vCPUs', () => {
   assert.equal(spaceConfigs.blender.vcpus, 4);
 });
+
+test('KiCad spaces get 4 vCPUs', () => {
+  assert.equal(spaceConfigs.kicad.vcpus, 4);
+});

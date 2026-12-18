@@ -16,6 +16,7 @@ export default {
   kind: 'gui',
   category: 'PCB design',
   image: IMAGES.kicad,
+  vcpus: 4,
   versions: [
     ...linuxserverVersions('KiCad', 'docker-kicad'),
     {
