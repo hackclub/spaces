@@ -11,7 +11,7 @@ Spaces is one Vercel project. `vercel.json` defines two services and the routing
 | `app`    | `apps/api` | The Express API as a function. Serves `/api/*`, including the cron routes |
 | `client` | `apps/web` | The website, built with Vite. Serves everything else, including `/love/`  |
 
-Vercel builds the production branch on every push, and a preview for other branches. Both services install from the root `package-lock.json` (npm workspaces). `.npmrc` keeps devDependencies installed even when `NODE_ENV=production`, because the website's build tools are devDependencies.
+Vercel builds the production branch on every push, and a preview for other branches. Both services install from the root `bun.lock` with `bun install`, which Vercel picks because of the lockfile. Bun installs devDependencies even when `NODE_ENV=production`, which the website build needs. Only the install uses Bun: `engines.node` keeps the API function on Node.
 
 After a deploy, `GET /api/v1/health` answers `{ "database": "up" }` when the API can reach Postgres. `GET /api/v1/up` answers without touching the database, so it also works on previews, which have no database.
 
@@ -48,8 +48,8 @@ A rename is an expand and a contract: add the new column, keep both in sync with
 Create every new migration with the script:
 
 ```bash
-npm run db:make -- add_space_tags                 # apps/api/db/migrations/<timestamp>_add_space_tags.js
-npm run db:make -- drop_space_tags --next-deploy  # apps/api/db/migrations/next-deploy/<timestamp>_drop_space_tags.js
+bun run db:make add_space_tags                    # apps/api/db/migrations/<timestamp>_add_space_tags.js
+bun run db:make drop_space_tags --next-deploy     # apps/api/db/migrations/next-deploy/<timestamp>_drop_space_tags.js
 ```
 
 - The name is lowercase snake_case and starts with what it does: `add_`, `drop_`, `rename_`, `backfill_`.
@@ -60,7 +60,7 @@ npm run db:make -- drop_space_tags --next-deploy  # apps/api/db/migrations/next-
 ### Other rules
 
 - Keep migrations fast. They run inside the build, while live traffic uses the same tables. Backfill large tables in batches, or from a job after the deploy.
-- Every migration has a `down` that works. Check it locally: `npm run db:migrate`, then `npm run db:rollback` (undoes the last batch), then `npm run db:migrate` again. Never run `down` against production.
+- Every migration has a `down` that works. Check it locally: `bun run db:migrate`, then `bun run db:rollback` (undoes the last batch), then `bun run db:migrate` again. Never run `down` against production.
 - Put sample data in `apps/api/db/seeds/`, not in migrations. A migration only inserts rows the app can't work without.
 
 ## Environment variables
@@ -100,7 +100,7 @@ It stays in the repo instead of being fetched at build time: Cupid publishes no 
 To update it, find a successful "Deploy to GitHub Pages" run on Cupid's Actions page and run:
 
 ```bash
-npm run cupid:update -w @hackclub/spaces-web -- <run-id>
+bun run --cwd apps/web cupid:update <run-id>
 ```
 
 It needs the GitHub CLI (`gh`), signed in. It replaces the folder, rewrites `CUPID_VERSION` and updates the commit shown for LÖVE spaces in `apps/api/src/modules/spaces/types/love2d.js`.

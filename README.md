@@ -14,15 +14,15 @@ The website and the API deploy to Vercel from this repo. Every space is a [Verce
 
 ## Running it locally
 
-You need Node.js 24, PostgreSQL (or Docker, to use the included `docker-compose.yml`), and a separate Vercel project to create sandboxes in.
+You need Node.js 24, Bun, PostgreSQL (or Docker, to use the included `docker-compose.yml`), and a separate Vercel project to create sandboxes in.
 
 ```bash
 cp .env.example .env   # then fill it in
 docker compose up -d   # optional: a local PostgreSQL
-npm install
-npm run db:migrate
-npm run db:seed        # sample users, spaces and roles
-npm run dev            # API on http://localhost:3000, website on http://localhost:5173
+bun install
+bun run db:migrate
+bun run db:seed        # sample users, spaces and roles
+bun run dev            # API on http://localhost:3000, website on http://localhost:5173
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the details: signing in as a sample user, running the tests, and the code style.
@@ -40,11 +40,11 @@ npm run dev            # API on http://localhost:3000, website on http://localho
 
 | Command                                                   | What it does                                      |
 | --------------------------------------------------------- | ------------------------------------------------- |
-| `npm run dev`                                             | Migrate, then run the API and website with reload |
-| `npm test`                                                | Run the API and website tests                     |
-| `npm run lint`, `npm run format`, `npm run typecheck`     | Check and format the code                         |
-| `npm run build`                                           | Build the website                                 |
-| `npm run db:migrate`, `db:rollback`, `db:seed`, `db:make` | Manage the database                               |
+| `bun run dev`                                             | Migrate, then run the API and website with reload |
+| `bun run test`                                            | Run the API and website tests                     |
+| `bun run lint`, `bun run format`, `bun run typecheck`     | Check and format the code                         |
+| `bun run build`                                           | Build the website                                 |
+| `bun run db:migrate`, `db:rollback`, `db:seed`, `db:make` | Manage the database                               |
 
 ## More
 

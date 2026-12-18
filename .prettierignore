@@ -1,4 +1,4 @@
-package-lock.json
+bun.lock
 apps/web/public/love/
 apps/space-runtime/images/
 apps/web/src/lib/api/schema.d.ts

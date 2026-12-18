@@ -13,7 +13,7 @@ const REQUIRED_FILES = ['index.html', 'export.html', 'love.wasm', 'love.mjs', 'f
 
 const runId = process.argv[2];
 if (!/^\d+$/.test(runId ?? '')) {
-  console.error('Usage: npm run cupid:update -w @hackclub/spaces-web -- <run-id>');
+  console.error('Usage: bun run --cwd apps/web cupid:update <run-id>');
   console.error(
     `The run id is in the URL of a successful "Deploy to GitHub Pages" run on https://github.com/${REPO}/actions`,
   );
@@ -52,7 +52,7 @@ try {
       `Source commit: ${commit}`,
       `Taken from the GitHub Pages artifact of workflow run ${runId}.`,
       `love.wasm SHA-256: ${wasmHash}`,
-      'To update: npm run cupid:update -w @hackclub/spaces-web -- <run-id>',
+      'To update: bun run --cwd apps/web cupid:update <run-id>',
       '',
     ].join('\n'),
   );

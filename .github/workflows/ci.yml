@@ -21,13 +21,15 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm audit --audit-level=high
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run api:types:check
-      - run: npm run typecheck
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun audit --audit-level=high
+      - run: bun run lint
+      - run: bun run format:check
+      - run: bun run api:types:check
+      - run: bun run typecheck
 
   test:
     name: Tests and migrations
@@ -53,17 +55,19 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
       - name: Migrate an empty database up, down and up again, the way production builds do
         working-directory: apps/api
         env:
           PG_CONNECTION_STRING: postgres://postgres:postgres@localhost:5432/postgres
         run: |
-          npx knex migrate:latest
-          npx knex migrate:rollback --all
-          npx knex migrate:latest
-      - run: npm test
+          bunx knex migrate:latest
+          bunx knex migrate:rollback --all
+          bunx knex migrate:latest
+      - run: bun run test
 
   build:
     name: Builds
@@ -73,10 +77,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
       - name: Build the website
-        run: npm run build
+        run: bun run build
       - name: Load the API and every file it reads at startup
         env:
           PG_CONNECTION_STRING: postgres://localhost:5432/unused
@@ -90,7 +96,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -w @hackclub/spaces-web
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+        working-directory: apps/web
+      - run: bun run --cwd apps/web test:e2e

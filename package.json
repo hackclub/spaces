@@ -7,25 +7,26 @@
   "workspaces": [
     "apps/*"
   ],
+  "packageManager": "bun@1.4.0",
   "engines": {
     "node": "24.x"
   },
   "scripts": {
-    "dev": "npm run db:migrate && concurrently --names api,web \"npm run dev -w @hackclub/spaces-api\" \"npm run dev -w @hackclub/spaces-web\"",
-    "build": "npm run build -w @hackclub/spaces-web",
-    "start": "npm start -w @hackclub/spaces-api",
-    "test": "npm test --workspaces --if-present",
+    "dev": "bun run db:migrate && concurrently --names api,web \"bun run --cwd apps/api dev\" \"bun run --cwd apps/web dev\"",
+    "build": "bun run --cwd apps/web build",
+    "start": "bun run --cwd apps/api start",
+    "test": "bun run --cwd apps/api test && bun run --cwd apps/web test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "api:types": "npm run api:types -w @hackclub/spaces-web",
-    "api:types:check": "npm run api:types:check -w @hackclub/spaces-web",
-    "db:migrate": "npm run db:migrate -w @hackclub/spaces-api",
-    "db:rollback": "npm run db:rollback -w @hackclub/spaces-api",
-    "db:make": "npm run db:make -w @hackclub/spaces-api --",
-    "db:seed": "npm run db:seed -w @hackclub/spaces-api",
+    "typecheck": "bun run --cwd apps/api typecheck && bun run --cwd apps/web typecheck",
+    "api:types": "bun run --cwd apps/web api:types",
+    "api:types:check": "bun run --cwd apps/web api:types:check",
+    "db:migrate": "bun run --cwd apps/api db:migrate",
+    "db:rollback": "bun run --cwd apps/api db:rollback",
+    "db:make": "bun run --cwd apps/api db:make",
+    "db:seed": "bun run --cwd apps/api db:seed",
     "prepare": "node -e \"process.exit(process.env.CI ? 0 : 1)\" || simple-git-hooks"
   },
   "devDependencies": {
@@ -45,7 +46,7 @@
     "typescript": "6.0.3"
   },
   "simple-git-hooks": {
-    "pre-commit": "npx lint-staged"
+    "pre-commit": "bunx lint-staged"
   },
   "lint-staged": {
     "*.{js,mjs,svelte}": [
