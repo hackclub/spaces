@@ -10,9 +10,9 @@ import {
   openboxResetFiles,
 } from './shared.js';
 
-const GODOT_VERSION = '4.7.2';
+const GODOT_VERSION = '4.8';
 const GODOT_SHA512 =
-  '9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65';
+  '3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b';
 const GODOT_WAKATIME_VERSION = '2.0.1';
 const GODOT_WAKATIME_COMMIT = '87bfaba53afd6a3c05765a4d6ceb04e204e9be4d';
 
@@ -41,7 +41,7 @@ export default {
     selkiesBaseVersion(),
   ],
   build: {
-    tag: 'spaces-godot:4.7.2-10',
+    tag: 'spaces-godot:4.8-1',
     dockerfile: renderImageFile(new URL('../../../../../space-runtime/images/godot/Dockerfile', import.meta.url), {
       values: {
         BASE_IMAGE: SELKIES_IMAGE,
