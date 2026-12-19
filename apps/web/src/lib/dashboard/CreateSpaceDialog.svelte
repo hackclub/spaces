@@ -31,6 +31,8 @@
     onsettings,
   } = $props();
 
+  let offeredRegions = $derived(regions.filter((region) => region.offered));
+
   let newSpaceType = $state('code-server');
   let newSpaceName = $state('');
   let newSpaceRepo = $state('');
@@ -294,7 +296,7 @@
           </p>
         </div>
 
-        {#if regions.length > 1}
+        {#if offeredRegions.length > 1}
           <div class="form-group">
             <label class="form-label" for="spaceRegion">Server location</label>
             <select
@@ -305,7 +307,7 @@
               aria-describedby="spaceRegionHint"
             >
               <option value="">Automatic ({regionName(regions, suggestedRegion)})</option>
-              {#each regions as region (region.id)}
+              {#each offeredRegions as region (region.id)}
                 <option value={region.id}>{region.label} ({region.place})</option>
               {/each}
             </select>

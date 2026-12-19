@@ -1135,7 +1135,7 @@ export interface paths {
                                  * @description The region nearest to this request, used when a new space doesn't name one
                                  * @enum {unknown}
                                  */
-                                suggestedRegion: "iad1" | "arn1" | "bom1";
+                                suggestedRegion: "iad1" | "sfo1" | "fra1" | "bom1" | "syd1";
                             };
                         };
                     };
@@ -5571,17 +5571,19 @@ export interface components {
             /** @description Whether a current prebuilt template exists in `suggestedRegion`; always false for non-desktop types */
             ready: boolean;
             /** @description The regions with a current prebuilt template; always empty for non-desktop types */
-            readyRegions: ("iad1" | "arn1" | "bom1")[];
+            readyRegions: ("iad1" | "sfo1" | "fra1" | "arn1" | "bom1" | "syd1")[];
             /** @description The main tool's version, from the type's config or its template, or null when unknown */
             version: string | null;
         };
         Region: {
             /** @enum {unknown} */
-            id: "iad1" | "arn1" | "bom1";
+            id: "iad1" | "sfo1" | "fra1" | "arn1" | "bom1" | "syd1";
             /** @description A short name such as `US East` */
             label: string;
             /** @description The city the region is in, such as `Washington, D.C.` */
             place: string;
+            /** @description Whether new spaces can be created here; a region no longer offered still runs the spaces already in it */
+            offered: boolean;
         };
         SpaceLifecycleResult: {
             spaceId: number;
@@ -6347,7 +6349,7 @@ export interface components {
              * @description The region this template is stored in; each region keeps its own
              * @enum {unknown}
              */
-            region: "iad1" | "arn1" | "bom1";
+            region: "iad1" | "sfo1" | "fra1" | "arn1" | "bom1" | "syd1";
             label: string;
             /** @description Image or build tag the template should be built from */
             source: string;
@@ -6376,7 +6378,7 @@ export interface components {
         };
         AdminRegionTemplate: {
             /** @enum {unknown} */
-            region: "iad1" | "arn1" | "bom1";
+            region: "iad1" | "sfo1" | "fra1" | "arn1" | "bom1" | "syd1";
             current: boolean;
             /** Format: date-time */
             builtAt: string | null;
@@ -6469,7 +6471,7 @@ export interface components {
             ok: true;
             type: string;
             /** @enum {unknown} */
-            region: "iad1" | "arn1" | "bom1";
+            region: "iad1" | "sfo1" | "fra1" | "arn1" | "bom1" | "syd1";
             source: string;
             snapshotId: string;
             /** @description Snapshot size in bytes */
@@ -6669,10 +6671,10 @@ export interface components {
                     /** @description A GitHub repo to clone, for types whose `repo` is true. VS Code opens it as the workspace; Godot clones it into the home folder and lists it in the Project Manager. */
                     repo?: string | null;
                     /**
-                     * @description Where the space runs, an `id` from GET /spaces/types `regions`. Left out, the nearest region to the request is used. A space stays in its region.
+                     * @description Where the space runs, the `id` of an offered region from GET /spaces/types `regions`. Left out, the nearest region to the request is used. A space stays in its region.
                      * @enum {unknown}
                      */
-                    region?: "iad1" | "arn1" | "bom1";
+                    region?: "iad1" | "sfo1" | "fra1" | "bom1" | "syd1";
                 };
             };
         };

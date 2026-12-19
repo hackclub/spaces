@@ -8,7 +8,7 @@ import { purgeVerificationCodes } from '../auth/verification.service.js';
 import { applyRetention } from '../admin/retention.service.js';
 import { stopEndedEventSpaces } from '../events/access-end.service.js';
 import { buildTemplate, rebuildTemplates } from '../spaces/templates.service.js';
-import { isRegion } from '../spaces/regions.js';
+import { isOfferedRegion } from '../spaces/regions.js';
 import { spaceConfigs } from '../spaces/catalog.js';
 import { syncSpacesActivity, typeDeletedSpacesActivity } from '../hackatime/activity.service.js';
 import { syncSlackProfiles } from '../users/slack-profile.service.js';
@@ -45,7 +45,7 @@ router.get('/templates', requireCronSecret, async (req, res) => {
 router.get('/templates/build', requireCronSecret, async (req, res) => {
   const type = String(req.query.type ?? '');
   const region = String(req.query.region ?? '');
-  if (spaceConfigs[type]?.kind !== 'gui' || !isRegion(region)) {
+  if (spaceConfigs[type]?.kind !== 'gui' || !isOfferedRegion(region)) {
     throw new BadRequest('Give a desktop space type and a region');
   }
   res.status(200).json({ success: true, data: await buildTemplate(type, spaceConfigs[type], region) });

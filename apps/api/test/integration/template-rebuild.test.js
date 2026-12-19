@@ -27,26 +27,26 @@ describe('template rebuilds', { skip: needsDatabase }, () => {
     const calls = [];
     const build = async (type, region) => {
       calls.push(`${type}@${region}`);
-      if (type === 'kicad' && region === regions.REGION_IDS[0]) throw new Error('the kicad build failed');
+      if (type === 'kicad' && region === regions.OFFERED_REGION_IDS[0]) throw new Error('the kicad build failed');
       return { type, region, snapshotId: `snap_${type}_${region}` };
     };
     const results = await templates.rebuildTemplates(catalog.spaceConfigs, { force: true, only: 'kicad', build });
 
     assert.deepEqual(
       calls.sort(),
-      regions.REGION_IDS.map((region) => `kicad@${region}`),
+      regions.OFFERED_REGION_IDS.map((region) => `kicad@${region}`),
     );
-    assert.equal(results.length, regions.REGION_IDS.length);
+    assert.equal(results.length, regions.OFFERED_REGION_IDS.length);
     assert.deepEqual(
       results.find((result) => !result.ok),
       {
         ok: false,
         type: 'kicad',
-        region: regions.REGION_IDS[0],
+        region: regions.OFFERED_REGION_IDS[0],
         error: 'the kicad build failed',
       },
     );
-    assert.equal(results.filter((result) => result.ok).length, regions.REGION_IDS.length - 1);
+    assert.equal(results.filter((result) => result.ok).length, regions.OFFERED_REGION_IDS.length - 1);
   });
 
   test('the single-build endpoint needs the cron secret and a desktop type in a known region', async () => {

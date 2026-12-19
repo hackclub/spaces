@@ -2,7 +2,7 @@ import pg from '../../lib/db.js';
 import { buildTemplateSnapshot, deleteSnapshot } from '../../integrations/vercel-sandbox.js';
 import { logger } from '../../lib/logger.js';
 import { config as appConfig } from '../../lib/config.js';
-import { DEFAULT_REGION, REGION_IDS } from './regions.js';
+import { DEFAULT_REGION, OFFERED_REGION_IDS } from './regions.js';
 import { betaOverrides } from './type-settings.repo.js';
 
 const TEMPLATE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -40,7 +40,7 @@ export const readyTemplateRegions = async (configs) => {
 export const appVersion = (version) => (version ? String(version).replace(/-ls\d+$/, '') : null);
 
 const newestCurrent = (templates, type, config) =>
-  [DEFAULT_REGION, ...REGION_IDS.filter((region) => region !== DEFAULT_REGION)]
+  [DEFAULT_REGION, ...OFFERED_REGION_IDS.filter((region) => region !== DEFAULT_REGION)]
     .map((region) => templates.get(keyOf(type, region)))
     .find((template) => isCurrent(template, config) && template.version);
 
@@ -66,7 +66,7 @@ export const listTemplates = async (configs) => {
   const templates = await templatesByKey();
 
   return guiTypes(configs).flatMap(([type, config]) =>
-    REGION_IDS.map((region) => {
+    OFFERED_REGION_IDS.map((region) => {
       const template = templates.get(keyOf(type, region));
       return {
         type,
@@ -87,7 +87,7 @@ export const listSpaceTypes = async (configs) => {
   return Object.entries(configs).map(([type, config]) => {
     const gui = config.kind === 'gui';
     const regional = gui
-      ? REGION_IDS.map((region) => describeTemplate(templates.get(keyOf(type, region)), config, region))
+      ? OFFERED_REGION_IDS.map((region) => describeTemplate(templates.get(keyOf(type, region)), config, region))
       : [];
     const versionSource = gui ? newestCurrent(templates, type, config) : null;
     const builtTimes = regional.map((template) => template.builtAt).filter(Boolean);
@@ -148,7 +148,9 @@ export const buildTemplate = async (type, config, region) => {
 };
 
 const removeUnusedTemplates = async (configs, templates) => {
-  const unused = templates.filter((item) => configs[item.type]?.kind !== 'gui' || !REGION_IDS.includes(item.region));
+  const unused = templates.filter(
+    (item) => configs[item.type]?.kind !== 'gui' || !OFFERED_REGION_IDS.includes(item.region),
+  );
   for (const template of unused) {
     try {
       await deleteSnapshot(template.snapshot_id);
@@ -202,7 +204,7 @@ export const rebuildTemplates = async (
   const byKey = new Map(templates.map((template) => [keyOf(template.type, template.region), template]));
   const due = guiTypes(configs)
     .filter(([type]) => !only || type === only)
-    .flatMap(([type, config]) => REGION_IDS.map((region) => [type, config, region]))
+    .flatMap(([type, config]) => OFFERED_REGION_IDS.map((region) => [type, config, region]))
     .filter(([type, config, region]) => force || !isFresh(byKey.get(keyOf(type, region)), config));
 
   const results = await Promise.allSettled(due.map(([type, , region]) => build(type, region)));

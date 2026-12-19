@@ -21,16 +21,29 @@ describe('space regions', { skip: needsDatabase }, () => {
 
   after(() => stop?.());
 
-  test('the space types list suggests the region nearest to the request and lists all three', async () => {
+  test('the space types list suggests the region nearest to the request and lists every region', async () => {
     const cookie = await api.signIn(await api.createUser());
 
     const fromUs = await request('GET', '/spaces/types', { cookie, headers: { 'x-vercel-ip-continent': 'NA' } });
     assert.equal(fromUs.status, 200);
     assert.equal(fromUs.body.data.suggestedRegion, 'iad1');
     assert.deepEqual(
-      fromUs.body.data.regions.map((region) => region.id),
-      ['iad1', 'arn1', 'bom1'],
+      fromUs.body.data.regions.map((region) => [region.id, region.offered]),
+      [
+        ['iad1', true],
+        ['sfo1', true],
+        ['fra1', true],
+        ['arn1', false],
+        ['bom1', true],
+        ['syd1', true],
+      ],
     );
+
+    const fromCalifornia = await request('GET', '/spaces/types', {
+      cookie,
+      headers: { 'x-vercel-ip-continent': 'NA', 'x-vercel-ip-latitude': '34.05', 'x-vercel-ip-longitude': '-118.24' },
+    });
+    assert.equal(fromCalifornia.body.data.suggestedRegion, 'sfo1');
 
     const fromIndia = await request('GET', '/spaces/types', {
       cookie,
@@ -39,14 +52,14 @@ describe('space regions', { skip: needsDatabase }, () => {
     assert.equal(fromIndia.body.data.suggestedRegion, 'bom1');
 
     const unknown = await request('GET', '/spaces/types', { cookie });
-    assert.equal(unknown.body.data.suggestedRegion, 'arn1');
+    assert.equal(unknown.body.data.suggestedRegion, 'fra1');
   });
 
   test('creating a space in a region that is not offered is refused before anything is set up', async () => {
     const cookie = await api.signIn(await api.createUser());
     const response = await request('POST', '/spaces', {
       cookie,
-      body: { type: 'code-server', name: 'robot', region: 'sfo1' },
+      body: { type: 'code-server', name: 'robot', region: 'arn1' },
     });
     assert.equal(response.status, 400);
     assert.equal(

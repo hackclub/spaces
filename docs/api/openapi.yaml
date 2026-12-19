@@ -748,7 +748,7 @@ paths:
                         items:
                           $ref: '#/components/schemas/Region'
                       suggestedRegion:
-                        enum: [iad1, arn1, bom1]
+                        enum: [iad1, sfo1, fra1, bom1, syd1]
                         description: The region nearest to this request, used when a new space doesn't name one
         '401': { $ref: '#/components/responses/Unauthorized' }
   /spaces/{spaceId}:
@@ -3329,7 +3329,7 @@ components:
         readyRegions:
           type: array
           items:
-            enum: [iad1, arn1, bom1]
+            enum: [iad1, sfo1, fra1, arn1, bom1, syd1]
           description: The regions with a current prebuilt template; always empty for non-desktop types
         version:
           type:
@@ -3342,15 +3342,19 @@ components:
         - id
         - label
         - place
+        - offered
       properties:
         id:
-          enum: [iad1, arn1, bom1]
+          enum: [iad1, sfo1, fra1, arn1, bom1, syd1]
         label:
           type: string
           description: A short name such as `US East`
         place:
           type: string
           description: The city the region is in, such as `Washington, D.C.`
+        offered:
+          type: boolean
+          description: Whether new spaces can be created here; a region no longer offered still runs the spaces already in it
     SpaceLifecycleResult:
       type: object
       required:
@@ -5072,7 +5076,7 @@ components:
           type: string
           description: Space type key
         region:
-          enum: [iad1, arn1, bom1]
+          enum: [iad1, sfo1, fra1, arn1, bom1, syd1]
           description: The region this template is stored in; each region keeps its own
         label:
           type: string
@@ -5150,7 +5154,7 @@ components:
         - version
       properties:
         region:
-          enum: [iad1, arn1, bom1]
+          enum: [iad1, sfo1, fra1, arn1, bom1, syd1]
         current:
           type: boolean
         builtAt:
@@ -5320,7 +5324,7 @@ components:
         type:
           type: string
         region:
-          enum: [iad1, arn1, bom1]
+          enum: [iad1, sfo1, fra1, arn1, bom1, syd1]
         source:
           type: string
         snapshotId:
@@ -5531,8 +5535,8 @@ components:
                 type: [string, 'null']
                 description: A GitHub repo to clone, for types whose `repo` is true. VS Code opens it as the workspace; Godot clones it into the home folder and lists it in the Project Manager.
               region:
-                enum: [iad1, arn1, bom1]
-                description: Where the space runs, an `id` from GET /spaces/types `regions`. Left out, the nearest region to the request is used. A space stays in its region.
+                enum: [iad1, sfo1, fra1, bom1, syd1]
+                description: Where the space runs, the `id` of an offered region from GET /spaces/types `regions`. Left out, the nearest region to the request is used. A space stays in its region.
     Rename:
       required: true
       content:

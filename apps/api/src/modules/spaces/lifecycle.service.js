@@ -45,7 +45,7 @@ import { findSpaceById } from './spaces.repo.js';
 import { RESERVATION_MS, lockUserSpaces, isBusy, busyError, claimSpace, releaseSpace } from './transitions.js';
 import { logger } from '../../lib/logger.js';
 import { editorThemeFor } from '../users/editor-themes.js';
-import { DEFAULT_REGION, REGIONS, REGION_IDS, isRegion } from './regions.js';
+import { DEFAULT_REGION, REGIONS, OFFERED_REGION_IDS, isOfferedRegion } from './regions.js';
 
 export const startSpaceApp = async (sandbox, space, password, { alongside = null } = {}) => {
   const config = configFor(space.type);
@@ -212,8 +212,8 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
     throw new BadRequest('Missing space type');
   }
 
-  if (!isRegion(region)) {
-    throw new BadRequest('Unknown server location', { data: { regions: REGION_IDS } });
+  if (!isOfferedRegion(region)) {
+    throw new BadRequest('Unknown server location', { data: { regions: OFFERED_REGION_IDS } });
   }
 
   const user = { ...actor };
