@@ -74,6 +74,24 @@ export const getSandboxStats = async () => {
   };
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const findOrphanSnapshots = async ({ keep = new Set(), minAgeMs = DAY_MS, now = Date.now() } = {}) => {
+  const [sandboxes, snapshots] = await Promise.all([
+    Sandbox.list({ ...credentials() }).then((result) => result.toArray()),
+    Snapshot.list({ ...credentials() }).then((result) => result.toArray()),
+  ]);
+  const inUse = new Set([...keep, ...sandboxes.map((sandbox) => sandbox.currentSnapshotId).filter(Boolean)]);
+  const parents = new Map(snapshots.map((snapshot) => [snapshot.id, snapshot.parentId]));
+  for (const id of inUse) {
+    const parent = parents.get(id);
+    if (parent) inUse.add(parent);
+  }
+  return snapshots.filter(
+    (snapshot) => snapshot.status === 'created' && !inUse.has(snapshot.id) && now - snapshot.createdAt >= minAgeMs,
+  );
+};
+
 export const matchSessionTimeout = async (sandbox) => {
   if (sandbox.timeout === SESSION_TIMEOUT_MS) return false;
   try {

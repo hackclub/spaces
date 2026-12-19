@@ -101,7 +101,7 @@ const createGuiSandbox = async (sandboxName, type, config, region) => {
     } catch (err) {
       logger.error(`Failed to create ${sandboxName} from the ${type} template, falling back`, { err });
       const leftover = await findSandbox(sandboxName).catch(() => null);
-      await leftover?.delete().catch(() => {});
+      await leftover?.delete({ deleteOrphanSnapshots: true }).catch(() => {});
     }
   }
 
@@ -128,7 +128,7 @@ const removeStalePlaceholders = async (user) => {
   for (const { sandbox_name: name } of stale) {
     if (!name) continue;
     const leftover = await findSandbox(name).catch(() => null);
-    await leftover?.delete().catch((err) => {
+    await leftover?.delete({ deleteOrphanSnapshots: true }).catch((err) => {
       logger.error(`Failed to clean up stale sandbox ${name}`, { err });
     });
   }
@@ -332,7 +332,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
     logger.error('Sandbox error', { err });
 
     if (sandbox) {
-      await sandbox.delete().catch((deleteErr) => {
+      await sandbox.delete({ deleteOrphanSnapshots: true }).catch((deleteErr) => {
         logger.error(`Failed to clean up sandbox ${sandboxName}`, { err: deleteErr });
       });
     }
@@ -516,7 +516,7 @@ const removeSpace = async (found) => {
   try {
     const sandbox = await findSandbox(space.sandbox_name);
     if (sandbox) {
-      await sandbox.delete();
+      await sandbox.delete({ deleteOrphanSnapshots: true });
     }
 
     await recordRunStop(space.id, 'deleted');

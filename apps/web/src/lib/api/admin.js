@@ -21,6 +21,10 @@ export const getStats = (days) => unwrap(api.GET('/admin/stats', { params: { que
 /** @param {1 | 7 | 30} days */
 export const getUsage = (days) => unwrap(api.GET('/admin/usage', { params: { query: { days } } }));
 
+export const countOrphanSnapshots = () => unwrap(api.GET('/admin/orphan-snapshots'));
+
+export const deleteOrphanSnapshots = () => unwrap(api.POST('/admin/orphan-snapshots/delete'));
+
 export const getMeasurements = (days) => unwrap(api.GET('/admin/measurements', { params: { query: { days } } }));
 
 /**

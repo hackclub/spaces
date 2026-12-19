@@ -2104,6 +2104,60 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/orphan-snapshots:
+    get:
+      tags: [Admin]
+      summary: Count snapshots no sandbox or template uses
+      description: Snapshots left behind by spaces deleted before their snapshots were deleted with them. Snapshots younger than a day, a sandbox's current snapshot, template snapshots and the snapshots those build on are never counted.
+      x-permission: superadmin
+      responses:
+        '200':
+          description: How many orphan snapshots there are and how big they are
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [count, bytes]
+                    properties:
+                      count: { type: integer }
+                      bytes: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/orphan-snapshots/delete:
+    post:
+      tags: [Admin]
+      summary: Delete the snapshots no sandbox or template uses
+      description: Deletes for up to about 200 seconds; run it again while remaining is above 0.
+      x-permission: superadmin
+      responses:
+        '200':
+          description: What was deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [deleted, failed, bytes, remaining]
+                    properties:
+                      deleted: { type: integer }
+                      failed: { type: integer }
+                      bytes: { type: integer }
+                      remaining: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/hackatime/recalculate:
     post:
       tags: [Admin]

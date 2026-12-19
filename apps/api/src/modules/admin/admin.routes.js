@@ -21,6 +21,7 @@ import {
 import { getSandboxStats } from '../../integrations/vercel-sandbox.js';
 import { getUsage } from '../spaces/space-runs.repo.js';
 import { getMeasurements } from '../spaces/measurements.repo.js';
+import { countOrphanSnapshots, deleteOrphanSnapshots } from '../spaces/snapshots.service.js';
 import { getStats } from './stats.repo.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-log.repo.js';
 import { pseudonymizeAuditTrail } from './retention.service.js';
@@ -654,6 +655,16 @@ router.post(
     });
   },
 );
+
+router.get('/orphan-snapshots', requireSuperadmin, async (req, res) => {
+  res.status(200).json({ success: true, data: await countOrphanSnapshots() });
+});
+
+router.post('/orphan-snapshots/delete', requireSuperadmin, async (req, res) => {
+  const result = await deleteOrphanSnapshots();
+  await logAdminAction(req.user, 'snapshots.delete_orphans', { details: result });
+  res.status(200).json({ success: true, data: result });
+});
 
 const optionalFilter = (max) =>
   z

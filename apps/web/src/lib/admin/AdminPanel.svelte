@@ -396,7 +396,7 @@
       {/if}
 
       {#if activeTab === 'types' && can('templates.manage')}
-        <SpaceTypesTab canSetBeta={can('beta.manage')} />
+        <SpaceTypesTab canSetBeta={can('beta.manage')} canCleanSnapshots={Boolean(me?.is_superadmin)} />
       {/if}
 
       {#if activeTab === 'logs' && can('logs.view')}

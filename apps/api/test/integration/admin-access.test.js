@@ -38,6 +38,8 @@ const SUPERADMIN_ONLY = [
   ['POST', '/admin/users/:user/superadmin'],
   ['PUT', '/admin/users/:user/roles'],
   ['POST', '/admin/hackatime/recalculate'],
+  ['GET', '/admin/orphan-snapshots'],
+  ['POST', '/admin/orphan-snapshots/delete'],
   ['POST', '/admin/moderation/spaces/:space/hackatime-stats'],
 ];
 

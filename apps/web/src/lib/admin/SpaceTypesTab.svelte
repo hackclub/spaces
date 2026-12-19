@@ -1,17 +1,46 @@
 <script>
   import { onMount } from 'svelte';
   import { errorMessage } from '../api/client.js';
-  import { listSpaceTypes, setSpaceTypeBeta } from '../api/admin.js';
+  import { countOrphanSnapshots, deleteOrphanSnapshots, listSpaceTypes, setSpaceTypeBeta } from '../api/admin.js';
   import { confirmAction } from '../confirm.svelte.js';
   import { formatDateTime } from '../dates.js';
   import { templateRebuild, rebuildTemplate } from '../../stores/templateRebuild.svelte.js';
 
-  let { canSetBeta = false } = $props();
+  let { canSetBeta = false, canCleanSnapshots = false } = $props();
 
   let types = $state([]);
   let loading = $state(true);
   let error = $state('');
   let betaMessage = $state('');
+  let orphans = $state(null);
+  let orphanMessage = $state('');
+
+  async function loadOrphans() {
+    try {
+      orphans = (await countOrphanSnapshots()).data;
+    } catch (err) {
+      orphanMessage = errorMessage(err, "Couldn't count orphan snapshots.");
+    }
+  }
+
+  async function cleanOrphans() {
+    await confirmAction({
+      title: `Delete ${orphans.count} orphan ${orphans.count === 1 ? 'snapshot' : 'snapshots'}?`,
+      message: `They use ${formatBytes(orphans.bytes)}. No sandbox or template uses them: they were left behind by deleted spaces. This can't be undone.`,
+      confirmLabel: 'Delete',
+      busyLabel: 'Deleting...',
+      icon: 'warning',
+      action: async () => {
+        try {
+          const { deleted, failed, bytes, remaining } = (await deleteOrphanSnapshots()).data;
+          orphanMessage = `Deleted ${deleted} (${formatBytes(bytes)})${failed ? `, ${failed} failed` : ''}${remaining ? `, ${remaining} left: run it again` : ''}.`;
+          await loadOrphans();
+        } catch (err) {
+          throw new Error(errorMessage(err, 'Something went wrong. Try again in a moment.'), { cause: err });
+        }
+      },
+    });
+  }
 
   $effect(() => {
     if (templateRebuild.types) {
@@ -91,7 +120,10 @@
     });
   }
 
-  onMount(load);
+  onMount(() => {
+    load();
+    if (canCleanSnapshots) loadOrphans();
+  });
 </script>
 
 <section class="space-types">
@@ -127,6 +159,17 @@
         </span>
       {/if}
     </p>
+    {#if canCleanSnapshots && orphans}
+      <p class="storage-total">
+        <span class="storage-label">Orphan snapshots</span>
+        <strong>{orphans.count ? formatBytes(orphans.bytes) : 'None'}</strong>
+        {#if orphans.count}
+          <span class="sub">{orphans.count} left behind by deleted spaces</span>
+          <button class="btn btn-secondary btn-sm" onclick={cleanOrphans}>Delete them</button>
+        {/if}
+      </p>
+    {/if}
+    {#if orphanMessage}<p class="note result" role="status">{orphanMessage}</p>{/if}
     <div class="table-wrap">
       <table>
         <colgroup>
