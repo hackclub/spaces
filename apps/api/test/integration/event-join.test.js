@@ -122,7 +122,7 @@ describe('joining an event', { skip: needsDatabase }, () => {
     assert.equal((await request('POST', '/users/me/event', { body: { code: event.code } })).status, 401);
   });
 
-  test('entering the code holds a spot until joining, so a full event still lets that person in', async () => {
+  test('a hold lets its owner in even after the event fills, without taking a spot from anyone else', async () => {
     await api.pg('rate_limits').delete();
     const small = (
       await request('POST', '/admin/events', {
@@ -136,13 +136,23 @@ describe('joining an event', { skip: needsDatabase }, () => {
     assert.equal(first.status, 200);
     const { hold } = first.body.data;
     assert.match(hold, /^[0-9a-f]{64}$/);
-    assert.equal((await check({ reserve: true })).body.code, 'event_full');
-    assert.equal((await check({})).body.code, 'event_full');
+    const second = await check({ reserve: true });
+    assert.equal(second.status, 200);
+    assert.equal(second.body.data.hold, null);
+    assert.equal((await check({})).status, 200);
     assert.equal((await check({ reserve: true, hold })).body.data.hold, hold);
 
     const listed = (await request('GET', '/admin/events', { cookie: organizer })).body.data;
     const row = listed.find((item) => item.id === small.id);
     assert.deepEqual([row.attendees, row.holds], [0, 1]);
+
+    await request('POST', '/users/send', { body: { identifier: 'walk-in@example.com' } });
+    const walkIn = await request('POST', '/users/event/join', {
+      body: { code: small.code, email: 'walk-in@example.com', verificationCode: emailedCode('walk-in@example.com') },
+    });
+    assert.equal(walkIn.status, 201);
+    assert.equal((await check({})).body.code, 'event_full');
+    assert.equal((await check({ reserve: true })).body.code, 'event_full');
 
     await request('POST', '/users/send', { body: { identifier: 'held@example.com' } });
     const joined = await request('POST', '/users/event/join', {
@@ -151,7 +161,7 @@ describe('joining an event', { skip: needsDatabase }, () => {
     assert.equal(joined.status, 201);
     const after = (await request('GET', '/admin/events', { cookie: organizer })).body.data;
     const done = after.find((item) => item.id === small.id);
-    assert.deepEqual([done.attendees, done.holds], [1, 0]);
+    assert.deepEqual([done.attendees, done.holds], [2, 0]);
   });
 
   test("someone removed from an event loses access, can't rejoin with its code until allowed back, and it's all logged", async () => {
@@ -210,7 +220,7 @@ describe('joining an event', { skip: needsDatabase }, () => {
     const holds = await Promise.all(
       Array.from({ length: 6 }, () => request('POST', '/users/event', { body: { code: last.code, reserve: true } })),
     );
-    assert.equal(holds.filter((response) => response.status === 200).length, 1);
+    assert.equal(holds.filter((response) => response.body.data?.hold).length, 1);
     assert.equal((await api.pg('event_holds').where('event_id', last.id)).length, 1);
 
     await api.pg('event_holds').where('event_id', last.id).delete();
@@ -223,7 +233,7 @@ describe('joining an event', { skip: needsDatabase }, () => {
     assert.equal((await api.pg('event_attendees').where('event_id', last.id)).length, 1);
   });
 
-  test('a held spot frees up after 30 minutes', async () => {
+  test('a hold expires after 10 minutes', async () => {
     await api.pg('rate_limits').delete();
     const brief = (
       await request('POST', '/admin/events', {
@@ -233,12 +243,12 @@ describe('joining an event', { skip: needsDatabase }, () => {
     ).body.data;
     const check = (body) => request('POST', '/users/event', { body: { code: brief.code, ...body } });
     const { hold } = (await check({ reserve: true })).body.data;
-    assert.equal((await check({ reserve: true })).body.code, 'event_full');
+    assert.equal((await check({ reserve: true })).body.data.hold, null);
 
     await api
       .pg('event_holds')
       .where('event_id', brief.id)
-      .update({ created_at: new Date(Date.now() - 31 * 60 * 1000) });
+      .update({ created_at: new Date(Date.now() - 11 * 60 * 1000) });
     const again = await check({ reserve: true, hold });
     assert.equal(again.status, 200);
     assert.notEqual(again.body.data.hold, hold);

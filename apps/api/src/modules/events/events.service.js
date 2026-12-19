@@ -92,8 +92,7 @@ const removedFromEvent = () =>
     },
   );
 
-const hasRoom = async (event, db = pg) =>
-  (await attendeeCount(event.id, db)) + (await holdCount(event.id, db)) < event.maxPeople;
+const hasRoom = async (event, db = pg) => (await attendeeCount(event.id, db)) < event.maxPeople;
 
 const lockedTo = (event, work) =>
   pg.transaction(async (trx) => {

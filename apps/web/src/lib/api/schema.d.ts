@@ -159,7 +159,7 @@ export interface paths {
         put?: never;
         /**
          * Check an event code before joining with it
-         * @description Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once joined people and held spots reach its Max people. With `reserve`, an event with Max people also holds a spot for 10 minutes and answers with its `hold` token; sending that token back within 10 minutes keeps the same spot. Live holds can take at most a quarter of the event's spots (at least 2); past that, `hold` is null and the person can still join while a spot is free. Codes ignore case, spaces and dashes.
+         * @description Answers with the event's name when the code belongs to an active event that isn't full. Otherwise 403 with `code: event_inactive`, or `event_full` once joined people reach its Max people. With `reserve`, an event with Max people that isn't full also answers with a `hold` token, valid for 10 minutes: joining with it works even if the event fills in the meantime. Holds never take spots from people without one. At most a quarter of the event's spots (at least 1) can be held at once; past that, `hold` is null and the person can still join while a spot is free. Codes ignore case, spaces and dashes.
          */
         post: {
             parameters: {
@@ -6433,7 +6433,7 @@ export interface components {
         AdminEvent: components["schemas"]["Event"] & {
             /** @description People who joined with this event's code */
             attendees: number;
-            /** @description Spots held in the last 10 minutes by people who entered the code but haven't finished joining. They count toward Max people, and can take at most a quarter of them. */
+            /** @description Live holds from the last 10 minutes, by people who entered the code but haven't finished joining. They don't count toward Max people; at most a quarter of them (at least 1) can exist at once. */
             holds: number;
         };
         EventAttendee: {
