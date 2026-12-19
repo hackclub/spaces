@@ -29,6 +29,7 @@
     'hackatime.import': 'Imported old server Hackatime time',
     rebuild_templates: 'Rebuilt space type templates',
     'space_type.beta': 'Changed whether a space type is beta',
+    'space_type.prebuilt_image': 'Changed whether a space type starts from its prebuilt image',
     'event.create': 'Created event',
     'event.update': 'Edited event',
     'event.remove_attendee': 'Removed someone from an event',
@@ -138,6 +139,8 @@
         return `${d.name} (${d.code}), ${d.attendees ?? 0} ${d.attendees === 1 ? 'person' : 'people'} lost access${d.stopped ? `, ${d.stopped} running ${d.stopped === 1 ? 'space' : 'spaces'} stopped` : ''}`;
       case 'space_type.beta':
         return `${d.title ?? d.type}: ${d.to ? 'made beta' : 'launched for everyone'}`;
+      case 'space_type.prebuilt_image':
+        return `${d.title ?? d.type}: ${d.to ? `starts from ${d.image}` : 'installs everything when created'}`;
       case 'rebuild_templates':
         return (d.templates ?? [])
           .map((template) => {

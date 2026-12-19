@@ -3,7 +3,7 @@ import { buildTemplateSnapshot, deleteSnapshot } from '../../integrations/vercel
 import { logger } from '../../lib/logger.js';
 import { config as appConfig } from '../../lib/config.js';
 import { DEFAULT_REGION, OFFERED_REGION_IDS } from './regions.js';
-import { betaOverrides } from './type-settings.repo.js';
+import { betaOverrides, prebuiltImageTypes } from './type-settings.repo.js';
 
 const TEMPLATE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const TABLE = 'space_type_templates';
@@ -82,7 +82,7 @@ export const listTemplates = async (configs) => {
 };
 
 export const listSpaceTypes = async (configs) => {
-  const [templates, betas] = await Promise.all([templatesByKey(), betaOverrides()]);
+  const [templates, betas, imageTypes] = await Promise.all([templatesByKey(), betaOverrides(), prebuiltImageTypes()]);
 
   return Object.entries(configs).map(([type, config]) => {
     const gui = config.kind === 'gui';
@@ -97,6 +97,7 @@ export const listSpaceTypes = async (configs) => {
       category: config.category ?? 'Other',
       kind: config.kind,
       beta: betas.has(type) ? Boolean(betas.get(type)) : Boolean(config.beta),
+      prebuiltImage: config.prebuiltImage ? { image: config.prebuiltImage, enabled: imageTypes.has(type) } : null,
       source: gui ? templateSource(config) : null,
       versions: (config.versions ?? []).map((version) => ({
         name: version.name,

@@ -42,12 +42,12 @@ const TAG_HACKATIME_HOSTNAME =
 
 export const createSandbox = (
   name,
-  { port = CODE_SERVER_PORT, vcpus = VCPUS, snapshotId = null, region, failoverRegions = [] },
+  { port = CODE_SERVER_PORT, vcpus = VCPUS, snapshotId = null, image = SANDBOX_IMAGE, region, failoverRegions = [] },
 ) =>
   Sandbox.create({
     ...credentials(),
     name,
-    ...(snapshotId ? { source: { type: 'snapshot', snapshotId } } : { image: SANDBOX_IMAGE }),
+    ...(snapshotId ? { source: { type: 'snapshot', snapshotId } } : { image }),
     region,
     failoverRegions,
     ports: [port],

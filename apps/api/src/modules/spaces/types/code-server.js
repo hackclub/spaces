@@ -2,6 +2,7 @@ import { CODE_SERVER } from '../../../integrations/sandbox-tools.js';
 
 export default {
   kind: 'editor',
+  prebuiltImage: `code-server:${CODE_SERVER.version}`,
   category: 'Code',
   versions: [
     {

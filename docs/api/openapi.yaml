@@ -2370,6 +2370,52 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/space-types/{type}/prebuilt-image:
+    post:
+      tags: [Admin]
+      summary: Choose whether new spaces of a type start from its prebuilt image
+      description: Only for types with a prebuilt image (VS Code). On, new spaces boot from the image the Space images workflow builds, so code-server is already installed; if that fails they fall back to installing everything. Spaces people already have are not affected.
+      x-permission: templates.manage
+      parameters:
+        - name: type
+          in: path
+          required: true
+          description: Space type key
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Message and every space type with its new image setting
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminSpaceType'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/events:
     get:
       tags: [Admin]
@@ -5275,6 +5321,7 @@ components:
         - category
         - kind
         - beta
+        - prebuiltImage
         - source
         - versions
         - template
@@ -5294,6 +5341,15 @@ components:
             - web
         beta:
           type: boolean
+        prebuiltImage:
+          type: [object, 'null']
+          description: The image new spaces of this type can start from, and whether they do; null for types without one
+          required: [image, enabled]
+          properties:
+            image:
+              type: string
+            enabled:
+              type: boolean
         source:
           type:
             - string

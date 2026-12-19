@@ -9,7 +9,7 @@ import {
 } from '../roles/permissions.service.js';
 import { adminDeleteSpace, adminStopSpace } from '../spaces/lifecycle.service.js';
 import { spaceConfigs, isBeta } from '../spaces/catalog.js';
-import { betaOverrides, setTypeBeta } from '../spaces/type-settings.repo.js';
+import { betaOverrides, setTypeBeta, setTypePrebuiltImage, usesPrebuiltImage } from '../spaces/type-settings.repo.js';
 import { findSpaceById } from '../spaces/spaces.repo.js';
 import { listTemplates, rebuildTemplates, listSpaceTypes } from '../spaces/templates.service.js';
 import {
@@ -665,6 +665,35 @@ router.post('/orphan-snapshots/delete', requireSuperadmin, async (req, res) => {
   await logAdminAction(req.user, 'snapshots.delete_orphans', { details: result });
   res.status(200).json({ success: true, data: result });
 });
+
+router.post(
+  '/space-types/:type/prebuilt-image',
+  requirePermission('templates.manage'),
+  validate({ body: z.object({ enabled: flag('Enabled must be true or false') }) }),
+  async (req, res) => {
+    const { type } = req.params;
+    const config = Object.hasOwn(spaceConfigs, type) ? spaceConfigs[type] : null;
+    if (!config) throw new NotFound('Space type not found');
+    if (!config.prebuiltImage) throw new BadRequest('This space type has no prebuilt image');
+
+    const { enabled } = req.body;
+    const from = await usesPrebuiltImage(type);
+    if (from !== enabled) {
+      await setTypePrebuiltImage(type, enabled, { userId: req.user.id });
+      await logAdminAction(req.user, 'space_type.prebuilt_image', {
+        details: { type, title: config.title, image: config.prebuiltImage, from, to: enabled },
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: enabled
+        ? `New ${config.title} spaces now start from ${config.prebuiltImage}`
+        : `New ${config.title} spaces now install everything when created`,
+      data: await listSpaceTypes(spaceConfigs),
+    });
+  },
+);
 
 const optionalFilter = (max) =>
   z

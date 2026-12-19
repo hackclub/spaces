@@ -1,7 +1,13 @@
 <script>
   import { onMount } from 'svelte';
   import { errorMessage } from '../api/client.js';
-  import { countOrphanSnapshots, deleteOrphanSnapshots, listSpaceTypes, setSpaceTypeBeta } from '../api/admin.js';
+  import {
+    countOrphanSnapshots,
+    deleteOrphanSnapshots,
+    listSpaceTypes,
+    setSpaceTypeBeta,
+    setSpaceTypePrebuiltImage,
+  } from '../api/admin.js';
   import { confirmAction } from '../confirm.svelte.js';
   import { formatDateTime } from '../dates.js';
   import { templateRebuild, rebuildTemplate } from '../../stores/templateRebuild.svelte.js';
@@ -98,6 +104,28 @@
     } finally {
       loading = false;
     }
+  }
+
+  async function togglePrebuiltImage(item) {
+    const enabled = !item.prebuiltImage.enabled;
+    await confirmAction({
+      title: enabled ? `Start new ${item.title} spaces from the image?` : `Stop using the ${item.title} image?`,
+      message: enabled
+        ? `New ${item.title} spaces will boot from ${item.prebuiltImage.image}, which already has code-server installed. If that fails, they install everything as before. Spaces people already have don't change.`
+        : `New ${item.title} spaces will install everything when they're created, as before. Spaces people already have don't change.`,
+      confirmLabel: enabled ? 'Use the image' : 'Stop using it',
+      busyLabel: 'Saving...',
+      icon: 'warning',
+      action: async () => {
+        try {
+          const result = await setSpaceTypePrebuiltImage(item.type, enabled);
+          types = result.data;
+          betaMessage = result.message;
+        } catch (err) {
+          throw new Error(errorMessage(err, 'Something went wrong. Try again in a moment.'), { cause: err });
+        }
+      },
+    });
   }
 
   async function toggleBeta(item) {
@@ -255,6 +283,11 @@
                   <span class:ok={item.template.current} class="status">{templateStatus(item.template)}</span>
                   <span class="sub">Built {formatDateTime(item.template.builtAt)}</span>
                   <span class="sub">{formatBytes(item.template.sizeBytes)}</span>
+                {:else if item.prebuiltImage}
+                  <span class:ok={item.prebuiltImage.enabled} class="status">
+                    {item.prebuiltImage.enabled ? 'Prebuilt image' : 'Installs fresh each time'}
+                  </span>
+                  <span class="sub">{item.prebuiltImage.image}{item.prebuiltImage.enabled ? '' : ' is off'}</span>
                 {:else}
                   <span class="sub">No template, installs fresh each time</span>
                 {/if}
@@ -268,6 +301,11 @@
                       disabled={templateRebuild.running !== ''}
                     >
                       {templateRebuild.running === item.type ? 'Rebuilding...' : 'Rebuild'}
+                    </button>
+                  {/if}
+                  {#if item.prebuiltImage}
+                    <button class="btn btn-secondary btn-sm" onclick={() => togglePrebuiltImage(item)}>
+                      {item.prebuiltImage.enabled ? 'Stop using the image' : 'Use prebuilt image'}
                     </button>
                   {/if}
                   {#if canSetBeta}

@@ -28,7 +28,7 @@ import {
   clearHackatimeKey,
 } from '../../integrations/vercel-sandbox.js';
 import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
-import { betaOverrides } from './type-settings.repo.js';
+import { betaOverrides, usesPrebuiltImage } from './type-settings.repo.js';
 import { requireSpaceAccess } from './access.service.js';
 import { syncSpaceGithub, signSpaceOut } from './space-github.service.js';
 import { currentGithubLogin } from '../oauth/github.service.js';
@@ -105,6 +105,22 @@ const createGuiSandbox = async (sandboxName, type, config, region) => {
     }
   }
 
+  return createSandbox(sandboxName, options);
+};
+
+const createEditorSandbox = async (sandboxName, type, config, region) => {
+  const options = placement(region);
+  const image =
+    config.prebuiltImage && (await usesPrebuiltImage(type).catch(() => false)) ? config.prebuiltImage : null;
+  if (image) {
+    try {
+      return await createSandbox(sandboxName, { ...options, image });
+    } catch (err) {
+      logger.error(`Failed to create ${sandboxName} from the ${type} image, falling back`, { err });
+      const leftover = await findSandbox(sandboxName).catch(() => null);
+      await leftover?.delete({ deleteOrphanSnapshots: true }).catch(() => {});
+    }
+  }
   return createSandbox(sandboxName, options);
 };
 
@@ -268,7 +284,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
   try {
     sandbox = isGui
       ? await createGuiSandbox(sandboxName, typeLower, config, region)
-      : await createSandbox(sandboxName, placement(region));
+      : await createEditorSandbox(sandboxName, typeLower, config, region);
 
     user.hackatime_api_key = await hackatimeKey;
     if (isEditor) {

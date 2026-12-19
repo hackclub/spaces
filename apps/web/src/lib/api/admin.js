@@ -192,5 +192,11 @@ export const listSpaceTypes = () => unwrap(api.GET('/admin/space-types'), 'Faile
 export const setSpaceTypeBeta = (type, beta) =>
   unwrap(api.POST('/admin/space-types/{type}/beta', { params: { path: { type } }, body: { beta } }), FALLBACK);
 
+export const setSpaceTypePrebuiltImage = (type, enabled) =>
+  unwrap(
+    api.POST('/admin/space-types/{type}/prebuilt-image', { params: { path: { type } }, body: { enabled } }),
+    FALLBACK,
+  );
+
 /** @param {string} [type] */
 export const rebuildTemplates = (type) => unwrap(api.POST('/admin/templates/rebuild', { body: type ? { type } : {} }));

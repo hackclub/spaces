@@ -3997,6 +3997,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/space-types/{type}/prebuilt-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose whether new spaces of a type start from its prebuilt image
+         * @description Only for types with a prebuilt image (VS Code). On, new spaces boot from the image the Space images workflow builds, so code-server is already installed; if that fails they fall back to installing everything. Spaces people already have are not affected.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Space type key */
+                    type: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Message and every space type with its new image setting */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["AdminSpaceType"][];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/events": {
         parameters: {
             query?: never;
@@ -6460,6 +6517,11 @@ export interface components {
             /** @enum {unknown} */
             kind: "editor" | "gui" | "web";
             beta: boolean;
+            /** @description The image new spaces of this type can start from, and whether they do; null for types without one */
+            prebuiltImage: {
+                image: string;
+                enabled: boolean;
+            } | null;
             /** @description Template source for desktop (gui) types, otherwise null */
             source: string | null;
             versions: components["schemas"]["AdminSpaceTypeVersion"][];
