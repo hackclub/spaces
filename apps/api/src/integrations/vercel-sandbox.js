@@ -59,10 +59,14 @@ export const createSandbox = (
     tags: { app: 'spaces' },
   });
 
+const LIST_PAGE_SIZE = 50;
+
 export const getSandboxStats = async () => {
   const [sandboxes, snapshots] = await Promise.all([
-    Sandbox.list({ ...credentials(), tags: { app: 'spaces' } }).then((result) => result.toArray()),
-    Snapshot.list({ ...credentials() }).then((result) => result.toArray()),
+    Sandbox.list({ ...credentials(), limit: LIST_PAGE_SIZE, tags: { app: 'spaces' } }).then((result) =>
+      result.toArray(),
+    ),
+    Snapshot.list({ ...credentials(), limit: LIST_PAGE_SIZE }).then((result) => result.toArray()),
   ]);
   const stored = snapshots.filter((snapshot) => snapshot.status === 'created');
 
@@ -78,8 +82,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const findOrphanSnapshots = async ({ keep = new Set(), minAgeMs = DAY_MS, now = Date.now() } = {}) => {
   const [sandboxes, snapshots] = await Promise.all([
-    Sandbox.list({ ...credentials() }).then((result) => result.toArray()),
-    Snapshot.list({ ...credentials() }).then((result) => result.toArray()),
+    Sandbox.list({ ...credentials(), limit: LIST_PAGE_SIZE }).then((result) => result.toArray()),
+    Snapshot.list({ ...credentials(), limit: LIST_PAGE_SIZE }).then((result) => result.toArray()),
   ]);
   const inUse = new Set([...keep, ...sandboxes.map((sandbox) => sandbox.currentSnapshotId).filter(Boolean)]);
   const parents = new Map(snapshots.map((snapshot) => [snapshot.id, snapshot.parentId]));

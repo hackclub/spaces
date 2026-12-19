@@ -14,12 +14,15 @@
   let betaMessage = $state('');
   let orphans = $state(null);
   let orphanMessage = $state('');
+  let orphanError = $state('');
 
   async function loadOrphans() {
+    orphans = null;
+    orphanError = '';
     try {
       orphans = (await countOrphanSnapshots()).data;
     } catch (err) {
-      orphanMessage = errorMessage(err, "Couldn't count orphan snapshots.");
+      orphanError = errorMessage(err, "Couldn't count orphan snapshots.");
     }
   }
 
@@ -34,7 +37,7 @@
         try {
           const { deleted, failed, bytes, remaining } = (await deleteOrphanSnapshots()).data;
           orphanMessage = `Deleted ${deleted} (${formatBytes(bytes)})${failed ? `, ${failed} failed` : ''}${remaining ? `, ${remaining} left: run it again` : ''}.`;
-          await loadOrphans();
+          loadOrphans();
         } catch (err) {
           throw new Error(errorMessage(err, 'Something went wrong. Try again in a moment.'), { cause: err });
         }
@@ -159,7 +162,14 @@
         </span>
       {/if}
     </p>
-    {#if canCleanSnapshots && orphans}
+    {#if canCleanSnapshots && orphanError}
+      <p class="note error">{orphanError}</p>
+    {:else if canCleanSnapshots && !orphans}
+      <p class="storage-total">
+        <span class="storage-label">Orphan snapshots</span>
+        <span class="sub">Counting, this takes a little while...</span>
+      </p>
+    {:else if canCleanSnapshots && orphans}
       <p class="storage-total">
         <span class="storage-label">Orphan snapshots</span>
         <strong>{orphans.count ? formatBytes(orphans.bytes) : 'None'}</strong>
