@@ -756,10 +756,11 @@ const runtimeIsCurrent = (sandbox, dir, version) =>
     .then((result) => result.exitCode === 0);
 
 const STAGE_RUNTIME_DIRS =
-  'rm -rf "$STAGE" && printf "%s\\n" "$DIRS" | while IFS= read -r dir; do mkdir -p "$STAGE/$dir"; done';
+  '[ -n "$STAGE" ] || { echo "the runtime folder is missing"; exit 1; }; rm -rf "$STAGE" && printf "%s\\n" "$DIRS" | while IFS= read -r dir; do mkdir -p "$STAGE/$dir"; done';
 
 const INSTALL_RUNTIME = [
   'set -e',
+  '[ -n "$DIR" ] && [ -n "$STAGE" ] || { echo "the runtime folders are missing"; exit 1; }',
   'trap \'rm -rf "$STAGE"\' EXIT',
   'rm -rf "$DIR.new" && mkdir -p "$DIR.new"',
   'cp -R "$STAGE"/. "$DIR.new"/',

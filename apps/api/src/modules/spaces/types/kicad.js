@@ -54,7 +54,7 @@ export default {
   prebuiltImage: `kicad-desktop:${KICAD_HACKATIME_VERSION}-3`,
   desktopImage: {
     repository: 'kicad-desktop',
-    dockerfile: `${DOCKERFILE}\nRUN apk add --no-cache nodejs\n`,
+    dockerfile: `${DOCKERFILE}\nRUN apk add --no-cache nodejs && printf 'Defaults always_set_home\\nDefaults !env_reset\\nDefaults !fqdn\\n' > /etc/sudoers.d/vercel-sandbox && chmod 440 /etc/sudoers.d/vercel-sandbox\n`,
   },
   env: { ...selkiesDesktopEnv(), RESTART_APP: 'true' },
   resetFiles: openboxResetFiles(),
