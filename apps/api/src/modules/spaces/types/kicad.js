@@ -12,6 +12,19 @@ import {
 const KICAD_HACKATIME_VERSION = '0.1.0';
 const image = (name) => new URL(`../../../../../space-runtime/images/kicad/${name}`, import.meta.url);
 
+const DOCKERFILE = renderImageFile(image('Dockerfile'), {
+  values: {
+    BASE_IMAGE: IMAGES.kicad,
+    WAKATIME_CLI_VERSION,
+    WAKATIME_CLI_SHA256,
+  },
+  files: {
+    tracker: image('kicad_hackatime.py'),
+    service: image('hackatime-service.sh'),
+    locks: image('clear-locks.sh'),
+  },
+});
+
 export default {
   kind: 'gui',
   category: 'PCB design',
@@ -36,18 +49,11 @@ export default {
   hackatime: true,
   build: {
     tag: `spaces-kicad-hackatime:${KICAD_HACKATIME_VERSION}-3`,
-    dockerfile: renderImageFile(image('Dockerfile'), {
-      values: {
-        BASE_IMAGE: IMAGES.kicad,
-        WAKATIME_CLI_VERSION,
-        WAKATIME_CLI_SHA256,
-      },
-      files: {
-        tracker: image('kicad_hackatime.py'),
-        service: image('hackatime-service.sh'),
-        locks: image('clear-locks.sh'),
-      },
-    }),
+    dockerfile: DOCKERFILE,
+  },
+  desktopImage: {
+    repository: 'kicad-desktop',
+    dockerfile: `${DOCKERFILE}\nRUN apk add --no-cache nodejs\n`,
   },
   env: { ...selkiesDesktopEnv(), RESTART_APP: 'true' },
   resetFiles: openboxResetFiles(),

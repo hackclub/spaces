@@ -64,14 +64,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Write the KiCad Dockerfile the templates use
+      - name: Write the KiCad desktop image Dockerfile
         id: kicad
         run: |
           mkdir -p "$RUNNER_TEMP/kicad"
           node --input-type=module -e "
             const fs = await import('node:fs');
             const { default: config } = await import('./apps/api/src/modules/spaces/types/kicad.js');
-            fs.writeFileSync(process.argv[1] + '/Dockerfile', config.build.dockerfile);
+            fs.writeFileSync(process.argv[1] + '/Dockerfile', config.desktopImage.dockerfile);
             console.log('tag=' + config.build.tag.split(':')[1]);
           " "$RUNNER_TEMP/kicad" >> "$GITHUB_OUTPUT"
       - uses: vercel/vcr-action/login@6888f841cb0d2255ef9dab40f068cba07234ef47 # v1.1.0
