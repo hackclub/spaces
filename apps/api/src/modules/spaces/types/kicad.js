@@ -51,6 +51,7 @@ export default {
     tag: `spaces-kicad-hackatime:${KICAD_HACKATIME_VERSION}-3`,
     dockerfile: DOCKERFILE,
   },
+  prebuiltImage: `kicad-desktop:${KICAD_HACKATIME_VERSION}-3`,
   desktopImage: {
     repository: 'kicad-desktop',
     dockerfile: `${DOCKERFILE}\nRUN apk add --no-cache nodejs\n`,

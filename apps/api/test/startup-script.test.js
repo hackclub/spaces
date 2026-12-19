@@ -36,7 +36,8 @@ test('a desktop space runs the startup script inside the app as its user', async
   const sandbox = fakeSandbox();
   await runStartupScript(sandbox, { desktop: true });
   const script = sandbox.commands[0].args.at(-1);
-  assert.match(script, /^docker exec -i -u abc -e HOME=\/config /);
+  assert.match(script, /docker exec -i -u abc -e HOME=\/config /);
+  assert.match(script, /sudo -u abc .*HOME=\/config bash -s/);
   assert.equal(sandbox.commands[0].sudo, true);
 });
 

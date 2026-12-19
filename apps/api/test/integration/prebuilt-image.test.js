@@ -32,10 +32,11 @@ describe('starting new spaces of a type from its prebuilt image', { skip: needsD
     const listed = (await request('GET', '/admin/space-types', { cookie: manager })).body.data;
     assert.match(vsCode(listed).prebuiltImage.image, /^code-server:\d+\.\d+\.\d+$/);
     assert.equal(vsCode(listed).prebuiltImage.enabled, false);
-    assert.equal(listed.find((type) => type.type === 'kicad').prebuiltImage, null);
+    assert.equal(listed.find((type) => type.type === 'blender').prebuiltImage, null);
+    assert.match(listed.find((type) => type.type === 'kicad').prebuiltImage.image, /^kicad-desktop:/);
 
     assert.equal((await setImage('code-server', true, await withPermissions(['beta.manage']))).status, 403);
-    assert.equal((await setImage('kicad', true)).status, 400);
+    assert.equal((await setImage('blender', true)).status, 400);
     assert.equal((await setImage('nope', true)).status, 404);
   });
 

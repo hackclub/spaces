@@ -688,7 +688,7 @@ router.post(
     res.status(200).json({
       success: true,
       message: enabled
-        ? `New ${config.title} spaces now start from ${config.prebuiltImage}`
+        ? `New ${config.title} spaces${config.kind === 'gui' ? ' made by people with beta access' : ''} now start from ${config.prebuiltImage}`
         : `New ${config.title} spaces now install everything when created`,
       data: await listSpaceTypes(spaceConfigs),
     });

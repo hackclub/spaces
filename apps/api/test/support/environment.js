@@ -76,6 +76,15 @@ const FakeSnapshot = {
   list: fake('Snapshot.list', () => ({ json: { snapshots: [] }, snapshots: [], toArray: async () => [] })),
 };
 
+const FakeDrive = {
+  getOrCreate: fake('Drive.getOrCreate', () => {
+    throw new Error('Vercel Drives are faked in tests, so no drive can be created');
+  }),
+  get: fake('Drive.get', () => {
+    throw notFound();
+  }),
+};
+
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 const localOnlyFetch = (realFetch) => (input, init) => {
@@ -134,5 +143,6 @@ export const useTestEnvironment = () => {
   mock.module(new URL('../../src/integrations/clubs-api.js', import.meta.url).href, { exports: fakeClubsApi });
   mock.module('airtable', { exports: { default: FakeAirtable } });
   mock.module('@vercel/sandbox', { exports: { Sandbox: FakeSandbox, Snapshot: FakeSnapshot } });
+  mock.module('@vercel/drives', { exports: { Drive: FakeDrive } });
   globalThis.fetch = localOnlyFetch(globalThis.fetch);
 };

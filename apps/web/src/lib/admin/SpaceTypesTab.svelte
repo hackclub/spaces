@@ -111,7 +111,9 @@
     await confirmAction({
       title: enabled ? `Start new ${item.title} spaces from the image?` : `Stop using the ${item.title} image?`,
       message: enabled
-        ? `New ${item.title} spaces will boot from ${item.prebuiltImage.image}, which already has code-server installed. If that fails, they install everything as before. Spaces people already have don't change.`
+        ? item.kind === 'gui'
+          ? `New ${item.title} spaces made by people with beta access will run straight from ${item.prebuiltImage.image}, with their files on a Drive instead of a saved machine. Everyone else, and spaces people already have, don't change.`
+          : `New ${item.title} spaces will boot from ${item.prebuiltImage.image}, which already has code-server installed. If that fails, they install everything as before. Spaces people already have don't change.`
         : `New ${item.title} spaces will install everything when they're created, as before. Spaces people already have don't change.`,
       confirmLabel: enabled ? 'Use the image' : 'Stop using it',
       busyLabel: 'Saving...',

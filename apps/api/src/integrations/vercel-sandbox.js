@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { Sandbox, Snapshot } from '@vercel/sandbox';
+import { Drive } from '@vercel/drives';
 import { createSpaceTicket } from '../lib/space-tickets.js';
 import { BadRequest } from '../lib/errors.js';
 import { config } from '../lib/config.js';
@@ -379,7 +380,14 @@ const SIGN_OUT_GITHUB = [
 
 const inDesktopApp = (script) =>
   [
-    `docker exec -i -u abc -e HOME=/config -e GITHUB_LOGIN_TOKEN -e GIT_NAME -e GIT_EMAIL ${GUI_CONTAINER} bash -s <<'SPACES_SCRIPT'`,
+    'as_desktop_user() {',
+    `  if command -v docker >/dev/null 2>&1 && docker inspect ${GUI_CONTAINER} >/dev/null 2>&1; then`,
+    `    docker exec -i -u abc -e HOME=/config -e GITHUB_LOGIN_TOKEN -e GIT_NAME -e GIT_EMAIL ${GUI_CONTAINER} bash -s`,
+    '  else',
+    '    sudo -u abc --preserve-env=GITHUB_LOGIN_TOKEN,GIT_NAME,GIT_EMAIL HOME=/config bash -s',
+    '  fi',
+    '}',
+    "as_desktop_user <<'SPACES_SCRIPT'",
     script,
     'SPACES_SCRIPT',
   ].join('\n');
@@ -907,6 +915,93 @@ const GUI_STREAM_ENV = {
   SELKIES_FRAMERATE: '30',
   SELKIES_VIDEO_STREAMING_MODE: 'true',
   SELKIES_USE_PAINT_OVER_QUALITY: 'true',
+};
+
+const IMAGE_DESKTOP_CONFIG = '/config';
+const DESKTOP_DRIVE_MAX_BYTES = 10 * 1024 ** 3;
+
+const notFound = (err) => err?.response?.status === 404 || err?.status === 404 || err?.statusCode === 404;
+
+export const createImageDesktop = async (name, { image, driveName, region, vcpus = GUI_VCPUS }) => {
+  const drive = await Drive.getOrCreate({
+    ...credentials(),
+    name: driveName,
+    region,
+    maxSize: DESKTOP_DRIVE_MAX_BYTES,
+  });
+  const sandbox = await Sandbox.create({
+    ...credentials(),
+    name,
+    image,
+    region,
+    failoverRegions: [],
+    mounts: { [IMAGE_DESKTOP_CONFIG]: drive },
+    ports: [GUI_PORT],
+    timeout: SESSION_TIMEOUT_MS,
+    resources: { vcpus },
+    persistent: false,
+    tags: { app: 'spaces' },
+  });
+  await run(
+    sandbox,
+    `mkdir -p ${SANDBOX_ROOT} && ln -sfn ${IMAGE_DESKTOP_CONFIG} ${GUI_CONFIG_PATH} && chown 1000:1000 ${IMAGE_DESKTOP_CONFIG}`,
+    { sudo: true },
+  );
+  return sandbox;
+};
+
+export const deleteDesktopDrive = async (driveName) => {
+  if (!driveName) return;
+  try {
+    const drive = await Drive.get({ ...credentials(), name: driveName });
+    await drive.delete();
+  } catch (err) {
+    if (!notFound(err)) throw err;
+  }
+};
+
+const IMAGE_DESKTOP_PORTS = {
+  CUSTOM_PORT: String(DESKTOP_TARGET_PORT),
+  CUSTOM_HTTPS_PORT: String(DESKTOP_TARGET_PORT + 1),
+};
+
+export const startImageDesktop = async (
+  sandbox,
+  { password, env: typeEnv = {}, resetFiles = [], alongside = null },
+) => {
+  await Promise.all([
+    installDesktopApp(sandbox).then(() =>
+      launchSpaceLogin(sandbox, {
+        port: GUI_PORT,
+        targetPort: DESKTOP_TARGET_PORT,
+        secret: password,
+        upstreamBasicAuth: true,
+      }),
+    ),
+    alongside,
+  ]);
+  const env = { ...GUI_STREAM_ENV, ...typeEnv, ...IMAGE_DESKTOP_PORTS };
+
+  await run(
+    sandbox,
+    [
+      ...resetFiles.map(
+        (file) =>
+          `dir=$(realpath -m "$(dirname "$CONFIG"/${JSON.stringify(file)})"); case "$dir/" in "$(realpath -m "$CONFIG")"/*) rm -f "$dir"/${JSON.stringify(file.split('/').pop())} ;; esac`,
+      ),
+      `pgrep -x s6-svscan >/dev/null || env -u SPACE_PASSWORD -u SPACE_TICKET -u CONFIG HOME=${IMAGE_DESKTOP_CONFIG} PUID=1000 PGID=1000 PASSWORD="$SPACE_PASSWORD" SELKIES_FILE_TRANSFERS=upload,download SELKIES_UI_SIDEBAR_SHOW_FILES=True setsid nohup unshare --pid --fork --mount-proc /init >/tmp/spaces-desktop.log 2>&1 </dev/null &`,
+      `for i in $(seq 1 120); do code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${DESKTOP_TARGET_PORT}/); [ "$code" != 000 ] && break; sleep 0.5; done`,
+      `[ "$code" = 401 ] || { echo "desktop answered $code without a password"; exit 2; }`,
+      `[ "$(curl -s -o /dev/null -w '%{http_code}' -u "${GUI_USERNAME}:$SPACE_PASSWORD" http://127.0.0.1:${DESKTOP_TARGET_PORT}/)" = 200 ] || { echo "desktop rejected the space password"; exit 3; }`,
+      ...spaceLoginChecks(GUI_PORT),
+    ].join('\n'),
+    {
+      env: { ...env, SPACE_PASSWORD: password, SPACE_TICKET: createSpaceTicket(password), CONFIG: GUI_CONFIG_PATH },
+      timeoutMs: 4 * MINUTE,
+    },
+  );
+
+  return sandbox.domain(GUI_PORT);
 };
 
 export const startGuiApp = async (

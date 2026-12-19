@@ -20,6 +20,9 @@ import {
   setUpEditor,
   runStartupScript,
   startGuiApp,
+  startImageDesktop,
+  createImageDesktop,
+  deleteDesktopDrive,
   startLoveApp,
   cloneGodotProject,
   ensureHackatime,
@@ -49,6 +52,9 @@ import { DEFAULT_REGION, REGIONS, OFFERED_REGION_IDS, isOfferedRegion } from './
 
 export const startSpaceApp = async (sandbox, space, password, { alongside = null } = {}) => {
   const config = configFor(space.type);
+  if (config?.kind === 'gui' && space.drive_name) {
+    return startImageDesktop(sandbox, { password, env: config.env, resetFiles: config.resetFiles, alongside });
+  }
   if (config?.kind === 'gui') {
     return startGuiApp(sandbox, {
       image: config.image,
@@ -108,6 +114,22 @@ const createGuiSandbox = async (sandboxName, type, config, region) => {
   return createSandbox(sandboxName, options);
 };
 
+const imageDesktopFor = (space, config) =>
+  createImageDesktop(space.sandbox_name, {
+    image: config.prebuiltImage,
+    driveName: space.drive_name,
+    region: space.region,
+    vcpus: config.vcpus ?? GUI_VCPUS,
+  });
+
+const replaceImageDesktop = async (space, config) => {
+  const old = await findSandbox(space.sandbox_name);
+  await old?.delete().catch((err) => {
+    logger.error(`Failed to remove the old machine of ${space.sandbox_name}`, { err });
+  });
+  return imageDesktopFor(space, config);
+};
+
 const createEditorSandbox = async (sandboxName, type, config, region) => {
   const options = placement(region);
   const image =
@@ -139,9 +161,12 @@ const removeStalePlaceholders = async (user) => {
     .where({ user_id: user.id, creating: true })
     .where((query) => query.whereNull('reserved_at').orWhere('reserved_at', '<', new Date(Date.now() - RESERVATION_MS)))
     .del()
-    .returning(['sandbox_name']);
+    .returning(['sandbox_name', 'drive_name']);
 
-  for (const { sandbox_name: name } of stale) {
+  for (const { sandbox_name: name, drive_name: driveName } of stale) {
+    await deleteDesktopDrive(driveName).catch((err) => {
+      logger.error(`Failed to clean up stale drive ${driveName}`, { err });
+    });
     if (!name) continue;
     const leftover = await findSandbox(name).catch(() => null);
     await leftover?.delete({ deleteOrphanSnapshots: true }).catch((err) => {
@@ -257,6 +282,10 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
   }
   const workspaceDir = isEditor ? editorWorkspaceDir(spaceName) : isGui ? GUI_HOME_DIR : PROJECTS_DIR;
   const sandboxName = sandboxNameFor(crypto.randomUUID());
+  const driveName =
+    isGui && config.prebuiltImage && hasBetaAccess(user) && (await usesPrebuiltImage(typeLower).catch(() => false))
+      ? sandboxName
+      : null;
 
   await removeStalePlaceholders(user);
   const reservedId = await reserveSpaceSlot(user, {
@@ -269,6 +298,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
       workspace_dir: workspaceDir,
       run_secret: sealSpaceSecret(secret),
       ticket_login: true,
+      drive_name: driveName,
     },
   });
 
@@ -282,9 +312,11 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
   cloneLogin.catch(() => {});
 
   try {
-    sandbox = isGui
-      ? await createGuiSandbox(sandboxName, typeLower, config, region)
-      : await createEditorSandbox(sandboxName, typeLower, config, region);
+    sandbox = driveName
+      ? await imageDesktopFor({ sandbox_name: sandboxName, drive_name: driveName, region }, config)
+      : isGui
+        ? await createGuiSandbox(sandboxName, typeLower, config, region)
+        : await createEditorSandbox(sandboxName, typeLower, config, region);
 
     user.hackatime_api_key = await hackatimeKey;
     if (isEditor) {
@@ -299,7 +331,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
 
     const access_url = await startSpaceApp(
       sandbox,
-      { type: typeLower, workspace_dir: workspaceDir, name: spaceName },
+      { type: typeLower, workspace_dir: workspaceDir, name: spaceName, drive_name: driveName },
       secret,
       {
         alongside: Promise.all([
@@ -352,6 +384,9 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
         logger.error(`Failed to clean up sandbox ${sandboxName}`, { err: deleteErr });
       });
     }
+    await deleteDesktopDrive(driveName).catch((deleteErr) => {
+      logger.error(`Failed to clean up drive ${driveName}`, { err: deleteErr });
+    });
 
     await pg('spaces')
       .where({ id: reservedId, creating: true })
@@ -408,16 +443,18 @@ export const startSpace = async (actor, spaceId, { country = null } = {}) => {
 
     const hackatimeKey = currentHackatimeKey(user);
     hackatimeKey.catch(() => {});
-    const sandbox = await findSandbox(space.sandbox_name);
+    const config = configFor(space.type);
+    const sandbox = space.drive_name ? await replaceImageDesktop(space, config) : await findSandbox(space.sandbox_name);
     if (!sandbox) {
       throw new NotFound("This space's machine could not be found");
     }
 
     const secret = newSpaceSecret();
 
-    const config = configFor(space.type);
-    await matchSessionTimeout(sandbox);
-    if (config?.kind === 'gui') await matchVcpus(sandbox, config.vcpus ?? GUI_VCPUS);
+    if (!space.drive_name) {
+      await matchSessionTimeout(sandbox);
+      if (config?.kind === 'gui') await matchVcpus(sandbox, config.vcpus ?? GUI_VCPUS);
+    }
     user.hackatime_api_key = await hackatimeKey;
 
     const access_url = await startSpaceApp(sandbox, space, secret, {
@@ -535,6 +572,7 @@ const removeSpace = async (found) => {
     if (sandbox) {
       await sandbox.delete({ deleteOrphanSnapshots: true });
     }
+    await deleteDesktopDrive(space.drive_name);
 
     await recordRunStop(space.id, 'deleted');
 

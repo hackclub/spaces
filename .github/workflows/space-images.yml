@@ -81,9 +81,10 @@ jobs:
       - name: Build and push
         env:
           IMAGE: vcr.vercel.com/hackclub/spaces/kicad-desktop:${{ steps.kicad.outputs.tag }}-${{ github.run_number }}
+          STABLE: vcr.vercel.com/hackclub/spaces/kicad-desktop:${{ steps.kicad.outputs.tag }}
         run: |
           docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
-            --tag "$IMAGE" \
+            --tag "$IMAGE" --tag "$STABLE" \
             --output "type=image,push=true,oci-mediatypes=true,compression=zstd,force-compression=true" \
             "$RUNNER_TEMP/kicad"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"

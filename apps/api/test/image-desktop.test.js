@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+
+const calls = [];
+const fakeSandbox = (params) => ({
+  name: params.name,
+  runCommand: async (command) => {
+    calls.push({ name: 'runCommand', command });
+    return { exitCode: 0, stdout: async () => '', output: async () => '' };
+  },
+  domain: (port) => `https://${params.name}-${port}.example`,
+});
+const drives = new Map();
+
+mock.module('@vercel/sandbox', {
+  exports: {
+    Sandbox: {
+      create: async (params) => {
+        calls.push({ name: 'Sandbox.create', params });
+        return fakeSandbox(params);
+      },
+    },
+    Snapshot: {},
+  },
+});
+mock.module('@vercel/drives', {
+  exports: {
+    Drive: {
+      getOrCreate: async (params) => {
+        calls.push({ name: 'Drive.getOrCreate', params });
+        const drive = { name: params.name, delete: async () => drives.delete(params.name) };
+        drives.set(params.name, drive);
+        return drive;
+      },
+      get: async ({ name }) => {
+        if (!drives.has(name)) throw Object.assign(new Error('Not found'), { response: { status: 404 } });
+        return drives.get(name);
+      },
+    },
+  },
+});
+
+const sandboxModule = await import('../src/integrations/vercel-sandbox.js');
+const { createImageDesktop, deleteDesktopDrive, runStartupScript } = sandboxModule;
+
+test('an image desktop gets its own Drive as /config and a machine that is not saved', async () => {
+  const sandbox = await createImageDesktop('space-abc', {
+    image: 'kicad-desktop:0.1.0-3',
+    driveName: 'space-abc',
+    region: 'fra1',
+    vcpus: 4,
+  });
+  const drive = calls.find((call) => call.name === 'Drive.getOrCreate').params;
+  assert.equal(drive.name, 'space-abc');
+  assert.equal(drive.region, 'fra1');
+  const created = calls.find((call) => call.name === 'Sandbox.create').params;
+  assert.equal(created.image, 'kicad-desktop:0.1.0-3');
+  assert.equal(created.persistent, false);
+  assert.deepEqual(created.failoverRegions, []);
+  assert.equal(created.mounts['/config'], drives.get('space-abc'));
+  assert.deepEqual(created.resources, { vcpus: 4 });
+  assert.match(calls.at(-1).command.args.at(-1), /ln -sfn \/config \/vercel\/sandbox\/config/);
+  assert.equal(sandbox.name, 'space-abc');
+});
+
+test('deleting a Drive that is already gone is fine', async () => {
+  await deleteDesktopDrive('space-abc');
+  assert.equal(drives.has('space-abc'), false);
+  await deleteDesktopDrive('space-abc');
+  await deleteDesktopDrive(null);
+});
+
+test('desktop scripts run as the desktop user with or without Docker', async () => {
+  calls.length = 0;
+  await runStartupScript(fakeSandbox({ name: 'space-x' }), { desktop: true });
+  const script = calls[0].command.args.at(-1);
+  assert.match(script, /docker exec -i -u abc/);
+  assert.match(script, /sudo -u abc --preserve-env=GITHUB_LOGIN_TOKEN,GIT_NAME,GIT_EMAIL HOME=\/config bash -s/);
+  assert.match(script, /startup\.sh/);
+});
