@@ -37,7 +37,7 @@ jobs:
         env:
           IMAGE: vcr.vercel.com/hackclub/spaces/code-server:${{ steps.versions.outputs.version }}-${{ github.run_number }}
         run: |
-          docker build --platform linux/amd64 \
+          docker build --platform linux/amd64 --provenance=false --sbom=false \
             --build-arg CODE_SERVER_VERSION=${{ steps.versions.outputs.version }} \
             --build-arg CODE_SERVER_SHA256=${{ steps.versions.outputs.sha256 }} \
             -t "$IMAGE" apps/space-runtime/images/code-server
