@@ -20,6 +20,7 @@ import {
 } from '../hackatime/activity.service.js';
 import { getSandboxStats } from '../../integrations/vercel-sandbox.js';
 import { getUsage } from '../spaces/space-runs.repo.js';
+import { getMeasurements } from '../spaces/measurements.repo.js';
 import { getStats } from './stats.repo.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-log.repo.js';
 import { pseudonymizeAuditTrail } from './retention.service.js';
@@ -119,6 +120,17 @@ read('/usage')(
         users: (await getUsage(since)).map((user) => ({ ...user, email: emailsFor(req)(user.email) })),
       },
     });
+  },
+);
+
+route(['get', '/measurements'])(
+  requirePermission('usage.view'),
+  validateInput(z.object({ days: dayRange([1, 7, 30], 7) })),
+  async (req, res) => {
+    const { days } = req.input;
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+    res.status(200).json({ success: true, data: { days, ...(await getMeasurements(since)) } });
   },
 );
 

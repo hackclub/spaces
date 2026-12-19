@@ -97,6 +97,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (url.pathname === PING_PATH) {
+    if (url.searchParams.has('ms')) activity.recordPing(url.searchParams.get('ms'));
     res.writeHead(204, { 'Cache-Control': 'no-store' });
     return res.end();
   }

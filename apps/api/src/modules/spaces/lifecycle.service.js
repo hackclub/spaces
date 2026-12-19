@@ -1,5 +1,6 @@
 import pg from '../../lib/db.js';
 import { recordRunStart, recordRunStop } from './space-runs.repo.js';
+import { recordMeasurement } from './measurements.repo.js';
 import { findTemplate } from './templates.service.js';
 import { currentHackatimeKey } from '../oauth/hackatime.service.js';
 import { newSpaceSecret, sealSpaceSecret } from '../../lib/space-tickets.js';
@@ -197,8 +198,10 @@ const lifecycleStep = async (failure, task) => {
  * @param {string} type
  * @param {string} name
  * @param {string | null} [repo]
+ * @param {string} [region]
+ * @param {{ country?: string | null }} [options]
  */
-export const createSpace = async (actor, type, name, repo = null, region = DEFAULT_REGION) => {
+export const createSpace = async (actor, type, name, repo = null, region = DEFAULT_REGION, { country = null } = {}) => {
   if (appConfig.spacesCreationPaused) {
     throw new ServiceUnavailable(
       'Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.',
@@ -253,6 +256,9 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
     },
   });
 
+  const createStartedAt = Date.now();
+  const measure = (ok) =>
+    recordMeasurement({ kind: 'create', type: typeLower, region, country, valueMs: Date.now() - createStartedAt, ok });
   let sandbox = null;
   const hackatimeKey = currentHackatimeKey(user);
   const cloneLogin = githubRepo ? currentGithubLogin(user) : Promise.resolve(null);
@@ -311,7 +317,8 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
       })
       .returning(['id', 'sandbox_name', 'type', 'description', 'access_url']);
 
-    await recordRunStart({ id: newSpace.id, user_id: user.id, type: newSpace.type });
+    await recordRunStart({ id: newSpace.id, user_id: user.id, type: newSpace.type }, { country });
+    await measure(true);
 
     return {
       message: 'Space created successfully',
@@ -341,15 +348,17 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
       throw err;
     }
 
+    await measure(false);
     throw new Error('Failed to create space', { cause: err });
   }
 };
 
-export const startSpace = async (actor, spaceId) => {
+export const startSpace = async (actor, spaceId, { country = null } = {}) => {
   requireSpaceId(spaceId);
 
   const user = { ...actor };
   let reserved = false;
+  let measure = null;
 
   try {
     const space = await findOwnedSpace(user, spaceId);
@@ -370,6 +379,16 @@ export const startSpace = async (actor, spaceId) => {
 
     await reserveSpaceSlot(user, { spaceId: space.id });
     reserved = true;
+    const startStartedAt = Date.now();
+    measure = (ok) =>
+      recordMeasurement({
+        kind: 'start',
+        type: space.type,
+        region: space.region,
+        country,
+        valueMs: Date.now() - startStartedAt,
+        ok,
+      });
 
     const hackatimeKey = currentHackatimeKey(user);
     hackatimeKey.catch(() => {});
@@ -418,7 +437,8 @@ export const startSpace = async (actor, spaceId) => {
       });
     reserved = false;
 
-    await recordRunStart(space);
+    await recordRunStart(space, { country });
+    await measure(true);
 
     if (isEditor || config?.kind === 'gui') {
       await runStartupScript(sandbox, { desktop: config?.kind === 'gui' });
@@ -440,6 +460,7 @@ export const startSpace = async (actor, spaceId) => {
       throw err;
     }
 
+    await measure?.(false);
     throw new Error('Failed to start space', { cause: err });
   }
 };

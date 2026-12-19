@@ -9,6 +9,9 @@ export const IDLE_SCRIPT_TAG = `<script src="${IDLE_SCRIPT_PATH}" defer></script
 const MINUTE = 60 * 1000;
 const CPU_SAMPLE_EVERY_MS = 30 * 1000;
 const BUSY_CORES = 1;
+const PING_WINDOW_MS = 5 * MINUTE;
+const MAX_PING_SAMPLES = 300;
+const MAX_PING_MS = 60 * 1000;
 
 const IDLE_SCRIPT = fs.readFileSync(new URL('./idle-banner.js', import.meta.url), 'utf8');
 
@@ -40,11 +43,22 @@ export const createActivityTracker = ({
   let lastInput = startedAt;
   let lastBusy = 0;
   let previous = cpuTimes();
+  let pings = [];
+  let pingChanged = false;
+
+  const pingSummary = () => {
+    const since = now() - PING_WINDOW_MS;
+    pings = pings.filter((sample) => sample.at > since);
+    if (!pings.length) return null;
+    const sorted = pings.map((sample) => sample.ms).sort((a, b) => a - b);
+    return { ms: sorted[Math.floor(sorted.length / 2)], at: pings[pings.length - 1].at, count: pings.length };
+  };
 
   const save = () => {
     const temporary = `${file}.${process.pid}.tmp`;
     try {
-      fs.writeFileSync(temporary, JSON.stringify({ startedAt, lastInput, lastBusy }));
+      fs.writeFileSync(temporary, JSON.stringify({ startedAt, lastInput, lastBusy, ping: pingSummary() }));
+      pingChanged = false;
       fs.renameSync(temporary, file);
     } catch {
       fs.rmSync(temporary, { force: true });
@@ -61,11 +75,20 @@ export const createActivityTracker = ({
       }
     }
     previous = current;
+    if (pingChanged) save();
   };
 
   const markInput = () => {
     lastInput = now();
     save();
+  };
+
+  const recordPing = (value) => {
+    const ms = Number(value);
+    if (!Number.isFinite(ms) || ms <= 0 || ms > MAX_PING_MS) return;
+    pings.push({ at: now(), ms: Math.round(ms) });
+    if (pings.length > MAX_PING_SAMPLES) pings.shift();
+    pingChanged = true;
   };
 
   const status = () => ({
@@ -80,7 +103,7 @@ export const createActivityTracker = ({
   const timer = sampleEveryMs > 0 ? setInterval(sampleCpu, sampleEveryMs) : null;
   timer?.unref();
 
-  return { markInput, sampleCpu, status, stop: () => timer && clearInterval(timer) };
+  return { markInput, recordPing, sampleCpu, status, stop: () => timer && clearInterval(timer) };
 };
 
 export const handleActivityRequest = (tracker, req, res, url) => {

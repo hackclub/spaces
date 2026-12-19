@@ -4,7 +4,7 @@ import { getSpaceStatus, getUserSpaces, spaceOpenLink, lockedError } from './spa
 import { availableSpaceTypes, spaceConfigs } from './catalog.js';
 import { betaOverrides } from './type-settings.repo.js';
 import { readyTemplateRegions, templateVersions } from './templates.service.js';
-import { regionFromRequest, regionList } from './regions.js';
+import { countryFromRequest, regionFromRequest, regionList } from './regions.js';
 import { findOwnedSpace, toggleOwnedFavorite, renameOwnedSpace } from './spaces.repo.js';
 import { spaceOpsLimiter } from '../../lib/http/rate-limit.js';
 import { requireAuth } from '../auth/auth.middleware.js';
@@ -21,11 +21,16 @@ const sendResult = (res, { message, ...data }) => res.json({ success: true, mess
 
 router.post(['/', '/create'], spaceOpsLimiter, async (req, res) => {
   const { type, name, repo, region } = req.body;
-  sendResult(res, await createSpace(req.user, type, name, repo, region ?? regionFromRequest(req)));
+  sendResult(
+    res,
+    await createSpace(req.user, type, name, repo, region ?? regionFromRequest(req), {
+      country: countryFromRequest(req),
+    }),
+  );
 });
 
 router.post(['/:spaceId/start', '/start/:spaceId'], spaceOpsLimiter, async (req, res) => {
-  sendResult(res, await startSpace(req.user, req.params.spaceId));
+  sendResult(res, await startSpace(req.user, req.params.spaceId, { country: countryFromRequest(req) }));
 });
 
 router.post(['/:spaceId/stop', '/stop/:spaceId'], spaceOpsLimiter, async (req, res) => {

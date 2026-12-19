@@ -96,6 +96,18 @@ const ACTIVITY_READ_TIMEOUT_MS = 15 * 1000;
 
 const asTime = (value, now) => (Number.isFinite(value) && value > 0 ? Math.min(value, now) : 0);
 
+const PING_FRESH_MS = 6 * 60 * 1000;
+const CLOCK_SKEW_MS = 60 * 1000;
+const MAX_PING_MS = 60 * 1000;
+
+const asPing = (value, now) => {
+  if (!value || typeof value !== 'object') return null;
+  const { ms, at } = value;
+  if (!Number.isFinite(ms) || ms <= 0 || ms > MAX_PING_MS) return null;
+  if (!Number.isFinite(at) || at < now - PING_FRESH_MS || at > now + CLOCK_SKEW_MS) return null;
+  return { ms: Math.round(ms) };
+};
+
 export const readSpaceActivity = async (sandbox, { now = Date.now() } = {}) => {
   const result = await sandbox.runCommand({
     cmd: 'bash',
@@ -111,6 +123,7 @@ export const readSpaceActivity = async (sandbox, { now = Date.now() } = {}) => {
       startedAt: asTime(data.startedAt, now),
       lastInput: asTime(data.lastInput, now),
       lastBusy: asTime(data.lastBusy, now),
+      ping: asPing(data.ping, now),
     };
   } catch {
     return null;

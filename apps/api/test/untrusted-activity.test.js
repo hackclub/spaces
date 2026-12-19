@@ -45,7 +45,22 @@ test('activity times in the future count as now', { skip: !hasBash }, async () =
     startedAt: now - 1000,
     lastInput: now,
     lastBusy: 0,
+    ping: null,
   });
+});
+
+test('only a fresh, plausible ping is taken from the activity file', { skip: !hasBash }, async () => {
+  const pingIn = async (ping) => {
+    const file = tempFile('activity.json');
+    fs.writeFileSync(file, JSON.stringify({ startedAt: 1, lastInput: 2, lastBusy: 3, ping }));
+    return (await readSpaceActivity(localSandbox(file), { now })).ping;
+  };
+  assert.deepEqual(await pingIn({ ms: 123.4, at: now - 60000, count: 9 }), { ms: 123 });
+  assert.equal(await pingIn({ ms: 123, at: now - 7 * 60000 }), null);
+  assert.equal(await pingIn({ ms: 123, at: now + 10 * 60000 }), null);
+  assert.equal(await pingIn({ ms: 999999, at: now }), null);
+  assert.equal(await pingIn({ ms: '50', at: now }), null);
+  assert.equal(await pingIn('fast'), null);
 });
 
 test('a symlink instead of the activity file is not followed', { skip: !hasBash }, async () => {

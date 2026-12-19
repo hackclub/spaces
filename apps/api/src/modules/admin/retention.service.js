@@ -5,6 +5,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const RETENTION_DAYS = {
   logins: 365,
   spaceRuns: 365,
+  spaceMeasurements: 90,
   adminActions: 730,
 };
 
@@ -21,6 +22,9 @@ export const applyRetention = async () => ({
   spaceRuns: await pg('space_runs')
     .whereNotNull('stopped_at')
     .where('stopped_at', '<', before(RETENTION_DAYS.spaceRuns))
+    .delete(),
+  spaceMeasurements: await pg('space_measurements')
+    .where('created_at', '<', before(RETENTION_DAYS.spaceMeasurements))
     .delete(),
   adminActions: await pg('admin_actions').where('created_at', '<', before(RETENTION_DAYS.adminActions)).delete(),
 });

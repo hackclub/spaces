@@ -86,6 +86,7 @@ describe('the API answers the way docs/api/openapi.yaml says', { skip: needsData
       '/admin/sandbox-stats',
       '/admin/stats?days=7',
       '/admin/usage?days=7',
+      '/admin/measurements?days=7',
       '/admin/users?limit=500',
       '/admin/spaces?limit=500',
       '/admin/roles',

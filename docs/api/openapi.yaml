@@ -1514,6 +1514,33 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/measurements:
+    get:
+      tags: [Admin]
+      summary: Get ping by country and create and start times by space type and region
+      description: Ping is the median a space's ping indicator showed, sampled every 5 minutes while someone had the space open. Country comes from the request that started the space. Measurements are kept for 90 days.
+      x-permission: usage.view
+      parameters:
+        - $ref: '#/components/parameters/usageDays'
+      responses:
+        '200':
+          description: Measurements in the period
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/AdminMeasurements'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/sandbox-stats:
     get:
       tags: [Admin]
@@ -3005,7 +3032,7 @@ paths:
   /cron/retention:
     get:
       tags: [Cron]
-      summary: Delete logins and space runs after a year and admin log entries after two
+      summary: Delete logins and space runs after a year, space measurements after 90 days and admin log entries after two
       description: Daily at 04:40 UTC.
       security:
         - cronSecret: []
@@ -4407,6 +4434,57 @@ components:
           items:
             $ref: '#/components/schemas/AdminUsageUser'
           description: People who ran spaces in the period, most hours first
+    AdminMeasurements:
+      type: object
+      required:
+        - days
+        - pings
+        - timings
+      properties:
+        days:
+          enum:
+            - 1
+            - 7
+            - 30
+        pings:
+          type: array
+          description: Ping per country and region, most samples first
+          items:
+            type: object
+            required: [country, region, samples, p50_ms, p95_ms]
+            properties:
+              country:
+                type: [string, 'null']
+                description: Two-letter country code, or null when unknown
+              region:
+                type: string
+              samples:
+                type: integer
+              p50_ms:
+                type: integer
+              p95_ms:
+                type: integer
+        timings:
+          type: array
+          description: Create and start times per space type and region; the percentiles cover successful runs only
+          items:
+            type: object
+            required: [kind, type, region, count, failures, p50_ms, p95_ms]
+            properties:
+              kind:
+                enum: [create, start]
+              type:
+                type: string
+              region:
+                type: string
+              count:
+                type: integer
+              failures:
+                type: integer
+              p50_ms:
+                type: [integer, 'null']
+              p95_ms:
+                type: [integer, 'null']
     AdminSandboxStats:
       type: object
       required:

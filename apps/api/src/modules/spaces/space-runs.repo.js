@@ -18,13 +18,14 @@ export const recordRunStop = async (spaceId, reason, { timedOut = false } = {}) 
   }
 };
 
-export const recordRunStart = async (space) => {
+export const recordRunStart = async (space, { country = null } = {}) => {
   await recordRunStop(space.id, 'restarted');
   try {
     await pg('space_runs').insert({
       space_id: space.id,
       user_id: space.user_id,
       type: space.type,
+      country,
       started_at: new Date(),
     });
   } catch (err) {

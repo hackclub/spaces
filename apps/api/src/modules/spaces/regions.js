@@ -27,4 +27,9 @@ export const regionFromRequest = (req) =>
     country: req.get('x-vercel-ip-country'),
   });
 
+export const countryFromRequest = (req) => {
+  const country = String(req.get('x-vercel-ip-country') || '').toUpperCase();
+  return /^[A-Z]{2}$/.test(country) ? country : null;
+};
+
 export const regionList = () => REGION_IDS.map((id) => ({ id, label: REGIONS[id].label, place: REGIONS[id].place }));

@@ -31,7 +31,19 @@ const setup = ({ cores = 4 } = {}) => {
 
 test('the tracker writes when it started, so the API can read activity right away', () => {
   const { read, clock } = setup();
-  assert.deepEqual(read(), { startedAt: clock.now, lastInput: clock.now, lastBusy: 0 });
+  assert.deepEqual(read(), { startedAt: clock.now, lastInput: clock.now, lastBusy: 0, ping: null });
+});
+
+test('the tracker saves the median ping reported over the last 5 minutes', () => {
+  const { tracker, read, clock } = setup();
+  for (const ms of [100, 300, 200, 'slow', -5, 0, 120000]) tracker.recordPing(ms);
+  tracker.sampleCpu();
+  assert.deepEqual(read().ping, { ms: 200, at: clock.now, count: 3 });
+
+  clock.now += 6 * MINUTE;
+  tracker.recordPing(80);
+  tracker.sampleCpu();
+  assert.deepEqual(read().ping, { ms: 80, at: clock.now, count: 1 });
 });
 
 test('input moves the idle stop back by the idle limit', () => {

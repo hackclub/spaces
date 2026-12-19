@@ -2,6 +2,7 @@ import pg from '../../lib/db.js';
 import { findSandbox, readSpaceActivity } from '../../integrations/vercel-sandbox.js';
 import { IDLE_LIMIT_MS, MAX_RUN_MS } from '../../lib/run-limits.js';
 import { recordRunStop } from './space-runs.repo.js';
+import { recordMeasurement } from './measurements.repo.js';
 import { claimSpace, releaseSpace } from './transitions.js';
 import { Conflict } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
@@ -61,6 +62,15 @@ const checkSpace = async (space, summary) => {
     const activity = sandboxRunning ? await withDeadline(readSpaceActivity(sandbox), ACTIVITY_DEADLINE_MS) : null;
     const reason = stopReasonFor({ startedAt: space.started_at, sandboxRunning, activity });
     if (!reason) {
+      if (activity?.ping) {
+        await recordMeasurement({
+          kind: 'ping',
+          type: space.type,
+          region: space.region,
+          country: space.country,
+          valueMs: activity.ping.ms,
+        });
+      }
       const lastActive = lastActiveAt({ startedAt: space.started_at, activity });
       if (lastActive !== null) {
         await pg('spaces')
@@ -105,7 +115,21 @@ export const stopExpiredSpaces = async () => {
   try {
     const runningSpaces = await pg('spaces')
       .where('running', true)
-      .select(['id', 'sandbox_name', 'user_id', 'type', 'started_at']);
+      .select([
+        'id',
+        'sandbox_name',
+        'user_id',
+        'type',
+        'region',
+        'started_at',
+        pg('space_runs')
+          .select('country')
+          .whereRaw('space_runs.space_id = spaces.id')
+          .whereNull('stopped_at')
+          .orderBy('started_at', 'desc')
+          .limit(1)
+          .as('country'),
+      ]);
 
     for (let index = 0; index < runningSpaces.length; index += SPACES_AT_ONCE) {
       await Promise.all(runningSpaces.slice(index, index + SPACES_AT_ONCE).map((space) => checkSpace(space, summary)));

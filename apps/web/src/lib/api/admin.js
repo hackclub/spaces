@@ -21,6 +21,8 @@ export const getStats = (days) => unwrap(api.GET('/admin/stats', { params: { que
 /** @param {1 | 7 | 30} days */
 export const getUsage = (days) => unwrap(api.GET('/admin/usage', { params: { query: { days } } }));
 
+export const getMeasurements = (days) => unwrap(api.GET('/admin/measurements', { params: { query: { days } } }));
+
 /**
  * @template T
  * @param {(cursor: number | undefined) => Promise<{ data: T[], next_cursor?: number | null }>} page

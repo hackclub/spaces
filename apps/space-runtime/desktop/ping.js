@@ -52,7 +52,8 @@
     if (document.hidden) return;
     const started = performance.now();
     try {
-      const response = await fetch(`/__spaces/ping?t=${Date.now()}`, { cache: 'no-store' });
+      const report = latest == null ? '' : `&ms=${Math.round(latest)}`;
+      const response = await fetch(`/__spaces/ping?t=${Date.now()}${report}`, { cache: 'no-store' });
       if (!response.ok) throw new Error(String(response.status));
       samples.push(performance.now() - started);
       if (samples.length > 5) samples.shift();

@@ -2542,6 +2542,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/measurements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get ping by country and create and start times by space type and region
+         * @description Ping is the median a space's ping indicator showed, sampled every 5 minutes while someone had the space open. Country comes from the request that started the space. Measurements are kept for 90 days.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    days?: components["parameters"]["usageDays"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Measurements in the period */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminMeasurements"];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/sandbox-stats": {
         parameters: {
             query?: never;
@@ -5183,7 +5232,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Delete logins and space runs after a year and admin log entries after two
+         * Delete logins and space runs after a year, space measurements after 90 days and admin log entries after two
          * @description Daily at 04:40 UTC.
          */
         get: {
@@ -5922,6 +5971,30 @@ export interface components {
             days: 1 | 7 | 30;
             /** @description People who ran spaces in the period, most hours first */
             users: components["schemas"]["AdminUsageUser"][];
+        };
+        AdminMeasurements: {
+            /** @enum {unknown} */
+            days: 1 | 7 | 30;
+            /** @description Ping per country and region, most samples first */
+            pings: {
+                /** @description Two-letter country code, or null when unknown */
+                country: string | null;
+                region: string;
+                samples: number;
+                p50_ms: number;
+                p95_ms: number;
+            }[];
+            /** @description Create and start times per space type and region; the percentiles cover successful runs only */
+            timings: {
+                /** @enum {unknown} */
+                kind: "create" | "start";
+                type: string;
+                region: string;
+                count: number;
+                failures: number;
+                p50_ms: number | null;
+                p95_ms: number | null;
+            }[];
         };
         AdminSandboxStats: {
             /** @description Sandboxes tagged for Spaces on Vercel */

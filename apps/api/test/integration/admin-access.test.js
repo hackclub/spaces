@@ -6,6 +6,7 @@ const READS = [
   ['GET', '/admin/analytics', 'stats.view'],
   ['GET', '/admin/stats', 'stats.view'],
   ['GET', '/admin/usage', 'usage.view'],
+  ['GET', '/admin/measurements', 'usage.view'],
   ['GET', '/admin/users', 'users.view'],
   ['GET', '/admin/spaces', 'spaces.view'],
   ['GET', '/admin/logs', 'logs.view'],
