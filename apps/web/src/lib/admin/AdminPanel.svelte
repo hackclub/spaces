@@ -5,6 +5,7 @@
   import UsersTab from './UsersTab.svelte';
   import SpacesTab from './SpacesTab.svelte';
   import UsageTab from './UsageTab.svelte';
+  import LatencyTab from './LatencyTab.svelte';
   import HackatimeTab from './HackatimeTab.svelte';
   import SpaceTypesTab from './SpaceTypesTab.svelte';
   import EventsTab from './EventsTab.svelte';
@@ -32,6 +33,7 @@
   let loadingSpaces = $state(true);
   let usage = $state(null);
   let usageDays = $state(7);
+  let latencyDays = $state(7);
   let stats = $state(null);
   let statsDays = $state(30);
   let managing = $state(null);
@@ -47,6 +49,7 @@
     users: 'Users',
     spaces: 'Spaces',
     usage: 'Usage',
+    latency: 'Latency',
     hackatime: 'Hackatime',
     logs: 'Logs',
     types: 'Space types',
@@ -60,6 +63,7 @@
     can('events.manage') && 'events',
     can('spaces.view') && 'spaces',
     can('usage.view') && 'usage',
+    can('usage.view') && 'latency',
     can('hackatime.view') && 'hackatime',
     can('templates.manage') && 'types',
     can('logs.view') && 'logs',
@@ -67,7 +71,7 @@
     !me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && 'give',
   ].filter(Boolean);
   const TAB_GROUPS = [
-    { label: 'Overview', tabs: ['analytics', 'usage', 'hackatime'] },
+    { label: 'Overview', tabs: ['analytics', 'usage', 'latency', 'hackatime'] },
     { label: 'People', tabs: ['users', 'events', 'roles', 'give'] },
     { label: 'Spaces', tabs: ['spaces', 'types'] },
     { label: 'Records', tabs: ['logs'] },
@@ -137,6 +141,9 @@
     if (tab === 'usage' && usageDays !== 7) {
       params.set('days', String(usageDays));
     }
+    if (tab === 'latency' && latencyDays !== 7) {
+      params.set('days', String(latencyDays));
+    }
     const query = params.toString();
     return `/admin${tab === TABS[0] ? '' : `/${tab}`}${query ? `?${query}` : ''}`;
   }
@@ -166,6 +173,10 @@
       const days = Number(params.get('days'));
       usageDays = USAGE_PERIODS.includes(days) ? days : 7;
     }
+    if (activeTab === 'latency') {
+      const days = Number(params.get('days'));
+      latencyDays = USAGE_PERIODS.includes(days) ? days : 7;
+    }
   }
 
   function syncUrl() {
@@ -188,6 +199,7 @@
     spaceStatus;
     spaceSort;
     usageDays;
+    latencyDays;
     statsDays;
     syncUrl();
   });
@@ -369,6 +381,10 @@
 
       {#if activeTab === 'usage' && can('usage.view')}
         <UsageTab bind:usage bind:usageDays onshowspaces={(detail) => showSpacesOf(detail)} />
+      {/if}
+
+      {#if activeTab === 'latency' && can('usage.view')}
+        <LatencyTab bind:days={latencyDays} />
       {/if}
 
       {#if activeTab === 'hackatime' && can('hackatime.view')}
