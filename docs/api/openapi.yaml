@@ -3003,11 +3003,25 @@ paths:
     get:
       tags: [Cron]
       summary: Rebuild out-of-date space templates
-      description: Daily at 04:00 UTC. Answers 502 if a rebuild failed.
+      description: Daily at 04:00 UTC. Each build runs in its own call to /cron/templates/build. Answers 502 if a rebuild failed.
       security:
         - cronSecret: []
       responses:
         '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /cron/templates/build:
+    get:
+      tags: [Cron]
+      summary: Build one desktop type's template in one region
+      description: Called by the templates cron and by Rebuild in the admin panel, once per type and region, so every build gets its own function call and time limit.
+      security:
+        - cronSecret: []
+      parameters:
+        - { name: type, in: query, required: true, schema: { type: string } }
+        - { name: region, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /cron/hackatime:
     get:

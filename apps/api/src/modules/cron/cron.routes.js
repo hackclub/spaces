@@ -1,5 +1,5 @@
 import express from 'express';
-import { Unauthorized } from '../../lib/errors.js';
+import { BadRequest, Unauthorized } from '../../lib/errors.js';
 import { config } from '../../lib/config.js';
 import { safeEqual } from '../../lib/crypto.js';
 import { stopExpiredSpaces } from '../spaces/auto-stop.service.js';
@@ -7,7 +7,8 @@ import { deleteExpiredSessions } from '../sessions/sessions.repo.js';
 import { purgeVerificationCodes } from '../auth/verification.service.js';
 import { applyRetention } from '../admin/retention.service.js';
 import { stopEndedEventSpaces } from '../events/access-end.service.js';
-import { rebuildTemplates } from '../spaces/templates.service.js';
+import { buildTemplate, rebuildTemplates } from '../spaces/templates.service.js';
+import { isRegion } from '../spaces/regions.js';
 import { spaceConfigs } from '../spaces/catalog.js';
 import { syncSpacesActivity, typeDeletedSpacesActivity } from '../hackatime/activity.service.js';
 import { syncSlackProfiles } from '../users/slack-profile.service.js';
@@ -39,6 +40,15 @@ router.get('/templates', requireCronSecret, async (req, res) => {
   }
   const ok = templates.every((result) => result.ok);
   res.status(ok ? 200 : 502).json({ success: ok, data: { templates } });
+});
+
+router.get('/templates/build', requireCronSecret, async (req, res) => {
+  const type = String(req.query.type ?? '');
+  const region = String(req.query.region ?? '');
+  if (spaceConfigs[type]?.kind !== 'gui' || !isRegion(region)) {
+    throw new BadRequest('Give a desktop space type and a region');
+  }
+  res.status(200).json({ success: true, data: await buildTemplate(type, spaceConfigs[type], region) });
 });
 
 router.get('/hackatime', requireCronSecret, async (req, res) => {

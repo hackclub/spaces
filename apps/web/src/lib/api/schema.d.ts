@@ -5137,7 +5137,7 @@ export interface paths {
         };
         /**
          * Rebuild out-of-date space templates
-         * @description Daily at 04:00 UTC. Answers 502 if a rebuild failed.
+         * @description Daily at 04:00 UTC. Each build runs in its own call to /cron/templates/build. Answers 502 if a rebuild failed.
          */
         get: {
             parameters: {
@@ -5149,6 +5149,42 @@ export interface paths {
             requestBody?: never;
             responses: {
                 200: components["responses"]["Ok"];
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cron/templates/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Build one desktop type's template in one region
+         * @description Called by the templates cron and by Rebuild in the admin panel, once per type and region, so every build gets its own function call and time limit.
+         */
+        get: {
+            parameters: {
+                query: {
+                    type: string;
+                    region: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Ok"];
+                400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
             };
         };
