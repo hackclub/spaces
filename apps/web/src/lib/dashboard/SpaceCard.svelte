@@ -266,6 +266,15 @@
     <p class="restart-note" role="status">{stopNotice}</p>
   {/if}
 
+  {#if space.update_ready && !space.locked && status === 'running' && !confirming}
+    <div class="update-note" role="status">
+      <span>An update for this app is ready. Restart to start using it.</span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick={() => (confirming = 'restart')}>
+        Restart to update
+      </button>
+    </div>
+  {/if}
+
   {#if space.needs_restart && !space.locked && status === 'running'}
     <p class="restart-note">Restart this space once to open it with the new Spaces sign-in.</p>
   {/if}

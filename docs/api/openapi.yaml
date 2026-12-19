@@ -3205,6 +3205,7 @@ components:
         - status
         - idle_stop_at
         - limit_stop_at
+        - update_ready
       properties:
         id:
           type: integer
@@ -3267,6 +3268,9 @@ components:
             - 'null'
           format: date-time
           description: When a running space stops at the time limit for one run, however busy it is; null when it isn't running
+        update_ready:
+          type: boolean
+          description: A newer version of the space's app finished downloading in the background while it ran; restarting the space starts using it
         locked:
           const: true
           description: Only present on a locked space

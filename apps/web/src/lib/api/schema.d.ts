@@ -5538,6 +5538,8 @@ export interface components {
              * @description When a running space stops at the time limit for one run, however busy it is; null when it isn't running
              */
             limit_stop_at: string | null;
+            /** @description A newer version of the space's app finished downloading in the background while it ran; restarting the space starts using it */
+            update_ready: boolean;
             /**
              * @description Only present on a locked space
              * @constant

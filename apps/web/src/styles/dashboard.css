@@ -753,6 +753,21 @@
   color: var(--black);
 }
 
+.update-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 8px 8px 8px 12px;
+  border-left: 3px solid var(--green);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--green) 10%, transparent);
+  font-size: var(--font-size-md);
+  color: var(--black);
+}
+
 .space-card > *,
 .space-card .primary-actions {
   transition: opacity 0.2s ease-out;

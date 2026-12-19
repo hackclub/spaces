@@ -45,6 +45,7 @@ export const createActivityTracker = ({
   let previous = cpuTimes();
   let pings = [];
   let pingChanged = false;
+  let updateReady = false;
 
   const pingSummary = () => {
     const since = now() - PING_WINDOW_MS;
@@ -57,7 +58,7 @@ export const createActivityTracker = ({
   const save = () => {
     const temporary = `${file}.${process.pid}.tmp`;
     try {
-      fs.writeFileSync(temporary, JSON.stringify({ startedAt, lastInput, lastBusy, ping: pingSummary() }));
+      fs.writeFileSync(temporary, JSON.stringify({ startedAt, lastInput, lastBusy, ping: pingSummary(), updateReady }));
       pingChanged = false;
       fs.renameSync(temporary, file);
     } catch {
@@ -83,6 +84,12 @@ export const createActivityTracker = ({
     save();
   };
 
+  const setUpdateReady = (value) => {
+    if (Boolean(value) === updateReady) return;
+    updateReady = Boolean(value);
+    save();
+  };
+
   const recordPing = (value) => {
     const ms = Number(value);
     if (!Number.isFinite(ms) || ms <= 0 || ms > MAX_PING_MS) return;
@@ -97,13 +104,14 @@ export const createActivityTracker = ({
     maxRunMs,
     idleStopAt: Math.max(lastInput, lastBusy) + idleLimitMs,
     limitStopAt: startedAt + maxRunMs,
+    updateReady,
   });
 
   save();
   const timer = sampleEveryMs > 0 ? setInterval(sampleCpu, sampleEveryMs) : null;
   timer?.unref();
 
-  return { markInput, recordPing, sampleCpu, status, stop: () => timer && clearInterval(timer) };
+  return { markInput, recordPing, setUpdateReady, sampleCpu, status, stop: () => timer && clearInterval(timer) };
 };
 
 export const handleActivityRequest = (tracker, req, res, url) => {

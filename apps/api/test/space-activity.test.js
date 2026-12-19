@@ -31,7 +31,16 @@ const setup = ({ cores = 4 } = {}) => {
 
 test('the tracker writes when it started, so the API can read activity right away', () => {
   const { read, clock } = setup();
-  assert.deepEqual(read(), { startedAt: clock.now, lastInput: clock.now, lastBusy: 0, ping: null });
+  assert.deepEqual(read(), { startedAt: clock.now, lastInput: clock.now, lastBusy: 0, ping: null, updateReady: false });
+});
+
+test('a ready app update is saved and shown in the status', () => {
+  const { tracker, read } = setup();
+  tracker.setUpdateReady(true);
+  assert.equal(read().updateReady, true);
+  assert.equal(tracker.status().updateReady, true);
+  tracker.setUpdateReady(false);
+  assert.equal(read().updateReady, false);
 });
 
 test('the tracker saves the median ping reported over the last 5 minutes', () => {

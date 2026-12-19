@@ -47,6 +47,7 @@ export const listUserSpaceRows = (userId) =>
       'locked_reason',
       'started_at',
       'last_active_at',
+      'update_ready_at',
     ]);
 
 export const listRunningSpacesOf = (userId) =>

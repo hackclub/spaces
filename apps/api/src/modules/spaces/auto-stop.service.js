@@ -71,6 +71,12 @@ const checkSpace = async (space, summary) => {
           valueMs: activity.ping.ms,
         });
       }
+      if (activity?.updateReady) {
+        await pg('spaces')
+          .where({ id: space.id, running: true })
+          .whereNull('update_ready_at')
+          .update({ update_ready_at: new Date() });
+      }
       const lastActive = lastActiveAt({ startedAt: space.started_at, activity });
       if (lastActive !== null) {
         await pg('spaces')

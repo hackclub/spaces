@@ -40,6 +40,7 @@
   let offset = 0;
   let lastReport = 0;
   let limitDismissedAt = null;
+  let updateDismissed = false;
 
   const serverNow = () => Date.now() + offset;
   const minutes = (ms) => {
@@ -96,6 +97,16 @@
       return;
     }
 
+    if (status.updateReady && !updateDismissed) {
+      text.textContent =
+        'An update for this app is ready. Restart the space from your dashboard when it suits you to start using it.';
+      button.textContent = 'OK';
+      button.className = 'quiet';
+      button.dataset.action = 'dismiss-update';
+      banner.classList.add('shown');
+      return;
+    }
+
     banner.classList.remove('shown');
   };
 
@@ -112,6 +123,11 @@
   };
 
   button.addEventListener('click', () => {
+    if (button.dataset.action === 'dismiss-update') {
+      updateDismissed = true;
+      render();
+      return;
+    }
     if (button.dataset.action === 'dismiss') {
       limitDismissedAt = status ? status.limitStopAt - serverNow() : 0;
       render();

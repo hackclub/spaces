@@ -46,7 +46,19 @@ test('activity times in the future count as now', { skip: !hasBash }, async () =
     lastInput: now,
     lastBusy: 0,
     ping: null,
+    updateReady: false,
   });
+});
+
+test('only a literal true marks an update as ready', { skip: !hasBash }, async () => {
+  const readyIn = async (updateReady) => {
+    const file = tempFile('activity.json');
+    fs.writeFileSync(file, JSON.stringify({ startedAt: 1, lastInput: 2, lastBusy: 3, updateReady }));
+    return (await readSpaceActivity(localSandbox(file), { now })).updateReady;
+  };
+  assert.equal(await readyIn(true), true);
+  assert.equal(await readyIn('true'), false);
+  assert.equal(await readyIn(1), false);
 });
 
 test('only a fresh, plausible ping is taken from the activity file', { skip: !hasBash }, async () => {

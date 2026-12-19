@@ -146,6 +146,7 @@ export const readSpaceActivity = async (sandbox, { now = Date.now() } = {}) => {
       lastInput: asTime(data.lastInput, now),
       lastBusy: asTime(data.lastBusy, now),
       ping: asPing(data.ping, now),
+      updateReady: data.updateReady === true,
     };
   } catch {
     return null;
@@ -572,6 +573,77 @@ export const setupGuiApp = async (sandbox, { image, build }) => {
   return build?.tag ?? image;
 };
 
+export const UPDATE_READY_FILE = '/tmp/spaces-update-ready';
+
+export const imageRepo = (reference) => {
+  const name = String(reference).split('@')[0];
+  const slash = name.lastIndexOf('/');
+  const colon = name.lastIndexOf(':');
+  return colon > slash ? name.slice(0, colon) : name;
+};
+
+const PICK_GUI_IMAGE = [
+  'command -v dockerd >/dev/null 2>&1 || { echo missing; exit 0; }',
+  `(${START_DOCKER}) || { echo "docker didn't start"; exit 1; }`,
+  'if docker image inspect "$TARGET" >/dev/null 2>&1; then echo "current $TARGET"; exit 0; fi',
+  'old=$(docker images --format "{{.ID}}" "$REPO" | head -n 1)',
+  '[ -n "$old" ] && { echo "outdated $old"; exit 0; }',
+  'echo missing',
+].join('\n');
+
+const UPDATE_GUI_IMAGE = [
+  'exec >/tmp/spaces-update.log 2>&1',
+  'io=""; command -v ionice >/dev/null 2>&1 && io="ionice -c 3"',
+  `flock -n /tmp/spaces-update.lock $io nice -n 19 bash -c "$SETUP_SCRIPT" && docker image inspect "$TARGET" >/dev/null 2>&1 && printf "%s" "$TARGET" > ${UPDATE_READY_FILE}`,
+].join('\n');
+
+const REMOVE_OLD_IMAGES = [
+  `rm -f ${UPDATE_READY_FILE}`,
+  'keep=$(docker image inspect --format "{{.Id}}" "$TARGET" 2>/dev/null) || exit 0',
+  'for id in $(docker images --no-trunc --format "{{.ID}}" "$REPO"); do [ "$id" = "$keep" ] || docker rmi "$id" >/dev/null 2>&1 || true; done',
+].join('\n');
+
+const guiImageEnv = ({ image, build }) => ({
+  IMAGE: image,
+  CONFIG: GUI_CONFIG_PATH,
+  TAG: build?.tag ?? '',
+  DOCKERFILE: build?.dockerfile ?? '',
+  TARGET: build?.tag ?? image,
+  REPO: imageRepo(build?.tag ?? image),
+});
+
+export const pickGuiImage = async (sandbox, { image, build }) => {
+  const result = await run(sandbox, PICK_GUI_IMAGE, {
+    sudo: true,
+    env: guiImageEnv({ image, build }),
+    timeoutMs: 2 * MINUTE,
+  });
+  const [state, reference] = String(await result.stdout())
+    .trim()
+    .split(/\s+/);
+  if (state === 'current' || state === 'outdated') return { state, runImage: reference };
+  return { state: 'missing', runImage: await setupGuiApp(sandbox, { image, build }) };
+};
+
+const runDetached = async (sandbox, script, env, label) => {
+  try {
+    await sandbox.runCommand({ cmd: 'bash', args: ['-c', script], env, sudo: true, detached: true });
+  } catch (err) {
+    logger.error(`Failed to start ${label}`, { err });
+  }
+};
+
+export const updateGuiImageLater = (sandbox, config) =>
+  runDetached(
+    sandbox,
+    UPDATE_GUI_IMAGE,
+    { ...guiImageEnv(config), SETUP_SCRIPT: SET_UP_GUI },
+    'the background app update',
+  );
+
+export const removeOldGuiImages = (sandbox, config) =>
+  runDetached(sandbox, REMOVE_OLD_IMAGES, guiImageEnv(config), 'removing old app images');
+
 const HACKATIME_API_URL = 'https://hackatime.hackclub.com/api/hackatime/v1';
 const HOME_WAKATIME_CONFIG = '/vercel/.wakatime.cfg';
 
@@ -841,8 +913,8 @@ export const startGuiApp = async (
   sandbox,
   { image, password, build, env: typeEnv = {}, resetFiles = [], alongside = null },
 ) => {
-  const [runImage] = await Promise.all([
-    setupGuiApp(sandbox, { image, build }),
+  const [picked] = await Promise.all([
+    pickGuiImage(sandbox, { image, build }),
     installDesktopApp(sandbox).then(() =>
       launchSpaceLogin(sandbox, {
         port: GUI_PORT,
@@ -880,7 +952,7 @@ export const startGuiApp = async (
           SPACE_PASSWORD: password,
           SPACE_TICKET: createSpaceTicket(password),
           CONFIG: GUI_CONFIG_PATH,
-          IMAGE: runImage,
+          IMAGE: picked.runImage,
         },
         timeoutMs: 4 * MINUTE,
       },
@@ -889,6 +961,9 @@ export const startGuiApp = async (
     await run(sandbox, `docker rm -f ${GUI_CONTAINER} >/dev/null 2>&1 || true`, { sudo: true }).catch(() => {});
     throw err;
   }
+
+  if (picked.state === 'outdated') await updateGuiImageLater(sandbox, { image, build });
+  else await removeOldGuiImages(sandbox, { image, build });
 
   return sandbox.domain(GUI_PORT);
 };

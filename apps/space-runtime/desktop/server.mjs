@@ -20,6 +20,10 @@ const SPACE_TAGS = `${PING_TAG}${IDLE_SCRIPT_TAG}`;
 const PING_SCRIPT = fs.readFileSync(new URL('./ping.js', import.meta.url), 'utf8');
 
 const activity = createActivityTracker();
+const UPDATE_READY_FILE = process.env.SPACE_UPDATE_READY_FILE || '/tmp/spaces-update-ready';
+const checkUpdate = () => activity.setUpdateReady(fs.existsSync(UPDATE_READY_FILE));
+checkUpdate();
+setInterval(checkUpdate, 30 * 1000).unref();
 
 const withPing = (html) => {
   if (html.includes(PING_TAG)) return html;

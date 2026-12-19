@@ -431,6 +431,7 @@ export const startSpace = async (actor, spaceId, { country = null } = {}) => {
         started_at: new Date(),
         last_opened_at: new Date(),
         last_active_at: null,
+        update_ready_at: null,
         access_url,
         run_secret: sealSpaceSecret(secret),
         ticket_login: true,

@@ -115,7 +115,16 @@ export const getUserSpaces = async (actor) => {
     const spaces = await listUserSpaceRows(actor.id);
 
     return spaces.map(
-      ({ workspace_dir, locked_at, locked_reason, ticket_login, started_at, last_active_at, ...space }) => {
+      ({
+        workspace_dir,
+        locked_at,
+        locked_reason,
+        ticket_login,
+        started_at,
+        last_active_at,
+        update_ready_at,
+        ...space
+      }) => {
         if (locked_at) {
           return {
             ...space,
@@ -128,6 +137,7 @@ export const getUserSpaces = async (actor) => {
             status: 'locked',
             idle_stop_at: null,
             limit_stop_at: null,
+            update_ready: false,
           };
         }
         return {
@@ -137,6 +147,7 @@ export const getUserSpaces = async (actor) => {
           needs_restart: Boolean(space.running && !ticket_login),
           status: space.running ? 'running' : 'stopped',
           ...stopTimesFor({ running: space.running, started_at, last_active_at }),
+          update_ready: Boolean(space.running && update_ready_at),
         };
       },
     );
