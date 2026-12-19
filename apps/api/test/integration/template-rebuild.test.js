@@ -32,10 +32,7 @@ describe('template rebuilds', { skip: needsDatabase }, () => {
     };
     const results = await templates.rebuildTemplates(catalog.spaceConfigs, { force: true, only: 'kicad', build });
 
-    assert.deepEqual(
-      calls.sort(),
-      regions.OFFERED_REGION_IDS.map((region) => `kicad@${region}`),
-    );
+    assert.deepEqual(calls.sort(), regions.OFFERED_REGION_IDS.map((region) => `kicad@${region}`).sort());
     assert.equal(results.length, regions.OFFERED_REGION_IDS.length);
     assert.deepEqual(
       results.find((result) => !result.ok),
