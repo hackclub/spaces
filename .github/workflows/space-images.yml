@@ -33,15 +33,16 @@ jobs:
       - uses: vercel/vcr-action/login@6888f841cb0d2255ef9dab40f068cba07234ef47 # v1.1.0
         with:
           team: ${{ vars.VERCEL_TEAM_ID }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build and push
         env:
           IMAGE: vcr.vercel.com/hackclub/spaces/code-server:${{ steps.versions.outputs.version }}-${{ github.run_number }}
         run: |
-          docker build --platform linux/amd64 --provenance=false --sbom=false \
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
             --build-arg CODE_SERVER_VERSION=${{ steps.versions.outputs.version }} \
             --build-arg CODE_SERVER_SHA256=${{ steps.versions.outputs.sha256 }} \
-            -t "$IMAGE" apps/space-runtime/images/code-server
-          docker push "$IMAGE"
+            --output "type=image,name=$IMAGE,push=true,oci-mediatypes=true,compression=zstd,force-compression=true" \
+            apps/space-runtime/images/code-server
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
       - uses: vercel/vcr-action/wait-for-optimized-image@6888f841cb0d2255ef9dab40f068cba07234ef47 # v1.1.0
         with:
