@@ -85,6 +85,10 @@ test('an image desktop starts with Docker-in-Docker off and without the API secr
   await startImageDesktop(fakeSandbox({ name: 'space-y' }), { password: 'pw', env: { TITLE: 'KiCad' } });
   const start = calls.at(-1).command;
   assert.equal(start.env.START_DOCKER, 'false');
+  assert.equal(start.args[0], '-c');
+  assert.equal(start.env.CUSTOM_PORT, '3010');
+  assert.equal(start.env.CUSTOM_HTTPS_PORT, '3011');
+  assert.match(start.args.at(-1), /http:\/\/127\.0\.0\.1:3010\//);
   assert.equal(start.env.TITLE, 'KiCad');
   assert.match(start.args.at(-1), /env -u SPACE_PASSWORD -u SPACE_TICKET -u CONFIG /);
   assert.match(start.args.at(-1), /setsid -f unshare --pid --fork --mount-proc \/init/);

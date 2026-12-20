@@ -172,10 +172,10 @@ export const findSandbox = async (name) => {
 /**
  * @param {any} sandbox
  * @param {string} script
- * @param {{ env?: Record<string, string>, sudo?: boolean, timeoutMs?: number }} [options]
+ * @param {{ env?: Record<string, string>, sudo?: boolean, timeoutMs?: number, login?: boolean }} [options]
  */
-const run = async (sandbox, script, { env, sudo = false, timeoutMs = 5 * MINUTE } = {}) => {
-  const result = await sandbox.runCommand({ cmd: 'bash', args: ['-lc', script], env, sudo, timeoutMs });
+const run = async (sandbox, script, { env, sudo = false, timeoutMs = 5 * MINUTE, login = true } = {}) => {
+  const result = await sandbox.runCommand({ cmd: 'bash', args: [login ? '-lc' : '-c', script], env, sudo, timeoutMs });
 
   if (result.exitCode !== 0) {
     const output = await result.output('both').catch(() => '');
@@ -961,9 +961,11 @@ export const deleteDesktopDrive = async (driveName) => {
   }
 };
 
+const IMAGE_DESKTOP_PORT = 3010;
+
 const IMAGE_DESKTOP_ENV = {
-  CUSTOM_PORT: String(DESKTOP_TARGET_PORT),
-  CUSTOM_HTTPS_PORT: String(DESKTOP_TARGET_PORT + 1),
+  CUSTOM_PORT: String(IMAGE_DESKTOP_PORT),
+  CUSTOM_HTTPS_PORT: String(IMAGE_DESKTOP_PORT + 1),
   START_DOCKER: 'false',
 };
 
@@ -975,7 +977,7 @@ export const startImageDesktop = async (
     installDesktopApp(sandbox).then(() =>
       launchSpaceLogin(sandbox, {
         port: GUI_PORT,
-        targetPort: DESKTOP_TARGET_PORT,
+        targetPort: IMAGE_DESKTOP_PORT,
         secret: password,
         upstreamBasicAuth: true,
       }),
@@ -992,14 +994,15 @@ export const startImageDesktop = async (
           `dir=$(realpath -m "$(dirname "$CONFIG"/${JSON.stringify(file)})"); case "$dir/" in "$(realpath -m "$CONFIG")"/*) rm -f "$dir"/${JSON.stringify(file.split('/').pop())} ;; esac`,
       ),
       `if ! pgrep -x s6-svscan >/dev/null; then env -u SPACE_PASSWORD -u SPACE_TICKET -u CONFIG HOME=${IMAGE_DESKTOP_CONFIG} PUID=1000 PGID=1000 PASSWORD="$SPACE_PASSWORD" SELKIES_FILE_TRANSFERS=upload,download SELKIES_UI_SIDEBAR_SHOW_FILES=True setsid -f unshare --pid --fork --mount-proc /init >/tmp/spaces-desktop.log 2>&1 </dev/null; fi`,
-      `for i in $(seq 1 120); do code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${DESKTOP_TARGET_PORT}/); [ "$code" != 000 ] && break; sleep 0.5; done`,
+      `for i in $(seq 1 120); do code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${IMAGE_DESKTOP_PORT}/); [ "$code" != 000 ] && break; sleep 0.5; done`,
       `[ "$code" = 401 ] || { echo "desktop answered $code without a password"; exit 2; }`,
-      `[ "$(curl -s -o /dev/null -w '%{http_code}' -u "${GUI_USERNAME}:$SPACE_PASSWORD" http://127.0.0.1:${DESKTOP_TARGET_PORT}/)" = 200 ] || { echo "desktop rejected the space password"; exit 3; }`,
+      `[ "$(curl -s -o /dev/null -w '%{http_code}' -u "${GUI_USERNAME}:$SPACE_PASSWORD" http://127.0.0.1:${IMAGE_DESKTOP_PORT}/)" = 200 ] || { echo "desktop rejected the space password"; exit 3; }`,
       ...spaceLoginChecks(GUI_PORT),
     ].join('\n'),
     {
       env: { ...env, SPACE_PASSWORD: password, SPACE_TICKET: createSpaceTicket(password), CONFIG: GUI_CONFIG_PATH },
       timeoutMs: 4 * MINUTE,
+      login: false,
     },
   );
 
