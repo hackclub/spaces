@@ -37,7 +37,7 @@ export default withDesktopImage(
       wakatimeCliVersion(),
     ],
     build: {
-      tag: `spaces-blender-hackatime:${BLENDER_HACKATIME_VERSION}-6`,
+      tag: `spaces-blender-hackatime:${BLENDER_HACKATIME_VERSION}-7`,
       dockerfile: renderImageFile(new URL('../../../../../space-runtime/images/blender/Dockerfile', import.meta.url), {
         values: {
           BASE_IMAGE: IMAGES.blender,

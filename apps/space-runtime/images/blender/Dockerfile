@@ -1,4 +1,5 @@
 FROM {{BASE_IMAGE}}
+RUN sed -i -e 's#\(<keybind [^>]*>.*\)</keybind>#\1\n    </keybind>#' -e 's#\(<mousebind [^/>]*>.*\)</mousebind>#\1\n      </mousebind>#' /defaults/labwc.xml
 ARG WAKATIME_CLI_VERSION={{WAKATIME_CLI_VERSION}}
 ARG WAKATIME_CLI_SHA256={{WAKATIME_CLI_SHA256}}
 ARG BLENDER_HACKATIME_VERSION={{BLENDER_HACKATIME_VERSION}}
