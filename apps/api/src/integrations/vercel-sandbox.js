@@ -179,7 +179,13 @@ const run = async (sandbox, script, { env, sudo = false, timeoutMs = 5 * MINUTE,
 
   if (result.exitCode !== 0) {
     const output = await result.output('both').catch(() => '');
-    throw new Error(`Sandbox command exited with ${result.exitCode}: ${script}\n${output.slice(-2000)}`);
+    throw Object.assign(
+      new Error(`Sandbox command exited with ${result.exitCode}: ${script}\n${output.slice(-2000)}`),
+      {
+        exitCode: result.exitCode,
+        output,
+      },
+    );
   }
 
   return result;
@@ -414,6 +420,18 @@ export const runStartupScript = async (sandbox, { desktop = false } = {}) => {
   }
 };
 
+const lastOutputLine = (err, secret) => {
+  const line = String(err?.output ?? '')
+    .split('\n')
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .at(-1);
+  if (!line) return null;
+  return (secret ? line.split(secret).join('[token]') : line)
+    .replace(/gh[opsur]_[A-Za-z0-9_]+/g, '[token]')
+    .slice(0, 300);
+};
+
 export const signInGithub = async (sandbox, { token, login, id, name }, { desktop = false } = {}) => {
   try {
     await run(sandbox, desktop ? inDesktopApp(SIGN_IN_GITHUB) : SIGN_IN_GITHUB, {
@@ -426,7 +444,11 @@ export const signInGithub = async (sandbox, { token, login, id, name }, { deskto
     });
     return true;
   } catch (err) {
-    logger.error('Failed to sign the space in to GitHub', { error: err.message.split('\n')[0] });
+    logger.error('Failed to sign the space in to GitHub', {
+      error: err.message.split('\n')[0],
+      exitCode: err.exitCode ?? null,
+      output: lastOutputLine(err, token),
+    });
     return false;
   }
 };
@@ -436,7 +458,11 @@ export const signOutGithub = async (sandbox, { desktop = false } = {}) => {
     await run(sandbox, desktop ? inDesktopApp(SIGN_OUT_GITHUB) : SIGN_OUT_GITHUB, { sudo: desktop });
     return true;
   } catch (err) {
-    logger.error('Failed to sign the space out of GitHub', { error: err.message.split('\n')[0] });
+    logger.error('Failed to sign the space out of GitHub', {
+      error: err.message.split('\n')[0],
+      exitCode: err.exitCode ?? null,
+      output: lastOutputLine(err),
+    });
     return false;
   }
 };
