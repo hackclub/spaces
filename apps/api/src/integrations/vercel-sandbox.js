@@ -368,7 +368,8 @@ export const setupCodeServer = async (
 const SIGN_IN_GITHUB = [
   'set -e',
   'if command -v gh >/dev/null 2>&1; then',
-  `  printf '%s' "$GITHUB_LOGIN_TOKEN" | gh auth login --hostname github.com --git-protocol https --with-token`,
+  '  mkdir -p "$HOME/.config/gh"',
+  `  ( umask 077; printf 'github.com:\\n    users:\\n        %s:\\n            oauth_token: %s\\n    git_protocol: https\\n    oauth_token: %s\\n    user: %s\\n' "$GITHUB_LOGIN" "$GITHUB_LOGIN_TOKEN" "$GITHUB_LOGIN_TOKEN" "$GITHUB_LOGIN" > "$HOME/.config/gh/hosts.yml" )`,
   '  gh auth setup-git --hostname github.com',
   'else',
   '  git config --global credential.https://github.com.helper store',
@@ -379,7 +380,7 @@ const SIGN_IN_GITHUB = [
 ].join('\n');
 
 const SIGN_OUT_GITHUB = [
-  'gh auth logout --hostname github.com >/dev/null 2>&1 || true',
+  'gh auth logout --hostname github.com --no-revoke >/dev/null 2>&1 || gh auth logout --hostname github.com >/dev/null 2>&1 || true',
   'rm -f "$HOME/.git-credentials"',
   'git config --global --unset-all credential.https://github.com.helper >/dev/null 2>&1 || true',
 ].join('\n');
@@ -388,9 +389,9 @@ const inDesktopApp = (script) =>
   [
     'as_desktop_user() {',
     `  if command -v docker >/dev/null 2>&1 && docker inspect ${GUI_CONTAINER} >/dev/null 2>&1; then`,
-    `    docker exec -i -u abc -e HOME=/config -e GITHUB_LOGIN_TOKEN -e GIT_NAME -e GIT_EMAIL ${GUI_CONTAINER} bash -s`,
+    `    docker exec -i -u abc -e HOME=/config -e GITHUB_LOGIN_TOKEN -e GITHUB_LOGIN -e GIT_NAME -e GIT_EMAIL ${GUI_CONTAINER} bash -s`,
     '  else',
-    '    sudo -u abc --preserve-env=GITHUB_LOGIN_TOKEN,GIT_NAME,GIT_EMAIL HOME=/config bash -s',
+    '    sudo -u abc --preserve-env=GITHUB_LOGIN_TOKEN,GITHUB_LOGIN,GIT_NAME,GIT_EMAIL HOME=/config bash -s',
     '  fi',
     '}',
     "as_desktop_user <<'SPACES_SCRIPT'",
@@ -438,6 +439,7 @@ export const signInGithub = async (sandbox, { token, login, id, name }, { deskto
       sudo: desktop,
       env: {
         GITHUB_LOGIN_TOKEN: token,
+        GITHUB_LOGIN: login,
         GIT_NAME: name || login,
         GIT_EMAIL: `${id}+${login}@users.noreply.github.com`,
       },

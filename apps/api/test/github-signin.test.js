@@ -45,3 +45,44 @@ test('a failed sign-out with no output logs output as null', async () => {
   assert.match(logs, /Failed to sign the space out of GitHub/);
   assert.match(logs, /output=null/);
 });
+
+const recordingSandbox = (commands) => ({
+  runCommand: async (command) => {
+    commands.push(command);
+    return { exitCode: 0, output: async () => '', stdout: async () => '' };
+  },
+});
+
+test("sign-in writes gh's login itself, since gh auth login demands the full repo scope", async () => {
+  const commands = [];
+  const ok = await signInGithub(recordingSandbox(commands), {
+    token: 'gho_abc',
+    login: 'robotmaker',
+    id: 7,
+    name: '',
+  });
+  assert.equal(ok, true);
+  const [{ args, env }] = commands;
+  const script = args.at(-1);
+  assert.doesNotMatch(script, /gh auth login/);
+  assert.match(script, /hosts\.yml/);
+  assert.match(script, /gh auth setup-git/);
+  assert.equal(env.GITHUB_LOGIN, 'robotmaker');
+  assert.equal(env.GIT_NAME, 'robotmaker');
+  assert.equal(env.GIT_EMAIL, '7+robotmaker@users.noreply.github.com');
+  assert.doesNotMatch(script, /gho_abc/);
+});
+
+test('desktop sign-in passes the GitHub login into the app', async () => {
+  const commands = [];
+  await signInGithub(recordingSandbox(commands), { token: 'gho_abc', login: 'robotmaker', id: 7 }, { desktop: true });
+  const script = commands[0].args.at(-1);
+  assert.match(script, /-e GITHUB_LOGIN /);
+  assert.match(script, /--preserve-env=GITHUB_LOGIN_TOKEN,GITHUB_LOGIN,/);
+});
+
+test('sign-out removes the login without revoking the token at GitHub', async () => {
+  const commands = [];
+  await signOutGithub(recordingSandbox(commands));
+  assert.match(commands[0].args.at(-1), /gh auth logout --hostname github\.com --no-revoke/);
+});
