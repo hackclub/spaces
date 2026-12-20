@@ -200,3 +200,12 @@ export const setSpaceTypePrebuiltImage = (type, enabled) =>
 
 /** @param {string} [type] */
 export const rebuildTemplates = (type) => unwrap(api.POST('/admin/templates/rebuild', { body: type ? { type } : {} }));
+
+export const listMcpTokens = () => unwrap(api.GET('/admin/mcp-tokens'));
+
+/** @param {{ name: string, days: 7 | 30 | 90 }} body */
+export const createMcpToken = (body) => unwrap(api.POST('/admin/mcp-tokens', { body }), "Couldn't create the token.");
+
+/** @param {number} tokenId */
+export const revokeMcpToken = (tokenId) =>
+  unwrap(api.DELETE('/admin/mcp-tokens/{tokenId}', { params: { path: { tokenId } } }), "Couldn't revoke the token.");

@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 const app = express();
 
 import api from './routes.js';
+import mcp from './modules/mcp/mcp.routes.js';
 import { requestId, notFound, errorHandler } from './lib/http/error-handler.js';
 import { apiLimiter } from './lib/http/rate-limit.js';
 import { Forbidden } from './lib/errors.js';
@@ -84,6 +85,7 @@ app.get('/api/v1/health', async (req, res) => {
   }
 });
 
+app.use('/api/v1/mcp', apiLimiter, mcp);
 app.use('/api/v1', apiLimiter, api);
 app.use(notFound);
 app.use(errorHandler);

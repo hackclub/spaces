@@ -60,7 +60,7 @@ test('every permission named in the API reference exists', () => {
     if (permission === undefined) continue;
     for (const key of [permission].flat()) {
       assert.ok(
-        PERMISSION_KEYS.has(key) || ['superadmin', 'role grants'].includes(key),
+        PERMISSION_KEYS.has(key) || ['superadmin', 'role grants', 'any admin permission'].includes(key),
         `${method.toUpperCase()} ${path} names ${key}`,
       );
     }

@@ -13,6 +13,7 @@ import clubs from './modules/clubs/clubs.routes.js';
 import cron from './modules/cron/cron.routes.js';
 import events from './modules/events/events.routes.js';
 import eventJoin from './modules/events/join.routes.js';
+import mcpTokens from './modules/mcp/mcp-tokens.routes.js';
 
 const router = express.Router();
 
@@ -24,6 +25,7 @@ router.use('/users/', eventJoin);
 router.use('/admin/moderation/', moderation);
 router.use('/admin/roles/', roles);
 router.use('/admin/events/', events);
+router.use('/admin/mcp-tokens/', mcpTokens);
 router.use('/admin/', admin);
 router.use('/oauth/hackatime/', hackatimeOauth);
 router.use('/oauth/github/', githubOauth);

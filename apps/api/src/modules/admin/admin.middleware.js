@@ -1,4 +1,4 @@
-import { resolveAccess } from '../roles/permissions.service.js';
+import { resolveAccess, STAFF_PERMISSION_KEYS } from '../roles/permissions.service.js';
 import { Forbidden } from '../../lib/errors.js';
 import { authenticate } from '../auth/auth.middleware.js';
 
@@ -27,3 +27,8 @@ export const requireRoleGranting = requireRole(
 );
 
 export const requireSuperadmin = requireRole((user) => user.is_superadmin, 'Superadmin access required');
+
+export const requireStaff = requireRole(
+  (user, permissions) => user.is_superadmin || STAFF_PERMISSION_KEYS.some((key) => permissions.has(key)),
+  'Only people with an admin role can do that',
+);

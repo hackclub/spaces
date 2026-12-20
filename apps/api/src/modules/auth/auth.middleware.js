@@ -5,11 +5,17 @@ import { findSessionUser } from '../sessions/sessions.service.js';
 export { getRequestToken };
 
 export const getRequestUser = async (req) => {
+  if (req.mcpUser) return req.mcpUser;
   const token = getRequestToken(req);
   return token ? findSessionUser(token) : null;
 };
 
 export const authenticate = async (req) => {
+  if (req.mcpUser) {
+    req.user = req.mcpUser;
+    return req.mcpUser;
+  }
+
   const token = getRequestToken(req);
   if (!token) {
     throw new Unauthorized('Authorization token required');

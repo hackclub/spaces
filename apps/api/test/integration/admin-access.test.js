@@ -12,6 +12,7 @@ const READS = [
   ['GET', '/admin/logs', 'logs.view'],
   ['GET', '/admin/templates', 'templates.manage'],
   ['GET', '/admin/space-types', 'templates.manage'],
+  ['GET', '/admin/moderation/spaces/:space', 'spaces.view'],
 ];
 
 const CHANGES = [
@@ -30,6 +31,7 @@ const CHANGES = [
   ['POST', '/admin/moderation/spaces/:space/file', 'moderation.files'],
   ['POST', '/admin/moderation/spaces/:space/full-access', 'moderation.full_access'],
   ['POST', '/admin/moderation/spaces/:space/release', 'moderation.full_access'],
+  ['POST', '/admin/moderation/spaces/:space/stop', 'users.stop_spaces'],
 ];
 
 const SUPERADMIN_ONLY = [

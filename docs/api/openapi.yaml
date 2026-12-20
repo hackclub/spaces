@@ -27,6 +27,7 @@ tags:
   - name: Admin
   - name: Moderation
   - name: Roles
+  - name: MCP
   - name: Cron
 
 security:
@@ -2702,6 +2703,142 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /admin/mcp-tokens:
+    get:
+      tags: [Admin]
+      summary: List your own MCP tokens that haven't expired
+      x-permission: any admin permission
+      description: Anyone with at least one admin permission can have MCP tokens. A token acts as its owner, with the owner's permissions at the time of each call.
+      responses:
+        '200':
+          description: Your tokens, newest first, without the token values
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, created_at, expires_at, last_used_at]
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        created_at: { type: string, format: date-time }
+                        expires_at: { type: string, format: date-time }
+                        last_used_at: { type: [string, 'null'], format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      summary: Create an MCP token for the Spaces admin MCP
+      description: The token is only in this answer; only its hash is stored. Up to 10 tokens per person. Not available through the MCP itself.
+      x-permission: any admin permission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 100 }
+                days: { type: integer, enum: [7, 30, 90], default: 30 }
+      responses:
+        '201':
+          description: The new token, shown once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    required: [id, name, created_at, expires_at, last_used_at, token]
+                    properties:
+                      id: { type: integer }
+                      name: { type: string }
+                      created_at: { type: string, format: date-time }
+                      expires_at: { type: string, format: date-time }
+                      last_used_at: { type: [string, 'null'], format: date-time }
+                      token: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/mcp-tokens/{tokenId}:
+    delete:
+      tags: [Admin]
+      summary: Revoke one of your MCP tokens
+      x-permission: any admin permission
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Confirmation message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationMessageResult'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/moderation/spaces/{spaceId}:
+    get:
+      tags: [Moderation]
+      summary: One space's details and its machine's live state
+      description: Includes the engine (classic machine, or image with its files on a Drive) and the machine's status, region, size and image. No sign-in links or secrets.
+      x-permission: spaces.view
+      parameters:
+        - $ref: '#/components/parameters/spaceId'
+      responses:
+        '200':
+          description: The space
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/moderation/spaces/{spaceId}/stop:
+    post:
+      tags: [Moderation]
+      summary: Stop a running space
+      x-permission: users.stop_spaces
+      parameters:
+        - $ref: '#/components/parameters/spaceId'
+      requestBody:
+        $ref: '#/components/requestBodies/Reason'
+      responses:
+        '200':
+          description: Message saying the space was stopped, or was not running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationMessageResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/moderation/spaces/{spaceId}/lock:
     post:
       tags: [Moderation]
@@ -3089,6 +3226,41 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /mcp:
+    post:
+      tags: [MCP]
+      summary: The Spaces admin MCP server (Streamable HTTP, stateless, JSON answers)
+      description: Send JSON-RPC MCP messages with an MCP token from the admin panel. Each tool calls one admin route as the token's owner, so it needs the same permission, and every call is written to the admin log as mcp.<tool>. Answers never include emails, sign-in links or secrets.
+      security:
+        - mcpToken: []
+      responses:
+        '200':
+          description: A JSON-RPC answer
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jsonrpc]
+                properties:
+                  jsonrpc:
+                    const: '2.0'
+        '202': { description: Accepted a notification }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    get:
+      tags: [MCP]
+      summary: Not used; answers 405
+      security:
+        - mcpToken: []
+      responses:
+        '405': { description: Only POST is supported }
+    delete:
+      tags: [MCP]
+      summary: Not used; answers 405
+      security:
+        - mcpToken: []
+      responses:
+        '405': { description: Only POST is supported }
   /cron/auto-stop:
     get:
       tags: [Cron]
@@ -3210,6 +3382,10 @@ components:
       type: http
       scheme: bearer
       description: The `CRON_SECRET` environment variable, sent by Vercel Cron.
+    mcpToken:
+      type: http
+      scheme: bearer
+      description: An MCP token created on the admin panel's MCP access tab (`spaces_mcp_...`).
 
   schemas:
     Error:

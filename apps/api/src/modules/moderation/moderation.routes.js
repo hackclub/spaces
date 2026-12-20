@@ -1,5 +1,6 @@
 import express from 'express';
 import { requirePermission, requireSuperadmin } from '../admin/admin.middleware.js';
+import { adminStopSpace } from '../spaces/lifecycle.service.js';
 import { logAdminAction } from '../admin/admin-log.repo.js';
 import { canManageUser, STAFF_ONLY_MESSAGE } from '../roles/permissions.service.js';
 import path from 'path';
@@ -13,6 +14,7 @@ import {
   readSpaceFile,
   looksLikeText,
   openForModeration,
+  describeSpace,
   MAX_PREVIEW_BYTES,
   MAX_DOWNLOAD_BYTES,
 } from './moderation.service.js';
@@ -50,6 +52,31 @@ const withOptionalReason = validate({
 });
 const withPath = validate({
   body: z.object({ path: z.string().nullable().optional(), download: z.boolean().catch(false) }),
+});
+
+router.get('/spaces/:spaceId', requirePermission('spaces.view'), async (req, res) => {
+  const found = await findSpace(req);
+  res.status(200).json({ success: true, data: await describeSpace(found.space, found.owner) });
+});
+
+router.post('/spaces/:spaceId/stop', requirePermission('users.stop_spaces'), withReason, async (req, res) => {
+  const found = await findSpace(req);
+  const { reason } = req.body;
+
+  if (!found.space.running) {
+    await stopSandbox(found.space);
+    return res.status(200).json({ success: true, message: 'The space was not running' });
+  }
+
+  await adminStopSpace(found.space.id, { reason: 'admin' });
+  await logAdminAction(req.user, 'space.stop', {
+    targetUser: found.owner,
+    targetSpaceId: found.space.id,
+    details: { name: found.space.name, type: found.space.type },
+    reason,
+  });
+
+  res.status(200).json({ success: true, message: 'Space stopped' });
 });
 
 router.post('/spaces/:spaceId/lock', requirePermission('moderation.lock'), withReason, async (req, res) => {

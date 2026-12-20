@@ -232,6 +232,41 @@ export const readSpaceFile = async (space, file, { maxBytes }) => {
   return content;
 };
 
+const MACHINE_FIELDS = ['status', 'region', 'vcpus', 'memory', 'image', 'persistent', 'createdAt', 'statusUpdatedAt'];
+
+const describeMachine = async (space) => {
+  try {
+    const sandbox = await findSandbox(space.sandbox_name);
+    if (!sandbox) return null;
+    return Object.fromEntries(MACHINE_FIELDS.map((field) => [field, sandbox[field] ?? null]));
+  } catch (err) {
+    return { error: err?.message ?? 'Could not read the machine' };
+  }
+};
+
+export const describeSpace = async (space, owner) => ({
+  id: space.id,
+  name: space.name,
+  type: space.type,
+  region: space.region,
+  engine: space.drive_name ? 'image' : 'classic',
+  running: space.running,
+  creating: space.creating,
+  transition: space.transition ?? null,
+  update_ready: space.update_ready ?? false,
+  locked_at: space.locked_at,
+  locked_reason: space.locked_reason,
+  hackatime_excluded: space.hackatime_excluded,
+  created_at: space.created_at,
+  started_at: space.started_at,
+  last_opened_at: space.last_opened_at,
+  last_active_at: space.last_active_at ?? null,
+  sandbox_name: space.sandbox_name,
+  drive_name: space.drive_name ?? null,
+  owner: owner ? { id: owner.id, username: owner.username ?? null } : null,
+  machine: await describeMachine(space),
+});
+
 export const looksLikeText = (buffer) => !buffer.subarray(0, 8000).includes(0);
 
 const removeOwnerCredentials = async (sandbox, space) => {

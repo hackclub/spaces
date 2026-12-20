@@ -12,6 +12,7 @@
   import LogsTab from './LogsTab.svelte';
   import RolesTab from './RolesTab.svelte';
   import GiveRolesTab from './GiveRolesTab.svelte';
+  import McpTab from './McpTab.svelte';
   import UserManageModal from './UserManageModal.svelte';
   import SpaceModerationModal from './SpaceModerationModal.svelte';
   import { PAGE_SIZE, spaceSorts, spaceStatuses, userFilters, userSorts } from './helpers.js';
@@ -56,6 +57,7 @@
     events: 'Events',
     roles: 'Roles',
     give: 'Give roles',
+    mcp: 'MCP access',
   };
   const TABS = [
     (can('stats.view') || can('sandbox.view')) && 'analytics',
@@ -69,12 +71,13 @@
     can('logs.view') && 'logs',
     me?.is_superadmin && 'roles',
     !me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && 'give',
+    (me?.is_superadmin || (me?.permissions ?? []).some((key) => key !== 'spaces.skip_verification')) && 'mcp',
   ].filter(Boolean);
   const TAB_GROUPS = [
     { label: 'Overview', tabs: ['analytics', 'usage', 'latency', 'hackatime'] },
     { label: 'People', tabs: ['users', 'events', 'roles', 'give'] },
     { label: 'Spaces', tabs: ['spaces', 'types'] },
-    { label: 'Records', tabs: ['logs'] },
+    { label: 'Records', tabs: ['logs', 'mcp'] },
   ]
     .map((group) => ({ ...group, tabs: group.tabs.filter((tab) => TABS.includes(tab)) }))
     .filter((group) => group.tabs.length > 0);
@@ -401,6 +404,10 @@
 
       {#if activeTab === 'logs' && can('logs.view')}
         <LogsTab />
+      {/if}
+
+      {#if activeTab === 'mcp'}
+        <McpTab />
       {/if}
 
       {#if activeTab === 'give'}
