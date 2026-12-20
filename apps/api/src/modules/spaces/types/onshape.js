@@ -30,7 +30,7 @@ export default withDesktopImage(
       selkiesBaseVersion(),
     ],
     build: {
-      tag: 'spaces-onshape:1',
+      tag: 'spaces-onshape:2',
       dockerfile: renderImageFile(new URL('../../../../../space-runtime/images/onshape/Dockerfile', import.meta.url), {
         values: { BASE_IMAGE: SELKIES_IMAGE },
         files: {
