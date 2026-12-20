@@ -130,6 +130,8 @@ const replaceImageDesktop = async (space, config) => {
   return imageDesktopFor(space, config);
 };
 
+export const bootImageDesktop = (space) => replaceImageDesktop(space, configFor(space.type));
+
 const createEditorSandbox = async (sandboxName, type, config, region) => {
   const options = placement(region);
   const image =

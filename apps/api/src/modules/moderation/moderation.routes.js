@@ -115,7 +115,7 @@ router.post(
 
 router.post('/spaces/:spaceId/files', requirePermission('moderation.files'), withPath, async (req, res) => {
   const found = await findSpace(req);
-  const dir = cleanPath(req.body.path);
+  const dir = cleanPath(found.space, req.body.path);
 
   await logAdminAction(req.user, 'space.browse', {
     targetUser: found.owner,
@@ -126,13 +126,13 @@ router.post('/spaces/:spaceId/files', requirePermission('moderation.files'), wit
   const entries = await listDirectory(found.space, dir);
   res.status(200).json({
     success: true,
-    data: { path: dir, parent: parentPath(dir), entries },
+    data: { path: dir, parent: parentPath(found.space, dir), entries },
   });
 });
 
 router.post('/spaces/:spaceId/file', requirePermission('moderation.files'), withPath, async (req, res) => {
   const found = await findSpace(req);
-  const file = cleanPath(req.body.path);
+  const file = cleanPath(found.space, req.body.path);
   const { download } = req.body;
 
   await logAdminAction(req.user, download ? 'space.download' : 'space.read', {

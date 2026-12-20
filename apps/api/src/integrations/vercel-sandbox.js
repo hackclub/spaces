@@ -528,7 +528,7 @@ export const matchVcpus = async (sandbox, vcpus) => {
   }
 };
 export const GUI_USERNAME = 'abc';
-const GUI_CONFIG_PATH = `${SANDBOX_ROOT}/config`;
+export const GUI_CONFIG_PATH = `${SANDBOX_ROOT}/config`;
 const GUI_CONTAINER = 'space-app';
 
 const START_DOCKER = [
@@ -918,7 +918,7 @@ const GUI_STREAM_ENV = {
   SELKIES_USE_PAINT_OVER_QUALITY: 'true',
 };
 
-const IMAGE_DESKTOP_CONFIG = '/config';
+export const IMAGE_DESKTOP_CONFIG = '/config';
 const DESKTOP_DRIVE_MAX_BYTES = 10 * 1024 ** 3;
 
 const notFound = (err) => err?.response?.status === 404 || err?.status === 404 || err?.statusCode === 404;
@@ -960,6 +960,8 @@ export const deleteDesktopDrive = async (driveName) => {
     if (!notFound(err)) throw err;
   }
 };
+
+export const desktopDriveFiles = async (driveName) => (await Drive.get({ ...credentials(), name: driveName })).fs;
 
 const IMAGE_DESKTOP_PORT = 3010;
 
