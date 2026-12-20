@@ -18,7 +18,7 @@
 
   let command = $derived(
     created
-      ? `claude mcp add --transport http spaces-admin ${mcpUrl} --header "Authorization: Bearer ${created.token}"`
+      ? `claude mcp add --scope user --transport http spaces-admin ${mcpUrl} --header "Authorization: Bearer ${created.token}"`
       : '',
   );
 
