@@ -990,7 +990,7 @@ export const startImageDesktop = async (
         (file) =>
           `dir=$(realpath -m "$(dirname "$CONFIG"/${JSON.stringify(file)})"); case "$dir/" in "$(realpath -m "$CONFIG")"/*) rm -f "$dir"/${JSON.stringify(file.split('/').pop())} ;; esac`,
       ),
-      `pgrep -x s6-svscan >/dev/null || env -u SPACE_PASSWORD -u SPACE_TICKET -u CONFIG HOME=${IMAGE_DESKTOP_CONFIG} PUID=1000 PGID=1000 PASSWORD="$SPACE_PASSWORD" SELKIES_FILE_TRANSFERS=upload,download SELKIES_UI_SIDEBAR_SHOW_FILES=True setsid nohup unshare --pid --fork --mount-proc /init >/tmp/spaces-desktop.log 2>&1 </dev/null &`,
+      `if ! pgrep -x s6-svscan >/dev/null; then env -u SPACE_PASSWORD -u SPACE_TICKET -u CONFIG HOME=${IMAGE_DESKTOP_CONFIG} PUID=1000 PGID=1000 PASSWORD="$SPACE_PASSWORD" SELKIES_FILE_TRANSFERS=upload,download SELKIES_UI_SIDEBAR_SHOW_FILES=True setsid -f unshare --pid --fork --mount-proc /init >/tmp/spaces-desktop.log 2>&1 </dev/null; fi`,
       `for i in $(seq 1 120); do code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${DESKTOP_TARGET_PORT}/); [ "$code" != 000 ] && break; sleep 0.5; done`,
       `[ "$code" = 401 ] || { echo "desktop answered $code without a password"; exit 2; }`,
       `[ "$(curl -s -o /dev/null -w '%{http_code}' -u "${GUI_USERNAME}:$SPACE_PASSWORD" http://127.0.0.1:${DESKTOP_TARGET_PORT}/)" = 200 ] || { echo "desktop rejected the space password"; exit 3; }`,
