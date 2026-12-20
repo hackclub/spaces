@@ -78,3 +78,14 @@ test('desktop scripts run as the desktop user with or without Docker', async () 
   assert.match(script, /sudo -u abc --preserve-env=GITHUB_LOGIN_TOKEN,GIT_NAME,GIT_EMAIL HOME=\/config bash -s/);
   assert.match(script, /startup\.sh/);
 });
+
+test('an image desktop starts with Docker-in-Docker off and without the API secrets', async () => {
+  calls.length = 0;
+  const { startImageDesktop } = sandboxModule;
+  await startImageDesktop(fakeSandbox({ name: 'space-y' }), { password: 'pw', env: { TITLE: 'KiCad' } });
+  const start = calls.at(-1).command;
+  assert.equal(start.env.START_DOCKER, 'false');
+  assert.equal(start.env.TITLE, 'KiCad');
+  assert.match(start.args.at(-1), /env -u SPACE_PASSWORD -u SPACE_TICKET -u CONFIG /);
+  assert.match(start.args.at(-1), /setsid -f unshare --pid --fork --mount-proc \/init/);
+});

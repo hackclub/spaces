@@ -961,9 +961,10 @@ export const deleteDesktopDrive = async (driveName) => {
   }
 };
 
-const IMAGE_DESKTOP_PORTS = {
+const IMAGE_DESKTOP_ENV = {
   CUSTOM_PORT: String(DESKTOP_TARGET_PORT),
   CUSTOM_HTTPS_PORT: String(DESKTOP_TARGET_PORT + 1),
+  START_DOCKER: 'false',
 };
 
 export const startImageDesktop = async (
@@ -981,7 +982,7 @@ export const startImageDesktop = async (
     ),
     alongside,
   ]);
-  const env = { ...GUI_STREAM_ENV, ...typeEnv, ...IMAGE_DESKTOP_PORTS };
+  const env = { ...GUI_STREAM_ENV, ...typeEnv, ...IMAGE_DESKTOP_ENV };
 
   await run(
     sandbox,
