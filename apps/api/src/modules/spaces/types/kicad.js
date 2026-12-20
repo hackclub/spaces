@@ -7,6 +7,7 @@ import {
   wakatimeCliVersion,
   selkiesDesktopEnv,
   openboxResetFiles,
+  desktopImage,
 } from './shared.js';
 
 const KICAD_HACKATIME_VERSION = '0.1.0';
@@ -23,6 +24,13 @@ const DOCKERFILE = renderImageFile(image('Dockerfile'), {
     service: image('hackatime-service.sh'),
     locks: image('clear-locks.sh'),
   },
+});
+
+const DESKTOP_IMAGE = desktopImage({
+  repository: 'kicad-desktop',
+  tag: `${KICAD_HACKATIME_VERSION}-3`,
+  dockerfile: DOCKERFILE,
+  distro: 'alpine',
 });
 
 export default {
@@ -51,11 +59,8 @@ export default {
     tag: `spaces-kicad-hackatime:${KICAD_HACKATIME_VERSION}-3`,
     dockerfile: DOCKERFILE,
   },
-  prebuiltImage: `kicad-desktop:${KICAD_HACKATIME_VERSION}-3`,
-  desktopImage: {
-    repository: 'kicad-desktop',
-    dockerfile: `${DOCKERFILE}\nRUN apk add --no-cache nodejs && printf 'Defaults always_set_home\\nDefaults !env_reset\\nDefaults !fqdn\\n' > /etc/sudoers.d/vercel-sandbox && chmod 440 /etc/sudoers.d/vercel-sandbox\n`,
-  },
+  prebuiltImage: DESKTOP_IMAGE.image,
+  desktopImage: DESKTOP_IMAGE,
   env: { ...selkiesDesktopEnv(), RESTART_APP: 'true' },
   resetFiles: openboxResetFiles(),
 };

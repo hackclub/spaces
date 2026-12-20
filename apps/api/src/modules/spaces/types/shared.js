@@ -58,3 +58,28 @@ export const openboxResetFiles = () => [
   '.config/openbox/menu.xml',
   '.config/openbox/menu.xml.bak',
 ];
+
+const SANDBOX_SUDO =
+  "printf 'Defaults always_set_home\\nDefaults !env_reset\\nDefaults !fqdn\\n' > /etc/sudoers.d/vercel-sandbox && chmod 440 /etc/sudoers.d/vercel-sandbox";
+
+const IMAGE_EXTRAS = {
+  alpine: `RUN apk add --no-cache nodejs curl procps sudo && ${SANDBOX_SUDO}`,
+  debian: `RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nodejs curl procps sudo && rm -rf /var/lib/apt/lists/* && ${SANDBOX_SUDO}`,
+};
+
+export const desktopImage = ({ repository, tag, dockerfile, distro }) => ({
+  repository,
+  tag,
+  image: `${repository}:${tag}`,
+  dockerfile: `${dockerfile.trimEnd()}\n${IMAGE_EXTRAS[distro]}\n`,
+});
+
+export const withDesktopImage = (config, { repository, distro }) => {
+  const image = desktopImage({
+    repository,
+    tag: config.build.tag.split(':').at(-1),
+    dockerfile: config.build.dockerfile,
+    distro,
+  });
+  return { ...config, prebuiltImage: image.image, desktopImage: image };
+};

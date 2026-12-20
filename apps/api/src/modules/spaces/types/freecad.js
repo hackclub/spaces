@@ -1,10 +1,19 @@
 import { IMAGES } from '../../../integrations/sandbox-tools.js';
-import { linuxserverVersions, selkiesDesktopEnv, openboxResetFiles } from './shared.js';
+import { linuxserverVersions, selkiesDesktopEnv, openboxResetFiles, desktopImage } from './shared.js';
+
+const DESKTOP_IMAGE = desktopImage({
+  repository: 'freecad-desktop',
+  tag: IMAGES.freecad.split('@')[0].split(':')[1],
+  dockerfile: `FROM ${IMAGES.freecad}`,
+  distro: 'debian',
+});
 
 export default {
   kind: 'gui',
   category: 'CAD design',
   image: IMAGES.freecad,
+  prebuiltImage: DESKTOP_IMAGE.image,
+  desktopImage: DESKTOP_IMAGE,
   versions: linuxserverVersions('FreeCAD', 'docker-freecad'),
   label: 'FreeCAD',
   title: 'FreeCAD',
