@@ -35,3 +35,11 @@ test('each image adds Node, the tools the API scripts use and the sandbox sudo r
   assert.match(spaceConfigs.kicad.desktopImage.dockerfile, /apk add --no-cache nodejs/);
   assert.match(spaceConfigs.freecad.desktopImage.dockerfile, /^FROM linuxserver\/freecad:/);
 });
+
+test('FreeCAD runs the X11 desktop its lock-down was written for, and Wayland desktops reset their labwc files', () => {
+  assert.equal(spaceConfigs.freecad.env.PIXELFLUX_WAYLAND, 'false');
+  for (const type of ['kicad', 'blender']) {
+    assert.ok(spaceConfigs[type].resetFiles.includes('.config/labwc/autostart'), type);
+    assert.ok(spaceConfigs[type].resetFiles.includes('.config/openbox/autostart'), type);
+  }
+});

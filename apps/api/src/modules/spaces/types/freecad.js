@@ -22,6 +22,6 @@ export default {
     'FreeCAD is a free and open-source parametric 3D CAD modeler for designing real-world objects and mechanical parts, with tools for architecture and finite element analysis.',
   description:
     'FreeCAD is a general-purpose parametric 3D computer-aided design (CAD) modeler and a building information modeling (BIM) software application with finite element method (FEM) support.',
-  env: { ...selkiesDesktopEnv(), RESTART_APP: 'true' },
+  env: { ...selkiesDesktopEnv(), RESTART_APP: 'true', PIXELFLUX_WAYLAND: 'false' },
   resetFiles: openboxResetFiles(),
 };

@@ -8,6 +8,7 @@ import {
   selkiesDesktopEnv,
   openboxResetFiles,
   desktopImage,
+  labwcResetFiles,
 } from './shared.js';
 
 const KICAD_HACKATIME_VERSION = '0.1.0';
@@ -62,5 +63,5 @@ export default {
   prebuiltImage: DESKTOP_IMAGE.image,
   desktopImage: DESKTOP_IMAGE,
   env: { ...selkiesDesktopEnv(), RESTART_APP: 'true' },
-  resetFiles: openboxResetFiles(),
+  resetFiles: [...openboxResetFiles(), ...labwcResetFiles()],
 };

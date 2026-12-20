@@ -59,6 +59,12 @@ export const openboxResetFiles = () => [
   '.config/openbox/menu.xml.bak',
 ];
 
+export const labwcResetFiles = () => [
+  '.config/labwc/autostart',
+  '.config/labwc/menu.xml',
+  '.config/labwc/menu.xml.bak',
+];
+
 const SANDBOX_SUDO =
   "printf 'Defaults always_set_home\\nDefaults !env_reset\\nDefaults !fqdn\\n' > /etc/sudoers.d/vercel-sandbox && chmod 440 /etc/sudoers.d/vercel-sandbox";
 

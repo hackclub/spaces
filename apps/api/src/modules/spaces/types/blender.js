@@ -8,6 +8,7 @@ import {
   selkiesDesktopEnv,
   openboxResetFiles,
   withDesktopImage,
+  labwcResetFiles,
 } from './shared.js';
 
 const BLENDER_HACKATIME_VERSION = '0.1.0';
@@ -51,7 +52,7 @@ export default withDesktopImage(
       }),
     },
     env: { ...selkiesDesktopEnv(), RESTART_APP: 'true' },
-    resetFiles: openboxResetFiles(),
+    resetFiles: [...openboxResetFiles(), ...labwcResetFiles()],
   },
   { repository: 'blender-desktop', distro: 'debian' },
 );
