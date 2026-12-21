@@ -964,7 +964,7 @@ export const createImageDesktop = async (name, { image, driveName, region, vcpus
     image,
     region,
     failoverRegions: [],
-    mounts: { [IMAGE_DESKTOP_CONFIG]: drive },
+    mounts: { [IMAGE_DESKTOP_CONFIG]: /** @type {any} */ (drive) },
     ports: [GUI_PORT],
     timeout: SESSION_TIMEOUT_MS,
     resources: { vcpus },

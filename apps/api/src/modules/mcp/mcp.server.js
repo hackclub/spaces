@@ -36,6 +36,15 @@ const READ = { readOnlyHint: true, openWorldHint: false };
 const CHANGE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const STOP = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 
+/**
+ * @type {{
+ *   name: string,
+ *   description: string,
+ *   input: Record<string, import('zod').ZodType>,
+ *   annotations: import('@modelcontextprotocol/sdk/types.js').ToolAnnotations,
+ *   call: (args: any) => { method?: string, path: string, query?: Record<string, unknown>, body?: unknown },
+ * }[]}
+ */
 const TOOLS = [
   {
     name: 'find_spaces',
@@ -226,7 +235,7 @@ const resultFor = ({ status, json }) => {
   const body = redact(json ?? { message: `The API answered ${status} with no JSON` });
   return {
     isError: !ok,
-    content: [{ type: 'text', text: JSON.stringify(ok ? body : { status, ...body }, null, 2) }],
+    content: [{ type: /** @type {const} */ ('text'), text: JSON.stringify(ok ? body : { status, ...body }, null, 2) }],
   };
 };
 

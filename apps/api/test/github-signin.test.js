@@ -75,7 +75,11 @@ test("sign-in writes gh's login itself, since gh auth login demands the full rep
 
 test('desktop sign-in passes the GitHub login into the app', async () => {
   const commands = [];
-  await signInGithub(recordingSandbox(commands), { token: 'gho_abc', login: 'robotmaker', id: 7 }, { desktop: true });
+  await signInGithub(
+    recordingSandbox(commands),
+    { token: 'gho_abc', login: 'robotmaker', id: 7, name: '' },
+    { desktop: true },
+  );
   const script = commands[0].args.at(-1);
   assert.match(script, /-e GITHUB_LOGIN /);
   assert.match(script, /--preserve-env=GITHUB_LOGIN_TOKEN,GITHUB_LOGIN,/);

@@ -75,7 +75,10 @@ test('desktop scripts run as the desktop user with or without Docker', async () 
   await runStartupScript(fakeSandbox({ name: 'space-x' }), { desktop: true });
   const script = calls[0].command.args.at(-1);
   assert.match(script, /docker exec -i -u abc/);
-  assert.match(script, /sudo -u abc --preserve-env=GITHUB_LOGIN_TOKEN,GIT_NAME,GIT_EMAIL HOME=\/config bash -s/);
+  assert.match(
+    script,
+    /sudo -u abc --preserve-env=GITHUB_LOGIN_TOKEN,GITHUB_LOGIN,GIT_NAME,GIT_EMAIL HOME=\/config bash -s/,
+  );
   assert.match(script, /startup\.sh/);
 });
 

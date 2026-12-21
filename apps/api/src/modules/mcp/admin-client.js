@@ -36,7 +36,7 @@ const startInternalServer = async () => {
   const server = http.createServer(app);
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
+    server.listen(0, '127.0.0.1', () => resolve(undefined));
   });
   server.unref();
   const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
@@ -59,9 +59,15 @@ const internalUrl = async () => {
 
 const queryString = (query) => {
   const entries = Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== null);
-  return entries.length ? `?${new URLSearchParams(entries.map(([key, value]) => [key, String(value)]))}` : '';
+  /** @type {[string, string][]} */
+  const pairs = entries.map(([key, value]) => [key, String(value)]);
+  return pairs.length ? `?${new URLSearchParams(pairs)}` : '';
 };
 
+/**
+ * @param {any} user
+ * @param {{ method?: string, path: string, query?: Record<string, unknown>, body?: unknown }} request
+ */
 export const callAdmin = async (user, { method = 'GET', path, query, body }) => {
   const base = await internalUrl();
   const callId = randomHex(32);
