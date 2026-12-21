@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { needsDatabase } from '../support/environment.js';
+
+const NEXT_DEPLOY_DIR = path.join(import.meta.dirname, '..', '..', 'db', 'migrations', 'next-deploy');
+const nothingWaiting =
+  !fs.existsSync(NEXT_DEPLOY_DIR) || !fs.readdirSync(NEXT_DEPLOY_DIR).some((file) => file.endsWith('.js'));
 
 describe('migrations', { skip: needsDatabase }, () => {
   let pg;
@@ -36,7 +41,7 @@ describe('migrations', { skip: needsDatabase }, () => {
     assert.equal((await pg.migrate.list(migrations))[1].length, 0);
   });
 
-  test('the migrations waiting in next-deploy run up and down on top of them', async () => {
+  test('the migrations waiting in next-deploy run up and down on top of them', { skip: nothingWaiting }, async () => {
     const withNextDeploy = {
       ...migrations,
       directory: [migrations.directory, path.join(migrations.directory, 'next-deploy')],

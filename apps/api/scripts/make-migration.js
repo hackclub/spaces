@@ -47,5 +47,6 @@ const existing = [MIGRATIONS_DIR, NEXT_DEPLOY_DIR]
 const time = Math.max(Date.now(), ...existing.map(earliestAfter));
 const target = path.join(nextDeploy ? NEXT_DEPLOY_DIR : MIGRATIONS_DIR, `${toStamp(time)}_${names[0]}.js`);
 
+fs.mkdirSync(path.dirname(target), { recursive: true });
 fs.writeFileSync(target, TEMPLATE, { flag: 'wx' });
 console.log(path.relative(process.cwd(), target));
