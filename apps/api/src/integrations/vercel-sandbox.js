@@ -1013,9 +1013,8 @@ export const runInSpace = async (sandbox, command, { sudo = false, timeoutMs = M
   return { exitCode: result.exitCode, stdout: lastPart(stdout), stderr: lastPart(stderr) };
 };
 
-const MOVE_ARCHIVE = '/tmp/spaces-move.tar';
 const MOVE_MAX_BYTES = 1024 ** 3;
-const MOVE_PART_BYTES = 32 * 1024 ** 2;
+const MOVE_TARGET = '/mnt/spaces-home';
 
 const FINGERPRINT_HOME =
   'set -o pipefail; cd "$CONFIG"/ && find . -path ./lost+found -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d" " -f1';
@@ -1030,101 +1029,74 @@ const fingerprintHome = async (sandbox, signal) => {
   return (await result.stdout()).trim();
 };
 
-const bothOrThrow = async (first, second) => {
-  const results = await Promise.allSettled([first, second]);
-  for (const result of results) {
-    if (result.status === 'rejected') throw result.reason;
-  }
-  return results.map((result) => (result.status === 'fulfilled' ? result.value : null));
-};
-
-async function* inParts(stream) {
-  let chunks = [];
-  let size = 0;
-  for await (const chunk of stream) {
-    chunks.push(chunk);
-    size += chunk.length;
-    if (size >= MOVE_PART_BYTES) {
-      yield Buffer.concat(chunks, size);
-      chunks = [];
-      size = 0;
-    }
-  }
-  if (size) yield Buffer.concat(chunks, size);
-}
-
-const sendArchive = async (from, to, signal) => {
-  const archive = await from.readFile({ path: MOVE_ARCHIVE }, { signal });
-  if (!archive) throw new Error('The packed home folder could not be read');
-  let sending = Promise.resolve();
-  let part = 0;
-  for await (const content of inParts(archive)) {
-    await sending;
-    const path = `${MOVE_ARCHIVE}.${String(part).padStart(4, '0')}`;
-    sending = to.writeFiles([{ path, content }], { signal });
-    sending.catch(() => {});
-    part += 1;
-  }
-  await sending;
+const savedCopyOf = async (oldSandbox, signal) => {
+  const snapshotId =
+    oldSandbox.status === 'stopped' ? oldSandbox.currentSnapshotId : (await oldSandbox.stop({ signal })).snapshot?.id;
+  if (!snapshotId) throw new Error(`${oldSandbox.name} has no saved copy to move from`);
+  return snapshotId;
 };
 
 /**
  * @param {any} oldSandbox
- * @param {{ boot: () => Promise<any>, signal?: AbortSignal }} options
+ * @param {{ name: string, region: string, boot: () => Promise<any>, signal?: AbortSignal }} options
  */
-export const moveDesktopHome = async (oldSandbox, { boot, signal }) => {
+export const moveDesktopHome = async (oldSandbox, { name, region, boot, signal }) => {
   const env = { CONFIG: GUI_CONFIG_PATH };
   const timings = {};
   let last = Date.now();
-  const lap = (name) => {
+  const lap = (step) => {
     const now = Date.now();
-    timings[name] = now - last;
+    timings[step] = now - last;
     last = now;
   };
 
-  const sized = await run(oldSandbox, 'du -sb "$CONFIG" | cut -f1', { sudo: true, env, signal });
+  const snapshotId = await savedCopyOf(oldSandbox, signal);
+  const drive = await Drive.getOrCreate({
+    ...credentials(),
+    name,
+    region,
+    maxSize: DESKTOP_DRIVE_MAX_BYTES,
+    signal,
+  });
+  const copier = await Sandbox.create({
+    ...credentials(),
+    name,
+    source: { type: 'snapshot', snapshotId },
+    region,
+    failoverRegions: [],
+    mounts: { [MOVE_TARGET]: /** @type {any} */ (drive) },
+    timeout: 10 * MINUTE,
+    resources: { vcpus: GUI_VCPUS },
+    persistent: false,
+    tags: { app: 'spaces' },
+    signal,
+  });
+  lap('openMs');
+
+  const sized = await run(copier, 'du -sb "$CONFIG" | cut -f1', { sudo: true, env, signal });
   const bytes = Number((await sized.stdout()).trim());
   if (!Number.isFinite(bytes) || bytes > MOVE_MAX_BYTES) {
     throw new Error(`The home folder is too big to move to a Drive (${bytes} bytes)`);
   }
-  lap('wakeMs');
+  const fingerprint = await fingerprintHome(copier, signal);
+  await run(copier, `cp -a "$CONFIG"/. ${MOVE_TARGET}/ && chown -R 1000:1000 ${MOVE_TARGET} && sync`, {
+    sudo: true,
+    env,
+    timeoutMs: MOVE_LIMIT_MS,
+    signal,
+  });
+  lap('copyMs');
 
-  try {
-    const pack = async () => {
-      await run(oldSandbox, `tar --numeric-owner -C "$CONFIG" -cf ${MOVE_ARCHIVE} .`, {
-        sudo: true,
-        env,
-        timeoutMs: MOVE_LIMIT_MS,
-        signal,
-      });
-      return fingerprintHome(oldSandbox, signal);
-    };
-    const [fingerprint, copier] = await bothOrThrow(pack(), boot());
-    lap('packMs');
+  await copier.stop({ signal });
+  await copier.delete({ signal });
+  lap('saveMs');
 
-    await sendArchive(oldSandbox, copier, signal);
-    lap('sendMs');
-
-    await run(
-      copier,
-      `set -o pipefail; cat ${MOVE_ARCHIVE}.* | tar -xpf - -C ${IMAGE_DESKTOP_CONFIG} && chown -R 1000:1000 ${IMAGE_DESKTOP_CONFIG} && sync`,
-      { sudo: true, timeoutMs: MOVE_LIMIT_MS, signal },
-    );
-    lap('unpackMs');
-
-    await copier.stop({ signal });
-    await copier.delete({ signal });
-    const sandbox = await boot();
-    lap('rebootMs');
-
-    if ((await fingerprintHome(sandbox, signal)) !== fingerprint) {
-      throw new Error('The moved home folder does not match the original');
-    }
-    lap('checkMs');
-    return { sandbox, details: { bytes, ...timings } };
-  } finally {
-    await run(oldSandbox, `rm -f ${MOVE_ARCHIVE}`, { sudo: true, timeoutMs: MINUTE }).catch(() => {});
+  const sandbox = await boot();
+  if ((await fingerprintHome(sandbox, signal)) !== fingerprint) {
+    throw new Error('The moved home folder does not match the original');
   }
+  lap('checkMs');
+  return { sandbox, details: { bytes, ...timings } };
 };
 
 const IMAGE_DESKTOP_PORT = 3010;

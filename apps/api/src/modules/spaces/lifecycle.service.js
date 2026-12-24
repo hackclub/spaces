@@ -169,21 +169,25 @@ const moveToDesktopImage = async (space, config, limitMs) => {
   if (!old) return null;
 
   const name = sandboxNameFor(crypto.randomUUID());
-  const region = REGIONS[space.region]?.offered ? space.region : DEFAULT_REGION;
-  const moved = { ...space, sandbox_name: name, drive_name: name, region };
+  const moved = { ...space, sandbox_name: name, drive_name: name };
   const signal = AbortSignal.timeout(limitMs);
 
   let sandbox;
   try {
     const { sandbox: machine, details } = await withinLimit(
-      moveDesktopHome(old, { boot: () => imageDesktopFor(moved, config, { signal }), signal }),
+      moveDesktopHome(old, {
+        name,
+        region: space.region,
+        boot: () => imageDesktopFor(moved, config, { signal }),
+        signal,
+      }),
       signal,
     );
-    await pg('spaces').where('id', space.id).update({ sandbox_name: name, drive_name: name, region });
+    await pg('spaces').where('id', space.id).update({ sandbox_name: name, drive_name: name });
     sandbox = machine;
     logger.info(`Moved space ${space.id} from ${space.sandbox_name} to the ${space.type} image`, {
       ...details,
-      region,
+      region: space.region,
     });
   } catch (err) {
     logger.error(`Failed to move space ${space.id} to the ${space.type} image, starting it the old way`, { err });

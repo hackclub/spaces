@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
-import { Readable } from 'node:stream';
 import { mock, test } from 'node:test';
 
 const calls = [];
+let homeBytes = 4096;
 const fakeSandbox = (params) => ({
   name: params.name,
   runCommand: async (command) => {
     calls.push({ name: 'runCommand', command });
-    return { exitCode: 0, stdout: async () => '', output: async () => '' };
+    const script = String(command.args.at(-1));
+    const answer = script.startsWith('du -sb') ? `${homeBytes}\n` : '';
+    return { exitCode: 0, stdout: async () => answer, output: async () => '' };
   },
+  stop: async () => ({}),
+  delete: async () => {},
   domain: (port) => `https://${params.name}-${port}.example`,
 });
 const drives = new Map();
@@ -71,47 +75,31 @@ test('deleting a Drive that is already gone is fine', async () => {
   await deleteDesktopDrive(null);
 });
 
-const oldMachine = ({ bytes = 4096, archive = [] } = {}) => ({
-  runCommand: async (command) => {
-    calls.push({ name: 'old', command });
-    const script = command.args.at(-1);
-    const answer = script.startsWith('du -sb') ? `${bytes}\n` : script.includes('sha256sum') ? 'same\n' : '';
-    return { exitCode: 0, stdout: async () => answer, output: async () => '' };
-  },
-  readFile: async () => Readable.from(archive),
-});
-
-test('a home folder too big for a Drive is not packed or copied', async () => {
+test('a home folder too big for a Drive is not copied', async () => {
   calls.length = 0;
+  homeBytes = 2 * 1024 ** 3;
   const { moveDesktopHome } = sandboxModule;
-  const boot = async () => assert.fail('no machine should be created');
-  await assert.rejects(moveDesktopHome(oldMachine({ bytes: 2 * 1024 ** 3 }), { boot }), /too big/);
-  assert.equal(calls.length, 1);
+  const old = { name: 'space-old', status: 'stopped', currentSnapshotId: 'snap-1' };
+  const boot = async () => assert.fail('no desktop should be created');
+  await assert.rejects(moveDesktopHome(old, { name: 'space-new', region: 'fra1', boot }), /too big/);
+  assert.equal(calls.filter((call) => call.name === 'runCommand').length, 1);
 });
 
-test('a home folder is sent in parts that add up to the whole archive', async () => {
+test('an old machine that is still running is stopped first, and moved from that save', async () => {
+  calls.length = 0;
+  homeBytes = 4096;
   const { moveDesktopHome } = sandboxModule;
-  const MB = 1024 ** 2;
-  const archive = Array.from({ length: 70 }, (unused, index) => Buffer.alloc(MB, index));
-  const parts = [];
-  const boot = async () => ({
-    ...oldMachine(),
-    writeFiles: async (files) => parts.push(...files),
-    stop: async () => {},
-    delete: async () => {},
-  });
-
-  const { details } = await moveDesktopHome(oldMachine({ archive }), { boot });
-
-  assert.deepEqual(
-    parts.map((part) => [part.path, part.content.length / MB]),
-    [
-      ['/tmp/spaces-move.tar.0000', 32],
-      ['/tmp/spaces-move.tar.0001', 32],
-      ['/tmp/spaces-move.tar.0002', 6],
-    ],
-  );
-  assert.ok(Buffer.concat(parts.map((part) => part.content)).equals(Buffer.concat(archive)));
+  const old = {
+    name: 'space-old',
+    status: 'running',
+    currentSnapshotId: 'snap-stale',
+    stop: async () => ({ snapshot: { id: 'snap-fresh' } }),
+  };
+  const boot = async () => fakeSandbox({ name: 'space-new' });
+  const { details } = await moveDesktopHome(old, { name: 'space-new', region: 'arn1', boot });
+  const created = calls.find((call) => call.name === 'Sandbox.create').params;
+  assert.deepEqual(created.source, { type: 'snapshot', snapshotId: 'snap-fresh' });
+  assert.equal(created.region, 'arn1');
   assert.equal(details.bytes, 4096);
 });
 

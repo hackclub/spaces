@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { Readable } from 'node:stream';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { needsDatabase } from '../support/environment.js';
 
@@ -13,9 +12,9 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
   let saved;
   const sandboxes = new Map();
   const drives = new Map();
-  const failures = { send: false, hangSend: false, unpack: false, damage: false };
+  const failures = { copy: false, hangCopy: false, damage: false };
   const events = [];
-  const sent = [];
+  const created = [];
 
   const notFound = () => Object.assign(new Error('Not found'), { response: { status: 404 } });
 
@@ -24,16 +23,19 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
       name,
       params,
       timeout: 0,
+      status: params.image || params.source ? 'running' : 'stopped',
+      currentSnapshotId: `snap-of-${name}`,
       scripts: [],
       deleted: false,
       runCommand: async (command) => {
         const script = command.args.at(-1);
         sandbox.scripts.push(script);
-        if (failures.unpack && script.includes('| tar -xpf -')) {
-          return { exitCode: 1, stdout: async () => '', output: async () => 'no' };
+        if (script.startsWith('cp -a')) {
+          if (failures.hangCopy) await new Promise(() => {});
+          if (failures.copy) return { exitCode: 1, stdout: async () => '', output: async () => 'no' };
         }
         if (script.includes('sha256sum')) {
-          const damaged = failures.damage && Boolean(params.mounts);
+          const damaged = failures.damage && Boolean(params.image);
           return { exitCode: 0, stdout: async () => (damaged ? 'other\n' : 'same\n'), output: async () => '' };
         }
         return {
@@ -41,12 +43,6 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
           stdout: async () => (script.startsWith('du -sb') ? '4096\n' : ''),
           output: async () => '',
         };
-      },
-      readFile: async () => Readable.from([Buffer.from('home '), Buffer.from('folder')]),
-      writeFiles: async (files) => {
-        if (failures.send) throw new Error('send failed');
-        if (failures.hangSend) await new Promise(() => {});
-        sent.push(...files.map(({ path, content }) => ({ to: name, path, content: String(content) })));
       },
       update: async () => {},
       stop: async () => {
@@ -60,6 +56,7 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
       domain: (port) => `https://${name}-${port}.example`,
     };
     events.push(`create ${name}`);
+    created.push(params);
     sandboxes.set(name, sandbox);
     return sandbox;
   };
@@ -126,9 +123,9 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
   });
 
   beforeEach(() => {
-    Object.assign(failures, { send: false, hangSend: false, unpack: false, damage: false });
+    Object.assign(failures, { copy: false, hangCopy: false, damage: false });
     events.length = 0;
-    sent.length = 0;
+    created.length = 0;
   });
 
   after(() => {
@@ -147,14 +144,8 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
     const row = await reload(space);
     assert.notEqual(row.sandbox_name, space.sandbox_name);
     assert.equal(row.drive_name, row.sandbox_name);
-    assert.equal(row.region, 'fra1');
+    assert.equal(row.region, 'arn1');
     assert.equal(row.running, true);
-    assert.deepEqual(sent, [{ to: row.sandbox_name, path: '/tmp/spaces-move.tar.0000', content: 'home folder' }]);
-    assert.equal(drives.get(row.drive_name).params.region, 'fra1');
-
-    const machine = sandboxes.get(row.sandbox_name);
-    assert.match(machine.params.image, /^freecad-desktop:/);
-    assert.equal(machine.params.mounts['/config'], drives.get(row.drive_name));
     assert.deepEqual(
       events.filter((event) => !event.startsWith(`create ${space.sandbox_name}`)),
       [
@@ -165,7 +156,12 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
         `delete ${space.sandbox_name}`,
       ],
     );
-    assert.ok(old.scripts.some((script) => script.includes('tar --numeric-owner -C "$CONFIG" -cf')));
+    const copier = created.find((params) => params.source);
+    assert.deepEqual(copier.source, { type: 'snapshot', snapshotId: `snap-of-${space.sandbox_name}` });
+    assert.equal(copier.region, 'arn1');
+    assert.equal(copier.persistent, false);
+    assert.equal(copier.mounts['/mnt/spaces-home'], drives.get(row.drive_name));
+    assert.deepEqual(old.scripts, []);
     assert.equal(old.deleted, true);
   });
 
@@ -195,7 +191,7 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
 
   test('if the copy fails the space starts the old way and keeps its machine', async () => {
     await turnOn({ everyone: true });
-    failures.send = true;
+    failures.copy = true;
     const { user, space } = await oldFreecadSpace();
     const drivesBefore = new Set(drives.keys());
 
@@ -223,7 +219,7 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
 
   test('a copy that never finishes is given up on, and the space starts the old way', async () => {
     await turnOn({ everyone: true });
-    failures.hangSend = true;
+    failures.hangCopy = true;
     const { user, space } = await oldFreecadSpace();
     const before = [[...sandboxes.keys()], [...drives.keys()]];
 
@@ -232,10 +228,10 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
     await assertStartedTheOldWay(space, before[0], before[1]);
   });
 
-  test('a new machine that cannot be set up is removed, not left running', async () => {
+  test('an old machine without a saved copy starts the old way', async () => {
     await turnOn({ everyone: true });
-    failures.unpack = true;
     const { user, space } = await oldFreecadSpace();
+    sandboxes.get(space.sandbox_name).currentSnapshotId = undefined;
     const before = [[...sandboxes.keys()], [...drives.keys()]];
 
     await lifecycle.startSpace(user, space.id);
