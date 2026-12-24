@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { Readable } from 'stream';
 import { Sandbox, Snapshot } from '@vercel/sandbox';
 import { Drive } from '@vercel/drives';
 import { createSpaceTicket } from '../lib/space-tickets.js';
@@ -999,6 +1000,41 @@ export const runInSpace = async (sandbox, command, { sudo = false, timeoutMs = M
   const [stdout, stderr] = await Promise.all([result.stdout().catch(() => ''), result.stderr().catch(() => '')]);
   return { exitCode: result.exitCode, stdout: lastPart(stdout), stderr: lastPart(stderr) };
 };
+
+const MOVE_ARCHIVE = '/tmp/spaces-move.tar';
+const MOVE_MAX_BYTES = DESKTOP_DRIVE_MAX_BYTES - 1024 ** 3;
+
+export const copyDesktopHomeToDrive = async (oldSandbox, { driveName, region }) => {
+  const env = { CONFIG: GUI_CONFIG_PATH };
+  const sized = await run(oldSandbox, 'du -sb "$CONFIG" | cut -f1', { sudo: true, env });
+  const bytes = Number((await sized.stdout()).trim());
+  if (!Number.isFinite(bytes) || bytes > MOVE_MAX_BYTES) {
+    throw new Error(`The home folder is too big to move to a Drive (${bytes} bytes)`);
+  }
+
+  try {
+    await run(oldSandbox, `tar --numeric-owner -C "$CONFIG" -cf ${MOVE_ARCHIVE} .`, {
+      sudo: true,
+      env,
+      timeoutMs: 4 * MINUTE,
+    });
+    const archive = await oldSandbox.readFile({ path: MOVE_ARCHIVE });
+    if (!archive) throw new Error('The packed home folder could not be read');
+    const drive = await Drive.getOrCreate({
+      ...credentials(),
+      name: driveName,
+      region,
+      maxSize: DESKTOP_DRIVE_MAX_BYTES,
+    });
+    await drive.fs.import(/** @type {any} */ (Readable.toWeb(/** @type {any} */ (archive))));
+  } finally {
+    await run(oldSandbox, `rm -f ${MOVE_ARCHIVE}`, { sudo: true }).catch(() => {});
+  }
+  return bytes;
+};
+
+export const claimDesktopHome = (sandbox) =>
+  run(sandbox, `chown -R 1000:1000 ${IMAGE_DESKTOP_CONFIG}`, { sudo: true, timeoutMs: 4 * MINUTE });
 
 const IMAGE_DESKTOP_PORT = 3010;
 

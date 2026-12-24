@@ -114,6 +114,14 @@ const TOOLS = [
     call: () => ({ path: '/admin/space-types' }),
   },
   {
+    name: 'get_desktop_images',
+    description:
+      "Whether everyone gets desktop app types from their prebuilt image, or only people with beta access (the Space types tab's Desktop images switch).",
+    input: {},
+    annotations: READ,
+    call: () => ({ path: '/admin/desktop-images' }),
+  },
+  {
     name: 'get_latency',
     description: 'Ping by country and create and start times by space type and region.',
     input: { days: days([1, 7, 30], 7) },
@@ -190,7 +198,7 @@ const TOOLS = [
   {
     name: 'set_prebuilt_image',
     description:
-      "Turn a space type's prebuilt image on or off for new spaces (the Space types tab's switch). For desktop app types it only affects people with beta access.",
+      "Turn a space type's prebuilt image on or off for new spaces (the Space types tab's switch). For desktop app types it only affects people with beta access, unless set_desktop_images_for_everyone is on; their old spaces of that type then move to the image when they next start.",
     input: { type: spaceType, enabled: z.boolean() },
     annotations: CHANGE,
     call: ({ type, enabled }) => ({
@@ -198,6 +206,14 @@ const TOOLS = [
       path: `/admin/space-types/${encodeURIComponent(type)}/prebuilt-image`,
       body: { enabled },
     }),
+  },
+  {
+    name: 'set_desktop_images_for_everyone',
+    description:
+      'One switch for every desktop app type: on gives everyone, not only people with beta access, the types whose prebuilt image is on, for new spaces and for old ones when they next start.',
+    input: { enabled: z.boolean() },
+    annotations: CHANGE,
+    call: ({ enabled }) => ({ method: 'POST', path: '/admin/desktop-images/for-everyone', body: { enabled } }),
   },
   {
     name: 'set_type_beta',

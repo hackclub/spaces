@@ -4004,6 +4004,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/desktop-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether everyone gets desktop app types from their prebuilt image */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The Desktop images switch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminDesktopImages"];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /**
+         * Same as GET /admin/desktop-images
+         * @deprecated
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The Desktop images switch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["AdminDesktopImages"];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/desktop-images/for-everyone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give everyone desktop app types from their prebuilt image, or only people with beta access
+         * @description One switch for every desktop app type. Off, only people with beta access get the types whose prebuilt image is on. On, everyone does, for new spaces and for their older spaces when they next start.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Message and the new state of the switch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: components["schemas"]["AdminDesktopImages"];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/space-types/{type}/beta": {
         parameters: {
             query?: never;
@@ -4072,7 +4201,7 @@ export interface paths {
         put?: never;
         /**
          * Choose whether new spaces of a type start from its prebuilt image
-         * @description Only for types with a prebuilt image. For VS Code, new spaces boot from the image the VS Code image workflow builds, so code-server is already installed; if that fails they fall back to installing everything. For a desktop app type (KiCad, FreeCAD, Blender, Godot, Ren'Py, Onshape), new spaces made by people with beta access run straight from the image with their files on a Drive, and every start boots a fresh machine from the current image. Spaces people already have are not affected.
+         * @description Only for types with a prebuilt image. For VS Code, new spaces boot from the image the VS Code image workflow builds, so code-server is already installed; if that fails they fall back to installing everything. For a desktop app type (KiCad, FreeCAD, Blender, Godot, Ren'Py, Onshape), new spaces run straight from the image with their files on a Drive, and every start boots a fresh machine from the current image. That is only for people with beta access unless the Desktop images switch is on for everyone. Their spaces from before the image move to it on their next start. The home folder is copied to a Drive and the old machine is deleted, and if the copy fails the space starts the old way.
          */
         post: {
             parameters: {
@@ -6896,6 +7025,10 @@ export interface components {
             last_signed_in_at: string;
             /** @description Spaces they have now */
             spaces: number;
+        };
+        AdminDesktopImages: {
+            /** @description Whether everyone, not only people with beta access, gets desktop app types whose prebuilt image is on */
+            forEveryone: boolean;
         };
         AdminSpaceType: {
             /** @description Space type key */

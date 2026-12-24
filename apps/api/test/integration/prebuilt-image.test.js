@@ -64,4 +64,28 @@ describe('starting new spaces of a type from its prebuilt image', { skip: needsD
       [true, false],
     );
   });
+
+  test('desktop images start as beta only, and one logged switch gives them to everyone', async () => {
+    const read = () => request('GET', '/admin/desktop-images', { cookie: manager });
+    const setForEveryone = (enabled, cookie = manager) =>
+      request('POST', '/admin/desktop-images/for-everyone', { cookie, body: { enabled } });
+
+    assert.deepEqual((await read()).body.data, { forEveryone: false });
+    assert.equal((await setForEveryone(true, await withPermissions(['beta.manage']))).status, 403);
+    assert.equal((await setForEveryone('yes')).status, 400);
+
+    const on = await setForEveryone(true);
+    assert.equal(on.status, 200);
+    assert.deepEqual(on.body.data, { forEveryone: true });
+    assert.deepEqual((await read()).body.data, { forEveryone: true });
+    await setForEveryone(true);
+    await setForEveryone(false);
+    assert.deepEqual((await read()).body.data, { forEveryone: false });
+
+    const actions = await api.pg('admin_actions').where('action', 'desktop_images.for_everyone').orderBy('id');
+    assert.deepEqual(
+      actions.map((action) => (typeof action.details === 'string' ? JSON.parse(action.details) : action.details).to),
+      [true, false],
+    );
+  });
 });

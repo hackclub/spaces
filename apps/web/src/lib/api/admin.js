@@ -198,6 +198,11 @@ export const setSpaceTypePrebuiltImage = (type, enabled) =>
     FALLBACK,
   );
 
+export const getDesktopImages = () => unwrap(api.GET('/admin/desktop-images'));
+
+export const setDesktopImagesForEveryone = (enabled) =>
+  unwrap(api.POST('/admin/desktop-images/for-everyone', { body: { enabled } }), FALLBACK);
+
 /** @param {string} [type] */
 export const rebuildTemplates = (type) => unwrap(api.POST('/admin/templates/rebuild', { body: type ? { type } : {} }));
 

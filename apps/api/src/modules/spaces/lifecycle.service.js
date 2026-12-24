@@ -22,6 +22,8 @@ import {
   startGuiApp,
   startImageDesktop,
   createImageDesktop,
+  copyDesktopHomeToDrive,
+  claimDesktopHome,
   deleteDesktopDrive,
   startLoveApp,
   cloneGodotProject,
@@ -31,7 +33,7 @@ import {
   clearHackatimeKey,
 } from '../../integrations/vercel-sandbox.js';
 import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
-import { betaOverrides, usesPrebuiltImage } from './type-settings.repo.js';
+import { betaOverrides, usesPrebuiltImage, desktopImagesForEveryone } from './type-settings.repo.js';
 import { requireSpaceAccess } from './access.service.js';
 import { syncSpaceGithub, signSpaceOut } from './space-github.service.js';
 import { currentGithubLogin } from '../oauth/github.service.js';
@@ -131,6 +133,41 @@ const replaceImageDesktop = async (space, config) => {
 };
 
 export const bootImageDesktop = (space) => replaceImageDesktop(space, configFor(space.type));
+
+const getsDesktopImage = async (user, type, config) =>
+  config?.kind === 'gui' &&
+  Boolean(config.prebuiltImage) &&
+  (await usesPrebuiltImage(type).catch(() => false)) &&
+  (hasBetaAccess(user) || (await desktopImagesForEveryone().catch(() => false)));
+
+const moveToDesktopImage = async (space, config) => {
+  const old = await findSandbox(space.sandbox_name);
+  if (!old) return null;
+
+  const name = sandboxNameFor(crypto.randomUUID());
+  const region = REGIONS[space.region]?.offered ? space.region : DEFAULT_REGION;
+  const moved = { ...space, sandbox_name: name, drive_name: name, region };
+  let sandbox = null;
+  try {
+    const bytes = await copyDesktopHomeToDrive(old, { driveName: name, region });
+    sandbox = await imageDesktopFor(moved, config);
+    await claimDesktopHome(sandbox);
+    await pg('spaces').where('id', space.id).update({ sandbox_name: name, drive_name: name, region });
+    logger.info(`Moved space ${space.id} from ${space.sandbox_name} to the ${space.type} image`, { bytes, region });
+  } catch (err) {
+    logger.error(`Failed to move space ${space.id} to the ${space.type} image, starting it the old way`, { err });
+    await sandbox?.delete().catch(() => {});
+    await deleteDesktopDrive(name).catch((deleteErr) => {
+      logger.error(`Failed to clean up drive ${name}`, { err: deleteErr });
+    });
+    return null;
+  }
+
+  await old.delete({ deleteOrphanSnapshots: true }).catch((err) => {
+    logger.error(`Failed to remove the old machine ${space.sandbox_name} of space ${space.id}`, { err });
+  });
+  return { sandbox, space: moved };
+};
 
 const createEditorSandbox = async (sandboxName, type, config, region) => {
   const options = placement(region);
@@ -284,10 +321,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
   }
   const workspaceDir = isEditor ? editorWorkspaceDir(spaceName) : isGui ? GUI_HOME_DIR : PROJECTS_DIR;
   const sandboxName = sandboxNameFor(crypto.randomUUID());
-  const driveName =
-    isGui && config.prebuiltImage && hasBetaAccess(user) && (await usesPrebuiltImage(typeLower).catch(() => false))
-      ? sandboxName
-      : null;
+  const driveName = (await getsDesktopImage(user, typeLower, config)) ? sandboxName : null;
 
   await removeStalePlaceholders(user);
   const reservedId = await reserveSpaceSlot(user, {
@@ -414,7 +448,7 @@ export const startSpace = async (actor, spaceId, { country = null } = {}) => {
   let measure = null;
 
   try {
-    const space = await findOwnedSpace(user, spaceId);
+    let space = await findOwnedSpace(user, spaceId);
 
     if (!space) {
       throw new NotFound('Space not found or not owned by user');
@@ -446,7 +480,14 @@ export const startSpace = async (actor, spaceId, { country = null } = {}) => {
     const hackatimeKey = currentHackatimeKey(user);
     hackatimeKey.catch(() => {});
     const config = configFor(space.type);
-    const sandbox = space.drive_name ? await replaceImageDesktop(space, config) : await findSandbox(space.sandbox_name);
+    const moved =
+      !space.drive_name && (await getsDesktopImage(user, space.type, config))
+        ? await moveToDesktopImage(space, config)
+        : null;
+    if (moved) space = moved.space;
+    const sandbox =
+      moved?.sandbox ??
+      (space.drive_name ? await replaceImageDesktop(space, config) : await findSandbox(space.sandbox_name));
     if (!sandbox) {
       throw new NotFound("This space's machine could not be found");
     }

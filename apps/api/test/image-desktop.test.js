@@ -70,6 +70,20 @@ test('deleting a Drive that is already gone is fine', async () => {
   await deleteDesktopDrive(null);
 });
 
+test('a home folder too big for a Drive is not packed or copied', async () => {
+  calls.length = 0;
+  const { copyDesktopHomeToDrive } = sandboxModule;
+  const old = {
+    runCommand: async (command) => {
+      calls.push({ name: 'runCommand', command });
+      return { exitCode: 0, stdout: async () => `${10 * 1024 ** 3}\n`, output: async () => '' };
+    },
+  };
+  await assert.rejects(copyDesktopHomeToDrive(old, { driveName: 'space-big', region: 'fra1' }), /too big/);
+  assert.equal(calls.length, 1);
+  assert.equal(drives.has('space-big'), false);
+});
+
 test('desktop scripts run as the desktop user with or without Docker', async () => {
   calls.length = 0;
   await runStartupScript(fakeSandbox({ name: 'space-x' }), { desktop: true });

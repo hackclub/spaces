@@ -26,6 +26,24 @@ export const prebuiltImageTypes = async () =>
 export const usesPrebuiltImage = async (type) =>
   Boolean(await pg('space_type_settings').where({ type, prebuilt_image: true }).first());
 
+const DESKTOP_IMAGES_FOR_EVERYONE = 'desktop_images_for_everyone';
+
+export const desktopImagesForEveryone = async () => {
+  const row = await pg('app_settings').where('key', DESKTOP_IMAGES_FOR_EVERYONE).first();
+  return row?.value === true;
+};
+
+export const setDesktopImagesForEveryone = (enabled, { userId }) =>
+  pg('app_settings')
+    .insert({
+      key: DESKTOP_IMAGES_FOR_EVERYONE,
+      value: JSON.stringify(enabled),
+      updated_by: userId,
+      updated_at: pg.fn.now(),
+    })
+    .onConflict('key')
+    .merge(['value', 'updated_by', 'updated_at']);
+
 export const setTypePrebuiltImage = async (type, enabled, { userId }) => {
   await pg('space_type_settings')
     .insert({ type, prebuilt_image: enabled, updated_by: userId, updated_at: pg.fn.now() })

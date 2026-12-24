@@ -4,7 +4,9 @@
   import {
     countOrphanSnapshots,
     deleteOrphanSnapshots,
+    getDesktopImages,
     listSpaceTypes,
+    setDesktopImagesForEveryone,
     setSpaceTypeBeta,
     setSpaceTypePrebuiltImage,
   } from '../api/admin.js';
@@ -21,6 +23,7 @@
   let orphans = $state(null);
   let orphanMessage = $state('');
   let orphanError = $state('');
+  let desktopImages = $state(null);
 
   async function loadOrphans() {
     orphans = null;
@@ -97,7 +100,9 @@
 
   async function load() {
     try {
-      types = (await listSpaceTypes()).data;
+      const [listed, images] = await Promise.all([listSpaceTypes(), getDesktopImages()]);
+      types = listed.data;
+      desktopImages = images.data;
       error = '';
     } catch (err) {
       error = err.message;
@@ -112,7 +117,7 @@
       title: enabled ? `Start new ${item.title} spaces from the image?` : `Stop using the ${item.title} image?`,
       message: enabled
         ? item.kind === 'gui'
-          ? `New ${item.title} spaces made by people with beta access will run straight from ${item.prebuiltImage.image}, with their files on a Drive instead of a saved machine. Everyone else, and spaces people already have, don't change.`
+          ? `New ${item.title} spaces made by ${desktopImages?.forEveryone ? 'everyone' : 'people with beta access'} will run straight from ${item.prebuiltImage.image}, with their files on a Drive instead of a saved machine. Their older ${item.title} spaces move over the next time they start.`
           : `New ${item.title} spaces will boot from ${item.prebuiltImage.image}, which already has code-server installed. If that fails, they install everything as before. Spaces people already have don't change.`
         : `New ${item.title} spaces will install everything when they're created, as before. Spaces people already have don't change.`,
       confirmLabel: enabled ? 'Use the image' : 'Stop using it',
@@ -122,6 +127,28 @@
         try {
           const result = await setSpaceTypePrebuiltImage(item.type, enabled);
           types = result.data;
+          betaMessage = result.message;
+        } catch (err) {
+          throw new Error(errorMessage(err, 'Something went wrong. Try again in a moment.'), { cause: err });
+        }
+      },
+    });
+  }
+
+  async function toggleDesktopImages() {
+    const enabled = !desktopImages.forEveryone;
+    await confirmAction({
+      title: enabled ? 'Give everyone desktop images?' : 'Only beta testers get desktop images?',
+      message: enabled
+        ? "Everyone's new desktop spaces will run straight from the image for every type whose prebuilt image is on, and their older spaces of those types move over the next time they start. That can't be undone for a space once it has moved."
+        : 'Only people with beta access will get desktop spaces from the image. Spaces that already moved stay on the image.',
+      confirmLabel: enabled ? 'Give everyone' : 'Beta testers only',
+      busyLabel: 'Saving...',
+      icon: 'warning',
+      action: async () => {
+        try {
+          const result = await setDesktopImagesForEveryone(enabled);
+          desktopImages = result.data;
           betaMessage = result.message;
         } catch (err) {
           throw new Error(errorMessage(err, 'Something went wrong. Try again in a moment.'), { cause: err });
@@ -192,6 +219,16 @@
         </span>
       {/if}
     </p>
+    {#if desktopImages}
+      <p class="storage-total">
+        <span class="storage-label">Desktop images</span>
+        <strong>{desktopImages.forEveryone ? 'Everyone' : 'Beta testers only'}</strong>
+        <span class="sub">who gets desktop types whose prebuilt image is on</span>
+        <button class="btn btn-secondary btn-sm" onclick={toggleDesktopImages}>
+          {desktopImages.forEveryone ? 'Beta testers only' : 'Give everyone'}
+        </button>
+      </p>
+    {/if}
     {#if canCleanSnapshots && orphanError}
       <p class="note error">{orphanError}</p>
     {:else if canCleanSnapshots && !orphans}

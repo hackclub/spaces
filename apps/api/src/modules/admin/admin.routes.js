@@ -15,7 +15,14 @@ import {
 } from '../roles/permissions.service.js';
 import { adminDeleteSpace, adminStopSpace } from '../spaces/lifecycle.service.js';
 import { spaceConfigs, isBeta } from '../spaces/catalog.js';
-import { betaOverrides, setTypeBeta, setTypePrebuiltImage, usesPrebuiltImage } from '../spaces/type-settings.repo.js';
+import {
+  betaOverrides,
+  setTypeBeta,
+  setTypePrebuiltImage,
+  usesPrebuiltImage,
+  desktopImagesForEveryone,
+  setDesktopImagesForEveryone,
+} from '../spaces/type-settings.repo.js';
 import { findSpaceById, findOwnedSpace } from '../spaces/spaces.repo.js';
 import { isBusy } from '../spaces/transitions.js';
 import { listTemplates, rebuildTemplates, listSpaceTypes } from '../spaces/templates.service.js';
@@ -635,6 +642,32 @@ read('/space-types')(requirePermission('templates.manage'), async (req, res) => 
   res.status(200).json({ success: true, data: await listSpaceTypes(spaceConfigs) });
 });
 
+read('/desktop-images')(requirePermission('templates.manage'), async (req, res) => {
+  res.status(200).json({ success: true, data: { forEveryone: await desktopImagesForEveryone() } });
+});
+
+router.post(
+  '/desktop-images/for-everyone',
+  requirePermission('templates.manage'),
+  validate({ body: z.object({ enabled: flag('Enabled must be true or false') }) }),
+  async (req, res) => {
+    const { enabled } = req.body;
+    const from = await desktopImagesForEveryone();
+    if (from !== enabled) {
+      await setDesktopImagesForEveryone(enabled, { userId: req.user.id });
+      await logAdminAction(req.user, 'desktop_images.for_everyone', { details: { from, to: enabled } });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: enabled
+        ? 'Everyone now gets desktop app types whose prebuilt image is on, and their old spaces move over when they next start'
+        : 'Only people with beta access get desktop app types from their prebuilt image now',
+      data: { forEveryone: enabled },
+    });
+  },
+);
+
 router.post(
   '/space-types/:type/beta',
   requirePermissions('templates.manage', 'beta.manage'),
@@ -723,7 +756,7 @@ router.post(
     res.status(200).json({
       success: true,
       message: enabled
-        ? `New ${config.title} spaces${config.kind === 'gui' ? ' made by people with beta access' : ''} now start from ${config.prebuiltImage}`
+        ? `New ${config.title} spaces${config.kind === 'gui' ? ' made by people who get desktop images' : ''} now start from ${config.prebuiltImage}`
         : `New ${config.title} spaces now install everything when created`,
       data: await listSpaceTypes(spaceConfigs),
     });
