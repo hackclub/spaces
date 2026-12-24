@@ -4,7 +4,7 @@
   import SpaceRenameForm from './SpaceRenameForm.svelte';
   import SpaceMenu from './SpaceMenu.svelte';
   import Tooltip from '../components/Tooltip.svelte';
-  import { formatFullDate, timeAgo } from '../dates.js';
+  import { formatDate, formatFullDate, timeAgo } from '../dates.js';
   import { isGuiType, kindOf, regionName, startSeconds, typeLabel } from './spaceTypes.js';
 
   let {
@@ -259,6 +259,15 @@
     {#if space.region}
       <span class="space-region" aria-hidden="true">·</span>
       <span class="space-region">{regionName(regions, space.region)}</span>
+    {/if}
+    {#if space.created_at}
+      <span class="space-created">
+        Created
+        <Tooltip text={formatFullDate(space.created_at)} align="start" labelled>
+          <time datetime={space.created_at}>{formatDate(space.created_at)}</time>
+        </Tooltip>
+        <span class="visually-hidden">({formatFullDate(space.created_at)})</span>
+      </span>
     {/if}
   </p>
 

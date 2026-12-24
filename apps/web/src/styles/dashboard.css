@@ -646,6 +646,10 @@
   margin-bottom: 12px;
 }
 
+.space-meta .space-created {
+  flex-basis: 100%;
+}
+
 .space-meta time {
   color: var(--ui-text-secondary);
   text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
@@ -980,7 +984,7 @@ kbd.space-menu-hint {
 }
 
 .space-card.list-mode .space-meta {
-  flex: 0 0 160px;
+  flex: 0 0 210px;
   min-width: 0;
   margin: 0;
 }
