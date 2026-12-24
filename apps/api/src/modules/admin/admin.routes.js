@@ -1,5 +1,11 @@
 import express from 'express';
-import { requirePermission, requirePermissions, requireSuperadmin, requireRoleGranting } from './admin.middleware.js';
+import {
+  requirePermission,
+  requirePermissions,
+  requireSuperadmin,
+  requireRoleGranting,
+  requireStaff,
+} from './admin.middleware.js';
 import {
   getUserRoles,
   canManageUser,
@@ -10,7 +16,8 @@ import {
 import { adminDeleteSpace, adminStopSpace } from '../spaces/lifecycle.service.js';
 import { spaceConfigs, isBeta } from '../spaces/catalog.js';
 import { betaOverrides, setTypeBeta, setTypePrebuiltImage, usesPrebuiltImage } from '../spaces/type-settings.repo.js';
-import { findSpaceById } from '../spaces/spaces.repo.js';
+import { findSpaceById, findOwnedSpace } from '../spaces/spaces.repo.js';
+import { isBusy } from '../spaces/transitions.js';
 import { listTemplates, rebuildTemplates, listSpaceTypes } from '../spaces/templates.service.js';
 import {
   getHackatimeReport,
@@ -18,7 +25,7 @@ import {
   hackatimeConfigured,
   recalculateSpacesActivity,
 } from '../hackatime/activity.service.js';
-import { getSandboxStats } from '../../integrations/vercel-sandbox.js';
+import { getSandboxStats, findSandbox, runInSpace } from '../../integrations/vercel-sandbox.js';
 import { getUsage } from '../spaces/space-runs.repo.js';
 import { getMeasurements } from '../spaces/measurements.repo.js';
 import { countOrphanSnapshots, deleteOrphanSnapshots } from '../spaces/snapshots.service.js';
@@ -26,7 +33,7 @@ import { getStats } from './stats.repo.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-log.repo.js';
 import { pseudonymizeAuditTrail } from './retention.service.js';
 import { maskEmail } from '../../lib/validation.js';
-import { BadGateway, BadRequest, Forbidden, NotFound } from '../../lib/errors.js';
+import { BadGateway, BadRequest, Conflict, Forbidden, NotFound } from '../../lib/errors.js';
 import { validate, validateInput, idParam } from '../../lib/http/validate.js';
 import { z, emailField, integerId, flag } from '../../lib/schemas.js';
 import { findUserById } from '../users/users.repo.js';
@@ -595,6 +602,34 @@ router.post('/hackatime/recalculate', requireSuperadmin, validate({ body: recalc
 read('/templates')(requirePermission('templates.manage'), async (req, res) => {
   res.status(200).json({ success: true, data: await listTemplates(spaceConfigs) });
 });
+
+router.post(
+  '/my-spaces/:spaceId/run',
+  requireStaff,
+  validate({
+    body: z.object({
+      command: z.string('Command must be text').trim().min(1, 'Command is required').max(10000),
+      sudo: z.boolean('Sudo must be true or false').default(false),
+      timeoutSeconds: z.number().int().min(1).max(300).default(60),
+    }),
+  }),
+  async (req, res) => {
+    const space = await findOwnedSpace(req.user.id, req.params.spaceId);
+    if (!space) throw new NotFound('Space not found, or it is not yours');
+    if (space.locked_at) throw new Conflict('This space is locked');
+    if (!space.running || isBusy(space)) throw new Conflict('Start the space first');
+    const sandbox = await findSandbox(space.sandbox_name);
+    if (!sandbox) throw new NotFound("This space's machine could not be found");
+
+    const { command, sudo, timeoutSeconds } = req.body;
+    const result = await runInSpace(sandbox, command, { sudo, timeoutMs: timeoutSeconds * 1000 });
+    await logAdminAction(req.user, 'space.run_command', {
+      targetSpaceId: space.id,
+      details: { command, sudo, exitCode: result.exitCode },
+    });
+    res.status(200).json({ success: true, data: result });
+  },
+);
 
 read('/space-types')(requirePermission('templates.manage'), async (req, res) => {
   res.status(200).json({ success: true, data: await listSpaceTypes(spaceConfigs) });

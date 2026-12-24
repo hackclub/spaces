@@ -2273,6 +2273,65 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/my-spaces/{spaceId}/run:
+    post:
+      tags: [Admin]
+      summary: Run a command on the machine of one of your own running spaces
+      description: For the admin MCP, so Claude can test spaces from start to end under its owner's account. Only works on the caller's own spaces, which must be running and not locked. Every call is in the admin log with its command.
+      x-permission: any admin permission
+      parameters:
+        - name: spaceId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [command]
+              properties:
+                command:
+                  type: string
+                  maxLength: 10000
+                sudo:
+                  type: boolean
+                  default: false
+                timeoutSeconds:
+                  type: integer
+                  minimum: 1
+                  maximum: 300
+                  default: 60
+      responses:
+        '200':
+          description: The exit code and the last 16 KB of each output stream
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [exitCode, stdout, stderr]
+                    properties:
+                      exitCode:
+                        type: [integer, 'null']
+                      stdout:
+                        type: string
+                      stderr:
+                        type: string
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /admin/space-types:
     get:
       tags: [Admin]

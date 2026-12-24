@@ -3865,6 +3865,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/my-spaces/{spaceId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a command on the machine of one of your own running spaces
+         * @description For the admin MCP, so Claude can test spaces from start to end under its owner's account. Only works on the caller's own spaces, which must be running and not locked. Every call is in the admin log with its command.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    spaceId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        command: string;
+                        /** @default false */
+                        sudo?: boolean;
+                        /** @default 60 */
+                        timeoutSeconds?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description The exit code and the last 16 KB of each output stream */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                exitCode: number | null;
+                                stdout: string;
+                                stderr: string;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/space-types": {
         parameters: {
             query?: never;

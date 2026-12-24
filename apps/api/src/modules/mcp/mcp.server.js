@@ -5,7 +5,7 @@ import { logger } from '../../lib/logger.js';
 import { callAdmin } from './admin-client.js';
 
 const HIDDEN_KEY =
-  /email|phone|address|birth|password|secret|token|ticket|open_url|access_url|api_key|user_agent|^ip$|_ip$|ip_address/i;
+  /email|phone|address|birth|password|secret|token|ticket|open_?url|access_?url|api_key|user_agent|^ip$|_ip$|ip_address/i;
 
 export const redact = (value) => {
   if (Array.isArray(value)) return value.map(redact);
@@ -31,6 +31,9 @@ const days = (allowed, fallback) =>
     .default(fallback)
     .describe(`Period in days: ${allowed.join(', ')}`);
 const spaceType = z.string().trim().min(1).max(40).describe('Space type key, such as kicad or vscode');
+
+const mySpaceId = z.number().int().positive().describe('The ID of one of your own spaces');
+const path = (id) => `/spaces/${id}`;
 
 const READ = { readOnlyHint: true, openWorldHint: false };
 const CHANGE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
@@ -206,6 +209,64 @@ const TOOLS = [
       method: 'POST',
       path: `/admin/space-types/${encodeURIComponent(type)}/beta`,
       body: { beta },
+    }),
+  },
+  {
+    name: 'list_my_spaces',
+    description: 'Your own spaces, as on your dashboard.',
+    input: {},
+    annotations: READ,
+    call: () => ({ path: '/spaces' }),
+  },
+  {
+    name: 'create_my_space',
+    description:
+      'Create a space under your own account, the same as the dashboard does, and start it. Counts against your space limits. Can take a minute or two.',
+    input: {
+      type: spaceType,
+      name: z.string().trim().max(64).optional().describe('Its name; desktop apps can leave it out'),
+      region: z.string().trim().max(10).optional().describe('Server location, such as fra1, iad1, sfo1, bom1 or syd1'),
+      repo: z.string().trim().max(300).optional().describe('A GitHub repository to clone, for types that take one'),
+    },
+    annotations: CHANGE,
+    call: ({ type, name, region, repo }) => ({ method: 'POST', path: '/spaces', body: { type, name, region, repo } }),
+  },
+  {
+    name: 'start_my_space',
+    description: 'Start one of your own spaces.',
+    input: { space_id: mySpaceId },
+    annotations: CHANGE,
+    call: ({ space_id: id }) => ({ method: 'POST', path: `${path(id)}/start` }),
+  },
+  {
+    name: 'stop_my_space',
+    description: 'Stop one of your own spaces.',
+    input: { space_id: mySpaceId },
+    annotations: CHANGE,
+    call: ({ space_id: id }) => ({ method: 'POST', path: `${path(id)}/stop` }),
+  },
+  {
+    name: 'delete_my_space',
+    description: 'Delete one of your own spaces with its files. This cannot be undone.',
+    input: { space_id: mySpaceId },
+    annotations: STOP,
+    call: ({ space_id: id }) => ({ method: 'DELETE', path: path(id) }),
+  },
+  {
+    name: 'run_in_my_space',
+    description:
+      'Run a bash command on the machine of one of your own running spaces and get its exit code and the last 16 KB of its output. Desktop spaces keep their Home folder at /vercel/sandbox/config. Use sudo to run as root.',
+    input: {
+      space_id: mySpaceId,
+      command: z.string().trim().min(1).max(10000),
+      sudo: z.boolean().default(false),
+      timeout_seconds: z.number().int().min(1).max(300).default(60),
+    },
+    annotations: STOP,
+    call: ({ space_id: id, command, sudo, timeout_seconds: timeoutSeconds }) => ({
+      method: 'POST',
+      path: `/admin/my-spaces/${id}/run`,
+      body: { command, sudo, timeoutSeconds },
     }),
   },
   {

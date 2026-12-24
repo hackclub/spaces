@@ -129,6 +129,59 @@ describe('the admin MCP', { skip: needsDatabase }, () => {
     assert.equal(actions.at(-1).reason, 'Testing');
   });
 
+  test("a token runs commands only in its owner's own running spaces, and logs them", async () => {
+    const { Sandbox } = /** @type {any} */ (await import('@vercel/sandbox'));
+    const originalGet = Sandbox.get;
+    const commands = [];
+    Sandbox.get = async ({ name }) => ({
+      name,
+      runCommand: async (command) => {
+        commands.push({ name, command });
+        return { exitCode: 0, stdout: async () => 'hello from the space\n', stderr: async () => '' };
+      },
+    });
+
+    try {
+      const { user, cookie } = await staffWith(['spaces.view']);
+      const { token } = (await mintToken(cookie)).body.data;
+      const mine = await api.createSpace(user, { name: 'test-bench', running: true });
+      const stopped = await api.createSpace(user, { name: 'shelf', running: false, sandbox_name: 'space-shelf' });
+
+      const names = (await rpc(token, 'tools/list')).body.result.tools.map((tool) => tool.name);
+      for (const name of [
+        'list_my_spaces',
+        'create_my_space',
+        'start_my_space',
+        'delete_my_space',
+        'run_in_my_space',
+      ]) {
+        assert.ok(names.includes(name), name);
+      }
+
+      const listed = await callTool(token, 'list_my_spaces');
+      assert.deepEqual(listed.data.data.spaces.map((row) => row.id).sort(), [mine.id, stopped.id].sort());
+
+      const ran = await callTool(token, 'run_in_my_space', { space_id: mine.id, command: 'echo hello', sudo: true });
+      assert.equal(ran.isError, false);
+      assert.deepEqual(ran.data.data, { exitCode: 0, stdout: 'hello from the space\n', stderr: '' });
+      assert.deepEqual(commands.at(-1).command.args, ['-c', 'echo hello']);
+      assert.equal(commands.at(-1).command.sudo, true);
+      assert.equal(commands.at(-1).name, mine.sandbox_name);
+
+      const notMine = await callTool(token, 'run_in_my_space', { space_id: space.id, command: 'echo hi' });
+      assert.equal(notMine.data.status, 404);
+      const notRunning = await callTool(token, 'run_in_my_space', { space_id: stopped.id, command: 'echo hi' });
+      assert.equal(notRunning.data.status, 409);
+      assert.equal(commands.length, 1);
+
+      const logged = await api.pg('admin_actions').where({ actor_id: user.id, action: 'space.run_command' });
+      assert.equal(logged.length, 1);
+      assert.equal(logged[0].target_space_id, mine.id);
+    } finally {
+      Sandbox.get = originalGet;
+    }
+  });
+
   test('MCP tokens cannot be used as a session for the rest of the API', async () => {
     const { cookie } = await staffWith(['spaces.view']);
     const { token } = (await mintToken(cookie)).body.data;

@@ -991,6 +991,15 @@ export const deleteDesktopDrive = async (driveName) => {
 
 export const desktopDriveFiles = async (driveName) => (await Drive.get({ ...credentials(), name: driveName })).fs;
 
+const COMMAND_OUTPUT_LIMIT = 16 * 1024;
+const lastPart = (text) => (text.length > COMMAND_OUTPUT_LIMIT ? text.slice(-COMMAND_OUTPUT_LIMIT) : text);
+
+export const runInSpace = async (sandbox, command, { sudo = false, timeoutMs = MINUTE } = {}) => {
+  const result = await sandbox.runCommand({ cmd: 'bash', args: ['-c', command], sudo, timeoutMs });
+  const [stdout, stderr] = await Promise.all([result.stdout().catch(() => ''), result.stderr().catch(() => '')]);
+  return { exitCode: result.exitCode, stdout: lastPart(stdout), stderr: lastPart(stderr) };
+};
+
 const IMAGE_DESKTOP_PORT = 3010;
 
 const IMAGE_DESKTOP_ENV = {
