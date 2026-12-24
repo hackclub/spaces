@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
 import { mock, test } from 'node:test';
 
 const calls = [];
@@ -70,18 +71,48 @@ test('deleting a Drive that is already gone is fine', async () => {
   await deleteDesktopDrive(null);
 });
 
+const oldMachine = ({ bytes = 4096, archive = [] } = {}) => ({
+  runCommand: async (command) => {
+    calls.push({ name: 'old', command });
+    const script = command.args.at(-1);
+    const answer = script.startsWith('du -sb') ? `${bytes}\n` : script.includes('sha256sum') ? 'same\n' : '';
+    return { exitCode: 0, stdout: async () => answer, output: async () => '' };
+  },
+  readFile: async () => Readable.from(archive),
+});
+
 test('a home folder too big for a Drive is not packed or copied', async () => {
   calls.length = 0;
-  const { copyDesktopHomeToDrive } = sandboxModule;
-  const old = {
-    runCommand: async (command) => {
-      calls.push({ name: 'runCommand', command });
-      return { exitCode: 0, stdout: async () => `${2 * 1024 ** 3}\n`, output: async () => '' };
-    },
-  };
-  await assert.rejects(copyDesktopHomeToDrive(old, { driveName: 'space-big', region: 'fra1' }), /too big/);
+  const { moveDesktopHome } = sandboxModule;
+  const boot = async () => assert.fail('no machine should be created');
+  await assert.rejects(moveDesktopHome(oldMachine({ bytes: 2 * 1024 ** 3 }), { boot }), /too big/);
   assert.equal(calls.length, 1);
-  assert.equal(drives.has('space-big'), false);
+});
+
+test('a home folder is sent in parts that add up to the whole archive', async () => {
+  const { moveDesktopHome } = sandboxModule;
+  const MB = 1024 ** 2;
+  const archive = Array.from({ length: 70 }, (unused, index) => Buffer.alloc(MB, index));
+  const parts = [];
+  const boot = async () => ({
+    ...oldMachine(),
+    writeFiles: async (files) => parts.push(...files),
+    stop: async () => {},
+    delete: async () => {},
+  });
+
+  const { details } = await moveDesktopHome(oldMachine({ archive }), { boot });
+
+  assert.deepEqual(
+    parts.map((part) => [part.path, part.content.length / MB]),
+    [
+      ['/tmp/spaces-move.tar.0000', 32],
+      ['/tmp/spaces-move.tar.0001', 32],
+      ['/tmp/spaces-move.tar.0002', 6],
+    ],
+  );
+  assert.ok(Buffer.concat(parts.map((part) => part.content)).equals(Buffer.concat(archive)));
+  assert.equal(details.bytes, 4096);
 });
 
 test('desktop scripts run as the desktop user with or without Docker', async () => {

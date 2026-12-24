@@ -13,7 +13,9 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
   let saved;
   const sandboxes = new Map();
   const drives = new Map();
-  const failures = { import: false, chown: false, hangImport: false };
+  const failures = { send: false, hangSend: false, unpack: false, damage: false };
+  const events = [];
+  const sent = [];
 
   const notFound = () => Object.assign(new Error('Not found'), { response: { status: 404 } });
 
@@ -27,8 +29,12 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
       runCommand: async (command) => {
         const script = command.args.at(-1);
         sandbox.scripts.push(script);
-        if (failures.chown && script.startsWith('chown -R')) {
+        if (failures.unpack && script.includes('| tar -xpf -')) {
           return { exitCode: 1, stdout: async () => '', output: async () => 'no' };
+        }
+        if (script.includes('sha256sum')) {
+          const damaged = failures.damage && Boolean(params.mounts);
+          return { exitCode: 0, stdout: async () => (damaged ? 'other\n' : 'same\n'), output: async () => '' };
         }
         return {
           exitCode: 0,
@@ -36,15 +42,24 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
           output: async () => '',
         };
       },
-      readFile: async () => Readable.from([Buffer.from('home folder')]),
+      readFile: async () => Readable.from([Buffer.from('home '), Buffer.from('folder')]),
+      writeFiles: async (files) => {
+        if (failures.send) throw new Error('send failed');
+        if (failures.hangSend) await new Promise(() => {});
+        sent.push(...files.map(({ path, content }) => ({ to: name, path, content: String(content) })));
+      },
       update: async () => {},
-      stop: async () => {},
+      stop: async () => {
+        events.push(`stop ${name}`);
+      },
       delete: async () => {
+        events.push(`delete ${name}`);
         sandbox.deleted = true;
         sandboxes.delete(name);
       },
       domain: (port) => `https://${name}-${port}.example`,
     };
+    events.push(`create ${name}`);
     sandboxes.set(name, sandbox);
     return sandbox;
   };
@@ -53,16 +68,7 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
     const drive = {
       name,
       params,
-      imported: null,
       deleted: false,
-      fs: {
-        import: async (archive) => {
-          if (failures.import) throw new Error('import failed');
-          if (failures.hangImport) await new Promise(() => {});
-          drive.imported = Buffer.from(await new Response(archive).arrayBuffer()).toString();
-          return { revision: '1' };
-        },
-      },
       delete: async () => {
         drive.deleted = true;
         drives.delete(name);
@@ -120,7 +126,9 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
   });
 
   beforeEach(() => {
-    Object.assign(failures, { import: false, chown: false, hangImport: false });
+    Object.assign(failures, { send: false, hangSend: false, unpack: false, damage: false });
+    events.length = 0;
+    sent.length = 0;
   });
 
   after(() => {
@@ -141,13 +149,22 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
     assert.equal(row.drive_name, row.sandbox_name);
     assert.equal(row.region, 'fra1');
     assert.equal(row.running, true);
-    assert.equal(drives.get(row.drive_name).imported, 'home folder');
+    assert.deepEqual(sent, [{ to: row.sandbox_name, path: '/tmp/spaces-move.tar.0000', content: 'home folder' }]);
     assert.equal(drives.get(row.drive_name).params.region, 'fra1');
 
     const machine = sandboxes.get(row.sandbox_name);
     assert.match(machine.params.image, /^freecad-desktop:/);
     assert.equal(machine.params.mounts['/config'], drives.get(row.drive_name));
-    assert.ok(machine.scripts.includes('chown -R 1000:1000 /config'));
+    assert.deepEqual(
+      events.filter((event) => !event.startsWith(`create ${space.sandbox_name}`)),
+      [
+        `create ${row.sandbox_name}`,
+        `stop ${row.sandbox_name}`,
+        `delete ${row.sandbox_name}`,
+        `create ${row.sandbox_name}`,
+        `delete ${space.sandbox_name}`,
+      ],
+    );
     assert.ok(old.scripts.some((script) => script.includes('tar --numeric-owner -C "$CONFIG" -cf')));
     assert.equal(old.deleted, true);
   });
@@ -178,7 +195,7 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
 
   test('if the copy fails the space starts the old way and keeps its machine', async () => {
     await turnOn({ everyone: true });
-    failures.import = true;
+    failures.send = true;
     const { user, space } = await oldFreecadSpace();
     const drivesBefore = new Set(drives.keys());
 
@@ -206,7 +223,7 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
 
   test('a copy that never finishes is given up on, and the space starts the old way', async () => {
     await turnOn({ everyone: true });
-    failures.hangImport = true;
+    failures.hangSend = true;
     const { user, space } = await oldFreecadSpace();
     const before = [[...sandboxes.keys()], [...drives.keys()]];
 
@@ -217,7 +234,18 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
 
   test('a new machine that cannot be set up is removed, not left running', async () => {
     await turnOn({ everyone: true });
-    failures.chown = true;
+    failures.unpack = true;
+    const { user, space } = await oldFreecadSpace();
+    const before = [[...sandboxes.keys()], [...drives.keys()]];
+
+    await lifecycle.startSpace(user, space.id);
+
+    await assertStartedTheOldWay(space, before[0], before[1]);
+  });
+
+  test('if the files do not match after the copy, the old machine is kept', async () => {
+    await turnOn({ everyone: true });
+    failures.damage = true;
     const { user, space } = await oldFreecadSpace();
     const before = [[...sandboxes.keys()], [...drives.keys()]];
 

@@ -23,8 +23,7 @@ import {
   startGuiApp,
   startImageDesktop,
   createImageDesktop,
-  copyDesktopHomeToDrive,
-  claimDesktopHome,
+  moveDesktopHome,
   deleteDesktopDrive,
   startLoveApp,
   cloneGodotProject,
@@ -174,21 +173,18 @@ const moveToDesktopImage = async (space, config, limitMs) => {
   const moved = { ...space, sandbox_name: name, drive_name: name, region };
   const signal = AbortSignal.timeout(limitMs);
 
-  const copyAndBoot = async () => {
-    const copied = await copyDesktopHomeToDrive(old, { driveName: name, region, signal });
-    signal.throwIfAborted();
-    const bootStartedAt = Date.now();
-    const machine = await imageDesktopFor(moved, config, { signal });
-    await claimDesktopHome(machine, { signal });
-    return { machine, details: { ...copied, bootMs: Date.now() - bootStartedAt, region } };
-  };
-
   let sandbox;
   try {
-    const { machine, details } = await withinLimit(copyAndBoot(), signal);
+    const { sandbox: machine, details } = await withinLimit(
+      moveDesktopHome(old, { boot: () => imageDesktopFor(moved, config, { signal }), signal }),
+      signal,
+    );
     await pg('spaces').where('id', space.id).update({ sandbox_name: name, drive_name: name, region });
     sandbox = machine;
-    logger.info(`Moved space ${space.id} from ${space.sandbox_name} to the ${space.type} image`, details);
+    logger.info(`Moved space ${space.id} from ${space.sandbox_name} to the ${space.type} image`, {
+      ...details,
+      region,
+    });
   } catch (err) {
     logger.error(`Failed to move space ${space.id} to the ${space.type} image, starting it the old way`, { err });
     await removeFailedMove(name);
