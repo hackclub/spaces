@@ -9,3 +9,4 @@ export const MAX_RUN_MS = 8 * HOUR;
 export const SESSION_TIMEOUT_MS = MAX_RUN_MS + 15 * MINUTE;
 
 export const ACTIVITY_FILE = '/tmp/spaces-activity.json';
+export const MOVE_LIMIT_MS = 2 * MINUTE;

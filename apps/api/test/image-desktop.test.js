@@ -76,7 +76,7 @@ test('a home folder too big for a Drive is not packed or copied', async () => {
   const old = {
     runCommand: async (command) => {
       calls.push({ name: 'runCommand', command });
-      return { exitCode: 0, stdout: async () => `${10 * 1024 ** 3}\n`, output: async () => '' };
+      return { exitCode: 0, stdout: async () => `${2 * 1024 ** 3}\n`, output: async () => '' };
     },
   };
   await assert.rejects(copyDesktopHomeToDrive(old, { driveName: 'space-big', region: 'fra1' }), /too big/);

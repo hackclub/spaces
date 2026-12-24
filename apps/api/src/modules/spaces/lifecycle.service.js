@@ -7,6 +7,7 @@ import { newSpaceSecret, sealSpaceSecret } from '../../lib/space-tickets.js';
 import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailable } from '../../lib/errors.js';
 import crypto from 'crypto';
 import { config as appConfig } from '../../lib/config.js';
+import { MOVE_LIMIT_MS } from '../../lib/run-limits.js';
 import {
   GUI_PORT,
   GUI_VCPUS,
@@ -116,12 +117,18 @@ const createGuiSandbox = async (sandboxName, type, config, region) => {
   return createSandbox(sandboxName, options);
 };
 
-const imageDesktopFor = (space, config) =>
+/**
+ * @param {any} space
+ * @param {any} config
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+const imageDesktopFor = (space, config, { signal } = {}) =>
   createImageDesktop(space.sandbox_name, {
     image: config.prebuiltImage,
     driveName: space.drive_name,
     region: space.region,
     vcpus: config.vcpus ?? GUI_VCPUS,
+    signal,
   });
 
 const replaceImageDesktop = async (space, config) => {
@@ -140,26 +147,51 @@ const getsDesktopImage = async (user, type, config) =>
   (await usesPrebuiltImage(type).catch(() => false)) &&
   (hasBetaAccess(user) || (await desktopImagesForEveryone().catch(() => false)));
 
-const moveToDesktopImage = async (space, config) => {
+const withinLimit = (task, signal) =>
+  Promise.race([
+    task,
+    new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }),
+  ]);
+
+const removeFailedMove = async (name) => {
+  const leftover = await findSandbox(name).catch(() => null);
+  await leftover?.delete().catch((err) => {
+    logger.error(`Failed to clean up machine ${name}`, { err });
+  });
+  await deleteDesktopDrive(name).catch((err) => {
+    logger.error(`Failed to clean up drive ${name}`, { err });
+  });
+};
+
+const moveToDesktopImage = async (space, config, limitMs) => {
   const old = await findSandbox(space.sandbox_name);
   if (!old) return null;
 
   const name = sandboxNameFor(crypto.randomUUID());
   const region = REGIONS[space.region]?.offered ? space.region : DEFAULT_REGION;
   const moved = { ...space, sandbox_name: name, drive_name: name, region };
-  let sandbox = null;
+  const signal = AbortSignal.timeout(limitMs);
+
+  const copyAndBoot = async () => {
+    const copied = await copyDesktopHomeToDrive(old, { driveName: name, region, signal });
+    signal.throwIfAborted();
+    const bootStartedAt = Date.now();
+    const machine = await imageDesktopFor(moved, config, { signal });
+    await claimDesktopHome(machine, { signal });
+    return { machine, details: { ...copied, bootMs: Date.now() - bootStartedAt, region } };
+  };
+
+  let sandbox;
   try {
-    const bytes = await copyDesktopHomeToDrive(old, { driveName: name, region });
-    sandbox = await imageDesktopFor(moved, config);
-    await claimDesktopHome(sandbox);
+    const { machine, details } = await withinLimit(copyAndBoot(), signal);
     await pg('spaces').where('id', space.id).update({ sandbox_name: name, drive_name: name, region });
-    logger.info(`Moved space ${space.id} from ${space.sandbox_name} to the ${space.type} image`, { bytes, region });
+    sandbox = machine;
+    logger.info(`Moved space ${space.id} from ${space.sandbox_name} to the ${space.type} image`, details);
   } catch (err) {
     logger.error(`Failed to move space ${space.id} to the ${space.type} image, starting it the old way`, { err });
-    await sandbox?.delete().catch(() => {});
-    await deleteDesktopDrive(name).catch((deleteErr) => {
-      logger.error(`Failed to clean up drive ${name}`, { err: deleteErr });
-    });
+    await removeFailedMove(name);
     return null;
   }
 
@@ -440,7 +472,12 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
   }
 };
 
-export const startSpace = async (actor, spaceId, { country = null } = {}) => {
+/**
+ * @param {any} actor
+ * @param {number} spaceId
+ * @param {{ country?: string | null, moveLimitMs?: number }} [options]
+ */
+export const startSpace = async (actor, spaceId, { country = null, moveLimitMs = MOVE_LIMIT_MS } = {}) => {
   requireSpaceId(spaceId);
 
   const user = { ...actor };
@@ -482,7 +519,7 @@ export const startSpace = async (actor, spaceId, { country = null } = {}) => {
     const config = configFor(space.type);
     const moved =
       !space.drive_name && (await getsDesktopImage(user, space.type, config))
-        ? await moveToDesktopImage(space, config)
+        ? await moveToDesktopImage(space, config, moveLimitMs)
         : null;
     if (moved) space = moved.space;
     const sandbox =

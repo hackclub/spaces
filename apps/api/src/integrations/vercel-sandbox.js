@@ -9,7 +9,7 @@ import { createSpaceTicket } from '../lib/space-tickets.js';
 import { BadRequest } from '../lib/errors.js';
 import { config } from '../lib/config.js';
 import { logger } from '../lib/logger.js';
-import { ACTIVITY_FILE, IDLE_LIMIT_MS, MAX_RUN_MS, SESSION_TIMEOUT_MS } from '../lib/run-limits.js';
+import { ACTIVITY_FILE, IDLE_LIMIT_MS, MAX_RUN_MS, MOVE_LIMIT_MS, SESSION_TIMEOUT_MS } from '../lib/run-limits.js';
 import { CODE_SERVER, TERMINAL_WAKATIME, WAKATIME_CLI } from './sandbox-tools.js';
 
 export const CODE_SERVER_PORT = 8080;
@@ -173,10 +173,17 @@ export const findSandbox = async (name) => {
 /**
  * @param {any} sandbox
  * @param {string} script
- * @param {{ env?: Record<string, string>, sudo?: boolean, timeoutMs?: number, login?: boolean }} [options]
+ * @param {{ env?: Record<string, string>, sudo?: boolean, timeoutMs?: number, login?: boolean, signal?: AbortSignal }} [options]
  */
-const run = async (sandbox, script, { env, sudo = false, timeoutMs = 5 * MINUTE, login = true } = {}) => {
-  const result = await sandbox.runCommand({ cmd: 'bash', args: [login ? '-lc' : '-c', script], env, sudo, timeoutMs });
+const run = async (sandbox, script, { env, sudo = false, timeoutMs = 5 * MINUTE, login = true, signal } = {}) => {
+  const result = await sandbox.runCommand({
+    cmd: 'bash',
+    args: [login ? '-lc' : '-c', script],
+    env,
+    sudo,
+    timeoutMs,
+    signal,
+  });
 
   if (result.exitCode !== 0) {
     const output = await result.output('both').catch(() => '');
@@ -952,12 +959,17 @@ const DESKTOP_DRIVE_MAX_BYTES = 10 * 1024 ** 3;
 
 const notFound = (err) => err?.response?.status === 404 || err?.status === 404 || err?.statusCode === 404;
 
-export const createImageDesktop = async (name, { image, driveName, region, vcpus = GUI_VCPUS }) => {
+/**
+ * @param {string} name
+ * @param {{ image: string, driveName: string, region: string, vcpus?: number, signal?: AbortSignal }} options
+ */
+export const createImageDesktop = async (name, { image, driveName, region, vcpus = GUI_VCPUS, signal }) => {
   const drive = await Drive.getOrCreate({
     ...credentials(),
     name: driveName,
     region,
     maxSize: DESKTOP_DRIVE_MAX_BYTES,
+    signal,
   });
   const sandbox = await Sandbox.create({
     ...credentials(),
@@ -971,11 +983,12 @@ export const createImageDesktop = async (name, { image, driveName, region, vcpus
     resources: { vcpus },
     persistent: false,
     tags: { app: 'spaces' },
+    signal,
   });
   await run(
     sandbox,
     `mkdir -p ${SANDBOX_ROOT} && ln -sfn ${IMAGE_DESKTOP_CONFIG} ${GUI_CONFIG_PATH} && chown 1000:1000 ${IMAGE_DESKTOP_CONFIG}`,
-    { sudo: true },
+    { sudo: true, signal },
   );
   return sandbox;
 };
@@ -1002,39 +1015,52 @@ export const runInSpace = async (sandbox, command, { sudo = false, timeoutMs = M
 };
 
 const MOVE_ARCHIVE = '/tmp/spaces-move.tar';
-const MOVE_MAX_BYTES = DESKTOP_DRIVE_MAX_BYTES - 1024 ** 3;
+const MOVE_MAX_BYTES = 1024 ** 3;
 
-export const copyDesktopHomeToDrive = async (oldSandbox, { driveName, region }) => {
+/**
+ * @param {any} oldSandbox
+ * @param {{ driveName: string, region: string, signal?: AbortSignal }} options
+ */
+export const copyDesktopHomeToDrive = async (oldSandbox, { driveName, region, signal }) => {
   const env = { CONFIG: GUI_CONFIG_PATH };
-  const sized = await run(oldSandbox, 'du -sb "$CONFIG" | cut -f1', { sudo: true, env });
+  const startedAt = Date.now();
+  const sized = await run(oldSandbox, 'du -sb "$CONFIG" | cut -f1', { sudo: true, env, signal });
   const bytes = Number((await sized.stdout()).trim());
   if (!Number.isFinite(bytes) || bytes > MOVE_MAX_BYTES) {
     throw new Error(`The home folder is too big to move to a Drive (${bytes} bytes)`);
   }
+  const sizedAt = Date.now();
 
   try {
     await run(oldSandbox, `tar --numeric-owner -C "$CONFIG" -cf ${MOVE_ARCHIVE} .`, {
       sudo: true,
       env,
-      timeoutMs: 4 * MINUTE,
+      timeoutMs: MOVE_LIMIT_MS,
+      signal,
     });
-    const archive = await oldSandbox.readFile({ path: MOVE_ARCHIVE });
+    const packedAt = Date.now();
+    const archive = await oldSandbox.readFile({ path: MOVE_ARCHIVE }, { signal });
     if (!archive) throw new Error('The packed home folder could not be read');
     const drive = await Drive.getOrCreate({
       ...credentials(),
       name: driveName,
       region,
       maxSize: DESKTOP_DRIVE_MAX_BYTES,
+      signal,
     });
-    await drive.fs.import(/** @type {any} */ (Readable.toWeb(/** @type {any} */ (archive))));
+    await drive.fs.import(/** @type {any} */ (Readable.toWeb(/** @type {any} */ (archive))), { signal });
+    return { bytes, wakeMs: sizedAt - startedAt, packMs: packedAt - sizedAt, copyMs: Date.now() - packedAt };
   } finally {
-    await run(oldSandbox, `rm -f ${MOVE_ARCHIVE}`, { sudo: true }).catch(() => {});
+    await run(oldSandbox, `rm -f ${MOVE_ARCHIVE}`, { sudo: true, timeoutMs: MINUTE }).catch(() => {});
   }
-  return bytes;
 };
 
-export const claimDesktopHome = (sandbox) =>
-  run(sandbox, `chown -R 1000:1000 ${IMAGE_DESKTOP_CONFIG}`, { sudo: true, timeoutMs: 4 * MINUTE });
+/**
+ * @param {any} sandbox
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+export const claimDesktopHome = (sandbox, { signal } = {}) =>
+  run(sandbox, `chown -R 1000:1000 ${IMAGE_DESKTOP_CONFIG}`, { sudo: true, timeoutMs: MOVE_LIMIT_MS, signal });
 
 const IMAGE_DESKTOP_PORT = 3010;
 

@@ -13,7 +13,7 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
   let saved;
   const sandboxes = new Map();
   const drives = new Map();
-  const failures = { import: false };
+  const failures = { import: false, chown: false, hangImport: false };
 
   const notFound = () => Object.assign(new Error('Not found'), { response: { status: 404 } });
 
@@ -27,6 +27,9 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
       runCommand: async (command) => {
         const script = command.args.at(-1);
         sandbox.scripts.push(script);
+        if (failures.chown && script.startsWith('chown -R')) {
+          return { exitCode: 1, stdout: async () => '', output: async () => 'no' };
+        }
         return {
           exitCode: 0,
           stdout: async () => (script.startsWith('du -sb') ? '4096\n' : ''),
@@ -55,6 +58,7 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
       fs: {
         import: async (archive) => {
           if (failures.import) throw new Error('import failed');
+          if (failures.hangImport) await new Promise(() => {});
           drive.imported = Buffer.from(await new Response(archive).arrayBuffer()).toString();
           return { revision: '1' };
         },
@@ -116,7 +120,7 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
   });
 
   beforeEach(() => {
-    failures.import = false;
+    Object.assign(failures, { import: false, chown: false, hangImport: false });
   });
 
   after(() => {
@@ -187,5 +191,38 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
     assert.equal(row.region, 'arn1');
     assert.equal(sandboxes.get(space.sandbox_name).deleted, false);
     assert.deepEqual(new Set(drives.keys()), drivesBefore);
+  });
+
+  const assertStartedTheOldWay = async (space, machinesBefore, drivesBefore) => {
+    const row = await reload(space);
+    assert.equal(row.running, true);
+    assert.equal(row.transition, null);
+    assert.equal(row.drive_name, null);
+    assert.equal(row.sandbox_name, space.sandbox_name);
+    assert.equal(sandboxes.get(space.sandbox_name).deleted, false);
+    assert.deepEqual([...sandboxes.keys()], machinesBefore);
+    assert.deepEqual([...drives.keys()], drivesBefore);
+  };
+
+  test('a copy that never finishes is given up on, and the space starts the old way', async () => {
+    await turnOn({ everyone: true });
+    failures.hangImport = true;
+    const { user, space } = await oldFreecadSpace();
+    const before = [[...sandboxes.keys()], [...drives.keys()]];
+
+    await lifecycle.startSpace(user, space.id, { moveLimitMs: 300 });
+
+    await assertStartedTheOldWay(space, before[0], before[1]);
+  });
+
+  test('a new machine that cannot be set up is removed, not left running', async () => {
+    await turnOn({ everyone: true });
+    failures.chown = true;
+    const { user, space } = await oldFreecadSpace();
+    const before = [[...sandboxes.keys()], [...drives.keys()]];
+
+    await lifecycle.startSpace(user, space.id);
+
+    await assertStartedTheOldWay(space, before[0], before[1]);
   });
 });
