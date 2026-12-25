@@ -1129,6 +1129,7 @@ export const startImageDesktop = async (
   await run(
     sandbox,
     [
+      'rmdir "$CONFIG"/lost+found 2>/dev/null || true',
       ...resetFiles.map(
         (file) =>
           `dir=$(realpath -m "$(dirname "$CONFIG"/${JSON.stringify(file)})"); case "$dir/" in "$(realpath -m "$CONFIG")"/*) rm -f "$dir"/${JSON.stringify(file.split('/').pop())} ;; esac`,

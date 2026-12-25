@@ -129,3 +129,12 @@ test('an image desktop starts with Docker-in-Docker off and without the API secr
   assert.match(start.args.at(-1), /env -u SPACE_PASSWORD -u SPACE_TICKET -u CONFIG /);
   assert.match(start.args.at(-1), /setsid -f unshare --pid --fork --mount-proc \/init/);
 });
+
+test("an image desktop removes the Drive's empty lost+found folder before the desktop starts", async () => {
+  calls.length = 0;
+  await sandboxModule.startImageDesktop(fakeSandbox({ name: 'space-z' }), { password: 'pw' });
+  const script = calls.at(-1).command.args.at(-1);
+  const removal = script.indexOf('rmdir "$CONFIG"/lost+found 2>/dev/null || true');
+  assert.notEqual(removal, -1);
+  assert.ok(removal < script.indexOf('/init'));
+});
