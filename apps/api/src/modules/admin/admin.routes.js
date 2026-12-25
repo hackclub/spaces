@@ -25,7 +25,7 @@ import {
 } from '../spaces/type-settings.repo.js';
 import { findSpaceById, findOwnedSpace } from '../spaces/spaces.repo.js';
 import { isBusy } from '../spaces/transitions.js';
-import { listTemplates, rebuildTemplates, listSpaceTypes } from '../spaces/templates.service.js';
+import { listTemplates, listSpaceTypes, rebuildAndLog, startRebuild } from '../spaces/templates.service.js';
 import {
   getHackatimeReport,
   hackatimeReportTypes,
@@ -695,20 +695,26 @@ router.post(
 router.post(
   '/templates/rebuild',
   requirePermission('templates.manage'),
-  validate({ body: z.object({ type: z.string().nullable().catch(null) }) }),
+  validate({
+    body: z.object({
+      type: z.string().nullable().catch(null),
+      wait: flag('Wait must be true or false').default(true),
+    }),
+  }),
   async (req, res) => {
     const only = req.body.type || null;
     if (only && spaceConfigs[only]?.kind !== 'gui') {
       throw new BadRequest('Only desktop app types have templates');
     }
-    const results = await rebuildTemplates(spaceConfigs, { force: true, only });
-    await logAdminAction(req.user, 'rebuild_templates', {
-      details: {
-        templates: results.map(({ type, region, ok, error }) =>
-          ok ? { type, region, ok } : { type, region, ok, error },
-        ),
-      },
-    });
+    if (!req.body.wait) {
+      await startRebuild(spaceConfigs, { only, user: req.user });
+      res.status(202).json({
+        success: true,
+        message: `Rebuilding ${only ? `the ${spaceConfigs[only].title} templates` : 'every template'}. It takes a few minutes, and the result goes in the admin log.`,
+      });
+      return;
+    }
+    const results = await rebuildAndLog(spaceConfigs, { only, user: req.user });
     const ok = results.every((result) => result.ok);
     res.status(ok ? 200 : 502).json({
       success: ok,

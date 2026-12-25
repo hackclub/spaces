@@ -2254,7 +2254,23 @@ paths:
               type: object
               properties:
                 type: { type: [string, 'null'], description: 'A space type, or null for all' }
+                wait:
+                  type: boolean
+                  default: true
+                  description: False answers as soon as the rebuild has started. The result then only goes in the admin log.
       responses:
+        '202':
+          description: The rebuild has started (sent when wait is false)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
         '200':
           description: Rebuild results plus the refreshed templates and space types (sent only when every rebuild succeeded)
           content:
@@ -3435,6 +3451,20 @@ paths:
       parameters:
         - { name: type, in: query, required: true, schema: { type: string } }
         - { name: region, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /cron/templates/rebuild:
+    get:
+      tags: [Cron]
+      summary: Rebuild one desktop type's templates in every region, or every template, and log it for an admin
+      description: Called by Rebuild when it doesn't wait. Sends its headers as soon as the rebuild starts and its body when it ends, so the caller doesn't have to stay for it.
+      security:
+        - cronSecret: []
+      parameters:
+        - { name: type, in: query, required: false, schema: { type: string } }
+        - { name: user, in: query, required: true, description: ID of the admin who asked, schema: { type: integer } }
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         '400': { $ref: '#/components/responses/BadRequest' }

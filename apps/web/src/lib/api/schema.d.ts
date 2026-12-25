@@ -3836,6 +3836,11 @@ export interface paths {
                     "application/json": {
                         /** @description A space type, or null for all */
                         type?: string | null;
+                        /**
+                         * @description False answers as soon as the rebuild has started. The result then only goes in the admin log.
+                         * @default true
+                         */
+                        wait?: boolean;
                     };
                 };
             };
@@ -3850,6 +3855,19 @@ export interface paths {
                             /** @constant */
                             success: true;
                             data: components["schemas"]["AdminTemplateRebuild"];
+                        };
+                    };
+                };
+                /** @description The rebuild has started (sent when wait is false) */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
                         };
                     };
                 };
@@ -5850,6 +5868,43 @@ export interface paths {
                 query: {
                     type: string;
                     region: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Ok"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cron/templates/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rebuild one desktop type's templates in every region, or every template, and log it for an admin
+         * @description Called by Rebuild when it doesn't wait. Sends its headers as soon as the rebuild starts and its body when it ends, so the caller doesn't have to stay for it.
+         */
+        get: {
+            parameters: {
+                query: {
+                    type?: string;
+                    /** @description ID of the admin who asked */
+                    user: number;
                 };
                 header?: never;
                 path?: never;

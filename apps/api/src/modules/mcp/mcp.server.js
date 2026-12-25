@@ -287,10 +287,15 @@ const TOOLS = [
   },
   {
     name: 'rebuild_templates',
-    description: 'Rebuild desktop app templates in every region, for one type or all of them. Can take a few minutes.',
+    description:
+      'Start rebuilding desktop app templates in every region, for one type or all of them. Answers right away; the rebuild takes a few minutes and then adds a rebuild_templates entry with the result of each region to the admin log.',
     input: { type: spaceType.optional().describe('Only this desktop type; leave out for all') },
     annotations: CHANGE,
-    call: ({ type }) => ({ method: 'POST', path: '/admin/templates/rebuild', body: { type: type ?? null } }),
+    call: ({ type }) => ({
+      method: 'POST',
+      path: '/admin/templates/rebuild',
+      body: { type: type ?? null, wait: false },
+    }),
   },
 ];
 

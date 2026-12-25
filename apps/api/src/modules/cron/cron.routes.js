@@ -7,11 +7,12 @@ import { deleteExpiredSessions } from '../sessions/sessions.repo.js';
 import { purgeVerificationCodes } from '../auth/verification.service.js';
 import { applyRetention } from '../admin/retention.service.js';
 import { stopEndedEventSpaces } from '../events/access-end.service.js';
-import { buildTemplate, rebuildTemplates } from '../spaces/templates.service.js';
+import { buildTemplate, rebuildAndLog, rebuildTemplates } from '../spaces/templates.service.js';
 import { isOfferedRegion } from '../spaces/regions.js';
 import { spaceConfigs } from '../spaces/catalog.js';
 import { syncSpacesActivity, typeDeletedSpacesActivity } from '../hackatime/activity.service.js';
 import { syncSlackProfiles } from '../users/slack-profile.service.js';
+import { findUserById } from '../users/users.repo.js';
 import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
@@ -49,6 +50,24 @@ router.get('/templates/build', requireCronSecret, async (req, res) => {
     throw new BadRequest('Give a desktop space type and a region');
   }
   res.status(200).json({ success: true, data: await buildTemplate(type, spaceConfigs[type], region) });
+});
+
+router.get('/templates/rebuild', requireCronSecret, async (req, res) => {
+  const only = req.query.type ? String(req.query.type) : null;
+  const userId = Number(req.query.user);
+  const user = Number.isSafeInteger(userId) && userId > 0 ? await findUserById(userId) : null;
+  if (!user || (only && spaceConfigs[only]?.kind !== 'gui')) {
+    throw new BadRequest('Give the user who asked, and a desktop space type or none');
+  }
+
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.flushHeaders();
+  const results = await rebuildAndLog(spaceConfigs, { only, user }).catch((err) => {
+    logger.error('Failed to rebuild the templates', { err });
+    return [];
+  });
+  const ok = results.length > 0 && results.every((result) => result.ok);
+  res.end(JSON.stringify({ success: ok, data: { results } }));
 });
 
 router.get('/hackatime', requireCronSecret, async (req, res) => {

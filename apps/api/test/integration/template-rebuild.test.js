@@ -58,4 +58,46 @@ describe('template rebuilds', { skip: needsDatabase }, () => {
       400,
     );
   });
+
+  const rebuildLogs = (user) => api.pg('admin_actions').where({ actor_id: user.id, action: 'rebuild_templates' });
+
+  const loggedRebuild = async (user) => {
+    for (let tries = 0; tries < 100; tries += 1) {
+      const [entry] = await rebuildLogs(user);
+      if (entry) return typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return assert.fail('the rebuild never reached the admin log');
+  };
+
+  test('a rebuild can be started without waiting, and its result goes in the admin log', async () => {
+    const user = await api.createUser();
+    await api.giveRole(user, await api.createRole({ permissions: ['templates.manage'] }));
+    const cookie = await api.signIn(user);
+    const rebuild = (body) => request('POST', '/admin/templates/rebuild', { cookie, body });
+
+    assert.equal((await rebuild({ type: 'code-server', wait: false })).status, 400);
+    assert.equal((await rebuild({ type: 'kicad', wait: 'no' })).status, 400);
+    assert.equal((await rebuildLogs(user)).length, 0);
+
+    const started = await rebuild({ type: 'kicad', wait: false });
+    assert.equal(started.status, 202);
+    assert.match(started.body.message, /KiCad/);
+    const { templates: logged } = await loggedRebuild(user);
+    assert.deepEqual(logged.map((entry) => entry.region).sort(), [...regions.OFFERED_REGION_IDS].sort());
+  });
+
+  test('the rebuild endpoint needs the cron secret, a real user and a desktop type or none', async () => {
+    const headers = { authorization: 'Bearer test-cron-secret' };
+    const user = await api.createUser();
+    const rebuild = (query, sent = {}) => request('GET', `/cron/templates/rebuild?${query}`, { headers, ...sent });
+
+    assert.equal((await rebuild(`user=${user.id}&type=kicad`, { headers: {} })).status, 401);
+    assert.equal((await rebuild('type=kicad')).status, 400);
+    assert.equal((await rebuild('type=kicad&user=999999')).status, 400);
+    assert.equal((await rebuild(`type=code-server&user=${user.id}`)).status, 400);
+
+    assert.equal((await rebuild(`type=kicad&user=${user.id}`)).status, 200);
+    assert.equal((await rebuildLogs(user)).length, 1);
+  });
 });

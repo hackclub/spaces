@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildInOwnCall } from '../src/modules/spaces/templates.service.js';
+import { buildInOwnCall, rebuildInOwnCall } from '../src/modules/spaces/templates.service.js';
 
 const answer = (status, body) => async () => ({ ok: status < 400, status, json: async () => body });
 
@@ -39,5 +39,32 @@ test("a failed build call reports the build's own error", async () => {
       }),
     }),
     /answered 504/,
+  );
+});
+
+test('a rebuild nobody waits for is handed to its own call, which only has to start', async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: String(url), options });
+    return { ok: true, status: 200, json: () => assert.fail('the answer should not be waited for') };
+  };
+  await rebuildInOwnCall('kicad', 7, { origin: 'https://spaces.example', secret: 's3', fetchImpl });
+  await rebuildInOwnCall(null, 7, { origin: 'https://spaces.example', secret: 's3', fetchImpl });
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    [
+      'https://spaces.example/api/v1/cron/templates/rebuild?type=kicad&user=7',
+      'https://spaces.example/api/v1/cron/templates/rebuild?user=7',
+    ],
+  );
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer s3');
+
+  await assert.rejects(
+    rebuildInOwnCall('kicad', 7, {
+      origin: 'https://spaces.example',
+      secret: 's3',
+      fetchImpl: async () => ({ ok: false, status: 401 }),
+    }),
+    /answered 401/,
   );
 });

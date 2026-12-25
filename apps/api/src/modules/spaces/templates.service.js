@@ -1,6 +1,7 @@
 import pg from '../../lib/db.js';
 import { buildTemplateSnapshot, deleteSnapshot } from '../../integrations/vercel-sandbox.js';
 import { logger } from '../../lib/logger.js';
+import { logAdminAction } from '../admin/admin-log.repo.js';
 import { config as appConfig } from '../../lib/config.js';
 import { DEFAULT_REGION, OFFERED_REGION_IDS } from './regions.js';
 import { betaOverrides, prebuiltImageTypes } from './type-settings.repo.js';
@@ -189,6 +190,19 @@ export const buildInOwnCall = async (type, region, { origin, secret, fetchImpl =
   return body.data;
 };
 
+/**
+ * @param {string | null} type
+ * @param {number} userId
+ * @param {{ origin: string, secret: string, fetchImpl?: (url: URL, init: RequestInit) => Promise<{ ok: boolean, status: number }> }} options
+ */
+export const rebuildInOwnCall = async (type, userId, { origin, secret, fetchImpl = fetch }) => {
+  const url = new URL('/api/v1/cron/templates/rebuild', origin);
+  if (type) url.searchParams.set('type', type);
+  url.searchParams.set('user', String(userId));
+  const response = await fetchImpl(url, { headers: { Authorization: `Bearer ${secret}` } });
+  if (!response.ok) throw new Error(`The rebuild call answered ${response.status}`);
+};
+
 const defaultBuilder = (configs) => {
   const origin = ownOrigin();
   const secret = appConfig.cronSecret;
@@ -215,4 +229,23 @@ export const rebuildTemplates = async (
       ? { ok: true, ...results[index].value }
       : { ok: false, type, region, error: results[index].reason?.message || 'Failed to build the template' },
   );
+};
+
+export const rebuildAndLog = async (configs, { only = null, user }) => {
+  const results = await rebuildTemplates(configs, { force: true, only });
+  await logAdminAction(user, 'rebuild_templates', {
+    details: {
+      templates: results.map(({ type, region, ok, error }) =>
+        ok ? { type, region, ok } : { type, region, ok, error },
+      ),
+    },
+  });
+  return results;
+};
+
+export const startRebuild = async (configs, { only = null, user }) => {
+  const origin = ownOrigin();
+  const secret = appConfig.cronSecret;
+  if (origin && secret) return rebuildInOwnCall(only, user.id, { origin, secret });
+  rebuildAndLog(configs, { only, user }).catch((err) => logger.error('Failed to rebuild the templates', { err }));
 };
