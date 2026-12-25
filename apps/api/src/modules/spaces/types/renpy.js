@@ -68,7 +68,7 @@ export default withDesktopImage(
         },
       }),
     },
-    env: selkiesDesktopEnv(),
+    env: { ...selkiesDesktopEnv(), SDL_VIDEO_X11_XINPUT2: '0' },
     resetFiles: openboxResetFiles(),
   },
   { repository: 'renpy-desktop', distro: 'debian' },

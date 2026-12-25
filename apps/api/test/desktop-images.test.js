@@ -43,3 +43,7 @@ test('FreeCAD runs the X11 desktop its lock-down was written for, and Wayland de
     assert.ok(spaceConfigs[type].resetFiles.includes('.config/openbox/autostart'), type);
   }
 });
+
+test("Ren'Py turns off the second mouse input path that makes it count a quick click twice", () => {
+  assert.equal(spaceConfigs.renpy.env.SDL_VIDEO_X11_XINPUT2, '0');
+});
