@@ -4219,7 +4219,7 @@ export interface paths {
         put?: never;
         /**
          * Choose whether new spaces of a type start from its prebuilt image
-         * @description Only for types with a prebuilt image. For VS Code, new spaces boot from the image the VS Code image workflow builds, so code-server is already installed; if that fails they fall back to installing everything. For a desktop app type (KiCad, FreeCAD, Blender, Godot, Ren'Py, Onshape), new spaces run straight from the image with their files on a Drive, and every start boots a fresh machine from the current image. That is only for people with beta access unless the Desktop images switch is on for everyone. Their spaces from before the image move to it on their next start. The home folder is copied to a Drive and the old machine is deleted, and if the copy fails or takes over two minutes, or the folder is over 1 GB, the space starts the old way.
+         * @description Only for types with a prebuilt image. For VS Code, new spaces boot from the image the VS Code image workflow builds, so code-server is already installed; if that fails they fall back to installing everything. For a desktop app type (KiCad, FreeCAD, Blender, Godot, Ren'Py, Onshape), new spaces run straight from the image with their files on a Drive, and every start boots a fresh machine from the current image. That is only for people with beta access unless the Desktop images switch is on for everyone. Their spaces from before the image move to it on their next start. The home folder is copied to a Drive and the old machine is deleted, and if the copy fails or takes over two minutes, or the folder is over 3 GB, the space starts the old way.
          */
         post: {
             parameters: {

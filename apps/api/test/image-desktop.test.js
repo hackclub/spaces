@@ -75,9 +75,9 @@ test('deleting a Drive that is already gone is fine', async () => {
   await deleteDesktopDrive(null);
 });
 
-test('a home folder too big for a Drive is not copied', async () => {
+test('a home folder over 3 GB is not copied', async () => {
   calls.length = 0;
-  homeBytes = 2 * 1024 ** 3;
+  homeBytes = 3 * 1024 ** 3 + 1;
   const { moveDesktopHome } = sandboxModule;
   const old = { name: 'space-old', status: 'stopped', currentSnapshotId: 'snap-1' };
   const boot = async () => assert.fail('no desktop should be created');
@@ -87,7 +87,7 @@ test('a home folder too big for a Drive is not copied', async () => {
 
 test('an old machine that is still running is stopped first, and moved from that save', async () => {
   calls.length = 0;
-  homeBytes = 4096;
+  homeBytes = 3 * 1024 ** 3;
   const { moveDesktopHome } = sandboxModule;
   const old = {
     name: 'space-old',
@@ -100,7 +100,7 @@ test('an old machine that is still running is stopped first, and moved from that
   const created = calls.find((call) => call.name === 'Sandbox.create').params;
   assert.deepEqual(created.source, { type: 'snapshot', snapshotId: 'snap-fresh' });
   assert.equal(created.region, 'arn1');
-  assert.equal(details.bytes, 4096);
+  assert.equal(details.bytes, 3 * 1024 ** 3);
 });
 
 test('desktop scripts run as the desktop user with or without Docker', async () => {

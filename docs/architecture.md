@@ -83,7 +83,7 @@ If those settings give a classic space's owner image spaces, the space moves the
 2. The image sandbox boots with the Drive, and the API compares a fingerprint of all its files with the original.
 3. If they match, the space switches to the new machine and the classic one is deleted.
 
-The space starts as a classic one, and tries again next time, if the home folder is over 1 GB, a step fails or the move takes more than two minutes. Moving doesn't change its region.
+The space starts as a classic one, and tries again next time, if the home folder is over 3 GB, a step fails or the move takes more than two minutes. Moving doesn't change its region.
 
 KiCad footprint libraries are folders that usually come in a zip, so in KiCad spaces the sign-in server unpacks every uploaded zip into a folder next to it (`apps/space-runtime/desktop/unpack.mjs`).
 

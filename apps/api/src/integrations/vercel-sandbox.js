@@ -1014,7 +1014,7 @@ export const runInSpace = async (sandbox, command, { sudo = false, timeoutMs = M
   return { exitCode: result.exitCode, stdout: lastPart(stdout), stderr: lastPart(stderr) };
 };
 
-const MOVE_MAX_BYTES = 1024 ** 3;
+const MOVE_MAX_BYTES = 3 * 1024 ** 3;
 const MOVE_TARGET = '/mnt/spaces-home';
 
 const FINGERPRINT_HOME =
