@@ -46,6 +46,19 @@ describe('template rebuilds', { skip: needsDatabase }, () => {
     assert.equal(results.filter((result) => result.ok).length, regions.OFFERED_REGION_IDS.length - 1);
   });
 
+  test('types that only run from their image are never built and count as ready everywhere', async () => {
+    const built = new Set();
+    const build = async (type, region) => {
+      built.add(type);
+      return { type, region };
+    };
+    await templates.rebuildTemplates(catalog.spaceConfigs, { force: true, build });
+    assert.ok(built.has('kicad'));
+    assert.ok(!built.has('intellij'));
+    const ready = await templates.readyTemplateRegions(catalog.spaceConfigs);
+    assert.deepEqual(ready.get('intellij'), [...regions.OFFERED_REGION_IDS]);
+  });
+
   test('the single-build endpoint needs the cron secret and a desktop type in a known region', async () => {
     const auth = { authorization: 'Bearer test-cron-secret' };
     assert.equal((await request('GET', '/cron/templates/build?type=kicad&region=iad1')).status, 401);

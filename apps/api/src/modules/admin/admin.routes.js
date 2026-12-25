@@ -25,7 +25,13 @@ import {
 } from '../spaces/type-settings.repo.js';
 import { findSpaceById, findOwnedSpace } from '../spaces/spaces.repo.js';
 import { isBusy } from '../spaces/transitions.js';
-import { listTemplates, listSpaceTypes, rebuildAndLog, startRebuild } from '../spaces/templates.service.js';
+import {
+  hasTemplates,
+  listTemplates,
+  listSpaceTypes,
+  rebuildAndLog,
+  startRebuild,
+} from '../spaces/templates.service.js';
 import {
   getHackatimeReport,
   hackatimeReportTypes,
@@ -703,8 +709,8 @@ router.post(
   }),
   async (req, res) => {
     const only = req.body.type || null;
-    if (only && spaceConfigs[only]?.kind !== 'gui') {
-      throw new BadRequest('Only desktop app types have templates');
+    if (only && !hasTemplates(spaceConfigs[only])) {
+      throw new BadRequest('This space type has no templates');
     }
     if (!req.body.wait) {
       await startRebuild(spaceConfigs, { only, user: req.user });
@@ -749,6 +755,7 @@ router.post(
     const config = Object.hasOwn(spaceConfigs, type) ? spaceConfigs[type] : null;
     if (!config) throw new NotFound('Space type not found');
     if (!config.prebuiltImage) throw new BadRequest('This space type has no prebuilt image');
+    if (config.imageOnly) throw new BadRequest(`${config.title} always starts from its image`);
 
     const { enabled } = req.body;
     const from = await usesPrebuiltImage(type);

@@ -7,7 +7,7 @@ import { deleteExpiredSessions } from '../sessions/sessions.repo.js';
 import { purgeVerificationCodes } from '../auth/verification.service.js';
 import { applyRetention } from '../admin/retention.service.js';
 import { stopEndedEventSpaces } from '../events/access-end.service.js';
-import { buildTemplate, rebuildAndLog, rebuildTemplates } from '../spaces/templates.service.js';
+import { buildTemplate, hasTemplates, rebuildAndLog, rebuildTemplates } from '../spaces/templates.service.js';
 import { isOfferedRegion } from '../spaces/regions.js';
 import { spaceConfigs } from '../spaces/catalog.js';
 import { syncSpacesActivity, typeDeletedSpacesActivity } from '../hackatime/activity.service.js';
@@ -46,8 +46,8 @@ router.get('/templates', requireCronSecret, async (req, res) => {
 router.get('/templates/build', requireCronSecret, async (req, res) => {
   const type = String(req.query.type ?? '');
   const region = String(req.query.region ?? '');
-  if (spaceConfigs[type]?.kind !== 'gui' || !isOfferedRegion(region)) {
-    throw new BadRequest('Give a desktop space type and a region');
+  if (!hasTemplates(spaceConfigs[type]) || !isOfferedRegion(region)) {
+    throw new BadRequest('Give a space type with templates and a region');
   }
   res.status(200).json({ success: true, data: await buildTemplate(type, spaceConfigs[type], region) });
 });
@@ -56,8 +56,8 @@ router.get('/templates/rebuild', requireCronSecret, async (req, res) => {
   const only = req.query.type ? String(req.query.type) : null;
   const userId = Number(req.query.user);
   const user = Number.isSafeInteger(userId) && userId > 0 ? await findUserById(userId) : null;
-  if (!user || (only && spaceConfigs[only]?.kind !== 'gui')) {
-    throw new BadRequest('Give the user who asked, and a desktop space type or none');
+  if (!user || (only && !hasTemplates(spaceConfigs[only]))) {
+    throw new BadRequest('Give the user who asked, and a space type with templates or none');
   }
 
   res.writeHead(200, { 'Content-Type': 'application/json' });

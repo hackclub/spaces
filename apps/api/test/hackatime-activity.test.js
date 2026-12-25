@@ -30,5 +30,9 @@ test('millisecond timestamps count the same as seconds, and junk is dropped', ()
 test('the space type is read from the editor that sent most heartbeats', () => {
   assert.equal(typeFromHeartbeats([{ editor: 'Godot' }, { editor: 'vscode' }, { editor: 'godot' }]), 'godot');
   assert.equal(typeFromHeartbeats([{ user_agent: 'wakatime/v1 cupid' }]), 'love2d');
+  assert.equal(
+    typeFromHeartbeats([{ user_agent: 'wakatime/v2 (linux) intellijidea/2026.3.2 intellijidea-wakatime/16.1.2' }]),
+    'intellij',
+  );
   assert.equal(typeFromHeartbeats([]), 'code-server');
 });

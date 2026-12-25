@@ -16,7 +16,9 @@ const isCurrent = (template, config) => Boolean(template) && template.source ===
 const isFresh = (template, config) =>
   isCurrent(template, config) && Date.now() - new Date(template.built_at).getTime() < TEMPLATE_MAX_AGE_MS;
 
-const guiTypes = (configs) => Object.entries(configs).filter(([, config]) => config.kind === 'gui');
+export const hasTemplates = (config) => config?.kind === 'gui' && !config.imageOnly;
+
+const guiTypes = (configs) => Object.entries(configs).filter(([, config]) => hasTemplates(config));
 
 const keyOf = (type, region) => `${type}@${region}`;
 
@@ -29,10 +31,14 @@ export const findTemplate = async (type, config, region) => {
 };
 
 export const readyTemplateRegions = async (configs) => {
-  const ready = new Map();
+  const ready = new Map(
+    Object.entries(configs)
+      .filter(([, config]) => config.imageOnly)
+      .map(([type]) => [type, [...OFFERED_REGION_IDS]]),
+  );
   for (const template of await pg(TABLE)) {
     const config = configs[template.type];
-    if (!config || !isCurrent(template, config)) continue;
+    if (!hasTemplates(config) || !isCurrent(template, config)) continue;
     ready.set(template.type, [...(ready.get(template.type) ?? []), template.region]);
   }
   return ready;
@@ -86,7 +92,7 @@ export const listSpaceTypes = async (configs) => {
   const [templates, betas, imageTypes] = await Promise.all([templatesByKey(), betaOverrides(), prebuiltImageTypes()]);
 
   return Object.entries(configs).map(([type, config]) => {
-    const gui = config.kind === 'gui';
+    const gui = hasTemplates(config);
     const regional = gui
       ? OFFERED_REGION_IDS.map((region) => describeTemplate(templates.get(keyOf(type, region)), config, region))
       : [];
@@ -98,7 +104,13 @@ export const listSpaceTypes = async (configs) => {
       category: config.category ?? 'Other',
       kind: config.kind,
       beta: betas.has(type) ? Boolean(betas.get(type)) : Boolean(config.beta),
-      prebuiltImage: config.prebuiltImage ? { image: config.prebuiltImage, enabled: imageTypes.has(type) } : null,
+      prebuiltImage: config.prebuiltImage
+        ? {
+            image: config.prebuiltImage,
+            enabled: Boolean(config.imageOnly) || imageTypes.has(type),
+            required: Boolean(config.imageOnly),
+          }
+        : null,
       source: gui ? templateSource(config) : null,
       versions: (config.versions ?? []).map((version) => ({
         name: version.name,
@@ -151,7 +163,7 @@ export const buildTemplate = async (type, config, region) => {
 
 const removeUnusedTemplates = async (configs, templates) => {
   const unused = templates.filter(
-    (item) => configs[item.type]?.kind !== 'gui' || !OFFERED_REGION_IDS.includes(item.region),
+    (item) => !hasTemplates(configs[item.type]) || !OFFERED_REGION_IDS.includes(item.region),
   );
   for (const template of unused) {
     try {

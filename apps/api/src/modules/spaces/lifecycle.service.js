@@ -150,8 +150,9 @@ export const bootImageDesktop = (space) => replaceImageDesktop(space, configFor(
 const getsDesktopImage = async (user, type, config) =>
   config?.kind === 'gui' &&
   Boolean(config.prebuiltImage) &&
-  (await usesPrebuiltImage(type).catch(() => false)) &&
-  (hasBetaAccess(user) || (await desktopImagesForEveryone().catch(() => false)));
+  (config.imageOnly ||
+    ((await usesPrebuiltImage(type).catch(() => false)) &&
+      (hasBetaAccess(user) || (await desktopImagesForEveryone().catch(() => false)))));
 
 const withinLimit = (task, signal) =>
   Promise.race([

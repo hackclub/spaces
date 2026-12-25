@@ -22,9 +22,9 @@
     renpy: 'Visual novels and story games',
   };
 
-  const spaceTypes = Object.entries(SPACE_TYPE_LOGOS).map(([type, logo]) => ({
-    ...logo,
-    summary: typeSummaries[type],
+  const spaceTypes = Object.entries(typeSummaries).map(([type, summary]) => ({
+    ...SPACE_TYPE_LOGOS[type],
+    summary,
   }));
 
   const features = [

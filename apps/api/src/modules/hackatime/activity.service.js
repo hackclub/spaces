@@ -164,6 +164,7 @@ const TYPE_SIGNS = [
   ['godot', /godot/i],
   ['blender', /blender/i],
   ['renpy', /vscodium|renpy/i],
+  ['intellij', /intellij/i],
   ['code-server', /vs ?code|code-server|vscode/i],
 ];
 

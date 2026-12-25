@@ -80,12 +80,12 @@ export const desktopImage = ({ repository, tag, dockerfile, distro }) => ({
   dockerfile: `${dockerfile.trimEnd()}\n${IMAGE_EXTRAS[distro]}\n`,
 });
 
-export const withDesktopImage = (config, { repository, distro }) => {
+export const withDesktopImage = (config, { repository, distro, imageOnly = false }) => {
   const image = desktopImage({
     repository,
     tag: config.build.tag.split(':').at(-1),
     dockerfile: config.build.dockerfile,
     distro,
   });
-  return { ...config, prebuiltImage: image.image, desktopImage: image };
+  return { ...config, prebuiltImage: image.image, desktopImage: image, imageOnly };
 };

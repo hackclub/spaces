@@ -189,6 +189,15 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
     assert.equal((await reload(space)).drive_name, null);
   });
 
+  test('an image-only type runs from its image with every switch off', async () => {
+    await turnOn({ freecad: false });
+    const user = await api.createUser({ beta_access: true });
+    await lifecycle.createSpace(user, 'intellij', '');
+    const row = await api.pg('spaces').where('user_id', user.id).first();
+    assert.equal(row.drive_name, row.sandbox_name);
+    assert.match(created.at(-1).image, /^intellij-desktop:/);
+  });
+
   test('if the copy fails the space starts the old way and keeps its machine', async () => {
     await turnOn({ everyone: true });
     failures.copy = true;

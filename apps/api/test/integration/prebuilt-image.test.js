@@ -38,6 +38,13 @@ describe('starting new spaces of a type from its prebuilt image', { skip: needsD
     assert.equal((await setImage('code-server', true, await withPermissions(['beta.manage']))).status, 403);
     assert.equal((await setImage('linux-desktop', true)).status, 400);
     assert.equal((await setImage('nope', true)).status, 404);
+
+    const intellij = listed.find((type) => type.type === 'intellij');
+    assert.deepEqual(
+      [intellij.prebuiltImage.enabled, intellij.prebuiltImage.required, intellij.template, intellij.templates],
+      [true, true, null, []],
+    );
+    assert.equal((await setImage('intellij', false)).status, 400);
   });
 
   test('turning it on and off is kept next to the beta setting and logged', async () => {

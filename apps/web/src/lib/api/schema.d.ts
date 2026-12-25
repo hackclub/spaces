@@ -7097,6 +7097,8 @@ export interface components {
             prebuiltImage: {
                 image: string;
                 enabled: boolean;
+                /** @description Whether the type has no other way to start, so the image can't be turned off */
+                required: boolean;
             } | null;
             /** @description Template source for desktop (gui) types, otherwise null */
             source: string | null;

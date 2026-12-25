@@ -5701,12 +5701,15 @@ components:
         prebuiltImage:
           type: [object, 'null']
           description: The image new spaces of this type can start from, and whether they do; null for types without one
-          required: [image, enabled]
+          required: [image, enabled, required]
           properties:
             image:
               type: string
             enabled:
               type: boolean
+            required:
+              type: boolean
+              description: Whether the type has no other way to start, so the image can't be turned off
         source:
           type:
             - string

@@ -7,6 +7,7 @@ import love2d from './types/love2d.js';
 import renpy from './types/renpy.js';
 import onshape from './types/onshape.js';
 import linuxDesktop from './types/linux-desktop.js';
+import intellij from './types/intellij.js';
 
 export const spaceConfigs = {
   'code-server': codeServer,
@@ -18,6 +19,7 @@ export const spaceConfigs = {
   renpy,
   onshape,
   'linux-desktop': linuxDesktop,
+  intellij,
 };
 
 export const configFor = (type) => spaceConfigs[(type || '').toLowerCase()];

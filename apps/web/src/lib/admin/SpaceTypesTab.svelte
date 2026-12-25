@@ -342,7 +342,7 @@
                       {templateRebuild.running === item.type ? 'Rebuilding...' : 'Rebuild'}
                     </button>
                   {/if}
-                  {#if item.prebuiltImage}
+                  {#if item.prebuiltImage && !item.prebuiltImage.required}
                     <button class="btn btn-secondary btn-sm" onclick={() => togglePrebuiltImage(item)}>
                       {item.prebuiltImage.enabled ? 'Stop using the image' : 'Use prebuilt image'}
                     </button>

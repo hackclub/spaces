@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spaceConfigs } from '../src/modules/spaces/catalog.js';
+import { hasTemplates } from '../src/modules/spaces/templates.service.js';
 
 const desktopTypes = Object.entries(spaceConfigs).filter(([, config]) => config.desktopImage);
 
@@ -9,6 +10,7 @@ test('every desktop app type except the Linux desktop has an image, named after 
     'blender',
     'freecad',
     'godot',
+    'intellij',
     'kicad',
     'onshape',
     'renpy',
@@ -46,4 +48,28 @@ test('FreeCAD runs the X11 desktop its lock-down was written for, and Wayland de
 
 test("Ren'Py turns off the second mouse input path that makes it count a quick click twice", () => {
   assert.equal(spaceConfigs.renpy.env.SDL_VIDEO_X11_XINPUT2, '0');
+});
+
+test('IntelliJ only runs from its image, so it has no templates', () => {
+  assert.equal(spaceConfigs.intellij.imageOnly, true);
+  assert.equal(hasTemplates(spaceConfigs.intellij), false);
+  assert.equal(hasTemplates(spaceConfigs.kicad), true);
+  assert.equal(hasTemplates(spaceConfigs['code-server']), false);
+});
+
+test('IntelliJ checks every download against a SHA-256 kept in the repo', () => {
+  const { dockerfile } = spaceConfigs.intellij.desktopImage;
+  assert.doesNotMatch(dockerfile, /\{\{|\|\s*(ba)?sh\b/);
+  const args = Object.fromEntries(
+    [...dockerfile.matchAll(/^ARG (\w+)=(.*)$/gm)].map(([, name, value]) => [name, value]),
+  );
+  const downloads = [...dockerfile.matchAll(/curl [^&]*?-o (\S+) /g)].map(([, file]) => file);
+  assert.equal(downloads.length, 3);
+  for (const file of downloads) {
+    const check = [...dockerfile.matchAll(/echo "\$\{(\w+)\} {2}(\S+)" \| sha256sum -c -/g)].find(
+      ([, , checked]) => checked === file,
+    );
+    assert.ok(check, file);
+    assert.match(args[check[1]], /^[0-9a-f]{64}$/, file);
+  }
 });

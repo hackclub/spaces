@@ -54,11 +54,11 @@ flowchart LR
 
 ## Space types
 
-| Kind    | Types                                                          | What runs in the sandbox                                                                                                                        |
-| ------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Editor  | VS Code                                                        | code-server behind the sign-in server. New spaces boot from an image that already has code-server, or install it when that image can't be used. |
-| Web     | LÖVE                                                           | The LÖVE server from `apps/space-runtime/love`, which serves Cupid and stores projects in the space                                             |
-| Desktop | Blender, FreeCAD, Godot, KiCad, Onshape, Ren'Py, Linux desktop | A linuxserver.io desktop, streamed to the browser, behind the sign-in server. See [Desktop apps](#desktop-apps).                                |
+| Kind    | Types                                                                         | What runs in the sandbox                                                                                                                        |
+| ------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Editor  | VS Code                                                                       | code-server behind the sign-in server. New spaces boot from an image that already has code-server, or install it when that image can't be used. |
+| Web     | LÖVE                                                                          | The LÖVE server from `apps/space-runtime/love`, which serves Cupid and stores projects in the space                                             |
+| Desktop | Blender, FreeCAD, Godot, IntelliJ IDEA, KiCad, Onshape, Ren'Py, Linux desktop | A linuxserver.io desktop, streamed to the browser, behind the sign-in server. See [Desktop apps](#desktop-apps).                                |
 
 Each type is a file in `apps/api/src/modules/spaces/types/`.
 
@@ -75,7 +75,7 @@ A desktop space runs in one of two ways.
 | Files               | `/vercel/sandbox/config`, mounted into the container as `/config`                                           | A Vercel Drive mounted at `/config`                                                       |
 | `spaces.drive_name` | Empty                                                                                                       | The Drive's name                                                                          |
 
-Two settings on the admin Space types tab decide who gets image spaces. "Use prebuilt image" turns them on for one type, and "Desktop images" chooses between people with beta access and everyone. Linux desktop has no image and is always classic, because people install their own tools on it.
+Two settings on the admin Space types tab decide who gets image spaces. "Use prebuilt image" turns them on for one type, and "Desktop images" chooses between people with beta access and everyone. Linux desktop has no image and is always classic, because people install their own tools on it. IntelliJ IDEA is marked `imageOnly`: it always runs from its image whatever the settings say, and has no templates. Its image has JetBrains' open-source build, because the license of the regular one doesn't allow giving other people access to it.
 
 If those settings give a classic space's owner image spaces, the space moves the next time they start it:
 
@@ -93,7 +93,7 @@ New spaces run in one of five Vercel regions: `iad1` (Washington, D.C.), `sfo1` 
 
 - A new space goes to the region nearest the person creating it, from Vercel's `x-vercel-ip-*` location headers, unless they pick one in the create window. Only the chosen region is stored, never the location.
 - A space stays in its region for good, because its snapshot only resumes there and its Drive can only be attached there. Each region has a backup region Vercel can fall back to, except for image desktops.
-- Desktop templates are kept per type and region in `space_type_templates`, and the template cron builds every type in every region that takes new spaces.
+- Desktop templates are kept per type and region in `space_type_templates`, and the template cron builds every type that isn't `imageOnly` in every region that takes new spaces.
 - The API and database stay in Europe, so each setup step for a space elsewhere takes a little longer; the stream itself goes straight from the browser to the space.
 
 ## Opening a space

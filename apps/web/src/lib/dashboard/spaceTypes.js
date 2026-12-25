@@ -1,6 +1,6 @@
 import { logoFor } from '../spaceTypeIcons.js';
 
-const GUI_TYPES = ['kicad', 'blender', 'freecad', 'godot', 'renpy', 'onshape', 'linux-desktop'];
+const GUI_TYPES = ['kicad', 'blender', 'freecad', 'godot', 'renpy', 'onshape', 'linux-desktop', 'intellij'];
 const WEB_TYPES = ['love2d'];
 
 export function kindOf(spaceTypes, type) {
