@@ -41,13 +41,13 @@ bun run lint       # bun run lint:fix fixes what it can
 bun run typecheck  # tsc for the API, svelte-check for the website
 ```
 
-`bun install` also sets up a pre-commit hook that runs ESLint and Prettier on the files you commit, so it stays fast; type checks and tests run in CI.
+`bun install` also sets up a pre-commit hook that runs ESLint and Prettier on the files you commit. Type checks and tests are slower, so they run in CI.
 
 The code is JavaScript with JSDoc types, checked with `checkJs` (not strict yet). Add a JSDoc type where the checker can't work one out.
 
 The website's API types in `apps/web/src/lib/api/schema.d.ts` are generated from [docs/api/openapi.yaml](docs/api/openapi.yaml). When you change a route, update the spec, then run `bun run api:types` and commit both. CI fails if the generated file is out of date. The website calls the API through the typed `api` client in `apps/web/src/lib/api/client.js`, so a route or field that changes in the spec shows up as a type error wherever the website uses it.
 
-Source files have no comments: name things so they don't need one. The commit that first formatted the codebase is listed in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` so `git blame` skips it, as GitHub does.
+Source files have no comments, so pick names that explain themselves. The commit that first formatted the codebase is listed in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` so `git blame` skips it, as GitHub does.
 
 ## Tests
 
@@ -55,7 +55,9 @@ Source files have no comments: name things so they don't need one. The commit th
 bun run test
 ```
 
-Use `bun run test`, not `bun test`: `bun test` starts Bun's own test runner instead of the project's. That runs the API tests with `node:test` and the website tests with Vitest. The API tests that need a database are skipped unless `TEST_DATABASE_URL` points at a throwaway Postgres database whose name contains `test`; they drop and rebuild its schema, so never point it at real data. With the database from `docker-compose.yml`:
+This runs the API tests with `node:test` and the website tests with Vitest. Don't shorten it to `bun test`, which starts Bun's own test runner.
+
+The API tests that need a database are skipped unless `TEST_DATABASE_URL` points at a throwaway Postgres database whose name contains `test`. They drop and rebuild its schema, so never point it at real data. With the database from `docker-compose.yml`:
 
 ```bash
 docker compose exec postgres createdb -U postgres spaces_test

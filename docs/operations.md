@@ -1,6 +1,6 @@
 # Operations
 
-How Spaces is deployed and run. [architecture.md](architecture.md) explains how the pieces fit together.
+This page is for whoever deploys and runs Spaces. [architecture.md](architecture.md) explains how the pieces fit together.
 
 ## Deploys
 
@@ -17,31 +17,31 @@ After a deploy, `GET /api/v1/health` answers `{ "database": "up" }` when the API
 
 ## Rolling back
 
-Use Vercel's Instant Rollback to promote the previous production deployment. It rolls back code only: the schema stays as the newer deploy left it, which is why migrations follow the rules below. Never roll back past a deploy whose contract migration has already run.
+Use Vercel's Instant Rollback to promote the previous production deployment. It only rolls back code. The schema stays as the newer deploy left it, so migrations have to follow the rules below. Never roll back past a deploy whose contract migration has already run.
 
 ## Deploys and migrations
 
 Production builds on Vercel run `knex migrate:latest` (the `app` service's `buildCommand` in `vercel.json`) before the new code is promoted. Preview builds don't migrate.
 
-That means the code that's already live runs on the new schema: for a few minutes during every deploy, and for good if the build fails or the deploy is rolled back. Vercel's rollback only rolls back code, never the schema. So **every migration must work with the code that's live when it runs.**
+So the code that's already live runs on the new schema for a few minutes during every deploy, and for good if the build fails or the deploy is rolled back. **Every migration must work with the code that's live when it runs.**
 
 ### Expand, then contract
 
 Change the schema in two steps, in two separate deploys.
 
-1. **Expand**, in the same deploy as the code change. Only add things the live code can ignore:
+1. Expand, in the same deploy as the code change. Only add things the live code can ignore:
    - new tables;
    - new columns that are nullable or have a default;
    - new indexes;
    - triggers that keep an old column and its replacement in sync.
-2. **Contract**, in a later deploy, once no live code uses the old shape:
+2. Contract, in a later deploy, once no live code uses the old shape:
    - dropping a table or column;
    - renaming anything;
    - adding `NOT NULL` without a default, tightening a constraint or changing a type.
 
 Write the contract migration along with the code change, but put it in `apps/api/db/migrations/next-deploy/`. Knex doesn't read subfolders, so it doesn't run. Once the deploy with the code change is live and you won't roll back past it, move the file into `apps/api/db/migrations/` unchanged, and deploy that on its own.
 
-A rename is an expand and a contract: add the new column, keep both in sync with a trigger, switch the code to the new one, then drop the old one from `next-deploy/`. `20261124_add_sandbox_name_and_run_secret.js` and `20261202_drop_container_id_password_image_and_port.js` are an example.
+A rename is an expand and a contract: add the new column, keep both in sync with a trigger, switch the code to the new one, then drop the old one from `next-deploy/`. For an example, see `20261124_add_sandbox_name_and_run_secret.js` and `20261202_drop_container_id_password_image_and_port.js`.
 
 ### Writing a migration
 
@@ -54,7 +54,7 @@ bun run db:make drop_space_tags --next-deploy     # apps/api/db/migrations/next-
 
 - The name is lowercase snake_case and starts with what it does: `add_`, `drop_`, `rename_`, `backfill_`.
 - The prefix is a 14-digit UTC timestamp (`YYYYMMDDHHMMSS`). Knex runs migrations in filename order, so the script uses the current time, or one second after the newest existing migration if that's later. A new file always runs last.
-- Don't guard a new migration with `hasTable` or `hasColumn`. If the schema isn't what it expects, it should fail instead of hiding the difference.
+- Don't guard a new migration with `hasTable` or `hasColumn`. If the schema isn't what it expects, it should fail so you find out.
 - Older files use other prefixes (`001_`, date-only `YYYYMMDD_`, a few timestamps). Leave them as they are: production's `knex_migrations` table records each filename, so renaming one breaks the next production migration.
 
 ### Other rules
@@ -71,7 +71,7 @@ On start, the API logs a warning for each variable that's missing or malformed: 
 
 ## Cron jobs
 
-Vercel Cron calls the routes under `/api/v1/cron/` on the schedules in `vercel.json` (UTC), sending `Authorization: Bearer $CRON_SECRET`. A request without that header gets a 401. What each job does is in [architecture.md](architecture.md#cron-jobs). Each answers with a JSON summary of what it did, which shows up in the cron's logs in Vercel.
+Vercel Cron calls the routes under `/api/v1/cron/` on the schedules in `vercel.json` (UTC), sending `Authorization: Bearer $CRON_SECRET`. A request without that header gets a 401. [architecture.md](architecture.md#cron-jobs) lists what each job does. Each one answers with a JSON summary, which shows up in the cron's logs in Vercel.
 
 To run one by hand, for example after an outage:
 
@@ -83,11 +83,11 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://spaces.hackclub.com/api/v1/
 
 Moderators are people with a role that has the moderation permissions, given out by a superadmin in Admin > Roles:
 
-| Permission               | Lets them                                                                                                                                                                             |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `moderation.lock`        | Lock a space, with a reason: it stops, gets a new secret so open links stop working, and its owner can't start it until it's unlocked                                                 |
-| `moderation.files`       | Browse a space's files and preview or download them                                                                                                                                   |
-| `moderation.full_access` | Open someone's space. It starts if it isn't running, and the owner's GitHub and Hackatime sign-ins are removed from it first. **Release** stops it again unless the owner is using it |
+| Permission               | Lets them                                                                                                                                                                         |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `moderation.lock`        | Lock a space, with a reason: it stops, gets a new secret so open links stop working, and its owner can't start it until it's unlocked                                             |
+| `moderation.files`       | Browse a space's files and preview or download them                                                                                                                               |
+| `moderation.full_access` | Open someone's space. It starts if it isn't running, and the owner's GitHub and Hackatime sign-ins are removed from it first. Release stops it again unless the owner is using it |
 
 Only superadmins can moderate the spaces of people who have a role themselves. Every moderation and admin action is written to the admin log (`admin_actions`), with who did it, to whom and the reason; people with `logs.view` read it in Admin > Logs. Entries are deleted after two years.
 

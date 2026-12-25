@@ -54,23 +54,46 @@ flowchart LR
 
 ## Space types
 
-| Kind    | Types                                  | What runs in the sandbox                                                                                                                                               |
-| ------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Editor  | VS Code                                | code-server behind the sign-in server                                                                                                                                  |
-| Web     | LÖVE                                   | The LÖVE server from `apps/space-runtime/love`, which serves Cupid and stores projects in the space                                                                    |
-| Desktop | Blender, Godot, KiCad, FreeCAD, Ren'Py | A linuxserver.io desktop image in Docker, streamed to the browser, behind the sign-in server. New spaces start from a snapshot template that a cron job keeps current. |
+| Kind    | Types                                                          | What runs in the sandbox                                                                                                                        |
+| ------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Editor  | VS Code                                                        | code-server behind the sign-in server. New spaces boot from an image that already has code-server, or install it when that image can't be used. |
+| Web     | LÖVE                                                           | The LÖVE server from `apps/space-runtime/love`, which serves Cupid and stores projects in the space                                             |
+| Desktop | Blender, FreeCAD, Godot, KiCad, Onshape, Ren'Py, Linux desktop | A linuxserver.io desktop, streamed to the browser, behind the sign-in server. See [Desktop apps](#desktop-apps).                                |
 
 Each type is a file in `apps/api/src/modules/spaces/types/`.
 
 VS Code and Godot can start from a public GitHub repo. VS Code opens it as the workspace. Godot clones it into the home folder, lists it in the Project Manager, and adds the two plugins Spaces puts into every project (`addons/spaces_uploads/` and `addons/godot_super-wakatime/`) to the clone's local `.git/info/exclude`, so they don't end up in the person's repo. The `project.godot` change that enables them still shows in `git status`.
 
+## Desktop apps
+
+A desktop space runs in one of two ways.
+
+|                     | Classic                                                                                                     | Image                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Machine             | One persistent sandbox, saved as a snapshot when it stops                                                   | A fresh sandbox on every start, booted from the type's image in Vercel Container Registry |
+| App                 | Runs in Docker inside the sandbox. New spaces start from a snapshot template that a cron job keeps current. | Comes with the image, so every start uses the current version                             |
+| Files               | `/vercel/sandbox/config`, mounted into the container as `/config`                                           | A Vercel Drive mounted at `/config`                                                       |
+| `spaces.drive_name` | Empty                                                                                                       | The Drive's name                                                                          |
+
+Two settings on the admin Space types tab decide who gets image spaces. "Use prebuilt image" turns them on for one type, and "Desktop images" chooses between people with beta access and everyone. Linux desktop has no image and is always classic, because people install their own tools on it.
+
+If those settings give a classic space's owner image spaces, the space moves the next time they start it:
+
+1. A temporary sandbox boots from the classic machine's snapshot with a new Drive attached, copies the home folder onto it and stops. Stopping saves the Drive.
+2. The image sandbox boots with the Drive, and the API compares a fingerprint of all its files with the original.
+3. If they match, the space switches to the new machine and the classic one is deleted.
+
+The space starts as a classic one, and tries again next time, if the home folder is over 1 GB, a step fails or the move takes more than two minutes. Moving doesn't change its region.
+
+KiCad footprint libraries are folders that usually come in a zip, so in KiCad spaces the sign-in server unpacks every uploaded zip into a folder next to it (`apps/space-runtime/desktop/unpack.mjs`).
+
 ## Regions
 
-Spaces run in one of three Vercel regions: `iad1` (Washington, D.C.), `arn1` (Stockholm) and `bom1` (Mumbai), listed in `apps/api/src/modules/spaces/regions.js`.
+New spaces run in one of five Vercel regions: `iad1` (Washington, D.C.), `sfo1` (San Francisco), `fra1` (Frankfurt), `bom1` (Mumbai) and `syd1` (Sydney), listed in `apps/api/src/modules/spaces/regions.js`. `arn1` (Stockholm) only runs spaces made there before `fra1` replaced it.
 
-- A new space goes to the region nearest the person creating it, from Vercel's `x-vercel-ip-continent` and `x-vercel-ip-country` headers, unless they pick one in the create window. Only the chosen region is stored, never the location.
-- A space stays in its region for good, because its snapshot only resumes there. Each region has a backup region Vercel can fall back to.
-- Desktop templates are kept per type and region in `space_type_templates`, and the template cron builds every type in every region.
+- A new space goes to the region nearest the person creating it, from Vercel's `x-vercel-ip-*` location headers, unless they pick one in the create window. Only the chosen region is stored, never the location.
+- A space stays in its region for good, because its snapshot only resumes there and its Drive can only be attached there. Each region has a backup region Vercel can fall back to, except for image desktops.
+- Desktop templates are kept per type and region in `space_type_templates`, and the template cron builds every type in every region that takes new spaces.
 - The API and database stay in Europe, so each setup step for a space elsewhere takes a little longer; the stream itself goes straight from the browser to the space.
 
 ## Opening a space
@@ -78,11 +101,11 @@ Spaces run in one of three Vercel regions: `iad1` (Washington, D.C.), `arn1` (St
 A space's URL is public, so every space has its own secret and only opens with a ticket signed by it.
 
 1. Every time a space starts, the API makes a new random secret, stores it (encrypted when `SPACES_TICKET_KEY` is set) and hands it to the sign-in server in the sandbox.
-2. **Open** calls `POST /api/v1/spaces/{id}/open`. The API signs a ticket with the secret: an HMAC over an expiry one minute away and a random nonce.
+2. Open calls `POST /api/v1/spaces/{id}/open`. The API signs a ticket with the secret: an HMAC over an expiry one minute away and a random nonce.
 3. The browser goes to `/__spaces/enter?ticket=…` on the space. The sign-in server checks the signature, the expiry and that the nonce is new, then sets its own session cookie and redirects to the tool.
 4. Anything without that cookie gets a page that says to open the space from Spaces.
 
-The sandbox verifies tickets with `apps/space-runtime/shared/space-login.mjs`, and the API signs them with its own copy in `apps/api/src/lib/space-tickets.js`. The API must never import from `apps/space-runtime`: the deploy bundler would trim any file it imports, and the API uploads those files into spaces. A test checks both rules, and another checks that the API's tickets pass the sandbox's verifier.
+The sandbox verifies tickets with `apps/space-runtime/shared/space-login.mjs`, and the API signs them with its own copy in `apps/api/src/lib/space-tickets.js`. The API must never import from `apps/space-runtime`: the deploy bundler would trim any file it imports, and the API uploads those files into spaces. One test checks that rule, and another checks that the API's tickets pass the sandbox's verifier.
 
 ## Signing in to Spaces
 
@@ -94,20 +117,20 @@ Admin access comes from roles: each role is a list of permissions, and superadmi
 
 Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are in `vercel.json`, in UTC).
 
-| Route                       | When             | What it does                                                                          |
-| --------------------------- | ---------------- | ------------------------------------------------------------------------------------- |
-| `/api/v1/cron/auto-stop`    | Every 5 minutes  | Stops spaces that ran for 3 hours, deletes expired sessions and sign-in codes         |
-| `/api/v1/cron/templates`    | Daily at 04:00   | Rebuilds out-of-date desktop snapshot templates                                       |
-| `/api/v1/cron/hackatime`    | Hourly at :20    | Imports coding time per space from Hackatime                                          |
-| `/api/v1/cron/slack`        | Every 10 minutes | Finds Slack accounts by email and refreshes Slack names and pictures older than a day |
-| `/api/v1/cron/retention`    | Daily at 04:40   | Deletes logins and space runs after a year, admin log entries after two               |
-| `/api/v1/cron/event-access` | Hourly at :50    | Stops running spaces whose owner no longer has access, such as after an event ends    |
+| Route                       | When             | What it does                                                                                                    |
+| --------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/cron/auto-stop`    | Every 5 minutes  | Stops spaces nobody has used for 30 minutes or that ran for 8 hours, deletes expired sessions and sign-in codes |
+| `/api/v1/cron/templates`    | Daily at 04:00   | Rebuilds out-of-date desktop snapshot templates                                                                 |
+| `/api/v1/cron/hackatime`    | Hourly at :20    | Imports coding time per space from Hackatime                                                                    |
+| `/api/v1/cron/slack`        | Every 10 minutes | Finds Slack accounts by email and refreshes Slack names and pictures older than a day                           |
+| `/api/v1/cron/retention`    | Daily at 04:40   | Deletes logins and space runs after a year, admin log entries after two                                         |
+| `/api/v1/cron/event-access` | Hourly at :50    | Stops running spaces whose owner no longer has access, such as after an event ends                              |
 
 ## Outside services
 
 | Service        | Used for                                                                                        | Client                               |
 | -------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Vercel Sandbox | The machines spaces run on, and snapshot templates                                              | `src/integrations/vercel-sandbox.js` |
+| Vercel Sandbox | The machines spaces run on, their snapshots and images, and the Drives that hold desktop files  | `src/integrations/vercel-sandbox.js` |
 | Hack Club Auth | Signing in and the Hack Club verification status                                                | `src/integrations/hackclub-auth.js`  |
 | Hackatime      | Connecting an account, and reading the coding time of each space                                | `src/integrations/hackatime.js`      |
 | GitHub         | An OAuth app that lets spaces clone and push to people's public repos                           | `src/integrations/github.js`         |
@@ -115,4 +138,4 @@ Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are
 | Slack          | The Slack name and profile picture shown in the header, from the Slack ID Hack Club Auth shares | `src/integrations/slack.js`          |
 | Airtable       | Sending sign-in codes by email                                                                  | `src/integrations/airtable.js`       |
 
-`.env.example` lists the variables each one needs. The API reference is [`api/openapi.yaml`](api/openapi.yaml), and deploys, migrations and the other runbooks are in [`operations.md`](operations.md).
+The API reference is [`api/openapi.yaml`](api/openapi.yaml). Deploys, migrations and the other runbooks are in [`operations.md`](operations.md).
