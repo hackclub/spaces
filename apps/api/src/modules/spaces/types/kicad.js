@@ -56,6 +56,7 @@ export default {
     'KiCad is a free and open-source electronics design suite for drawing schematics and laying out printed circuit boards, with 3D board previews and Gerber files for manufacturing.',
   description: 'KiCad PCB Design',
   hackatime: true,
+  unpackZips: true,
   build: {
     tag: `spaces-kicad-hackatime:${KICAD_HACKATIME_VERSION}-3`,
     dockerfile: DOCKERFILE,

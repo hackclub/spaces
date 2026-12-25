@@ -3,6 +3,7 @@ import http from 'http';
 import net from 'net';
 import { ENTER_PATH, createSpaceLogin } from '../shared/space-login.mjs';
 import { IDLE_SCRIPT_TAG, createActivityTracker, handleActivityRequest } from '../shared/idle.mjs';
+import { unpackZip, uploadedZip } from './unpack.mjs';
 
 const PORT = Number.parseInt(process.env.PORT, 10) || 3000;
 const TARGET_PORT = Number.parseInt(process.env.TARGET_PORT, 10) || 3001;
@@ -11,6 +12,7 @@ const SECRET = process.env.SPACE_PASSWORD || '';
 const USERNAME = process.env.DESKTOP_USERNAME || 'abc';
 const UPSTREAM_BASIC_AUTH = process.env.UPSTREAM_BASIC_AUTH !== '0';
 const DASHBOARD_URL = process.env.DASHBOARD_URL || 'https://spaces.hackclub.com';
+const UNPACK_DIR = process.env.UNPACK_DIR || '';
 
 const PING_PATH = '/__spaces/ping';
 const PING_SCRIPT_PATH = '/__spaces/ping.js';
@@ -67,6 +69,13 @@ const sameOrigin = (req) => {
   }
 };
 
+const unpackLater = (file) => {
+  unpackZip(file).then(
+    () => console.log('Unpacked an uploaded zip'),
+    (err) => console.log(`Did not unpack an uploaded zip: ${err.message}`),
+  );
+};
+
 const parseUrl = (req) => {
   try {
     return new URL(req.url, 'http://localhost');
@@ -114,6 +123,7 @@ const server = http.createServer((req, res) => {
   if (handleActivityRequest(activity, req, res, url)) return;
 
   const page = isPage(req, url);
+  const zip = uploadedZip(req, url, UNPACK_DIR);
   const headers = upstreamHeaders(req);
   if (page) delete headers['accept-encoding'];
 
@@ -130,6 +140,7 @@ const server = http.createServer((req, res) => {
       delete headers['www-authenticate'];
       const html = /text\/html/i.test(headers['content-type'] ?? '') && !headers['content-encoding'];
       if (!page || !html || response.statusCode !== 200) {
+        if (zip && response.statusCode < 300) response.on('end', () => unpackLater(zip));
         res.writeHead(response.statusCode, headers);
         response.pipe(res);
         return;

@@ -504,7 +504,7 @@ const launchNodeServer = (sandbox, server, { prepare = [], env = {} } = {}) =>
     env: { ...env, SERVER: server },
   });
 
-const launchSpaceLogin = (sandbox, { port, targetPort, secret, upstreamBasicAuth }) =>
+const launchSpaceLogin = (sandbox, { port, targetPort, secret, upstreamBasicAuth, unpackZips = false }) =>
   launchNodeServer(sandbox, `${DESKTOP_APP_DIR}/app/server.mjs`, {
     env: {
       PORT: String(port),
@@ -512,6 +512,7 @@ const launchSpaceLogin = (sandbox, { port, targetPort, secret, upstreamBasicAuth
       SPACE_PASSWORD: secret,
       DESKTOP_USERNAME: GUI_USERNAME,
       UPSTREAM_BASIC_AUTH: upstreamBasicAuth ? '1' : '0',
+      UNPACK_DIR: unpackZips ? GUI_CONFIG_PATH : '',
       DASHBOARD_URL,
       ...ACTIVITY_ENV,
     },
@@ -1109,7 +1110,7 @@ const IMAGE_DESKTOP_ENV = {
 
 export const startImageDesktop = async (
   sandbox,
-  { password, env: typeEnv = {}, resetFiles = [], alongside = null },
+  { password, env: typeEnv = {}, resetFiles = [], unpackZips = false, alongside = null },
 ) => {
   await Promise.all([
     installDesktopApp(sandbox).then(() =>
@@ -1118,6 +1119,7 @@ export const startImageDesktop = async (
         targetPort: IMAGE_DESKTOP_PORT,
         secret: password,
         upstreamBasicAuth: true,
+        unpackZips,
       }),
     ),
     alongside,
@@ -1149,7 +1151,7 @@ export const startImageDesktop = async (
 
 export const startGuiApp = async (
   sandbox,
-  { image, password, build, env: typeEnv = {}, resetFiles = [], alongside = null },
+  { image, password, build, env: typeEnv = {}, resetFiles = [], unpackZips = false, alongside = null },
 ) => {
   const [picked] = await Promise.all([
     pickGuiImage(sandbox, { image, build }),
@@ -1159,6 +1161,7 @@ export const startGuiApp = async (
         targetPort: DESKTOP_TARGET_PORT,
         secret: password,
         upstreamBasicAuth: true,
+        unpackZips,
       }),
     ),
     alongside,

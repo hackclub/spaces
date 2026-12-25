@@ -55,7 +55,13 @@ import { DEFAULT_REGION, REGIONS, OFFERED_REGION_IDS, isOfferedRegion } from './
 export const startSpaceApp = async (sandbox, space, password, { alongside = null } = {}) => {
   const config = configFor(space.type);
   if (config?.kind === 'gui' && space.drive_name) {
-    return startImageDesktop(sandbox, { password, env: config.env, resetFiles: config.resetFiles, alongside });
+    return startImageDesktop(sandbox, {
+      password,
+      env: config.env,
+      resetFiles: config.resetFiles,
+      unpackZips: config.unpackZips,
+      alongside,
+    });
   }
   if (config?.kind === 'gui') {
     return startGuiApp(sandbox, {
@@ -64,6 +70,7 @@ export const startSpaceApp = async (sandbox, space, password, { alongside = null
       build: config.build,
       env: config.env,
       resetFiles: config.resetFiles,
+      unpackZips: config.unpackZips,
       alongside,
     });
   }
