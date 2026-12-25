@@ -8,7 +8,7 @@
   const root = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
   style.textContent = `
-    :host { all: initial; position: fixed; top: 3px; left: 32px; z-index: 2147483000; display: flex; gap: 4px; }
+    :host { all: initial; position: fixed; top: 3px; left: calc(50% + min(22.5vw, 325px)); z-index: 2147483000; display: flex; gap: 4px; }
     button { display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border: 0; border-radius: 10px;
       background: rgba(17, 17, 23, 0.72); color: #fff; font: 600 12px/1 system-ui, sans-serif;
       font-variant-numeric: tabular-nums; cursor: pointer; opacity: 0.85; }
@@ -46,6 +46,7 @@
   let compact = localStorage.getItem(COMPACT_KEY) === '1';
   let uploaded = localStorage.getItem(UPLOADED_KEY) === '1';
   let latest;
+  const narrow = window.matchMedia('(max-width: 1239px)');
 
   const median = (values) => {
     const sorted = [...values].sort((a, b) => a - b);
@@ -55,13 +56,13 @@
   const render = () => {
     const quality = latest == null ? 'bad' : latest < 175 ? 'good' : latest < 300 ? 'ok' : 'bad';
     const reading = latest == null ? 'Connection lost' : `Ping ${Math.round(latest)} ms`;
-    button.className = `${quality}${compact ? ' compact' : ''}`;
+    button.className = `${quality}${compact || narrow.matches ? ' compact' : ''}`;
     text.textContent = latest == null ? 'Offline' : `${Math.round(latest)} ms`;
-    button.title = `${reading}. Click to ${compact ? 'show' : 'hide'} the number.`;
+    button.title = narrow.matches ? reading : `${reading}. Click to ${compact ? 'show' : 'hide'} the number.`;
     button.setAttribute('aria-label', button.title);
     const input = document.getElementById('globalFileInput');
     upload.hidden = !input || input.disabled;
-    upload.className = compact || uploaded ? 'compact' : '';
+    upload.className = compact || uploaded || narrow.matches ? 'compact' : '';
   };
 
   const measure = async () => {
@@ -82,6 +83,7 @@
   };
 
   button.addEventListener('click', (event) => {
+    if (narrow.matches) return;
     compact = !compact;
     localStorage.setItem(COMPACT_KEY, compact ? '1' : '0');
     render();
@@ -95,6 +97,8 @@
     render();
     if (event.detail > 0) upload.blur();
   });
+
+  narrow.addEventListener('change', render);
 
   const mount = () => document.body.append(host);
   if (document.body) mount();
