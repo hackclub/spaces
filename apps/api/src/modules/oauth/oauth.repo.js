@@ -19,6 +19,7 @@ export const clearHackatimeLink = (userId) =>
     hackatime_user_id: null,
     hackatime_token: null,
     hackatime_linked_at: null,
+    hackatime_unlinked_at: new Date(),
   });
 
 export const updateHackatimeKey = (userId, key) => pg('users').where({ id: userId }).update({ hackatime_api_key: key });

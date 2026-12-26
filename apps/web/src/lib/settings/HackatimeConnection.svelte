@@ -55,7 +55,7 @@
     const disconnected = await confirmAction({
       title: 'Disconnect Hackatime?',
       message:
-        'Spaces you create or restart from now on stop logging your coding time to Hackatime. The time already logged stays on Hackatime, and you can connect it again any time.',
+        'Your key is removed from your running spaces now, and from the others when they next start, so they stop logging your coding time. The time already logged stays on Hackatime, and you can connect it again any time.',
       confirmLabel: 'Disconnect Hackatime',
       busyLabel: 'Disconnecting…',
       action: oauthApi.unlinkHackatime,

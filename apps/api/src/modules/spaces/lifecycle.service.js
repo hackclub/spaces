@@ -29,10 +29,9 @@ import {
   startLoveApp,
   cloneGodotProject,
   ensureHackatime,
-  writeHackatimeConfig,
   hackatimeMachineFor,
-  clearHackatimeKey,
 } from '../../integrations/vercel-sandbox.js';
+import { removeSpaceHackatimeKey, setUpSpaceHackatime } from './space-hackatime.service.js';
 import { configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
 import { betaOverrides, usesPrebuiltImage, desktopImagesForEveryone } from './type-settings.repo.js';
 import { requireSpaceAccess } from './access.service.js';
@@ -92,16 +91,12 @@ export const startSpaceApp = async (sandbox, space, password, { alongside = null
 };
 
 export const removeSpaceCredentials = async (sandbox, space) => {
-  const config = configFor(space.type);
   const [signedOut, keyCleared] = await Promise.all([
     signSpaceOut(sandbox, space),
-    clearHackatimeKey(sandbox, { desktop: config?.kind === 'gui' }),
+    removeSpaceHackatimeKey(sandbox, space),
   ]);
   return signedOut && keyCleared;
 };
-
-const writeSpaceHackatime = (sandbox, config, apiKey, spaceId) =>
-  writeHackatimeConfig(sandbox, apiKey, hackatimeMachineFor(spaceId), { inHome: config.kind !== 'gui' });
 
 const placement = (region) => ({ region, failoverRegions: REGIONS[region].failoverRegions });
 
@@ -429,7 +424,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
       secret,
       {
         alongside: Promise.all([
-          config.hackatime ? writeSpaceHackatime(sandbox, config, user.hackatime_api_key, reservedId) : null,
+          setUpSpaceHackatime(sandbox, user, { id: reservedId, type: typeLower }),
           isGui && githubRepo
             ? cloneLogin.then((login) =>
                 cloneGodotProject(sandbox, { repoUrl: githubRepo.url, folder: githubRepo.name, token: login?.token }),
@@ -580,7 +575,7 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
     user.hackatime_api_key = await hackatimeKey;
 
     const access_url = await startSpaceApp(sandbox, space, secret, {
-      alongside: config?.hackatime ? writeSpaceHackatime(sandbox, config, user.hackatime_api_key, space.id) : null,
+      alongside: setUpSpaceHackatime(sandbox, user, space),
     });
 
     const isEditor = config?.kind === 'editor';

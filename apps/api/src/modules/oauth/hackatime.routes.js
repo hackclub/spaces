@@ -14,6 +14,7 @@ import {
 import { BadRequest, ServiceUnavailable } from '../../lib/errors.js';
 import { findHackatimeToken, saveHackatimeLink, clearHackatimeLink } from './oauth.repo.js';
 import { createOAuthFlow } from './oauth-flow.js';
+import { removeHackatimeKeyFromRunningSpaces } from '../spaces/space-hackatime.service.js';
 import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
@@ -96,7 +97,10 @@ router.post('/unlink', requireAuth, async (req, res) => {
   }
 
   await clearHackatimeLink(user.id);
-  await revokeHackatimeToken(decryptToken(user.hackatime_token));
+  await Promise.all([
+    revokeHackatimeToken(decryptToken(user.hackatime_token)),
+    removeHackatimeKeyFromRunningSpaces(user.id),
+  ]);
 
   res.json({ success: true, message: 'Hackatime disconnected' });
 });

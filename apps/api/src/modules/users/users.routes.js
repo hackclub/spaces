@@ -116,6 +116,7 @@ const updateProfile = async (req, res) => {
     updates.hackatime_user_id = null;
     updates.hackatime_linked_at = null;
     updates.hackatime_token = null;
+    if (!hackatime_api_key) updates.hackatime_unlinked_at = new Date();
   }
 
   if (vscode_extensions !== undefined) {
