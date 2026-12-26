@@ -22,7 +22,10 @@ export const spaceConfigs = {
   intellij,
 };
 
-export const configFor = (type) => spaceConfigs[(type || '').toLowerCase()];
+export const configFor = (type) => {
+  const key = typeof type === 'string' ? type.toLowerCase() : '';
+  return Object.hasOwn(spaceConfigs, key) ? spaceConfigs[key] : undefined;
+};
 
 export const githubTarget = (config) => {
   if (config?.kind === 'editor') return { desktop: false };

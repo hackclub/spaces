@@ -65,6 +65,22 @@ describe('making a space type beta or launching it', { skip: needsDatabase }, ()
     assert.ok((await visibleTypes()).includes('blender'));
   });
 
+  test('creating a space refuses types that are missing, made up or not text', async () => {
+    const create = (body) => request('POST', '/spaces', { cookie: player, body });
+
+    for (const type of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'nope', 42, ['kicad'], {}]) {
+      const refused = await create({ type, name: 'Mine' });
+      assert.equal(refused.status, 400, JSON.stringify(type));
+      assert.equal(refused.body.message, 'Invalid space type');
+    }
+    for (const body of [{}, { type: '' }, { type: null }]) {
+      const refused = await create(body);
+      assert.equal(refused.status, 400);
+      assert.equal(refused.body.message, 'Missing space type');
+    }
+    assert.equal((await create({ type: 'code-server', name: { first: 'Mine' } })).status, 400);
+  });
+
   test('each change is logged once, and setting the same value again changes nothing', async () => {
     await api.pg('admin_actions').delete();
     assert.equal((await setBeta('linux-desktop', false)).status, 200);

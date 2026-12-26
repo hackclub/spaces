@@ -33,7 +33,7 @@ import {
   hackatimeMachineFor,
   clearHackatimeKey,
 } from '../../integrations/vercel-sandbox.js';
-import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
+import { configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
 import { betaOverrides, usesPrebuiltImage, desktopImagesForEveryone } from './type-settings.repo.js';
 import { requireSpaceAccess } from './access.service.js';
 import { requireStorageRoom, storedBytesUpdate } from './storage.service.js';
@@ -360,7 +360,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
 
   const typeLower = type.toLowerCase();
 
-  const config = spaceConfigs[typeLower];
+  const config = configFor(typeLower);
   const betas = await betaOverrides();
   if (!config || (isBeta(typeLower, betas) && !hasBetaAccess(user))) {
     throw new BadRequest('Invalid space type', {

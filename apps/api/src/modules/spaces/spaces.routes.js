@@ -10,7 +10,8 @@ import { findOwnedSpace, toggleOwnedFavorite, renameOwnedSpace } from './spaces.
 import { spaceOpsLimiter } from '../../lib/http/rate-limit.js';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { BadRequest, Conflict, NotFound } from '../../lib/errors.js';
-import { idParam } from '../../lib/http/validate.js';
+import { idParam, validate } from '../../lib/http/validate.js';
+import { z } from '../../lib/schemas.js';
 
 const router = express.Router();
 
@@ -20,7 +21,14 @@ router.use(requireAuth);
 
 const sendResult = (res, { message, ...data }) => res.json({ success: true, message, data });
 
-router.post(['/', '/create'], spaceOpsLimiter, async (req, res) => {
+const newSpace = z.object({
+  type: z.string({ error: ({ input }) => (input == null ? 'Missing space type' : 'Invalid space type') }),
+  name: z.string('The name must be text').nullish(),
+  repo: z.string('Use a GitHub repo link like https://github.com/you/project').nullish(),
+  region: z.string('Unknown server location').nullish(),
+});
+
+router.post(['/', '/create'], spaceOpsLimiter, validate({ body: newSpace }), async (req, res) => {
   const { type, name, repo, region } = req.body;
   sendResult(
     res,
