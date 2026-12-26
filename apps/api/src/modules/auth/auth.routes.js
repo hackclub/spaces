@@ -88,9 +88,9 @@ router.post(
 
 router.post(
   '/event',
+  validate({ body: z.object({ code: eventCode, reserve: z.boolean().optional(), hold: eventHold }) }),
   eventCodeGuessLimiter,
   eventCheckLimiter,
-  validate({ body: z.object({ code: eventCode, reserve: z.boolean().optional(), hold: eventHold }) }),
   async (req, res) => {
     if (!req.body.reserve) {
       const event = await requireOpenEvent(req.body.code);
@@ -103,10 +103,10 @@ router.post(
 
 router.post(
   '/send',
+  validate({ body: z.object({ identifier, event: eventCode.optional() }) }),
   sendCodeIpLimiterOutsideEvents,
   eventSendLimiter,
   sendCodeGlobalLimiter,
-  validate({ body: z.object({ identifier, event: eventCode.optional() }) }),
   async (req, res) => {
     const target = await resolveIdentifier(req.body.identifier);
     const result = await sendEmail(target.email);
@@ -121,9 +121,9 @@ router.post(
 
 router.post(
   '/signup',
-  accountIpLimiter,
-  authLimiter,
   validate({ body: z.object({ email, verificationCode }) }),
+  accountIpLimiter,
+  authLimiter('email'),
   async (req, res) => {
     const { email: address, verificationCode: code } = req.body;
 
@@ -143,9 +143,9 @@ router.post(
 
 router.post(
   '/login',
-  accountIpLimiter,
-  authLimiter,
   validate({ body: z.object({ identifier, verificationCode }) }),
+  accountIpLimiter,
+  authLimiter('identifier'),
   async (req, res) => {
     const target = await resolveIdentifier(req.body.identifier);
 

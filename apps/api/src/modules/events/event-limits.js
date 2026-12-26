@@ -1,4 +1,4 @@
-import { ACCOUNT_IP, ACCOUNT_WINDOW_MS, SEND_CODE_IP, limiter } from '../../lib/http/rate-limit.js';
+import { ACCOUNT_IP, ACCOUNT_WINDOW_MS, SEND_CODE_IP, limiter, requesterKey } from '../../lib/http/rate-limit.js';
 import { findActiveEvent, normalizeEventCode } from './events.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -29,6 +29,14 @@ export const eventCodeGuessLimiter = limiter({
   max: 20,
   skip: async (req) => Boolean(await activeEvent(req, 'code')),
   message: 'Too many wrong event codes from your network. Please try again in 15 minutes.',
+});
+
+export const eventAddLimiter = limiter({
+  name: 'event-add',
+  windowMs: ACCOUNT_WINDOW_MS,
+  max: 5,
+  key: requesterKey,
+  message: 'Too many tries. Please try again in 15 minutes.',
 });
 
 export const eventCheckLimiter = perEvent('event-check', 'code');

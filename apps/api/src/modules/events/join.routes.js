@@ -2,7 +2,12 @@ import express from 'express';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { accountData, checkCode, useCode } from '../auth/signup.service.js';
 import { authLimiter } from '../../lib/http/rate-limit.js';
-import { accountIpLimiterOutsideEvents, eventJoinLimiter } from './event-limits.js';
+import {
+  accountIpLimiterOutsideEvents,
+  eventAddLimiter,
+  eventCodeGuessLimiter,
+  eventJoinLimiter,
+} from './event-limits.js';
 import { validate } from '../../lib/http/validate.js';
 import { z, email, eventCode, eventHold, verificationCode } from '../../lib/schemas.js';
 import { normalizeEmail } from '../../lib/validation.js';
@@ -17,10 +22,10 @@ const router = express.Router();
 
 router.post(
   '/event/join',
+  validate({ body: z.object({ code: eventCode, email, verificationCode, hold: eventHold }) }),
   accountIpLimiterOutsideEvents,
   eventJoinLimiter,
-  authLimiter,
-  validate({ body: z.object({ code: eventCode, email, verificationCode, hold: eventHold }) }),
+  authLimiter('email'),
   async (req, res) => {
     const address = normalizeEmail(req.body.email);
     const codeId = await checkCode(address, req.body.verificationCode);
@@ -47,8 +52,9 @@ router.post(
 router.post(
   '/me/event',
   requireAuth,
-  authLimiter,
   validate({ body: z.object({ code: eventCode }) }),
+  eventCodeGuessLimiter,
+  eventAddLimiter,
   async (req, res) => {
     const event = await requireOpenEvent(req.body.code, { userId: req.user.id });
     await admitToEvent(event, { user: req.user });

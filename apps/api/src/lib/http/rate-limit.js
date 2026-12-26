@@ -15,14 +15,7 @@ export const ipKey = (req) => `ip:${ipKeyGenerator(req.ip)}`;
 
 export const requesterKey = (req) => (req.user?.id ? `user:${req.user.id}` : ipKey(req));
 
-export const anonymousKey = (req) => {
-  const given = req.body?.email ?? req.body?.identifier;
-  if (typeof given === 'string' && given.length <= 254) {
-    return `email:${given.trim().toLowerCase()}`;
-  }
-
-  return ipKey(req);
-};
+const typedKey = (field) => (req) => `email:${req.body[field].trim().toLowerCase()}`;
 
 /**
  * @param {{ name: string, windowMs: number, max: number | ((req: any) => number | Promise<number>), message?: string, key?: (req: any) => string, handler?: (req: any, res: any, next: any) => void } & Record<string, any>} options
@@ -67,13 +60,15 @@ export const sendCodeGlobalLimiter = limiter({
     "We're sending a lot of verification codes right now. Please try again in a little while, or continue with HCA.",
 });
 
-export const authLimiter = limiter({
-  name: 'auth-email',
-  windowMs: ACCOUNT_WINDOW_MS,
-  max: AUTH_ATTEMPTS_PER_EMAIL,
-  key: anonymousKey,
-  message: 'Too many authentication attempts. Please try again in 15 minutes.',
-});
+/** @param {'email' | 'identifier'} field */
+export const authLimiter = (field) =>
+  limiter({
+    name: 'auth-email',
+    windowMs: ACCOUNT_WINDOW_MS,
+    max: AUTH_ATTEMPTS_PER_EMAIL,
+    key: typedKey(field),
+    message: 'Too many authentication attempts. Please try again in 15 minutes.',
+  });
 
 export const ACCOUNT_IP = {
   name: 'account-ip',
