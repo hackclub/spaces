@@ -106,7 +106,7 @@ export interface paths {
         put?: never;
         /**
          * Email a sign-in code
-         * @description Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, and only a masked version of the address comes back (`w***y@h*******.com`).
+         * @description Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, and only the address's first letter comes back (`w*****@*****`).
          */
         post: {
             parameters: {
@@ -117,7 +117,7 @@ export interface paths {
             };
             requestBody: components["requestBodies"]["Email"];
             responses: {
-                /** @description Code sent. For an email, echoes the normalized (trimmed, lowercased) email; for a username, a masked version of the account's email. */
+                /** @description Code sent. For an email, echoes the normalized (trimmed, lowercased) email; for a username, only the first letter of the account's email. */
                 200: {
                     headers: {
                         [name: string]: unknown;
