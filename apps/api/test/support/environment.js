@@ -66,7 +66,12 @@ const FakeSandbox = {
   get: fake('Sandbox.get', () => {
     throw notFound();
   }),
-  list: fake('Sandbox.list', () => ({ json: { sandboxes: [] }, sandboxes: [], toArray: async () => [] })),
+  list: fake('Sandbox.list', () => ({
+    json: { sandboxes: [] },
+    sandboxes: [],
+    toArray: async () => [],
+    async *[Symbol.asyncIterator]() {},
+  })),
 };
 
 const FakeSnapshot = {

@@ -46,7 +46,7 @@ const LOG_MESSAGES = {
 
 const SUMMARY_KEYS = { idle: 'idle', 'time-limit': 'stopped', 'timed-out': 'reconciled' };
 
-const ACTIVITY_DEADLINE_MS = 20 * 1000;
+export const ACTIVITY_DEADLINE_MS = 20 * 1000;
 
 export const withDeadline = (promise, ms) => {
   let timer;

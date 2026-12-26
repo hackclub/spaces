@@ -467,11 +467,10 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
   } catch (err) {
     logger.error('Sandbox error', { err });
 
-    if (sandbox) {
-      await sandbox.delete({ deleteOrphanSnapshots: true }).catch((deleteErr) => {
-        logger.error(`Failed to clean up sandbox ${sandboxName}`, { err: deleteErr });
-      });
-    }
+    const leftover = sandbox ?? (await findSandbox(sandboxName).catch(() => null));
+    await leftover?.delete({ deleteOrphanSnapshots: true }).catch((deleteErr) => {
+      logger.error(`Failed to clean up sandbox ${sandboxName}`, { err: deleteErr });
+    });
     await deleteDesktopDrive(driveName).catch((deleteErr) => {
       logger.error(`Failed to clean up drive ${driveName}`, { err: deleteErr });
     });
@@ -489,6 +488,21 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
 
     await measure(false);
     throw new Error('Failed to create space', { cause: err });
+  }
+};
+
+const switchOffFailedStart = async (spaceId) => {
+  try {
+    const space = await findSpaceById(spaceId);
+    const sandbox = await findSandbox(space?.sandbox_name);
+    const isOn = sandbox?.status === 'running' || sandbox?.status === 'pending';
+    const bytes = isOn ? await stopAndMeasure(sandbox, space) : null;
+    await pg('spaces')
+      .where('id', spaceId)
+      .update({ running: false, ...storedBytesUpdate(bytes) });
+    await recordRunStop(spaceId, 'start-failed');
+  } catch (err) {
+    logger.error(`Failed to switch off the machine of space ${spaceId} after a failed start`, { err });
   }
 };
 
@@ -570,10 +584,7 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
       isEditor && setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
     ]);
 
-    await requireSpaceAccess(user).catch(async (err) => {
-      await sandbox.stop().catch(() => {});
-      throw err;
-    });
+    await requireSpaceAccess(user);
 
     await pg('spaces')
       .where('id', space.id)
@@ -607,6 +618,7 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
     logger.error('Sandbox error', { err });
 
     if (reserved) {
+      await switchOffFailedStart(spaceId);
       await releaseSpace(spaceId).catch(() => {});
     }
 

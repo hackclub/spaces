@@ -3,6 +3,7 @@ import { BadRequest, Unauthorized } from '../../lib/errors.js';
 import { config } from '../../lib/config.js';
 import { safeEqual } from '../../lib/crypto.js';
 import { stopExpiredSpaces } from '../spaces/auto-stop.service.js';
+import { stopHiddenMachines } from '../spaces/hidden-machines.service.js';
 import { syncStoredSizes } from '../spaces/storage.service.js';
 import { deleteExpiredSessions } from '../sessions/sessions.repo.js';
 import { purgeVerificationCodes } from '../auth/verification.service.js';
@@ -30,9 +31,10 @@ const requireCronSecret = (req, res, next) => {
 
 router.get('/auto-stop', requireCronSecret, async (req, res) => {
   const summary = await stopExpiredSpaces();
+  const hiddenMachines = await stopHiddenMachines();
   const expiredSessions = await deleteExpiredSessions();
   const verificationCodes = await purgeVerificationCodes();
-  res.status(200).json({ success: true, data: { ...summary, expiredSessions, verificationCodes } });
+  res.status(200).json({ success: true, data: { ...summary, hiddenMachines, expiredSessions, verificationCodes } });
 });
 
 router.get('/templates', requireCronSecret, async (req, res) => {

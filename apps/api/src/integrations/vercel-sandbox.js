@@ -79,6 +79,23 @@ export const getSandboxStats = async () => {
   };
 };
 
+const RUNNING_LOOKBACK_MS = SESSION_TIMEOUT_MS + 60 * MINUTE;
+
+export const listRunningSandboxes = async ({ now = Date.now() } = {}) => {
+  const running = [];
+  const newestFirst = await Sandbox.list({
+    ...credentials(),
+    limit: LIST_PAGE_SIZE,
+    sortBy: 'statusUpdatedAt',
+    sortOrder: 'desc',
+  });
+  for await (const { name, status, tags, statusUpdatedAt = now } of newestFirst) {
+    if (now - statusUpdatedAt > RUNNING_LOOKBACK_MS) break;
+    if (status === 'running' && tags?.app === 'spaces') running.push({ name, startedAt: statusUpdatedAt });
+  }
+  return running;
+};
+
 export const listStoredSizes = async () => {
   const [sandboxes, snapshots] = await Promise.all([
     Sandbox.list({ ...credentials(), limit: LIST_PAGE_SIZE, tags: { app: 'spaces' } }).then((result) =>
