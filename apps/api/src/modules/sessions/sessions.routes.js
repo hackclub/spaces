@@ -5,6 +5,7 @@ import { hashToken } from '../../lib/crypto.js';
 import { BadRequest, NotFound } from '../../lib/errors.js';
 import { idParam } from '../../lib/http/validate.js';
 import { listUserSessions, findUserSession, deleteUserSession, deleteOtherSessions } from './sessions.repo.js';
+import { endSessions } from './sessions.service.js';
 
 const router = express.Router();
 
@@ -42,12 +43,12 @@ router.delete('/sessions/:id', requireAuth, async (req, res) => {
     throw new BadRequest('Use Sign out to end the session you are using');
   }
 
-  await deleteUserSession(user.id, sessionId);
+  await endSessions(deleteUserSession(user.id, sessionId));
   res.json({ success: true });
 });
 
 router.post('/sessions/sign-out-others', requireAuth, async (req, res) => {
-  const ended = await deleteOtherSessions(req.user.id, req.authToken);
+  const ended = await endSessions(deleteOtherSessions(req.user.id, req.authToken));
   res.json({ success: true, data: { ended } });
 });
 

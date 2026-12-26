@@ -51,6 +51,7 @@ import { validate, validateInput, idParam } from '../../lib/http/validate.js';
 import { z, emailField, integerId, flag } from '../../lib/schemas.js';
 import { findUserById } from '../users/users.repo.js';
 import { deleteAllUserSessions } from '../sessions/sessions.repo.js';
+import { endSessions } from '../sessions/sessions.service.js';
 import {
   findRoleById,
   findRolesByIds,
@@ -503,7 +504,7 @@ router.post(
 router.post('/users/:userId/sign-out', requirePermission('users.sign_out'), async (req, res) => {
   const target = await findTarget(req);
 
-  const sessions = await deleteAllUserSessions(target.id);
+  const sessions = await endSessions(deleteAllUserSessions(target.id));
 
   await logAdminAction(req.user, 'user.sign_out', { targetUser: target, details: { sessions } });
 

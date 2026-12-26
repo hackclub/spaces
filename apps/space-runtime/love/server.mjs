@@ -6,7 +6,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
-import { ENTER_PATH, createSpaceLogin } from '../shared/space-login.mjs';
+import { END_PATH, ENTER_PATH, createSpaceLogin } from '../shared/space-login.mjs';
 import { IDLE_SCRIPT_TAG, createActivityTracker, handleActivityRequest } from '../shared/idle.mjs';
 
 const PORT = Number.parseInt(process.env.PORT, 10) || 8080;
@@ -61,7 +61,7 @@ const decode = (value) => {
   }
 };
 
-const { loggedIn, handleEnter, sendPage } = createSpaceLogin({
+const { loggedIn, handleEnter, handleEnd, sendPage } = createSpaceLogin({
   secret: PASSWORD,
   cookieName: 'spaces_session',
   sessionLabel: 'cupid-session',
@@ -579,6 +579,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (url.pathname === ENTER_PATH) return handleEnter(req, res, url);
+    if (url.pathname === END_PATH) return handleEnd(req, res, url);
 
     if (!loggedIn(req)) {
       if (

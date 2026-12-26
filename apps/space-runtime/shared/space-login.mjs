@@ -1,7 +1,10 @@
 import crypto from 'crypto';
 
 export const ENTER_PATH = '/__spaces/enter';
+export const END_PATH = '/__spaces/end';
 const TICKET_CONTEXT = 'spaces-ticket';
+const END_CONTEXT = 'spaces-end';
+const VISITOR = /^[a-f0-9]{1,64}$/;
 const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 const FAILED_TICKET_LIMIT = 20;
 const FAILED_TICKET_WINDOW_MS = 15 * 60 * 1000;
@@ -10,41 +13,31 @@ const digest = (value) => crypto.createHash('sha256').update(value).digest();
 
 export const matches = (given, expected) => crypto.timingSafeEqual(digest(String(given)), digest(expected));
 
-const ticketSignature = (secret, payload) =>
-  crypto.createHmac('sha256', secret).update(`${TICKET_CONTEXT}.${payload}`).digest('base64url');
+const ticketSignature = (secret, payload, context) =>
+  crypto.createHmac('sha256', secret).update(`${context}.${payload}`).digest('base64url');
 
-export const signSpaceTicket = (secret, ttlMs) => {
-  const payload = Buffer.from(
-    JSON.stringify({
-      e: Date.now() + ttlMs,
-      n: crypto.randomBytes(16).toString('hex'),
-    }),
-  ).toString('base64url');
-  return `${payload}.${ticketSignature(secret, payload)}`;
-};
-
-export const createTicketVerifier = (secret) => {
+export const createTicketReader = (secret, context = TICKET_CONTEXT) => {
   const usedTickets = new Map();
 
   return (ticket) => {
-    if (!secret || typeof ticket !== 'string') return false;
+    if (!secret || typeof ticket !== 'string') return null;
     const [payload, signature, extra] = ticket.split('.');
-    if (!payload || !signature || extra !== undefined) return false;
-    if (!matches(signature, ticketSignature(secret, payload))) return false;
+    if (!payload || !signature || extra !== undefined) return null;
+    if (!matches(signature, ticketSignature(secret, payload, context))) return null;
     let data;
     try {
       data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     } catch {
-      return false;
+      return null;
     }
     const now = Date.now();
     for (const [nonce, expires] of usedTickets) {
       if (expires < now) usedTickets.delete(nonce);
     }
     if (typeof data?.e !== 'number' || data.e < now || typeof data.n !== 'string' || usedTickets.has(data.n))
-      return false;
+      return null;
     usedTickets.set(data.n, data.e);
-    return true;
+    return data;
   };
 };
 
@@ -118,18 +111,23 @@ const createFailureLimiter = () => {
 };
 
 export const createSpaceLogin = ({ secret, cookieName, sessionLabel, pageTitle, dashboardUrl }) => {
-  const sessionToken = crypto.createHmac('sha256', secret).update(sessionLabel).digest('hex');
-  const ticketIsValid = createTicketVerifier(secret);
+  const readTicket = createTicketReader(secret);
+  const readEndTicket = createTicketReader(secret, END_CONTEXT);
   const failures = createFailureLimiter();
+  const ended = new Set();
+  const openSockets = new Map();
 
-  const sessionCookie = (req) => {
+  const sessionToken = (visitor) =>
+    crypto.createHmac('sha256', secret).update(`${sessionLabel}.${visitor}`).digest('hex');
+
+  const sessionCookie = (req, visitor) => {
     const secure =
       String(req.headers['x-forwarded-proto'] || '')
         .split(',')[0]
         .trim() === 'https'
         ? '; Secure'
         : '';
-    return `${cookieName}=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure}`;
+    return `${cookieName}=${visitor}.${sessionToken(visitor)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure}`;
   };
 
   const sendPage = (res, status, message, headers = {}) => {
@@ -137,7 +135,38 @@ export const createSpaceLogin = ({ secret, cookieName, sessionLabel, pageTitle, 
     return res.end(notSignedInPage({ title: pageTitle, message, dashboardUrl }));
   };
 
-  const loggedIn = (req) => Boolean(secret) && matches(cookieValue(req, cookieName), sessionToken);
+  const visitorOf = (req) => {
+    const [visitor, token, extra] = cookieValue(req, cookieName).split('.');
+    if (!secret || !token || extra !== undefined || ended.has(visitor)) return null;
+    return matches(token, sessionToken(visitor)) ? visitor : null;
+  };
+
+  const loggedIn = (req) => visitorOf(req) !== null;
+
+  const closeOnSignOut = (req, socket) => {
+    const visitor = visitorOf(req);
+    if (!openSockets.has(visitor)) openSockets.set(visitor, new Set());
+    const sockets = openSockets.get(visitor);
+    sockets.add(socket);
+    socket.on('close', () => {
+      sockets.delete(socket);
+      if (!sockets.size && openSockets.get(visitor) === sockets) openSockets.delete(visitor);
+    });
+  };
+
+  const handleEnd = (req, res, url) => {
+    const data = req.method === 'POST' ? readEndTicket(url.searchParams.get('ticket')) : null;
+    if (!Array.isArray(data?.s)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+      return res.end('Not allowed');
+    }
+    for (const visitor of data.s) {
+      ended.add(visitor);
+      for (const socket of openSockets.get(visitor) ?? []) socket.destroy();
+    }
+    res.writeHead(204, { 'Cache-Control': 'no-store' });
+    return res.end();
+  };
 
   const handleEnter = (req, res, url) => {
     const ip = clientIp(req);
@@ -149,10 +178,12 @@ export const createSpaceLogin = ({ secret, cookieName, sessionLabel, pageTitle, 
         { 'Retry-After': '900' },
       );
     }
-    if (ticketIsValid(url.searchParams.get('ticket'))) {
+    const data = readTicket(url.searchParams.get('ticket'));
+    const visitor = VISITOR.test(data?.s) ? data.s : crypto.randomBytes(16).toString('hex');
+    if (data && !ended.has(visitor)) {
       failures.clear(ip);
       res.writeHead(302, {
-        'Set-Cookie': sessionCookie(req),
+        'Set-Cookie': sessionCookie(req, visitor),
         Location: '/',
         'Cache-Control': 'no-store',
         'Referrer-Policy': 'no-referrer',
@@ -174,5 +205,5 @@ export const createSpaceLogin = ({ secret, cookieName, sessionLabel, pageTitle, 
       .filter((part) => part && !part.startsWith(`${cookieName}=`))
       .join('; ');
 
-  return { loggedIn, handleEnter, sendPage, withoutSessionCookie };
+  return { loggedIn, handleEnter, handleEnd, closeOnSignOut, sendPage, withoutSessionCookie };
 };

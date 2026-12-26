@@ -104,6 +104,7 @@ A space's URL is public, so every space has its own secret and only opens with a
 2. Open calls `POST /api/v1/spaces/{id}/open`. The API signs a ticket with the secret: an HMAC over an expiry one minute away and a random nonce.
 3. The browser goes to `/__spaces/enter?ticket=…` on the space. The sign-in server checks the signature, the expiry and that the nonce is new, then sets its own session cookie and redirects to the tool.
 4. Anything without that cookie gets a page that says to open the space from Spaces.
+5. The ticket names the Spaces sign-in that opened it. When that sign-in ends, because someone signs out here, signs out their other devices or is signed out by staff, the API calls `/__spaces/end` on their running spaces. The space then refuses that cookie and cuts its open connections; other devices stay in.
 
 The sandbox verifies tickets with `apps/space-runtime/shared/space-login.mjs`, and the API signs them with its own copy in `apps/api/src/lib/space-tickets.js`. The API must never import from `apps/space-runtime`: the deploy bundler would trim any file it imports, and the API uploads those files into spaces. One test checks that rule, and another checks that the API's tickets pass the sandbox's verifier.
 

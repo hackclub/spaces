@@ -1,5 +1,6 @@
 import express from 'express';
 import { createSpace, startSpace, stopSpace, deleteSpace } from './lifecycle.service.js';
+import { spaceVisitorFor } from '../sessions/sessions.service.js';
 import { getSpaceStatus, getUserSpaces, spaceOpenLink, lockedError } from './spaces.service.js';
 import { availableSpaceTypes, spaceConfigs } from './catalog.js';
 import { betaOverrides } from './type-settings.repo.js';
@@ -86,7 +87,7 @@ router.post('/:spaceId/favorite', async (req, res) => {
 router.post('/:spaceId/open', spaceOpsLimiter, async (req, res) => {
   const { user } = req;
 
-  const result = await spaceOpenLink(req.params.spaceId, user);
+  const result = await spaceOpenLink(req.params.spaceId, user, spaceVisitorFor(req));
   if (result.needsRestart) {
     throw new Conflict(
       'This space needs a restart before it can open with the new sign-in. Stop it, then start it again.',

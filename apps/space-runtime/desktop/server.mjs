@@ -1,7 +1,7 @@
 import fs from 'fs';
 import http from 'http';
 import net from 'net';
-import { ENTER_PATH, createSpaceLogin } from '../shared/space-login.mjs';
+import { END_PATH, ENTER_PATH, createSpaceLogin } from '../shared/space-login.mjs';
 import { IDLE_SCRIPT_TAG, createActivityTracker, handleActivityRequest } from '../shared/idle.mjs';
 import { unpackZip, uploadedZip } from './unpack.mjs';
 
@@ -39,7 +39,7 @@ const isPage = (req, url) =>
   (req.headers['sec-fetch-dest'] === 'document' || url.pathname === '/' || url.pathname.endsWith('.html'));
 
 const upstreamAuth = `Basic ${Buffer.from(`${USERNAME}:${SECRET}`).toString('base64')}`;
-const { loggedIn, handleEnter, sendPage, withoutSessionCookie } = createSpaceLogin({
+const { loggedIn, handleEnter, handleEnd, closeOnSignOut, sendPage, withoutSessionCookie } = createSpaceLogin({
   secret: SECRET,
   cookieName: 'spaces_desktop_session',
   sessionLabel: 'desktop-session',
@@ -97,6 +97,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (url.pathname === ENTER_PATH) return handleEnter(req, res, url);
+  if (url.pathname === END_PATH) return handleEnd(req, res, url);
 
   if (!loggedIn(req)) {
     if (
@@ -177,6 +178,7 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
 
+  closeOnSignOut(req, socket);
   const upstream = net.connect(TARGET_PORT, TARGET_HOST, () => {
     const headers = upstreamHeaders(req);
     const lines = [`${req.method} ${upstreamPath(req.url)} HTTP/1.1`];

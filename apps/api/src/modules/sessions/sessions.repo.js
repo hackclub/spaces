@@ -1,6 +1,8 @@
 import pg from '../../lib/db.js';
 import { hashToken } from '../../lib/crypto.js';
 
+const ENDED = ['user_id', 'token_hash'];
+
 export const insertLogin = (userId, method) => pg('logins').insert({ user_id: userId, method });
 
 export const deleteExpiredUserSessions = (userId) =>
@@ -18,7 +20,8 @@ export const findSessionUser = async (token) => {
     .first('users.*');
 };
 
-export const deleteSessionByToken = (token) => pg('sessions').where('token_hash', hashToken(token)).delete();
+export const deleteSessionByToken = (token) =>
+  pg('sessions').where('token_hash', hashToken(token)).delete().returning(ENDED);
 
 export const listUserSessions = (userId) =>
   pg('sessions')
@@ -31,11 +34,18 @@ export const findUserSession = (userId, sessionId) =>
   pg('sessions').where({ id: sessionId, user_id: userId }).first('token_hash');
 
 export const deleteUserSession = (userId, sessionId) =>
-  pg('sessions').where({ user_id: userId, id: sessionId }).delete();
+  pg('sessions').where({ user_id: userId, id: sessionId }).delete().returning(ENDED);
 
 export const deleteOtherSessions = (userId, token) =>
-  pg('sessions').where('user_id', userId).whereNot('token_hash', hashToken(token)).delete();
+  pg('sessions').where('user_id', userId).whereNot('token_hash', hashToken(token)).delete().returning(ENDED);
 
-export const deleteAllUserSessions = (userId) => pg('sessions').where('user_id', userId).delete();
+export const deleteAllUserSessions = (userId) => pg('sessions').where('user_id', userId).delete().returning(ENDED);
+
+export const listOpenSpaces = (userId) =>
+  pg('spaces')
+    .where({ user_id: userId, running: true, ticket_login: true })
+    .whereNotNull('access_url')
+    .whereNotNull('run_secret')
+    .select('id', 'access_url', 'run_secret');
 
 export const deleteExpiredSessions = () => pg('sessions').where('expires_at', '<', new Date()).delete();

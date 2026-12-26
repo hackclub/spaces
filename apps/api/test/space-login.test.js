@@ -8,18 +8,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  END_PATH as API_END_PATH,
   ENTER_PATH as API_ENTER_PATH,
   createSpaceTicket,
   newSpaceSecret,
+  spaceEndUrl,
   spaceEnterUrl,
+  spaceVisitor,
 } from '../src/lib/space-tickets.js';
-import { ENTER_PATH, createTicketVerifier } from '../../space-runtime/shared/space-login.mjs';
+import { END_PATH, ENTER_PATH, createTicketReader } from '../../space-runtime/shared/space-login.mjs';
 
 const apps = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 describe('space tickets', () => {
-  test('the API sends tickets to the path the space login listens on', () => {
+  test('the API sends tickets to the paths the space login listens on', () => {
     assert.equal(API_ENTER_PATH, ENTER_PATH);
+    assert.equal(API_END_PATH, END_PATH);
   });
 
   test('the API never imports space runtime code, since the deploy bundler would rewrite those files before they are uploaded', () => {
@@ -37,28 +41,28 @@ describe('space tickets', () => {
 
   test('a ticket from the API opens the space once', () => {
     const secret = newSpaceSecret();
-    const verify = createTicketVerifier(secret);
+    const read = createTicketReader(secret);
     const ticket = createSpaceTicket(secret);
-    assert.equal(verify(ticket), true);
-    assert.equal(verify(ticket), false);
+    assert.ok(read(ticket));
+    assert.equal(read(ticket), null);
   });
 
   test('tickets for another space, expired or changed tickets are refused', () => {
     const secret = newSpaceSecret();
-    const verify = createTicketVerifier(secret);
-    assert.equal(verify(createSpaceTicket(newSpaceSecret())), false);
-    assert.equal(verify(createSpaceTicket(secret, -1000)), false);
+    const read = createTicketReader(secret);
+    assert.equal(read(createSpaceTicket(newSpaceSecret())), null);
+    assert.equal(read(createSpaceTicket(secret, { ttlMs: -1000 })), null);
 
     const [payload, signature] = createSpaceTicket(secret).split('.');
     const changed = Buffer.from(JSON.stringify({ e: Date.now() + 3600000, n: 'x' })).toString('base64url');
-    assert.equal(verify(`${changed}.${signature}`), false);
-    assert.equal(verify(`${payload}.${signature}.extra`), false);
-    assert.equal(verify(payload), false);
-    assert.equal(verify(undefined), false);
+    assert.equal(read(`${changed}.${signature}`), null);
+    assert.equal(read(`${payload}.${signature}.extra`), null);
+    assert.equal(read(payload), null);
+    assert.equal(read(undefined), null);
   });
 
   test('a space without a secret refuses every ticket', () => {
-    assert.equal(createTicketVerifier('')(createSpaceTicket('')), false);
+    assert.equal(createTicketReader('')(createSpaceTicket('')), null);
   });
 });
 
@@ -116,8 +120,9 @@ const startServer = async (script, env) => {
   return { port, child };
 };
 
-const signIn = async (port, secret) => {
-  const enter = new URL(spaceEnterUrl(`http://127.0.0.1:${port}`, secret));
+/** @param {number} port @param {string} secret @param {string | null} [visitor] */
+const signIn = async (port, secret, visitor = null) => {
+  const enter = new URL(spaceEnterUrl(`http://127.0.0.1:${port}`, secret, visitor));
   const response = await request(port, `${enter.pathname}${enter.search}`);
   assert.equal(response.status, 302);
   return response.headers['set-cookie'][0].split(';')[0];
@@ -128,6 +133,7 @@ describe('in-space login servers', () => {
   const children = [];
   let upstream;
   const upgrades = [];
+  let holdUpgrades = false;
   let desktop;
   let love;
   let dataDir;
@@ -153,7 +159,10 @@ describe('in-space login servers', () => {
     });
     upstream.on('upgrade', (req, socket) => {
       upgrades.push(req.url);
-      socket.destroy();
+      if (!holdUpgrades) return socket.destroy();
+      socket.on('error', () => socket.destroy());
+      socket.on('end', () => socket.destroy());
+      socket.resume();
     });
     await new Promise((resolve) => upstream.listen(upstreamPort, '127.0.0.1', resolve));
 
@@ -300,6 +309,60 @@ describe('in-space login servers', () => {
     const projects = await request(love.port, '/api/projects', { cookie });
     assert.equal(projects.status, 200);
     assert.deepEqual(JSON.parse(projects.body), []);
+  });
+
+  for (const { name, server } of [
+    { name: 'desktop', server: () => desktop },
+    { name: 'LÖVE', server: () => love },
+  ]) {
+    test(`signing out of Spaces closes the ${name} space opened with that sign-in, and no other`, async () => {
+      const { port } = server();
+      const [school, home] = [spaceVisitor('school'), spaceVisitor('home')];
+      const cookies = { school: await signIn(port, secret, school), home: await signIn(port, secret, home) };
+      const status = async (cookie) => (await request(port, '/__spaces/status', { cookie })).status;
+      assert.deepEqual([await status(cookies.school), await status(cookies.home)], [200, 200]);
+      const unused = new URL(spaceEnterUrl(`http://127.0.0.1:${port}`, secret, school));
+
+      const end = new URL(spaceEndUrl(`http://127.0.0.1:${port}`, secret, [school]));
+      assert.equal((await request(port, `${end.pathname}${end.search}`)).status, 403);
+      assert.equal((await post(port, `${end.pathname}${end.search}`)).status, 204);
+
+      assert.deepEqual([await status(cookies.school), await status(cookies.home)], [401, 200]);
+      assert.equal((await request(port, `${unused.pathname}${unused.search}`)).status, 403);
+      const renamed = cookies.school.replace(school, home);
+      assert.equal(await status(renamed), 401);
+    });
+
+    test(`only the API can end sign-ins of the ${name} space`, async () => {
+      const { port } = server();
+      const visitor = spaceVisitor('stays');
+      const cookie = await signIn(port, secret, visitor);
+      const wrong = new URL(spaceEndUrl(`http://127.0.0.1:${port}`, newSpaceSecret(), [visitor]));
+      assert.equal((await post(port, `${wrong.pathname}${wrong.search}`)).status, 403);
+      assert.equal((await post(port, `${END_PATH}?ticket=${createSpaceTicket(secret, { visitor })}`)).status, 403);
+      assert.equal((await request(port, '/__spaces/status', { cookie })).status, 200);
+    });
+  }
+
+  test('signing out also cuts the live connection of an open desktop', async () => {
+    holdUpgrades = true;
+    const visitor = spaceVisitor('live');
+    const cookie = await signIn(desktop.port, secret, visitor);
+    const socket = net.connect(desktop.port, '127.0.0.1');
+    await new Promise((resolve) => socket.on('connect', resolve));
+    const closed = new Promise((resolve) => socket.on('close', () => resolve('closed')));
+    const before = upgrades.length;
+    socket.write(
+      `GET /websocket HTTP/1.1\r\nHost: 127.0.0.1:${desktop.port}\r\nCookie: ${cookie}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`,
+    );
+    while (upgrades.length === before) await new Promise((resolve) => setTimeout(resolve, 10));
+    const soon = new Promise((resolve) => setTimeout(() => resolve('open'), 100));
+    assert.equal(await Promise.race([closed, soon]), 'open');
+
+    const end = new URL(spaceEndUrl(`http://127.0.0.1:${desktop.port}`, secret, [visitor]));
+    assert.equal((await post(desktop.port, `${end.pathname}${end.search}`)).status, 204);
+    assert.equal(await closed, 'closed');
+    holdUpgrades = false;
   });
 
   test('a used or wrong ticket is refused', async () => {

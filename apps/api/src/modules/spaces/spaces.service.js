@@ -37,7 +37,7 @@ const withoutLogin = (url) => {
   }
 };
 
-export const spaceOpenLink = async (spaceId, user) => {
+export const spaceOpenLink = async (spaceId, user, visitor = null) => {
   const space = await findOpenableSpace(user.id, spaceId);
   if (!space) {
     throw new NotFound('Space not found');
@@ -54,7 +54,7 @@ export const spaceOpenLink = async (spaceId, user) => {
   if (!space.ticket_login || !space.run_secret) {
     return { needsRestart: true };
   }
-  return { url: spaceEnterUrl(space.access_url, space.run_secret) };
+  return { url: spaceEnterUrl(space.access_url, space.run_secret, visitor) };
 };
 
 export const getSpaceStatus = async (actor, spaceId) => {
