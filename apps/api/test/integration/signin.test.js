@@ -41,11 +41,43 @@ describe('signing in with an email or a username', { skip: needsDatabase }, () =
     assert.equal(signedIn.body.data.username, 'Wally_HC');
   });
 
-  test('any account with a verified email can sign in with its email, not only club members', async () => {
+  test('anyone without a staff role can sign in with their email, not only club members', async () => {
     await api.createUser({ email: 'joined-with-hca@example.com', username: 'hcauser', hackclub_id: 'hca-1' });
     const sent = await send('Joined-With-HCA@example.com');
     assert.deepEqual(sent.body.data, { email: 'joined-with-hca@example.com' });
     assert.equal((await login('joined-with-hca@example.com', 'joined-with-hca@example.com')).status, 200);
+  });
+
+  test('superadmins and staff have to use Hack Club Auth, and get no code', async () => {
+    const superadmin = await api.createUser({ email: 'boss@example.com', username: 'boss', is_superadmin: true });
+    const staff = await api.createUser({ email: 'staff@example.com', username: 'staff' });
+    await api.giveRole(staff, await api.createRole({ permissions: ['users.view'] }));
+    const helper = await api.createUser({ email: 'helper@example.com', username: 'helper' });
+    await api.giveRole(helper, await api.createRole({ permissions: ['spaces.skip_verification'] }));
+
+    for (const user of [superadmin, staff]) {
+      for (const identifier of [user.username, user.email]) {
+        const refused = await send(identifier);
+        assert.equal(refused.status, 403);
+        assert.equal(refused.body.code, 'use_hackclub');
+      }
+      assert.equal(emailedCode(user.email), undefined);
+    }
+    assert.equal((await send(helper.username)).status, 200);
+  });
+
+  test('a code sent before someone became staff no longer signs them in', async () => {
+    await api.pg('rate_limits').delete();
+    const user = await api.createUser({ email: 'promoted@example.com', username: 'promoted' });
+    assert.equal((await send(user.email)).status, 200);
+    await api.giveRole(user, await api.createRole({ permissions: ['users.view'] }));
+    const refused = await login(user.email, user.email);
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.code, 'use_hackclub');
+    const joined = await request('POST', '/users/event/join', {
+      body: { code: 'ANYEVENT', email: user.email, verificationCode: emailedCode(user.email) },
+    });
+    assert.equal(joined.body.code, 'use_hackclub');
   });
 
   test('an unknown username gets a clear answer and no email', async () => {

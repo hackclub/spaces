@@ -131,6 +131,10 @@
           type="email"
           autocomplete="email"
           bind:value={email}
+          oninput={() => {
+            error = '';
+            useHackClub = false;
+          }}
           required
           placeholder="your@email.com"
         />
@@ -140,9 +144,16 @@
         <div class="error-message">{error}</div>
       {/if}
 
-      <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !email}>
-        {loading ? 'Sending code...' : 'Email me a code'}
-      </button>
+      {#if useHackClub}
+        <button class="btn btn-primary btn-lg btn-block hackclub-button" type="button" onclick={loginWithHackClub}>
+          <span class="hackclub-icon" aria-hidden="true">{@html FlagIcon}</span>
+          Continue with HCA
+        </button>
+      {:else}
+        <button class="btn btn-primary btn-lg btn-block primary-button" type="submit" disabled={loading || !email}>
+          {loading ? 'Sending code...' : 'Email me a code'}
+        </button>
+      {/if}
     </form>
   {:else}
     <div class="verification-notice">

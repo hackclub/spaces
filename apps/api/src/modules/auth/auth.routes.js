@@ -1,6 +1,13 @@
 import express from 'express';
 import { sendEmail } from './verification.service.js';
-import { checkCode, useCode, signUpWithCode, accountData } from './signup.service.js';
+import {
+  USE_HACK_CLUB,
+  accountData,
+  checkCode,
+  requireEmailSignIn,
+  signUpWithCode,
+  useCode,
+} from './signup.service.js';
 import {
   sendCodeGlobalLimiter,
   authLimiter,
@@ -27,8 +34,6 @@ import { usernameProblem } from '../users/username.service.js';
 import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
-
-const USE_HACK_CLUB = { code: 'use_hackclub' };
 
 const identifier = z
   .string('Enter your email or username')
@@ -110,6 +115,7 @@ router.post(
   sendCodeGlobalLimiter,
   async (req, res) => {
     const target = await resolveIdentifier(req.body.identifier);
+    await requireEmailSignIn(target.user ?? (await findUserByEmail(target.email)));
     const result = await sendEmail(target.email);
 
     res.status(200).json({
@@ -155,6 +161,7 @@ router.post(
     if (!user) {
       throw new NotFound('No account uses this email yet.', { code: 'no_account' });
     }
+    await requireEmailSignIn(user);
     await useCode(codeId);
     await findClub(user.id);
 

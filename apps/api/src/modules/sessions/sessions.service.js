@@ -41,7 +41,7 @@ export const createSession = async (userId, method, req = null) => {
   });
 
   await recordLogin(userId, method);
-  await applyRoleInvites(userId);
+  await applyRoleInvites(userId, { staffRoles: method === 'hackclub' });
 
   return token;
 };

@@ -62,6 +62,19 @@ describe('roles promised to an email', { skip: needsDatabase }, () => {
     assert.match(entry.reason, /Promised earlier/);
   });
 
+  test('a promised staff role waits for a Hack Club Auth sign-in', async () => {
+    const staff = await api.createRole({ permissions: ['users.view'] });
+    const email = await promise(adminCookie, staff);
+    const user = await firstSignIn(email);
+    assert.deepEqual(await rolesOf(user), []);
+    assert.equal(await waiting(email), true);
+
+    const { createSession } = await import('../../src/modules/sessions/sessions.service.js');
+    await createSession(user.id, 'hackclub');
+    assert.deepEqual(await rolesOf(user), [staff.id]);
+    assert.equal(await waiting(email), false);
+  });
+
   test('losing the role that allows it cancels what someone promised, and leaves what others promised', async () => {
     const lost = await promise(granterCookie, helper);
     const kept = await promise(adminCookie, helper);

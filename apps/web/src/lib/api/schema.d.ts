@@ -106,7 +106,7 @@ export interface paths {
         put?: never;
         /**
          * Email a sign-in code
-         * @description Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, and only the address's first letter comes back (`w*****@*****`).
+         * @description Takes an email or a username. A code is sent to any email typed in; a username sends it to that account's email, and only the address's first letter comes back (`w*****@*****`). Accounts of superadmins and people with a staff role get 403 with `code: use_hackclub` and no email.
          */
         post: {
             parameters: {
@@ -137,6 +137,7 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
@@ -218,7 +219,7 @@ export interface paths {
         put?: never;
         /**
          * Join an event with its code and an emailed code
-         * @description Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in, and people an admin removed from it are refused (403 `event_removed`). Versions of one address (`name+2@…`, and extra dots at Gmail) count as one person: a second one is refused (403 `event_joined_already`) unless that account is verified with Hack Club Auth. An email that already has an account signs in to it and gets the event (200). A new email gets an account that still has to choose its username (201). Either way the account is signed in.
+         * @description Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in, and people an admin removed from it are refused (403 `event_removed`). Versions of one address (`name+2@…`, and extra dots at Gmail) count as one person: a second one is refused (403 `event_joined_already`) unless that account is verified with Hack Club Auth. An email that already has an account signs in to it and gets the event (200), except accounts of superadmins and staff (403 `use_hackclub`), which sign in with Hack Club Auth and add the code after. A new email gets an account that still has to choose its username (201). Either way the account is signed in.
          */
         post: {
             parameters: {
@@ -378,7 +379,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with an emailed code
-         * @description Signs in with an emailed code, by email or username. Any account can sign in this way. 404 with `code: no_account` means no account uses the email.
+         * @description Signs in with an emailed code, by email or username. Superadmins and people with a staff role get 403 with `code: use_hackclub` and sign in with Hack Club Auth instead. 404 with `code: no_account` means no account uses the email.
          */
         post: {
             parameters: {

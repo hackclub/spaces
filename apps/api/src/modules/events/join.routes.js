@@ -1,6 +1,6 @@
 import express from 'express';
 import { requireAuth } from '../auth/auth.middleware.js';
-import { accountData, checkCode, useCode } from '../auth/signup.service.js';
+import { accountData, checkCode, requireEmailSignIn, useCode } from '../auth/signup.service.js';
 import { authLimiter } from '../../lib/http/rate-limit.js';
 import {
   accountIpLimiterOutsideEvents,
@@ -30,6 +30,7 @@ router.post(
     const address = normalizeEmail(req.body.email);
     const codeId = await checkCode(address, req.body.verificationCode);
     const existing = await findUserByEmail(address);
+    await requireEmailSignIn(existing);
     const person = existing ?? { email: address };
     const event = await requireOpenEvent(req.body.code, { person, hold: req.body.hold });
 

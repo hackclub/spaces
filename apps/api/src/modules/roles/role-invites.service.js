@@ -31,12 +31,13 @@ export const cancelLostInvites = (actor) =>
     if (lost.length) await cancel(actor, lost, trx);
   });
 
-export const applyRoleInvites = async (userId) => {
+export const applyRoleInvites = async (userId, { staffRoles }) => {
   try {
     const user = await pg('users').where('id', userId).first('id', 'email');
     if (!user?.email) return;
     await pg.transaction(async (trx) => {
-      const invites = await listInvitesWithGranters({ 'role_invites.email': user.email.trim().toLowerCase() }, trx);
+      const waiting = await listInvitesWithGranters({ 'role_invites.email': user.email.trim().toLowerCase() }, trx);
+      const invites = waiting.filter((invite) => staffRoles || !isStaffRole(invite));
       if (!invites.length) return;
       const lost = invites.filter((invite) => !canStillGive(invite));
       if (lost.length) await cancel(NOBODY, lost, trx);

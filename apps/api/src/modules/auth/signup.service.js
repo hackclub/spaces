@@ -1,10 +1,19 @@
 import { verifyCode, consumeCode } from './verification.service.js';
-import { BadRequest, Conflict } from '../../lib/errors.js';
+import { BadRequest, Conflict, Forbidden } from '../../lib/errors.js';
 import { findUserByEmail } from '../users/users.repo.js';
 import { placeholderUsername } from '../users/username.service.js';
 import { createUser } from '../users/users.service.js';
+import { isStaff } from '../roles/permissions.service.js';
 
 const INVALID_CODE = 'Invalid or expired verification code';
+
+export const USE_HACK_CLUB = { code: 'use_hackclub' };
+
+export const requireEmailSignIn = async (user) => {
+  if (user && (await isStaff(user))) {
+    throw new Forbidden('This account can only sign in with HCA, not with an emailed code.', USE_HACK_CLUB);
+  }
+};
 
 export const checkCode = async (email, code) => {
   const codeId = await verifyCode(email, code);
