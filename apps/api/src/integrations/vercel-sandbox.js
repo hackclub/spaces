@@ -1021,7 +1021,7 @@ const driveBytesUsed = async (sandbox) => {
       signal: AbortSignal.timeout(DRIVE_READ_TIMEOUT_MS),
     });
     const used = Number.parseInt(await result.stdout(), 10);
-    return result.exitCode === 0 && used >= 0 ? used : null;
+    return result.exitCode === 0 && used >= 0 && used <= DESKTOP_DRIVE_MAX_BYTES ? used : null;
   } catch (err) {
     logger.warn(`Failed to measure the drive of ${sandbox.name}`, { err });
     return null;

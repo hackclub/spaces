@@ -100,6 +100,30 @@ describe('storage limit', { skip: needsDatabase }, () => {
     assert.equal(await storedBytes(space), 1000);
   });
 
+  test('locking a space works, and keeps its last size, when its drive reports an impossible one', async () => {
+    const { lockSpace } = await import('../../src/modules/moderation/moderation.service.js');
+    const user = await api.createUser();
+
+    for (const used of ['99999999999999999999\n', `${11 * GB}\n`]) {
+      const space = await api.createSpace(user, {
+        type: 'kicad',
+        sandbox_name: `space-odd-${used.length}`,
+        drive_name: 'space-drive',
+        stored_bytes: 1000,
+        running: true,
+        started_at: new Date(),
+      });
+      machine(space.sandbox_name, { used });
+
+      await lockSpace(space, user, 'Testing');
+
+      const locked = await api.pg('spaces').where('id', space.id).first();
+      assert.ok(locked.locked_at);
+      assert.equal(locked.running, false);
+      assert.equal(await storedBytes(space), 1000);
+    }
+  });
+
   test('creating stops once the spaces fill the storage limit', async () => {
     const user = await api.createUser();
     await api.createSpace(user, { sandbox_name: 'big-1', stored_bytes: 20 * GB });
