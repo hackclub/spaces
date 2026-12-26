@@ -148,14 +148,11 @@ const REQUIRED_IN_PRODUCTION = [
   'HACKCLUB_CLIENT_ID',
   'HACKCLUB_CLIENT_SECRET',
   'HACKCLUB_REDIRECT_URI',
-];
-
-const RECOMMENDED_IN_PRODUCTION = [
   'VERIFICATION_CODE_PEPPER',
   'SPACES_TICKET_KEY',
-  'HACKCLUB_CLUBS_API_KEY',
-  'SLACK_BOT_TOKEN',
 ];
+
+const RECOMMENDED_IN_PRODUCTION = ['HACKCLUB_CLUBS_API_KEY', 'SLACK_BOT_TOKEN'];
 
 const POSITIVE_INTEGERS = ['PORT', 'PG_POOL_MAX', 'PG_STATEMENT_TIMEOUT_MS', 'SANDBOX_VCPUS'];
 
@@ -200,8 +197,9 @@ export const checkConfig = () => {
     if (isSet(name) && !isUrl(env(name).trim())) problems.push(`${name} must be an http or https URL`);
   }
   for (const name of ENCRYPTION_KEYS) {
-    if (isSet(name) && Buffer.from(env(name), 'base64').length !== 32)
-      warnings.push(`${name} is not 32 bytes of base64, so it is ignored`);
+    if (!isSet(name) || Buffer.from(env(name), 'base64').length === 32) continue;
+    if (required.includes(name)) problems.push(`${name} must be 32 bytes of base64`);
+    else warnings.push(`${name} is not 32 bytes of base64, so it is ignored`);
   }
   if (production) {
     const unset = RECOMMENDED_IN_PRODUCTION.filter((name) => !isSet(name));

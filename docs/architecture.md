@@ -100,7 +100,7 @@ New spaces run in one of five Vercel regions: `iad1` (Washington, D.C.), `sfo1` 
 
 A space's URL is public, so every space has its own secret and only opens with a ticket signed by it.
 
-1. Every time a space starts, the API makes a new random secret, stores it (encrypted when `SPACES_TICKET_KEY` is set) and hands it to the sign-in server in the sandbox.
+1. Every time a space starts, the API makes a new random secret, stores it encrypted with `SPACES_TICKET_KEY` and hands it to the sign-in server in the sandbox.
 2. Open calls `POST /api/v1/spaces/{id}/open`. The API signs a ticket with the secret: an HMAC over an expiry one minute away and a random nonce.
 3. The browser goes to `/__spaces/enter?ticket=…` on the space. The sign-in server checks the signature, the expiry and that the nonce is new, then sets its own session cookie and redirects to the tool.
 4. Anything without that cookie gets a page that says to open the space from Spaces.

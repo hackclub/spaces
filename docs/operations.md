@@ -67,7 +67,7 @@ bun run db:make drop_space_tags --next-deploy     # apps/api/db/migrations/next-
 
 `apps/api/src/lib/config.js` is the only place that reads them, and `.env.example` lists every one with what it's for. Locally they come from `.env` at the repo root. On Vercel they're set in the project's settings and shared by both services.
 
-On start, the API logs a warning for each variable that's missing or malformed: some are required everywhere (`PG_CONNECTION_STRING`), some in production, and some only recommended. To add one, read it in `config.js` (and list it there as required or recommended if it is), document it in `.env.example`, and set it in Vercel before deploying the code that needs it.
+The API refuses to start when a required variable is missing or malformed: `PG_CONNECTION_STRING` everywhere, and more in production. For a recommended one it only logs a warning. To add one, read it in `config.js` (and list it there as required or recommended if it is), document it in `.env.example`, and set it in Vercel before deploying the code that needs it.
 
 ## Cron jobs
 
