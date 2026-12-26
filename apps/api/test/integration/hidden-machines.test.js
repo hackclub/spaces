@@ -222,6 +222,28 @@ describe('machines left running', { skip: needsDatabase }, () => {
     assert.equal(await api.pg('space_runs').where('space_id', space.id).first(), undefined);
   });
 
+  test('stopping a stopped space whose machine is still on switches it off and logs it', async () => {
+    const user = await api.createUser();
+    const staff = await api.createUser();
+    await api.giveRole(staff, await api.createRole({ permissions: ['users.stop_spaces'] }));
+    const cookie = await api.signIn(staff);
+    const space = await api.createSpace(user);
+    const sandbox = machine(space.sandbox_name);
+    const stopIt = async () =>
+      (await request('POST', `/admin/moderation/spaces/${space.id}/stop`, { cookie, body: { reason: 'Testing' } }))
+        .body;
+
+    assert.equal((await stopIt()).message, 'Space stopped');
+    assert.equal(sandbox.stops, 1);
+    assert.equal((await stopIt()).message, 'The space was not running');
+    assert.equal(sandbox.stops, 1);
+
+    const entries = await adminActions(space, 'space.stop');
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].details.was_running, false);
+    assert.equal(entries[0].reason, 'Testing');
+  });
+
   test('the check leaves running and busy spaces alone, and never stops a machine it does not know', async () => {
     const user = await api.createUser();
     const running = await api.createSpace(user, { sandbox_name: 'is-running', running: true, started_at: new Date() });

@@ -16,10 +16,10 @@ import { logger } from '../../lib/logger.js';
 
 export const stopSandbox = async (space) => {
   const sandbox = await findSandbox(space.sandbox_name);
-  if (sandbox && sandbox.status === 'running') {
-    const bytes = await stopAndMeasure(sandbox, space);
-    if (bytes !== null) await updateSpace(space.id, { stored_bytes: bytes });
-  }
+  if (sandbox?.status !== 'running') return false;
+  const bytes = await stopAndMeasure(sandbox, space);
+  if (bytes !== null) await updateSpace(space.id, { stored_bytes: bytes });
+  return true;
 };
 
 export const lockSpace = async (space, actor, reason) => {

@@ -63,16 +63,17 @@ router.post('/spaces/:spaceId/stop', requirePermission('users.stop_spaces'), wit
   const found = await findSpace(req);
   const { reason } = req.body;
 
-  if (!found.space.running) {
-    await stopSandbox(found.space);
+  const wasRunning = Boolean(found.space.running);
+  if (wasRunning) {
+    await adminStopSpace(found.space.id, { reason: 'admin' });
+  } else if (!(await stopSandbox(found.space))) {
     return res.status(200).json({ success: true, message: 'The space was not running' });
   }
 
-  await adminStopSpace(found.space.id, { reason: 'admin' });
   await logAdminAction(req.user, 'space.stop', {
     targetUser: found.owner,
     targetSpaceId: found.space.id,
-    details: { name: found.space.name, type: found.space.type },
+    details: { name: found.space.name, type: found.space.type, was_running: wasRunning },
     reason,
   });
 
