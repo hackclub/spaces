@@ -19,6 +19,8 @@ export const redact = (value) => {
   return value;
 };
 
+const hideEmails = (text) => text.replace(/\S*@\S*/g, '[email]');
+
 const spaceId = z.number().int().positive().describe('The space ID, as shown in the admin panel');
 const reason = z.string().trim().min(1).max(500).describe('Why, for the admin log');
 const limit = (max, fallback) =>
@@ -301,6 +303,7 @@ const TOOLS = [
 
 const logCall = async (user, tool, args) => {
   const { reason: why = null, ...rest } = args ?? {};
+  if (rest.search) rest.search = hideEmails(rest.search);
   try {
     await logAdminAction(user, `mcp.${tool}`, {
       targetSpaceId: rest.space_id ?? null,

@@ -129,6 +129,50 @@ describe('the admin MCP', { skip: needsDatabase }, () => {
     assert.equal(actions.at(-1).reason, 'Testing');
   });
 
+  test('emails used as search words stay out of the admin log', async () => {
+    const { user, cookie } = await staffWith(['spaces.view', 'users.view']);
+    const { token } = (await mintToken(cookie)).body.data;
+    await callTool(token, 'find_users', { search: 'someone@example.com' });
+    await callTool(token, 'find_spaces', { search: 'robot arm by someone@example.com' });
+    await callTool(token, 'find_users', { search: 'robotmaker' });
+
+    const { cookie: reader } = await staffWith(['logs.view']);
+    const { body } = await request('GET', '/admin/logs', { cookie: reader });
+    assert.doesNotMatch(JSON.stringify(body.data.entries), /someone@example\.com/);
+
+    const rows = await api
+      .pg('admin_actions')
+      .where('actor_id', user.id)
+      .whereLike('action', 'mcp.find%')
+      .orderBy('id');
+    assert.deepEqual(
+      rows.map(({ details }) => details.search),
+      ['[email]', 'robot arm by [email]', 'robotmaker'],
+    );
+  });
+
+  test('the migration removes emails already saved as search words', async () => {
+    const migration = await import('../../db/migrations/20261226_remove_emails_from_admin_searches.js');
+    const user = await api.createUser();
+    const add = async (action, details) => {
+      const [{ id }] = await api
+        .pg('admin_actions')
+        .insert({ actor_id: user.id, actor_email: user.email, action, details: JSON.stringify(details) })
+        .returning('id');
+      return id;
+    };
+    const search = await add('mcp.find_users', { search: 'who is old@example.com', limit: 20 });
+    const plain = await add('mcp.find_users', { search: 'robotmaker', limit: 20 });
+    const command = await add('space.run_command', { command: 'git clone git@github.com:hackclub/spaces' });
+
+    await migration.up(api.pg);
+
+    const detailsOf = async (id) => (await api.pg('admin_actions').where({ id }).first('details')).details;
+    assert.deepEqual(await detailsOf(search), { search: 'who is [email]', limit: 20 });
+    assert.deepEqual(await detailsOf(plain), { search: 'robotmaker', limit: 20 });
+    assert.deepEqual(await detailsOf(command), { command: 'git clone git@github.com:hackclub/spaces' });
+  });
+
   test("a token runs commands only in its owner's own running spaces, and logs them", async () => {
     const { Sandbox } = /** @type {any} */ (await import('@vercel/sandbox'));
     const originalGet = Sandbox.get;
