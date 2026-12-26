@@ -1,11 +1,11 @@
 import express from 'express';
 import { z } from 'zod';
-import { requireStaff } from '../admin/admin.middleware.js';
+import { requireStaff, requireSuperadmin } from '../admin/admin.middleware.js';
 import { logAdminAction } from '../admin/admin-log.repo.js';
 import { Forbidden, NotFound } from '../../lib/errors.js';
 import { validate, idParam } from '../../lib/http/validate.js';
 import { createMcpToken, MCP_TOKEN_DAYS } from './mcp-tokens.service.js';
-import { deleteMcpToken, listMcpTokens } from './mcp-tokens.repo.js';
+import { deleteMcpToken, findMcpToken, listMcpTokens, listOthersMcpTokens } from './mcp-tokens.repo.js';
 
 const router = express.Router();
 
@@ -30,6 +30,10 @@ router.get('/', requireStaff, async (req, res) => {
   res.status(200).json({ success: true, data: await listMcpTokens(req.user.id) });
 });
 
+router.get('/others', requireSuperadmin, async (req, res) => {
+  res.status(200).json({ success: true, data: await listOthersMcpTokens(req.user.id) });
+});
+
 router.post('/', requireStaff, validate({ body: newToken }), async (req, res) => {
   const created = await createMcpToken(req.user, req.body);
   await logAdminAction(req.user, 'mcp_token.create', {
@@ -43,11 +47,15 @@ router.post('/', requireStaff, validate({ body: newToken }), async (req, res) =>
 });
 
 router.delete('/:tokenId', requireStaff, async (req, res) => {
-  const removed = await deleteMcpToken(req.user.id, req.params.tokenId);
-  if (!removed) {
+  const token = await findMcpToken(req.params.tokenId);
+  const own = token?.user_id === req.user.id;
+  if (!token || !(own || req.user.is_superadmin) || !(await deleteMcpToken(token.id))) {
     throw new NotFound('Token not found');
   }
-  await logAdminAction(req.user, 'mcp_token.revoke', { details: { id: req.params.tokenId } });
+  await logAdminAction(req.user, 'mcp_token.revoke', {
+    targetUser: own ? null : { id: token.user_id, email: token.email },
+    details: { names: [token.name] },
+  });
   res.status(200).json({ success: true, message: 'Token revoked' });
 });
 

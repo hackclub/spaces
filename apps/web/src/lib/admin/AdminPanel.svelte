@@ -407,7 +407,7 @@
       {/if}
 
       {#if activeTab === 'mcp'}
-        <McpTab />
+        <McpTab seesEveryone={Boolean(me?.is_superadmin)} />
       {/if}
 
       {#if activeTab === 'give'}

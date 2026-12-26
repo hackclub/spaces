@@ -549,7 +549,7 @@ paths:
   /users/sessions/sign-out-others:
     post:
       tags: [Account]
-      summary: End every session except the current one
+      summary: End every session except the current one, and revoke your MCP tokens
       responses:
         '200':
           description: Other sessions ended; how many.
@@ -567,11 +567,16 @@ paths:
                     type: object
                     required:
                       - ended
+                      - mcp_tokens
                     properties:
                       ended:
                         type: integer
                         minimum: 0
                         description: Number of sessions deleted (includes already-expired ones not yet cleaned up).
+                      mcp_tokens:
+                        type: integer
+                        minimum: 0
+                        description: Number of MCP tokens revoked. Only people with an admin role can have any.
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /spaces:
@@ -1949,7 +1954,7 @@ paths:
   /admin/users/{userId}/sign-out:
     post:
       tags: [Admin]
-      summary: Sign someone out on every device
+      summary: Sign someone out on every device and revoke their MCP tokens
       x-permission: users.sign_out
       parameters:
         - $ref: '#/components/parameters/userId'
@@ -2869,7 +2874,7 @@ paths:
       tags: [Admin]
       summary: List your own MCP tokens that haven't expired
       x-permission: any admin permission
-      description: Anyone with at least one admin permission can have MCP tokens. A token acts as its owner, with the owner's permissions at the time of each call.
+      description: Anyone with at least one admin permission can have MCP tokens. A token acts as its owner, with the owner's permissions at the time of each call. Signing out everywhere else, being signed out by an admin and losing the last admin role all revoke them.
       responses:
         '200':
           description: Your tokens, newest first, without the token values
@@ -2935,10 +2940,40 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/mcp-tokens/others:
+    get:
+      tags: [Admin]
+      summary: List other people's MCP tokens that haven't expired
+      x-permission: superadmin
+      responses:
+        '200':
+          description: Their tokens, newest first, without the token values
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, username, created_at, expires_at, last_used_at]
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        username: { type: string }
+                        created_at: { type: string, format: date-time }
+                        expires_at: { type: string, format: date-time }
+                        last_used_at: { type: [string, 'null'], format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /admin/mcp-tokens/{tokenId}:
     delete:
       tags: [Admin]
-      summary: Revoke one of your MCP tokens
+      summary: Revoke one of your MCP tokens, or anyone's as a superadmin
       x-permission: any admin permission
       parameters:
         - name: tokenId

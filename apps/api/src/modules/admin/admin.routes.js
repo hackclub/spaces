@@ -46,6 +46,7 @@ import { getStats } from './stats.repo.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-log.repo.js';
 import { pseudonymizeAuditTrail } from './retention.service.js';
 import { maskEmail } from '../../lib/validation.js';
+import { deleteUserMcpTokens } from '../mcp/mcp-tokens.repo.js';
 import { BadGateway, BadRequest, Conflict, Forbidden, NotFound } from '../../lib/errors.js';
 import { validate, validateInput, idParam } from '../../lib/http/validate.js';
 import { z, emailField, integerId, flag } from '../../lib/schemas.js';
@@ -65,7 +66,7 @@ import {
   insertInvite,
   deleteInvite,
 } from '../roles/roles.repo.js';
-import { cancelLostInvites } from '../roles/role-invites.service.js';
+import { dropLostAccess } from '../roles/lost-access.service.js';
 import {
   countSpacesOverview,
   listUsersWithActivity,
@@ -92,6 +93,8 @@ const route =
 const read = (path) => route(['get', path], ['post', path]);
 
 const INACTIVE_DAYS = 90;
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 const emailsFor = (req) => (req.permissions.has('users.view') ? (email) => email : maskEmail);
 
@@ -294,7 +297,7 @@ route(['put', '/users/:userId/roles'], ['post', '/users/:userId/roles'])(
       targetUser: target,
       details: { added: added.map((role) => role.name), removed: removed.map((role) => role.name) },
     });
-    if (removed.length) await cancelLostInvites(req.user);
+    if (removed.length) await dropLostAccess(req.user);
 
     const roles = (await getUserRoles(target.id)).map((role) => ({
       id: role.id,
@@ -336,7 +339,7 @@ router.post(
       await addUserRoleIfMissing(target.id, role.id);
     } else {
       await removeUserRole(target.id, role.id);
-      await cancelLostInvites(req.user);
+      await dropLostAccess(req.user);
     }
 
     await logAdminAction(req.user, 'user.roles', {
@@ -429,7 +432,7 @@ route(['put', '/role-invites'], ['post', '/role-invites/set'])(
       await addUserRoleIfMissing(target.id, role.id);
     } else {
       await removeUserRole(target.id, role.id);
-      await cancelLostInvites(req.user);
+      await dropLostAccess(req.user);
     }
     await logAdminAction(req.user, 'user.roles', {
       targetUser: target,
@@ -466,7 +469,7 @@ router.post(
       targetUser: target,
       details: { from: Boolean(target.is_superadmin), to: req.body.is_superadmin },
     });
-    if (!req.body.is_superadmin) await cancelLostInvites(req.user);
+    if (!req.body.is_superadmin) await dropLostAccess(req.user);
 
     res.status(200).json({
       success: true,
@@ -505,12 +508,16 @@ router.post('/users/:userId/sign-out', requirePermission('users.sign_out'), asyn
   const target = await findTarget(req);
 
   const sessions = await endSessions(deleteAllUserSessions(target.id));
+  const mcpTokens = await deleteUserMcpTokens(target.id);
 
-  await logAdminAction(req.user, 'user.sign_out', { targetUser: target, details: { sessions } });
+  await logAdminAction(req.user, 'user.sign_out', {
+    targetUser: target,
+    details: { sessions, ...(mcpTokens ? { mcp_tokens: mcpTokens } : {}) },
+  });
 
   res.status(200).json({
     success: true,
-    message: `Signed out of ${sessions} device${sessions === 1 ? '' : 's'}`,
+    message: `Signed out of ${plural(sessions, 'device')}${mcpTokens ? ` and revoked ${plural(mcpTokens, 'MCP token')}` : ''}`,
   });
 });
 
@@ -577,7 +584,7 @@ route(['delete', '/users/:userId'], ['post', '/users/:userId/delete'])(
 
     await pseudonymizeAuditTrail(target);
     await deleteUser(target.id);
-    await cancelLostInvites(req.user);
+    await dropLostAccess(req.user);
 
     res.status(200).json({
       success: true,

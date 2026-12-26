@@ -6,6 +6,7 @@ import { BadRequest, NotFound } from '../../lib/errors.js';
 import { idParam } from '../../lib/http/validate.js';
 import { listUserSessions, findUserSession, deleteUserSession, deleteOtherSessions } from './sessions.repo.js';
 import { endSessions } from './sessions.service.js';
+import { deleteUserMcpTokens } from '../mcp/mcp-tokens.repo.js';
 
 const router = express.Router();
 
@@ -49,7 +50,8 @@ router.delete('/sessions/:id', requireAuth, async (req, res) => {
 
 router.post('/sessions/sign-out-others', requireAuth, async (req, res) => {
   const ended = await endSessions(deleteOtherSessions(req.user.id, req.authToken));
-  res.json({ success: true, data: { ended } });
+  const mcpTokens = await deleteUserMcpTokens(req.user.id);
+  res.json({ success: true, data: { ended, mcp_tokens: mcpTokens } });
 });
 
 export default router;

@@ -22,7 +22,7 @@ import {
   addUserRole,
   removeUserRole,
 } from './roles.repo.js';
-import { cancelLostInvites } from './role-invites.service.js';
+import { dropLostAccess } from './lost-access.service.js';
 
 const router = express.Router();
 
@@ -150,7 +150,7 @@ const updateRoleFields = [
           : {}),
       },
     });
-    await cancelLostInvites(req.user);
+    await dropLostAccess(req.user);
 
     res.status(200).json({ success: true, message: 'Role saved', data: updated });
   },
@@ -215,7 +215,7 @@ const changeMember = (adding) => async (req, res) => {
     targetUser: target,
     details: adding ? { added: [role.name], removed: [] } : { added: [], removed: [role.name] },
   });
-  if (!adding) await cancelLostInvites(req.user);
+  if (!adding) await dropLostAccess(req.user);
 
   res.status(200).json({ success: true, message: adding ? `${target.username} added` : `${target.username} removed` });
 };

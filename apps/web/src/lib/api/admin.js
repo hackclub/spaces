@@ -208,6 +208,8 @@ export const rebuildTemplates = (type) => unwrap(api.POST('/admin/templates/rebu
 
 export const listMcpTokens = () => unwrap(api.GET('/admin/mcp-tokens'));
 
+export const listOthersMcpTokens = () => unwrap(api.GET('/admin/mcp-tokens/others'));
+
 /** @param {{ name: string, days: 7 | 30 | 90 }} body */
 export const createMcpToken = (body) => unwrap(api.POST('/admin/mcp-tokens', { body }), "Couldn't create the token.");
 

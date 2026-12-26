@@ -24,7 +24,7 @@
   <ConnectionsSection {user} {refreshUser} />
   <AccountSection {user} {refreshUser} />
   <LimitsSection />
-  <SessionsSection />
+  <SessionsSection {user} />
   <ExtensionsSection {user} {refreshUser} />
   <ThemeSection />
 </div>

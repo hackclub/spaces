@@ -13,6 +13,8 @@
     'role.delete': 'Deleted role',
     'user.beta': 'Changed beta access',
     'user.sign_out': 'Signed out everywhere',
+    'mcp_token.create': 'Created MCP token',
+    'mcp_token.revoke': 'Revoked MCP token',
     'user.stop_spaces': 'Stopped running spaces',
     'user.delete': 'Deleted user',
     'space.delete': 'Deleted space',
@@ -95,7 +97,9 @@
       case 'user.beta':
         return d.to ? 'given' : 'removed';
       case 'user.sign_out':
-        return plural(d.sessions ?? 0, 'device');
+        return joined(plural(d.sessions ?? 0, 'device'), d.mcp_tokens && plural(d.mcp_tokens, 'MCP token'));
+      case 'mcp_token.revoke':
+        return d.names ? d.names.join(', ') : fallback(d);
       case 'user.stop_spaces':
         return d.spaces?.length ? d.spaces.map((id) => `#${id}`).join(', ') : 'none running';
       case 'user.delete':

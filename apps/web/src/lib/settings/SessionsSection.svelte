@@ -4,6 +4,8 @@
   import * as usersApi from '../api/users.js';
   import { formatDate } from '../dates.js';
 
+  let { user = null } = $props();
+
   const LOGIN_METHODS = {
     hackclub: 'Hack Club',
     email: 'an email code',
@@ -49,8 +51,9 @@
     try {
       const data = await usersApi.endOtherSessions();
       sessions = sessions.filter((session) => session.current);
-      sessionsMessage =
-        data.data.ended === 1 ? 'Signed out 1 other session.' : `Signed out ${data.data.ended} other sessions.`;
+      const { ended, mcp_tokens: tokens } = data.data;
+      const revoked = tokens ? ` and revoked ${tokens} MCP token${tokens === 1 ? '' : 's'}` : '';
+      sessionsMessage = `Signed out ${ended} other session${ended === 1 ? '' : 's'}${revoked}.`;
     } catch (err) {
       sessionsError = errorMessage(err, "Couldn't sign out your other sessions.");
     }
@@ -64,6 +67,7 @@
   <div class="section-intro">
     <h2 id="sessions-heading">Sessions</h2>
     <p>Everywhere you're signed in to Spaces. Each sign-in lasts a week. If you don't recognise one, sign it out.</p>
+    {#if user?.is_admin}<p>Signing out everywhere else also revokes your MCP tokens.</p>{/if}
   </div>
 
   <div class="settings-panel">

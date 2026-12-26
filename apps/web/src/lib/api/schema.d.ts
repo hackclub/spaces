@@ -890,7 +890,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** End every session except the current one */
+        /** End every session except the current one, and revoke your MCP tokens */
         post: {
             parameters: {
                 query?: never;
@@ -912,6 +912,8 @@ export interface paths {
                             data: {
                                 /** @description Number of sessions deleted (includes already-expired ones not yet cleaned up). */
                                 ended: number;
+                                /** @description Number of MCP tokens revoked. Only people with an admin role can have any. */
+                                mcp_tokens: number;
                             };
                         };
                     };
@@ -3301,7 +3303,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign someone out on every device */
+        /** Sign someone out on every device and revoke their MCP tokens */
         post: {
             parameters: {
                 query?: never;
@@ -4695,7 +4697,7 @@ export interface paths {
         };
         /**
          * List your own MCP tokens that haven't expired
-         * @description Anyone with at least one admin permission can have MCP tokens. A token acts as its owner, with the owner's permissions at the time of each call.
+         * @description Anyone with at least one admin permission can have MCP tokens. A token acts as its owner, with the owner's permissions at the time of each call. Signing out everywhere else, being signed out by an admin and losing the last admin role all revoke them.
          */
         get: {
             parameters: {
@@ -4792,6 +4794,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/mcp-tokens/others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List other people's MCP tokens that haven't expired */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Their tokens, newest first, without the token values */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                id: number;
+                                name: string;
+                                username: string;
+                                /** Format: date-time */
+                                created_at: string;
+                                /** Format: date-time */
+                                expires_at: string;
+                                /** Format: date-time */
+                                last_used_at: string | null;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/mcp-tokens/{tokenId}": {
         parameters: {
             query?: never;
@@ -4802,7 +4856,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Revoke one of your MCP tokens */
+        /** Revoke one of your MCP tokens, or anyone's as a superadmin */
         delete: {
             parameters: {
                 query?: never;

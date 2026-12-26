@@ -89,7 +89,8 @@
     }),
     signOut: () => ({
       title: `Sign ${user.username} out everywhere?`,
-      message: "They're signed out on every device and have to sign in again. Their running spaces keep running.",
+      message:
+        "They're signed out on every device and have to sign in again, and any MCP tokens they have are revoked. Their running spaces keep running.",
       confirmLabel: 'Sign out everywhere',
       busyLabel: 'Signing out…',
     }),

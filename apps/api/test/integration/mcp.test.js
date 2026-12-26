@@ -80,6 +80,58 @@ describe('the admin MCP', { skip: needsDatabase }, () => {
     assert.equal((await rpc(data.token, 'tools/list')).status, 401);
   });
 
+  test('signing out everywhere ends tokens too, whoever does it', async () => {
+    const { user, cookie } = await staffWith(['spaces.view']);
+    const own = (await mintToken(cookie)).body.data.token;
+    const others = await request('POST', '/users/sessions/sign-out-others', { cookie });
+    assert.deepEqual(others.body.data, { ended: 0, mcp_tokens: 1 });
+    assert.equal((await rpc(own, 'tools/list')).status, 401);
+
+    const admin = await api.signIn(await api.createUser({ is_superadmin: true }));
+    const again = (await mintToken(cookie)).body.data.token;
+    const signedOut = await request('POST', `/admin/users/${user.id}/sign-out`, { cookie: admin });
+    assert.equal(signedOut.body.message, 'Signed out of 1 device and revoked 1 MCP token');
+    assert.equal((await rpc(again, 'tools/list')).status, 401);
+  });
+
+  test('losing the last admin role ends tokens for good, and another admin role keeps them', async () => {
+    const { user, cookie } = await staffWith(['spaces.view']);
+    const first = (await api.pg('user_roles').where('user_id', user.id).first()).role_id;
+    const second = await api.createRole({ permissions: ['logs.view'] });
+    await api.giveRole(user, second);
+    const { token } = (await mintToken(cookie, { name: 'Old laptop', days: 7 })).body.data;
+    const admin = await api.createUser({ is_superadmin: true });
+    const adminCookie = await api.signIn(admin);
+    const setRoles = (roleIds) =>
+      request('PUT', `/admin/users/${user.id}/roles`, { cookie: adminCookie, body: { roleIds } });
+
+    await setRoles([second.id]);
+    assert.equal((await rpc(token, 'tools/list')).status, 200);
+    await setRoles([]);
+    await setRoles([first]);
+    assert.equal((await rpc(token, 'tools/list')).status, 401);
+    const entry = await api.pg('admin_actions').where({ actor_id: admin.id, action: 'mcp_token.revoke' }).first();
+    assert.equal(entry.target_user_id, user.id);
+    assert.deepEqual(entry.details, { names: ['Old laptop'] });
+  });
+
+  test("superadmins see and revoke other people's tokens, and other staff only their own", async () => {
+    const { user, cookie } = await staffWith(['spaces.view']);
+    const { cookie: colleague } = await staffWith(['spaces.view']);
+    const { id, token } = (await mintToken(cookie)).body.data;
+    const admin = await api.signIn(await api.createUser({ is_superadmin: true }));
+
+    assert.equal((await request('GET', '/admin/mcp-tokens/others', { cookie: colleague })).status, 403);
+    assert.equal((await request('DELETE', `/admin/mcp-tokens/${id}`, { cookie: colleague })).status, 404);
+
+    const listed = (await request('GET', '/admin/mcp-tokens/others', { cookie: admin })).body.data;
+    const row = listed.find((item) => item.id === id);
+    assert.equal(row.username, user.username);
+    assert.equal(row.token_hash, undefined);
+    assert.equal((await request('DELETE', `/admin/mcp-tokens/${id}`, { cookie: admin })).status, 200);
+    assert.equal((await rpc(token, 'tools/list')).status, 401);
+  });
+
   test('a token lists the tools and answers with its owner permissions', async () => {
     const { cookie } = await staffWith(['spaces.view']);
     const { token } = (await mintToken(cookie)).body.data;

@@ -3,11 +3,14 @@
   import { apiUrl, errorMessage } from '../api/client.js';
   import { formatDate, formatDateTime } from './helpers.js';
 
+  let { seesEveryone = false } = $props();
+
   /** @type {(7 | 30 | 90)[]} */
   const PERIODS = [7, 30, 90];
   const mcpUrl = new URL(apiUrl('/mcp'), globalThis.location?.origin ?? 'http://localhost').href;
 
   let tokens = $state(null);
+  let others = $state(null);
   let name = $state('');
   /** @type {7 | 30 | 90} */
   let days = $state(30);
@@ -24,9 +27,14 @@
 
   async function load() {
     try {
-      tokens = (await adminApi.listMcpTokens()).data;
+      const [own, rest] = await Promise.all([
+        adminApi.listMcpTokens(),
+        seesEveryone ? adminApi.listOthersMcpTokens() : null,
+      ]);
+      tokens = own.data;
+      others = rest?.data ?? null;
     } catch (err) {
-      error = errorMessage(err, "Couldn't load your tokens.");
+      error = errorMessage(err, "Couldn't load the tokens.");
     }
   }
 
@@ -73,12 +81,34 @@
   }
 </script>
 
+{#snippet tokenList(list)}
+  <ul class="tokens">
+    {#each list as token (token.id)}
+      <li>
+        <span>
+          {token.name}
+          <span class="meta">
+            {#if token.username}{token.username} ·
+            {/if}Created {formatDate(token.created_at)} · expires {formatDate(token.expires_at)} · last used {formatDateTime(
+              token.last_used_at,
+              'never',
+            )}
+          </span>
+        </span>
+        <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => revoke(token)}>
+          {busy === `revoke-${token.id}` ? 'Revoking...' : 'Revoke'}
+        </button>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
 <div class="mcp">
   <h2>MCP access</h2>
   <p class="note">
     Tokens let Claude Code use the Spaces admin MCP as you. Each call has your permissions at that moment and is written
     to the admin log. Answers never include emails, sign-in links or secrets. Anyone with a token can act as you, so
-    keep it private and revoke it when you're done.
+    keep it private and revoke it when you're done. Signing out everywhere else in Settings also revokes your tokens.
   </p>
 
   <form
@@ -123,26 +153,18 @@
   {#if tokens === null}
     <p class="note">Loading...</p>
   {:else if tokens.length}
-    <ul class="tokens">
-      {#each tokens as token (token.id)}
-        <li>
-          <span>
-            {token.name}
-            <span class="meta">
-              Created {formatDate(token.created_at)} · expires {formatDate(token.expires_at)} · last used {formatDateTime(
-                token.last_used_at,
-                'never',
-              )}
-            </span>
-          </span>
-          <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => revoke(token)}>
-            {busy === `revoke-${token.id}` ? 'Revoking...' : 'Revoke'}
-          </button>
-        </li>
-      {/each}
-    </ul>
+    {@render tokenList(tokens)}
   {:else}
     <p class="note">You have no tokens.</p>
+  {/if}
+
+  {#if others}
+    <h3>Other people's tokens</h3>
+    {#if others.length}
+      {@render tokenList(others)}
+    {:else}
+      <p class="note">Nobody else has a token.</p>
+    {/if}
   {/if}
 </div>
 
