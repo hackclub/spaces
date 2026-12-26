@@ -117,15 +117,15 @@ Admin access comes from roles: each role is a list of permissions, and superadmi
 
 Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are in `vercel.json`, in UTC).
 
-| Route                       | When             | What it does                                                                                                                                                             |
-| --------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/api/v1/cron/auto-stop`    | Every 5 minutes  | Stops spaces nobody has used for 30 minutes or that ran for 8 hours, switches off machines still running for a stopped space, deletes expired sessions and sign-in codes |
-| `/api/v1/cron/templates`    | Daily at 04:00   | Rebuilds out-of-date desktop snapshot templates                                                                                                                          |
-| `/api/v1/cron/hackatime`    | Hourly at :20    | Imports coding time per space from Hackatime                                                                                                                             |
-| `/api/v1/cron/slack`        | Every 10 minutes | Finds Slack accounts by email and refreshes Slack names and pictures older than a day                                                                                    |
-| `/api/v1/cron/retention`    | Daily at 04:40   | Deletes logins and space runs after a year, admin log entries after two                                                                                                  |
-| `/api/v1/cron/storage`      | Daily at 05:10   | Records how much storage each space's saved machine takes                                                                                                                |
-| `/api/v1/cron/event-access` | Hourly at :50    | Stops running spaces whose owner no longer has access, such as after an event ends                                                                                       |
+| Route                       | When             | What it does                                                                                                                                                                                                                   |
+| --------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/api/v1/cron/auto-stop`    | Every 5 minutes  | Stops spaces nobody has used for 30 minutes, that stopped reporting their activity for 45 minutes or that ran for 8 hours, switches off machines still running for a stopped space, deletes expired sessions and sign-in codes |
+| `/api/v1/cron/templates`    | Daily at 04:00   | Rebuilds out-of-date desktop snapshot templates                                                                                                                                                                                |
+| `/api/v1/cron/hackatime`    | Hourly at :20    | Imports coding time per space from Hackatime                                                                                                                                                                                   |
+| `/api/v1/cron/slack`        | Every 10 minutes | Finds Slack accounts by email and refreshes Slack names and pictures older than a day                                                                                                                                          |
+| `/api/v1/cron/retention`    | Daily at 04:40   | Deletes logins and space runs after a year, admin log entries after two                                                                                                                                                        |
+| `/api/v1/cron/storage`      | Daily at 05:10   | Records how much storage each space's saved machine takes                                                                                                                                                                      |
+| `/api/v1/cron/event-access` | Hourly at :50    | Stops running spaces whose owner no longer has access, such as after an event ends                                                                                                                                             |
 
 ## Outside services
 

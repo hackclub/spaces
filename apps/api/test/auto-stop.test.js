@@ -69,8 +69,20 @@ test('even a busy space stops at the 8-hour limit', () => {
   assert.equal(reason, 'time-limit');
 });
 
-test('a space that cannot report activity only stops at the time limit', () => {
-  assert.equal(stopReasonFor({ startedAt: startedMinutesAgo(120), sandboxRunning: true, activity: null, now }), null);
+test('a space that stops reporting its activity is stopped 45 minutes after its last sign of use', () => {
+  const reasonFor = (startedAgo, reportedAgo) =>
+    stopReasonFor({
+      startedAt: startedMinutesAgo(startedAgo),
+      sandboxRunning: true,
+      activity: null,
+      lastReportedAt: reportedAgo === null ? null : startedMinutesAgo(reportedAgo),
+      now,
+    });
+  assert.equal(reasonFor(44, null), null);
+  assert.equal(reasonFor(45, null), 'no-report');
+  assert.equal(reasonFor(300, 44), null);
+  assert.equal(reasonFor(300, 45), 'no-report');
+  assert.equal(reasonFor(10, 600), null);
   assert.equal(
     stopReasonFor({ startedAt: startedMinutesAgo(8 * 60 + 1), sandboxRunning: true, activity: null, now }),
     'time-limit',

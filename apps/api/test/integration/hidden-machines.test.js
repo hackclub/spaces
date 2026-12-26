@@ -279,6 +279,33 @@ describe('machines left running', { skip: needsDatabase }, () => {
     assert.equal(listOptions.tags, undefined);
   });
 
+  test('a running space that stopped reporting is stopped, and one that missed a few reports is not', async () => {
+    const user = await api.createUser();
+    const minutesAgo = (minutes) => new Date(Date.now() - minutes * MINUTE);
+    const running = { running: true, started_at: minutesAgo(120) };
+    const silent = await api.createSpace(user, {
+      ...running,
+      sandbox_name: 'silent',
+      last_active_at: minutesAgo(50),
+    });
+    const missed = await api.createSpace(user, {
+      ...running,
+      sandbox_name: 'missed-a-few',
+      last_active_at: minutesAgo(20),
+    });
+    await api.pg('space_runs').insert({ space_id: silent.id, user_id: user.id, type: silent.type });
+    machine('silent');
+    machine('missed-a-few');
+
+    await sweep();
+
+    assert.equal((await spaceRow(silent)).running, false);
+    assert.equal(machines.get('silent').stops, 1);
+    assert.equal((await api.pg('space_runs').where('space_id', silent.id).first()).stop_reason, 'no-report');
+    assert.equal((await spaceRow(missed)).running, true);
+    assert.equal(machines.get('missed-a-few').stops, 0);
+  });
+
   test('a machine staff opened stays on while they use it, and goes off once it is idle or released', async () => {
     const user = await api.createUser();
     const staff = await api.createUser();
