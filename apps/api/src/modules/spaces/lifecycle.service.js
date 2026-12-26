@@ -443,7 +443,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
       syncSpaceGithub(sandbox, { id: reservedId, type: typeLower }, user),
     ]);
 
-    await requireSpaceAccess(user);
+    await requireSpaceAccess(user, { confirmClub: false });
 
     const [newSpace] = await pg('spaces')
       .where('id', reservedId)
@@ -592,7 +592,7 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
       isEditor && setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
     ]);
 
-    await requireSpaceAccess(user);
+    await requireSpaceAccess(user, { confirmClub: false });
 
     const [started] = await pg('spaces')
       .where('id', space.id)

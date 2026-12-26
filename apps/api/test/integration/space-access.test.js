@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { after, before, describe, test } from 'node:test';
-import { airtableRecords, needsDatabase } from '../support/environment.js';
+import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
+import { airtableRecords, clubDirectory, clubsApi, needsDatabase } from '../support/environment.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -93,6 +93,82 @@ describe('who can create and start spaces', { skip: needsDatabase }, () => {
     const start = await request('POST', `/spaces/${space.id}/start`, { cookie });
     assert.equal(start.status, 403);
     assert.equal(start.body.code, 'access_required');
+  });
+
+  describe('someone in a club', () => {
+    const CLUB = 'Rocket Club';
+    let member;
+    let cookie;
+    let space;
+    let requireSpaceAccess;
+
+    const checkedMinutesAgo = (minutes) =>
+      api
+        .pg('user_club_memberships')
+        .where('user_id', member.id)
+        .update({ last_verified_at: new Date(Date.now() - minutes * 60 * 1000) });
+    const start = () => request('POST', `/spaces/${space.id}/start`, { cookie });
+
+    beforeEach(async () => {
+      ({ requireSpaceAccess } = await import('../../src/modules/spaces/access.service.js'));
+      const { getOrCreateClubByName, linkUserToClub } = await import('../../src/modules/clubs/clubs.service.js');
+      member = await api.createUser({ hackclub_verification_status: null });
+      const club = await getOrCreateClubByName(CLUB);
+      await linkUserToClub(member.id, club.id, 'member', 'member_lookup');
+      clubDirectory.set(member.email.toLowerCase(), { role: 'member', club: CLUB });
+      space = await api.createSpace(member);
+      cookie = await api.signIn(member);
+      clubsApi.lookups = 0;
+    });
+
+    afterEach(() => {
+      clubsApi.down = false;
+      clubsApi.answerAfter = null;
+      clubDirectory.delete(member.email.toLowerCase());
+    });
+
+    test('cannot create or start spaces once the club removes them', async () => {
+      await checkedMinutesAgo(60);
+      clubDirectory.delete(member.email.toLowerCase());
+
+      const refused = await start();
+      assert.equal(refused.status, 403);
+      assert.equal(refused.body.code, 'access_required');
+      assert.equal((await create(cookie)).status, 403);
+      assert.equal((await access(cookie)).ok, false);
+    });
+
+    test('is not looked up again within 10 minutes', async () => {
+      await checkedMinutesAgo(5);
+      assert.equal((await requireSpaceAccess(member)).via, 'club');
+      assert.equal(clubsApi.lookups, 0);
+
+      await checkedMinutesAgo(15);
+      assert.equal((await requireSpaceAccess(member)).via, 'club');
+      assert.equal((await requireSpaceAccess(member)).via, 'club');
+      assert.equal(clubsApi.lookups, 1);
+    });
+
+    test('keeps access while the Clubs API is down', async () => {
+      await checkedMinutesAgo(60);
+      clubsApi.down = true;
+      assert.equal((await requireSpaceAccess(member)).via, 'club');
+      assert.equal(clubsApi.lookups, 1);
+    });
+
+    test('is not kept waiting by a slow Clubs API', async () => {
+      const { confirmMembership } = await import('../../src/modules/clubs/clubs.service.js');
+      await checkedMinutesAgo(60);
+      let answer = () => {};
+      clubsApi.answerAfter = new Promise((resolve) => {
+        answer = () => resolve(null);
+      });
+      try {
+        assert.equal((await confirmMembership(member.id, { waitMs: 50 })).club_name, CLUB);
+      } finally {
+        answer();
+      }
+    });
   });
 
   test('ending an event from the admin panel records when it ended', async () => {

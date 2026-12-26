@@ -101,13 +101,15 @@ const localOnlyFetch = (realFetch) => (input, init) => {
 };
 
 export const clubDirectory = new Map();
-export const clubsApi = { down: false };
+export const clubsApi = { down: false, lookups: 0, answerAfter: null };
 
 const directoryEntry = (email) => clubDirectory.get(String(email).toLowerCase()) ?? null;
 
 const fakeClubsApi = {
   fetchClubByName: async (clubName) => ({ club_name: clubName }),
   checkLeaderStatus: async (email) => {
+    clubsApi.lookups++;
+    await clubsApi.answerAfter;
     if (clubsApi.down) return { isLeader: false, clubName: null, failed: true };
     const entry = directoryEntry(email);
     return entry?.role === 'leader' ? { isLeader: true, clubName: entry.club } : { isLeader: false, clubName: null };

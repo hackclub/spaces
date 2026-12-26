@@ -1,5 +1,5 @@
 import { ensureHackclubVerified, isVerifiedStatus } from '../users/users.service.js';
-import { getUserPrimaryMembership } from '../clubs/clubs.service.js';
+import { confirmMembership, getUserPrimaryMembership } from '../clubs/clubs.service.js';
 import { hasPermission } from '../roles/permissions.service.js';
 import { eventAccessFor } from '../events/events.service.js';
 import { Forbidden } from '../../lib/errors.js';
@@ -18,9 +18,10 @@ const eventsOf = (userId) =>
     return { current: null, lastEnded: null };
   });
 
-export const spaceAccess = async (user, { live = false } = {}) => {
+export const spaceAccess = async (user, { live = false, confirmClub = false } = {}) => {
   if (await hasPermission(user, 'spaces.skip_verification')) return { ok: true, via: 'perk' };
-  if (await getUserPrimaryMembership(user.id)) return { ok: true, via: 'club' };
+  if (await (confirmClub ? confirmMembership(user.id) : getUserPrimaryMembership(user.id)))
+    return { ok: true, via: 'club' };
 
   const events = await eventsOf(user.id);
   if (events.current) return { ok: true, via: 'event', event: events.current };
@@ -36,8 +37,8 @@ export const spaceAccess = async (user, { live = false } = {}) => {
   };
 };
 
-export const requireSpaceAccess = async (user) => {
-  const access = await spaceAccess(user, { live: true });
+export const requireSpaceAccess = async (user, { confirmClub = true } = {}) => {
+  const access = await spaceAccess(user, { live: true, confirmClub });
   if (access.ok) return access;
   throw new Forbidden(ACCESS_MESSAGES[access.reason], {
     code: 'access_required',

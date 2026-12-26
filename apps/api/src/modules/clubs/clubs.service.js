@@ -16,6 +16,8 @@ export {
 import { logger } from '../../lib/logger.js';
 
 const LEADER_RECHECK_MS = 10 * 60 * 1000;
+const START_RECHECK_MS = 10 * 60 * 1000;
+const START_RECHECK_WAIT_MS = 3000;
 
 export async function getOrCreateClubByName(clubName) {
   if (!clubName) {
@@ -192,6 +194,23 @@ export async function syncClubMembership(userId) {
   }
 
   return { failed: false };
+}
+
+export async function confirmMembership(userId, { waitMs = START_RECHECK_WAIT_MS } = {}) {
+  const membership = await getUserPrimaryMembership(userId);
+  if (!membership || isFresh(membership, START_RECHECK_MS)) return membership;
+
+  const sync = syncClubMembership(userId).catch((err) => {
+    logger.error(`Failed to confirm the club of user ${userId}`, { err });
+    return { failed: true };
+  });
+  let timer;
+  const deadline = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ failed: true }), waitMs);
+  });
+  const { failed } = await Promise.race([sync, deadline]).finally(() => clearTimeout(timer));
+
+  return failed ? membership : getUserPrimaryMembership(userId);
 }
 
 export async function refreshMembershipIfStale(userId, maxAgeHours = 24) {
