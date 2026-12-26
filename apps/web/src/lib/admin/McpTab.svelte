@@ -14,6 +14,7 @@
   let name = $state('');
   /** @type {7 | 30 | 90} */
   let days = $state(30);
+  let access = $state('read');
   let busy = $state('');
   let error = $state('');
   let created = $state(null);
@@ -47,8 +48,9 @@
     error = '';
     copied = '';
     try {
-      created = (await adminApi.createMcpToken({ name: name.trim(), days })).data;
+      created = (await adminApi.createMcpToken({ name: name.trim(), days, read_only: access === 'read' })).data;
       name = '';
+      access = 'read';
       await load();
     } catch (err) {
       error = errorMessage(err, "Couldn't create the token.");
@@ -89,10 +91,9 @@
           {token.name}
           <span class="meta">
             {#if token.username}{token.username} ·
-            {/if}Created {formatDate(token.created_at)} · expires {formatDate(token.expires_at)} · last used {formatDateTime(
-              token.last_used_at,
-              'never',
-            )}
+            {/if}{token.read_only ? 'Read-only' : 'Full powers'} · created {formatDate(token.created_at)} · expires {formatDate(
+              token.expires_at,
+            )} · last used {formatDateTime(token.last_used_at, 'never')}
           </span>
         </span>
         <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => revoke(token)}>
@@ -124,10 +125,22 @@
         <option value={period}>{period} days</option>
       {/each}
     </select>
+    <select bind:value={access} aria-label="What it can do" aria-describedby="mcp-access-note">
+      <option value="read">Read-only</option>
+      <option value="full">Full powers</option>
+    </select>
     <button class="btn btn-primary" type="submit" disabled={busy !== '' || !name.trim()}>
       {busy === 'create' ? 'Creating...' : 'Create token'}
     </button>
   </form>
+  <p class="note" id="mcp-access-note">
+    {#if access === 'read'}
+      It can look things up, including files in spaces, but it can't lock, stop, open or change anything.
+    {:else}
+      It can do everything you can. Files in spaces can contain text written to trick an AI into using these powers, so
+      only choose this when you need it, and check what Claude does.
+    {/if}
+  </p>
   {#if error}<p class="result error" role="alert">{error}</p>{/if}
 
   {#if created}

@@ -2921,10 +2921,11 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, name, created_at, expires_at, last_used_at]
+                      required: [id, name, read_only, created_at, expires_at, last_used_at]
                       properties:
                         id: { type: integer }
                         name: { type: string }
+                        read_only: { type: boolean }
                         created_at: { type: string, format: date-time }
                         expires_at: { type: string, format: date-time }
                         last_used_at: { type: [string, 'null'], format: date-time }
@@ -2945,6 +2946,10 @@ paths:
               properties:
                 name: { type: string, maxLength: 100 }
                 days: { type: integer, enum: [7, 30, 90], default: 30 }
+                read_only:
+                  type: boolean
+                  default: true
+                  description: A read-only token only gets the tools that look things up, plus release_space. Tokens made before this existed have full powers.
       responses:
         '201':
           description: The new token, shown once
@@ -2960,10 +2965,11 @@ paths:
                     type: string
                   data:
                     type: object
-                    required: [id, name, created_at, expires_at, last_used_at, token]
+                    required: [id, name, read_only, created_at, expires_at, last_used_at, token]
                     properties:
                       id: { type: integer }
                       name: { type: string }
+                      read_only: { type: boolean }
                       created_at: { type: string, format: date-time }
                       expires_at: { type: string, format: date-time }
                       last_used_at: { type: [string, 'null'], format: date-time }
@@ -2991,10 +2997,11 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, name, username, created_at, expires_at, last_used_at]
+                      required: [id, name, read_only, username, created_at, expires_at, last_used_at]
                       properties:
                         id: { type: integer }
                         name: { type: string }
+                        read_only: { type: boolean }
                         username: { type: string }
                         created_at: { type: string, format: date-time }
                         expires_at: { type: string, format: date-time }
@@ -3457,7 +3464,7 @@ paths:
     post:
       tags: [MCP]
       summary: The Spaces admin MCP server (Streamable HTTP, stateless, JSON answers)
-      description: Send JSON-RPC MCP messages with an MCP token from the admin panel. Each tool calls one admin route as the token's owner, so it needs the same permission, and every call is written to the admin log as mcp.<tool>. Answers never include emails, sign-in links or secrets.
+      description: Send JSON-RPC MCP messages with an MCP token from the admin panel. Each tool calls one admin route as the token's owner, so it needs the same permission, and every call is written to the admin log as mcp.<tool>. Answers never include emails, sign-in links or secrets, and answers that can hold text from people who use Spaces are marked as untrusted. A read-only token isn't offered the tools that change something.
       security:
         - mcpToken: []
       responses:

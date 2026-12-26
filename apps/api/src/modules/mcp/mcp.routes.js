@@ -6,8 +6,8 @@ import { buildMcpServer } from './mcp.server.js';
 const router = express.Router();
 
 router.post('/', async (req, res) => {
-  const { user } = await mcpTokenUser(req.get('authorization'));
-  const server = buildMcpServer(user);
+  const { user, readOnly } = await mcpTokenUser(req.get('authorization'));
+  const server = buildMcpServer(user, { readOnly });
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => {
     transport.close().catch(() => {});

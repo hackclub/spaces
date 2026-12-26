@@ -212,7 +212,7 @@ export const listMcpTokens = () => unwrap(api.GET('/admin/mcp-tokens'));
 
 export const listOthersMcpTokens = () => unwrap(api.GET('/admin/mcp-tokens/others'));
 
-/** @param {{ name: string, days: 7 | 30 | 90 }} body */
+/** @param {{ name: string, days: 7 | 30 | 90, read_only: boolean }} body */
 export const createMcpToken = (body) => unwrap(api.POST('/admin/mcp-tokens', { body }), "Couldn't create the token.");
 
 /** @param {number} tokenId */

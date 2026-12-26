@@ -24,6 +24,7 @@ const newToken = z.object({
     .number()
     .refine((days) => MCP_TOKEN_DAYS.includes(days), `Choose ${MCP_TOKEN_DAYS.join(', ')} days`)
     .default(30),
+  read_only: z.boolean('Choose whether the token is read-only').default(true),
 });
 
 router.get('/', requireStaff, async (req, res) => {
@@ -37,7 +38,7 @@ router.get('/others', requireSuperadmin, async (req, res) => {
 router.post('/', requireStaff, validate({ body: newToken }), async (req, res) => {
   const created = await createMcpToken(req.user, req.body);
   await logAdminAction(req.user, 'mcp_token.create', {
-    details: { id: created.id, name: created.name, expires_at: created.expires_at },
+    details: { id: created.id, name: created.name, read_only: created.read_only, expires_at: created.expires_at },
   });
   res.status(201).json({
     success: true,

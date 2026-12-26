@@ -101,6 +101,8 @@
         return joined(plural(d.sessions ?? 0, 'device'), d.mcp_tokens && plural(d.mcp_tokens, 'MCP token'));
       case 'sign_in_emails.nearly_used':
         return `${d.used} of ${d.limit} sent that hour`;
+      case 'mcp_token.create':
+        return joined(d.name, d.read_only === true && 'read-only', d.read_only === false && 'full powers');
       case 'mcp_token.revoke':
         return d.names ? d.names.join(', ') : fallback(d);
       case 'user.stop_spaces':

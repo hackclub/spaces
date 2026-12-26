@@ -4774,6 +4774,7 @@ export interface paths {
                             data: {
                                 id: number;
                                 name: string;
+                                read_only: boolean;
                                 /** Format: date-time */
                                 created_at: string;
                                 /** Format: date-time */
@@ -4809,6 +4810,11 @@ export interface paths {
                          * @enum {integer}
                          */
                         days?: 7 | 30 | 90;
+                        /**
+                         * @description A read-only token only gets the tools that look things up, plus release_space. Tokens made before this existed have full powers.
+                         * @default true
+                         */
+                        read_only?: boolean;
                     };
                 };
             };
@@ -4826,6 +4832,7 @@ export interface paths {
                             data: {
                                 id: number;
                                 name: string;
+                                read_only: boolean;
                                 /** Format: date-time */
                                 created_at: string;
                                 /** Format: date-time */
@@ -4877,6 +4884,7 @@ export interface paths {
                             data: {
                                 id: number;
                                 name: string;
+                                read_only: boolean;
                                 username: string;
                                 /** Format: date-time */
                                 created_at: string;
@@ -5839,7 +5847,7 @@ export interface paths {
         put?: never;
         /**
          * The Spaces admin MCP server (Streamable HTTP, stateless, JSON answers)
-         * @description Send JSON-RPC MCP messages with an MCP token from the admin panel. Each tool calls one admin route as the token's owner, so it needs the same permission, and every call is written to the admin log as mcp.<tool>. Answers never include emails, sign-in links or secrets.
+         * @description Send JSON-RPC MCP messages with an MCP token from the admin panel. Each tool calls one admin route as the token's owner, so it needs the same permission, and every call is written to the admin log as mcp.<tool>. Answers never include emails, sign-in links or secrets, and answers that can hold text from people who use Spaces are marked as untrusted. A read-only token isn't offered the tools that change something.
          */
         post: {
             parameters: {

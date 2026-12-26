@@ -15,7 +15,7 @@ export const MAX_MCP_TOKENS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TOUCH_EVERY_MS = 5 * 60 * 1000;
 
-export const createMcpToken = async (user, { name, days }) => {
+export const createMcpToken = async (user, { name, days, read_only: readOnly }) => {
   await deleteExpiredMcpTokens(user.id);
   if ((await countMcpTokens(user.id)) >= MAX_MCP_TOKENS) {
     throw new BadRequest(`You can have up to ${MAX_MCP_TOKENS} MCP tokens. Revoke one first.`);
@@ -25,6 +25,7 @@ export const createMcpToken = async (user, { name, days }) => {
   const row = await insertMcpToken({
     user_id: user.id,
     name,
+    read_only: readOnly,
     token_hash: hashToken(token),
     expires_at: new Date(Date.now() + days * DAY_MS),
   });
@@ -48,9 +49,9 @@ export const mcpTokenUser = async (header) => {
     throw new Unauthorized('This MCP token is not valid. It may have expired or been revoked.');
   }
 
-  const { mcp_token_id: tokenId, mcp_token_last_used_at: lastUsed, ...user } = found;
+  const { mcp_token_id: tokenId, mcp_token_read_only: readOnly, mcp_token_last_used_at: lastUsed, ...user } = found;
   if (!lastUsed || Date.now() - new Date(lastUsed).getTime() > TOUCH_EVERY_MS) {
     await touchMcpToken(tokenId);
   }
-  return { user, tokenId };
+  return { user, tokenId, readOnly };
 };
