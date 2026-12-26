@@ -51,6 +51,49 @@ describe('limits on guessing codes', { skip: needsDatabase }, () => {
     assert.ok(!tried.slice(0, 5).includes(429));
   });
 
+  test("wrong codes from one network don't lock the account's owner out on another", async () => {
+    await api.createUser({ email: 'victim@example.com', username: 'victim' });
+    const from = (network) => () =>
+      request('POST', '/users/login', {
+        headers: { 'x-forwarded-for': network },
+        body: { identifier: 'victim@example.com', verificationCode: '123456' },
+      });
+    assert.equal((await statuses(6, from('203.0.113.7'))).at(-1), 429);
+    assert.notEqual((await from('198.51.100.9')()).status, 429);
+  });
+
+  describe('during an event', () => {
+    let event;
+    const sendFrom = (network) => (i) =>
+      request('POST', '/users/send', {
+        headers: { 'x-forwarded-for': network },
+        body: { identifier: `person${i}-${network}@example.com`, event: event.code },
+      });
+
+    before(async () => {
+      const cookie = await api.signIn(await api.createUser({ is_superadmin: true }));
+      const body = { name: 'Workshop', status: 'Active', maxPeople: 10 };
+      event = (await request('POST', '/admin/events', { cookie, body })).body.data;
+    });
+
+    test("one network can't use up what the whole event may send", async () => {
+      const loop = await statuses(27, sendFrom('203.0.113.7'));
+      assert.equal(loop.filter((status) => status === 200).length, 25);
+      assert.equal((await sendFrom('198.51.100.9')(0)).status, 200);
+    });
+
+    test('events leave some sign-in emails for everyone else', async () => {
+      const resetAt = new Date(Date.now() + 60 * 60 * 1000);
+      await api.pg('rate_limits').insert([
+        { key: 'send-code-global:global', hits: 240, reset_at: resetAt },
+        { key: 'send-code-events:global', hits: 240, reset_at: resetAt },
+      ]);
+      assert.equal((await sendFrom('203.0.113.7')(50)).status, 429);
+      const outside = await request('POST', '/users/send', { body: { identifier: 'someone-else@example.com' } });
+      assert.equal(outside.status, 200);
+    });
+  });
+
   test('a request that makes no sense is refused without using up tries', async () => {
     const tried = await statuses(8, () =>
       request('POST', '/users/login', { body: { identifier: 'target', verificationCode: 'nope' } }),

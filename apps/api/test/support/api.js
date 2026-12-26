@@ -100,5 +100,5 @@ export const startApi = async () => {
     await pg.destroy();
   };
 
-  return { request, stop };
+  return { request, stop, baseUrl };
 };

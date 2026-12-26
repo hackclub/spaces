@@ -5,17 +5,18 @@ import { TooManyRequests } from '../errors.js';
 export const SEND_CODE_WINDOW_MS = 60 * 60 * 1000;
 export const SEND_CODE_PER_IP = 20;
 export const SEND_CODE_GLOBAL = 300;
+export const SEND_CODE_EVENTS = 240;
 export const ACCOUNT_WINDOW_MS = 15 * 60 * 1000;
 export const ACCOUNT_FAILURES_PER_IP = 30;
 export const AUTH_ATTEMPTS_PER_EMAIL = 5;
 export const OAUTH_LOGIN_WINDOW_MS = 15 * 60 * 1000;
-export const OAUTH_LOGIN_PER_IP = 30;
+export const OAUTH_LOGIN_PER_IP = 100;
 
 export const ipKey = (req) => `ip:${ipKeyGenerator(req.ip)}`;
 
 export const requesterKey = (req) => (req.user?.id ? `user:${req.user.id}` : ipKey(req));
 
-const typedKey = (field) => (req) => `email:${req.body[field].trim().toLowerCase()}`;
+const typedKey = (field) => (req) => `email:${req.body[field].trim().toLowerCase()}:${ipKey(req)}`;
 
 /**
  * @param {{ name: string, windowMs: number, max: number | ((req: any) => number | Promise<number>), message?: string, key?: (req: any) => string, handler?: (req: any, res: any, next: any) => void } & Record<string, any>} options
@@ -49,7 +50,7 @@ export const SEND_CODE_IP = {
     'Too many verification codes were requested from your network. Please try again in an hour, or continue with HCA.',
 };
 
-export const sendCodeGlobalLimiter = limiter({
+export const SEND_CODE_TOTAL = {
   name: 'send-code-global',
   windowMs: SEND_CODE_WINDOW_MS,
   max: SEND_CODE_GLOBAL,
@@ -58,7 +59,9 @@ export const sendCodeGlobalLimiter = limiter({
   standardHeaders: false,
   message:
     "We're sending a lot of verification codes right now. Please try again in a little while, or continue with HCA.",
-});
+};
+
+export const sendCodeGlobalLimiter = limiter(SEND_CODE_TOTAL);
 
 /** @param {'email' | 'identifier'} field */
 export const authLimiter = (field) =>
@@ -88,8 +91,13 @@ export const usernameCheckLimiter = limiter({
   message: 'Too many username checks. Please wait a few minutes and try again.',
 });
 
+const OAUTH_LOGIN_NAME = 'oauth-login-ip';
+const oauthLogins = postgresStore(`${OAUTH_LOGIN_NAME}:`);
+
+export const forgetOauthLogin = (req) => oauthLogins.decrement(ipKey(req));
+
 export const oauthLoginLimiter = limiter({
-  name: 'oauth-login-ip',
+  name: OAUTH_LOGIN_NAME,
   windowMs: OAUTH_LOGIN_WINDOW_MS,
   max: OAUTH_LOGIN_PER_IP,
   handler: (req, res) => {

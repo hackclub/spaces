@@ -1,7 +1,7 @@
 import express from 'express';
 import { requireAuth, getRequestUser } from '../auth/auth.middleware.js';
 import { createSession, setSessionCookie } from '../sessions/sessions.service.js';
-import { oauthLoginLimiter } from '../../lib/http/rate-limit.js';
+import { forgetOauthLogin, oauthLoginLimiter } from '../../lib/http/rate-limit.js';
 import { normalizeEmail } from '../../lib/validation.js';
 import { BadGateway, BadRequest } from '../../lib/errors.js';
 import {
@@ -111,6 +111,10 @@ router.get(['/hackclub/callback', '/callback'], async (req, res) => {
     await syncClubMembership(result.user.id).catch((err) =>
       logger.error(`Failed to check the club of user ${result.user.id}`, { err }),
     );
+
+    if (stateRow.mode === 'login') {
+      await forgetOauthLogin(req).catch((err) => logger.error('Failed to lower a sign-in count', { err }));
+    }
 
     if (!result.hasSession) {
       setSessionCookie(res, await createSession(result.user.id, 'hackclub', req), { sameSite: 'lax' });
