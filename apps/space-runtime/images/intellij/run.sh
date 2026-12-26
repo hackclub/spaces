@@ -24,7 +24,7 @@ while true; do
   else
     grep -qxF "$PLUGIN" "$DISABLED" 2>/dev/null || echo "$PLUGIN" >> "$DISABLED"
   fi
-  rm -f "$CONFIG/.lock" "$HOME/.cache/JetBrains/$DATA/.port"
+  rm -f "$CONFIG/.lock" "$HOME/.cache/JetBrains/$DATA/.port" "$HOME/.cache/JetBrains/$DATA"/projects/*/external_build_system/project.dat
   "$APP/bin/idea" >/tmp/idea.log 2>&1
   while pgrep -f "^$APP/" >/dev/null; do sleep 2; done
   sleep 1

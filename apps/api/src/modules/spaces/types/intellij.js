@@ -55,7 +55,7 @@ export default withDesktopImage(
       selkiesBaseVersion(),
     ],
     build: {
-      tag: `spaces-intellij:${IDEA_VERSION}-1`,
+      tag: `spaces-intellij:${IDEA_VERSION}-2`,
       dockerfile: renderImageFile(image('Dockerfile'), {
         values: {
           BASE_IMAGE: SELKIES_IMAGE,
