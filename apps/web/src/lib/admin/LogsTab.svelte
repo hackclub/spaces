@@ -15,6 +15,7 @@
     'user.sign_out': 'Signed out everywhere',
     'mcp_token.create': 'Created MCP token',
     'mcp_token.revoke': 'Revoked MCP token',
+    'sign_in_emails.nearly_used': 'Sign-in emails nearly used up',
     'user.stop_spaces': 'Stopped running spaces',
     'user.delete': 'Deleted user',
     'space.delete': 'Deleted space',
@@ -98,6 +99,8 @@
         return d.to ? 'given' : 'removed';
       case 'user.sign_out':
         return joined(plural(d.sessions ?? 0, 'device'), d.mcp_tokens && plural(d.mcp_tokens, 'MCP token'));
+      case 'sign_in_emails.nearly_used':
+        return `${d.used} of ${d.limit} sent that hour`;
       case 'mcp_token.revoke':
         return d.names ? d.names.join(', ') : fallback(d);
       case 'user.stop_spaces':

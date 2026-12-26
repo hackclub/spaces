@@ -2316,6 +2316,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/sign-in-emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many of this hour's sign-in emails are used
+         * @description All sign-in and event codes share one hourly allowance. `nearly_used` turns true at 80%, which also writes one entry to the admin log.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Emails used and allowed in the current hour */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                used: number;
+                                limit: number;
+                                /**
+                                 * Format: date-time
+                                 * @description When the count starts over; null when nothing was sent this hour
+                                 */
+                                resets_at: string | null;
+                                nearly_used: boolean;
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/analytics": {
         parameters: {
             query?: never;

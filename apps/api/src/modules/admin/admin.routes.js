@@ -47,6 +47,7 @@ import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-lo
 import { pseudonymizeAuditTrail } from './retention.service.js';
 import { maskEmail } from '../../lib/validation.js';
 import { deleteUserMcpTokens } from '../mcp/mcp-tokens.repo.js';
+import { signInEmailUse } from '../auth/sign-in-emails.service.js';
 import { BadGateway, BadRequest, Conflict, Forbidden, NotFound } from '../../lib/errors.js';
 import { validate, validateInput, idParam } from '../../lib/http/validate.js';
 import { z, emailField, integerId, flag } from '../../lib/schemas.js';
@@ -108,6 +109,10 @@ const findTarget = async (req) => {
   }
   return target;
 };
+
+router.get('/sign-in-emails', requireStaff, async (req, res) => {
+  res.status(200).json({ success: true, data: await signInEmailUse() });
+});
 
 read('/analytics')(requirePermission('stats.view'), async (req, res) => {
   const { userCount, spaceCount, activeSpaces, inactiveSpaces } = await countSpacesOverview(

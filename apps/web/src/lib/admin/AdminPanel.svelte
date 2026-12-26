@@ -25,6 +25,7 @@
     inactiveSpaces: 0,
     inactiveDays: 90,
   });
+  let signInEmails = $state(null);
   let sandboxStats = $state(null);
   let users = $state([]);
   let spaces = $state([]);
@@ -226,10 +227,19 @@
   });
 
   function loadData() {
+    if (TABS.length > 0) loadSignInEmails();
     if (can('stats.view')) loadAnalytics();
     if (can('sandbox.view')) loadSandboxStats();
     if (can('users.view')) loadUsers();
     if (can('spaces.view')) loadSpaces();
+  }
+
+  async function loadSignInEmails() {
+    try {
+      signInEmails = (await adminApi.getSignInEmails()).data;
+    } catch (err) {
+      console.error('Failed to load sign-in email use:', err);
+    }
   }
 
   async function loadAnalytics() {
@@ -303,12 +313,29 @@
   </header>
 
   {#if me?.viewing_as}
-    <div class="view-as-banner" role="status">
+    <div class="banner" role="status">
       <span>
         You're seeing the panel as <strong>{me.viewing_as.map((role) => role.name).join(', ')}</strong>. Anything you do
         here is real and logged as you, with only this role's permissions.
       </span>
       <button class="btn btn-secondary" onclick={stopViewing}>Stop and go back to superadmin</button>
+    </div>
+  {/if}
+
+  {#if signInEmails?.nearly_used}
+    <div class="banner" role="status">
+      <span>
+        <strong>
+          {signInEmails.used >= signInEmails.limit
+            ? 'Sign-in emails are used up.'
+            : 'Sign-in emails are nearly used up.'}
+        </strong>
+        {signInEmails.used} of {signInEmails.limit} were sent this hour. At {signInEmails.limit}, nobody can get a code
+        by email until {new Date(signInEmails.resets_at).toLocaleTimeString(undefined, {
+          hour: 'numeric',
+          minute: '2-digit',
+        })}. Signing in with HCA still works.
+      </span>
     </div>
   {/if}
 
@@ -580,7 +607,7 @@
     }
   }
 
-  .view-as-banner {
+  .banner {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

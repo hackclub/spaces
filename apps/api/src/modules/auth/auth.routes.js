@@ -1,5 +1,6 @@
 import express from 'express';
 import { sendEmail } from './verification.service.js';
+import { warnWhenNearlyUsed } from './sign-in-emails.service.js';
 import {
   USE_HACK_CLUB,
   accountData,
@@ -114,6 +115,7 @@ router.post(
   eventSendLimiter,
   sendCodeGlobalLimiter,
   async (req, res) => {
+    await warnWhenNearlyUsed(req.rateLimit);
     const target = await resolveIdentifier(req.body.identifier);
     await requireEmailSignIn(target.user ?? (await findUserByEmail(target.email)));
     const result = await sendEmail(target.email);

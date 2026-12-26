@@ -11,6 +11,8 @@ const FALLBACK = 'Something went wrong.';
 const userPath = (userId) => ({ params: { path: { userId } } });
 const rolePath = (roleId) => ({ params: { path: { roleId } } });
 
+export const getSignInEmails = () => unwrap(api.GET('/admin/sign-in-emails'));
+
 export const getAnalytics = () => unwrap(api.GET('/admin/analytics'));
 
 export const getSandboxStats = () => unwrap(api.GET('/admin/sandbox-stats'));

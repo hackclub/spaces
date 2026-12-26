@@ -1373,6 +1373,37 @@ paths:
                       $ref: '#/components/schemas/OAuthGithubRepo'
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /admin/sign-in-emails:
+    get:
+      tags: [Admin]
+      summary: How many of this hour's sign-in emails are used
+      description: All sign-in and event codes share one hourly allowance. `nearly_used` turns true at 80%, which also writes one entry to the admin log.
+      x-permission: any admin permission
+      responses:
+        '200':
+          description: Emails used and allowed in the current hour
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [used, limit, resets_at, nearly_used]
+                    properties:
+                      used: { type: integer, minimum: 0 }
+                      limit: { type: integer }
+                      resets_at:
+                        type: [string, 'null']
+                        format: date-time
+                        description: When the count starts over; null when nothing was sent this hour
+                      nearly_used: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /admin/analytics:
     get:
       tags: [Admin]

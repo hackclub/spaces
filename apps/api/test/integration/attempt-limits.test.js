@@ -62,6 +62,33 @@ describe('limits on guessing codes', { skip: needsDatabase }, () => {
     assert.notEqual((await from('198.51.100.9')()).status, 429);
   });
 
+  test('staff are told once an hour when sign-in emails are nearly used up', async () => {
+    const staff = await api.createUser();
+    await api.giveRole(staff, await api.createRole({ permissions: ['stats.view'] }));
+    const cookie = await api.signIn(staff);
+    const use = async () => (await request('GET', '/admin/sign-in-emails', { cookie })).body.data;
+    const logged = () => api.pg('admin_actions').where('action', 'sign_in_emails.nearly_used');
+    const send = (i) => request('POST', '/users/send', { body: { identifier: `busy${i}@example.com` } });
+
+    assert.deepEqual(await use(), { used: 0, limit: 300, resets_at: null, nearly_used: false });
+    await api
+      .pg('rate_limits')
+      .insert({ key: 'send-code-global:global', hits: 238, reset_at: new Date(Date.now() + 30 * 60 * 1000) });
+    await send(1);
+    assert.equal((await use()).nearly_used, false);
+    assert.equal((await logged()).length, 0);
+    await send(2);
+    await send(3);
+    const now = await use();
+    assert.deepEqual([now.used, now.nearly_used], [241, true]);
+    const entries = await logged();
+    assert.equal(entries.length, 1);
+    assert.deepEqual(entries[0].details, { used: 240, limit: 300 });
+
+    const plain = await api.signIn(await api.createUser());
+    assert.equal((await request('GET', '/admin/sign-in-emails', { cookie: plain })).status, 403);
+  });
+
   describe('during an event', () => {
     let event;
     const sendFrom = (network) => (i) =>
