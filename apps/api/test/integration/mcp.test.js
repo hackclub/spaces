@@ -137,7 +137,13 @@ describe('the admin MCP', { skip: needsDatabase }, () => {
       name,
       runCommand: async (command) => {
         commands.push({ name, command });
-        return { exitCode: 0, stdout: async () => 'hello from the space\n', stderr: async () => '' };
+        const logs = (async function* () {
+          yield { stream: 'stdout', data: 'hello from the space\n' };
+        })();
+        return {
+          logs: () => Object.assign(logs, { close: () => {} }),
+          wait: async () => ({ exitCode: 0 }),
+        };
       },
     });
 

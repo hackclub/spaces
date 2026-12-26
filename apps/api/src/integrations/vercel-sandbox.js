@@ -1054,10 +1054,37 @@ export const desktopDriveFiles = async (driveName) => (await Drive.get({ ...cred
 const COMMAND_OUTPUT_LIMIT = 16 * 1024;
 const lastPart = (text) => (text.length > COMMAND_OUTPUT_LIMIT ? text.slice(-COMMAND_OUTPUT_LIMIT) : text);
 
+const COMMAND_READ_LIMIT = 10 * 1024 * 1024;
+const COMMAND_GRACE_MS = 10 * 1000;
+const KILLED_EXIT_CODE = 137;
+
+const readCommand = async (running, output, signal) => {
+  const logs = running.logs({ signal });
+  let read = 0;
+  try {
+    for await (const { stream, data } of logs) {
+      read += data.length;
+      output[stream] = lastPart(output[stream] + data);
+      if (read > COMMAND_READ_LIMIT) return { stopped: 'The command printed more than 10 MB, so it was stopped.' };
+    }
+  } finally {
+    logs.close();
+  }
+  return { exitCode: (await running.wait({ signal })).exitCode };
+};
+
 export const runInSpace = async (sandbox, command, { sudo = false, timeoutMs = MINUTE } = {}) => {
-  const result = await sandbox.runCommand({ cmd: 'bash', args: ['-c', command], sudo, timeoutMs });
-  const [stdout, stderr] = await Promise.all([result.stdout().catch(() => ''), result.stderr().catch(() => '')]);
-  return { exitCode: result.exitCode, stdout: lastPart(stdout), stderr: lastPart(stderr) };
+  const running = await sandbox.runCommand({ cmd: 'bash', args: ['-c', command], sudo, timeoutMs, detached: true });
+  const signal = AbortSignal.timeout(timeoutMs + COMMAND_GRACE_MS);
+  const output = { stdout: '', stderr: '' };
+  const { exitCode, stopped } = await readCommand(running, output, signal).catch((err) => {
+    if (!signal.aborted) throw err;
+    return { exitCode: undefined, stopped: 'The command passed its time limit, so it was stopped.' };
+  });
+  if (!stopped) return { exitCode, ...output };
+
+  await running.kill('SIGKILL').catch(() => {});
+  return { exitCode: KILLED_EXIT_CODE, stdout: output.stdout, stderr: lastPart(`${output.stderr}\n${stopped}`.trim()) };
 };
 
 const MOVE_MAX_BYTES = 3 * 1024 ** 3;
