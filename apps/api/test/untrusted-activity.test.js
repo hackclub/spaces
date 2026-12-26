@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { finished } from './support/commands.js';
 import { readSpaceActivity } from '../src/integrations/vercel-sandbox.js';
 import { withDeadline } from '../src/modules/spaces/auto-stop.service.js';
 
@@ -20,7 +21,7 @@ const localSandbox = (file) => {
         encoding: 'utf8',
         timeout: 10000,
       });
-      return { exitCode: result.status, stdout: async () => result.stdout };
+      return finished({ exitCode: result.status, stdout: result.stdout });
     },
   };
 };
@@ -92,6 +93,30 @@ test('a huge activity file is cut off instead of read whole', { skip: !hasBash }
   fs.writeFileSync(file, `{"startedAt": 1, "pad": "${'x'.repeat(1024 * 1024)}"}`);
   const sandbox = localSandbox(file);
   assert.equal(await readSpaceActivity(sandbox, { now }), null);
+});
+
+test('a space that answers without end cannot fill the memory', async () => {
+  let read = 0;
+  let killed = false;
+  const flooding = {
+    runCommand: async () => ({
+      logs: () =>
+        Object.assign(
+          (async function* () {
+            while (true) {
+              read += 64 * 1024;
+              yield { stream: 'stdout', data: 'x'.repeat(64 * 1024) };
+            }
+          })(),
+          { close: () => {} },
+        ),
+      wait: () => new Promise(() => {}),
+      kill: async () => (killed = true),
+    }),
+  };
+  assert.equal(await readSpaceActivity(flooding, { now }), null);
+  assert.ok(read < 11 * 1024 * 1024);
+  assert.ok(killed);
 });
 
 test('a pipe in place of the activity file does not hang the read', { skip: !hasFifo }, async () => {

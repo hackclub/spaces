@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { finished } from './support/commands.js';
 import { imageRepo, pickGuiImage } from '../src/integrations/vercel-sandbox.js';
 
 const answering = (...outputs) => {
@@ -9,7 +10,7 @@ const answering = (...outputs) => {
     runCommand: async (params) => {
       calls.push(params);
       const output = outputs[Math.min(calls.length - 1, outputs.length - 1)];
-      return { exitCode: 0, stdout: async () => output, output: async () => output };
+      return finished({ stdout: output });
     },
   };
 };

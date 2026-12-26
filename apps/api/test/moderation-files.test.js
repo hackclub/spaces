@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
+import { finished } from './support/commands.js';
 
 const machines = new Map();
 const driveFiles = new Map();
@@ -129,7 +130,7 @@ test('a running image space is read inside its machine, with /config as the root
     status: 'running',
     runCommand: async (command) => {
       commands.push(command);
-      return { exitCode: 0, stdout: async () => 'f\t11\t1797782793.718\tboard.kicad_pcb\n' };
+      return finished({ stdout: 'f\t11\t1797782793.718\tboard.kicad_pcb\n' });
     },
   });
   const before = driveCalls.length;
@@ -160,7 +161,7 @@ test('classic spaces keep browsing inside their machine', async () => {
     status: 'stopped',
     runCommand: async (command) => {
       commands.push(command);
-      return { exitCode: 0, stdout: async () => 'd\t60\t1797782793.718\tworkspace\n' };
+      return finished({ stdout: 'd\t60\t1797782793.718\tworkspace\n' });
     },
   });
   const entries = await listDirectory(classic, '/vercel/sandbox');

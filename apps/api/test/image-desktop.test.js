@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
+import { finished } from './support/commands.js';
 
 const calls = [];
 let homeBytes = 4096;
@@ -9,7 +10,7 @@ const fakeSandbox = (params) => ({
     calls.push({ name: 'runCommand', command });
     const script = String(command.args.at(-1));
     const answer = script.startsWith('du -sb') ? `${homeBytes}\n` : '';
-    return { exitCode: 0, stdout: async () => answer, output: async () => '' };
+    return finished({ stdout: answer });
   },
   stop: async () => ({}),
   delete: async () => {},

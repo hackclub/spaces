@@ -4,6 +4,7 @@ import {
   findSandbox,
   GUI_CONFIG_PATH,
   IMAGE_DESKTOP_CONFIG,
+  runBounded,
   SANDBOX_ROOT,
   stopAndMeasure,
 } from '../../integrations/vercel-sandbox.js';
@@ -93,9 +94,16 @@ const sandboxFor = async (space) => {
   return sandbox;
 };
 
+const READ_TIMEOUT_MS = 2 * 60 * 1000;
+
 const runAsRoot = async (sandbox, script, env) => {
-  const result = await sandbox.runCommand({ cmd: 'bash', args: ['-c', script], env, sudo: true });
-  return { exitCode: result.exitCode, stdout: await result.stdout() };
+  const { exitCode, stdout, stopped } = await runBounded(
+    sandbox,
+    { cmd: 'bash', args: ['-c', script], env, sudo: true },
+    { timeoutMs: READ_TIMEOUT_MS },
+  );
+  if (stopped) throw new Error(`Couldn't look inside ${sandbox.name}. ${stopped}`);
+  return { exitCode, stdout };
 };
 
 const machineView = (space, target) =>

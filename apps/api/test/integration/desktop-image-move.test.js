@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { needsDatabase } from '../support/environment.js';
+import { finished } from '../support/commands.js';
 
 describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase }, () => {
   let api;
@@ -32,17 +33,13 @@ describe('desktop spaces moving to their prebuilt image', { skip: needsDatabase 
         sandbox.scripts.push(script);
         if (script.startsWith('cp -a')) {
           if (failures.hangCopy) await new Promise(() => {});
-          if (failures.copy) return { exitCode: 1, stdout: async () => '', output: async () => 'no' };
+          if (failures.copy) return finished({ exitCode: 1, stderr: 'no' });
         }
         if (script.includes('sha256sum')) {
           const damaged = failures.damage && Boolean(params.image);
-          return { exitCode: 0, stdout: async () => (damaged ? 'other\n' : 'same\n'), output: async () => '' };
+          return finished({ stdout: damaged ? 'other\n' : 'same\n' });
         }
-        return {
-          exitCode: 0,
-          stdout: async () => (script.startsWith('du -sb') ? '4096\n' : ''),
-          output: async () => '',
-        };
+        return finished({ stdout: script.startsWith('du -sb') ? '4096\n' : '' });
       },
       update: async () => {},
       stop: async () => {

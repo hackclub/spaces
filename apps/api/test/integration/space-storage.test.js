@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { needsDatabase } from '../support/environment.js';
+import { finished } from '../support/commands.js';
 
 const GB = 1024 ** 3;
 
@@ -22,7 +23,7 @@ describe('storage limit', { skip: needsDatabase }, () => {
     const sandbox = { name, status: 'running', scripts: [], stop: async () => ({}), ...fields };
     sandbox.runCommand = async (command) => {
       sandbox.scripts.push(command.args.at(-1));
-      return { exitCode: fields.exitCode ?? 0, stdout: async () => fields.used ?? '' };
+      return finished({ exitCode: fields.exitCode, stdout: fields.used });
     };
     machines.set(name, sandbox);
     return sandbox;

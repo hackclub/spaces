@@ -4,8 +4,17 @@ import { runInSpace } from '../src/integrations/vercel-sandbox.js';
 
 const KB = 1024;
 
-const fakeSandbox = ({ lines, exitCode = 0, hangs = false }) => {
-  const seen = { read: 0, killed: null, closed: false, waited: false, params: null };
+const untilAborted = (signal) =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, 30000);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    });
+  });
+
+const fakeSandbox = ({ lines, exitCode = 0, hangs = false, exits = true }) => {
+  const seen = { read: 0, killed: null, closed: false, params: null };
   const logs = ({ signal }) =>
     Object.assign(
       (async function* () {
@@ -13,23 +22,15 @@ const fakeSandbox = ({ lines, exitCode = 0, hangs = false }) => {
           seen.read += line.data.length;
           yield line;
         }
-        if (hangs) {
-          await new Promise((resolve, reject) => {
-            const timer = setTimeout(resolve, 5000);
-            signal.addEventListener('abort', () => {
-              clearTimeout(timer);
-              reject(signal.reason);
-            });
-          });
-        }
+        if (hangs) await untilAborted(signal);
       })(),
       { close: () => (seen.closed = true) },
     );
   const command = {
     logs,
     kill: async (signal) => (seen.killed = signal),
-    wait: async () => {
-      seen.waited = true;
+    wait: async ({ signal }) => {
+      if (!exits) await untilAborted(signal);
       return { exitCode };
     },
   };
@@ -77,6 +78,7 @@ test('only the last 16 KB of each stream is kept', async () => {
 
 test('a command that prints without end is stopped instead of filling the memory', async () => {
   const sandbox = fakeSandbox({
+    exits: false,
     lines: function* () {
       while (true) yield { stream: 'stdout', data: 'x'.repeat(64 * KB) };
     },
@@ -90,13 +92,32 @@ test('a command that prints without end is stopped instead of filling the memory
   assert.ok(sandbox.seen.read < 11 * KB * KB);
   assert.equal(sandbox.seen.killed, 'SIGKILL');
   assert.equal(sandbox.seen.closed, true);
-  assert.equal(sandbox.seen.waited, false);
+});
+
+test('waiting for the exit code survives a dropped connection', async () => {
+  const sandbox = fakeSandbox({ exitCode: 0, lines: () => [{ stream: 'stdout', data: 'done\n' }] });
+  const { runCommand } = sandbox;
+  let waits = 0;
+  sandbox.runCommand = async (params) => {
+    const command = await runCommand(params);
+    return {
+      ...command,
+      wait: async (options) => {
+        waits += 1;
+        if (waits === 1) throw new Error('fetch failed');
+        return command.wait(options);
+      },
+    };
+  };
+
+  assert.deepEqual(await runInSpace(sandbox, 'long job'), { exitCode: 0, stdout: 'done\n', stderr: '' });
+  assert.equal(waits, 2);
 });
 
 test('leftovers of a command that keep its output open cannot hold the request', async (t) => {
   const deadline = new AbortController();
   t.mock.method(AbortSignal, 'timeout', () => deadline.signal);
-  const sandbox = fakeSandbox({ lines: () => [{ stream: 'stdout', data: 'started\n' }], hangs: true });
+  const sandbox = fakeSandbox({ lines: () => [{ stream: 'stdout', data: 'started\n' }], hangs: true, exits: false });
 
   const running = runInSpace(sandbox, 'server | cat', { timeoutMs: 1000 });
   setTimeout(() => deadline.abort(new Error('Too late')), 50);

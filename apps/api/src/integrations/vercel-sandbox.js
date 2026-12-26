@@ -149,7 +149,7 @@ const ACTIVITY_ENV = {
 };
 
 const READ_ACTIVITY = '[ -f "$FILE" ] && [ ! -L "$FILE" ] || exit 3; timeout 5 head -c 4096 -- "$FILE"';
-const ACTIVITY_READ_TIMEOUT_MS = 15 * 1000;
+const ACTIVITY_READ_TIMEOUT_MS = 8 * 1000;
 
 const asTime = (value, now) => (Number.isFinite(value) && value > 0 ? Math.min(value, now) : 0);
 
@@ -165,17 +165,72 @@ const asPing = (value, now) => {
   return { ms: Math.round(ms) };
 };
 
-export const readSpaceActivity = async (sandbox, { now = Date.now() } = {}) => {
-  const result = await sandbox.runCommand({
-    cmd: 'bash',
-    args: ['-c', READ_ACTIVITY],
-    env: { FILE: ACTIVITY_FILE },
-    timeoutMs: ACTIVITY_READ_TIMEOUT_MS,
-    signal: AbortSignal.timeout(ACTIVITY_READ_TIMEOUT_MS),
-  });
-  if (result.exitCode !== 0) return null;
+const COMMAND_READ_LIMIT = 10 * 1024 * 1024;
+const COMMAND_GRACE_MS = 10 * 1000;
+const KILLED_EXIT_CODE = 137;
+const PRINTED_TOO_MUCH = 'The command printed more than 10 MB, so it was stopped.';
+const TOOK_TOO_LONG = 'The command passed its time limit, so it was stopped.';
+
+const lastPart = (text, keep) => (text.length > keep ? text.slice(-keep) : text);
+
+const collectOutput = async (logs, output, keep) => {
+  let read = 0;
+  for await (const { stream, data } of logs) {
+    read += data.length;
+    output[stream] = lastPart(output[stream] + data, keep);
+    output.both = lastPart(output.both + data, keep);
+    if (read > COMMAND_READ_LIMIT) return PRINTED_TOO_MUCH;
+  }
+  return null;
+};
+
+/**
+ * @param {any} sandbox
+ * @param {{ cmd: string, args?: string[], env?: Record<string, string>, sudo?: boolean }} command
+ * @param {{ timeoutMs?: number, keep?: number, signal?: AbortSignal }} [options]
+ */
+export const runBounded = async (
+  sandbox,
+  command,
+  { timeoutMs = MINUTE, keep = COMMAND_READ_LIMIT, signal: cancel } = {},
+) => {
+  const startedAt = Date.now();
+  const limit = AbortSignal.timeout(timeoutMs + COMMAND_GRACE_MS);
+  const signal = cancel ? AbortSignal.any([cancel, limit]) : limit;
+  const running = await sandbox.runCommand({ ...command, timeoutMs, signal, detached: true });
+  const output = { stdout: '', stderr: '', both: '' };
+  const logs = running.logs({ signal });
+  const exited = running.wait({ signal });
+  exited.catch(() => {});
+
+  const kill = () => running.kill('SIGKILL').catch(() => {});
   try {
-    const data = JSON.parse((await result.stdout()).slice(0, 4096));
+    const flooded = await collectOutput(logs, output, keep);
+    if (flooded) {
+      await kill();
+      return { exitCode: KILLED_EXIT_CODE, stopped: flooded, ...output };
+    }
+    const { exitCode } = await exited.catch(() => running.wait({ signal }));
+    const late = exitCode === KILLED_EXIT_CODE && Date.now() - startedAt >= timeoutMs;
+    return { exitCode, stopped: late ? TOOK_TOO_LONG : null, ...output };
+  } catch (err) {
+    await kill();
+    if (!limit.aborted || cancel?.aborted) throw err;
+    return { exitCode: KILLED_EXIT_CODE, stopped: TOOK_TOO_LONG, ...output };
+  } finally {
+    logs.close();
+  }
+};
+
+export const readSpaceActivity = async (sandbox, { now = Date.now() } = {}) => {
+  const { exitCode, stdout } = await runBounded(
+    sandbox,
+    { cmd: 'bash', args: ['-c', READ_ACTIVITY], env: { FILE: ACTIVITY_FILE } },
+    { timeoutMs: ACTIVITY_READ_TIMEOUT_MS, keep: 4096 },
+  );
+  if (exitCode !== 0) return null;
+  try {
+    const data = JSON.parse(stdout);
     return {
       startedAt: asTime(data.startedAt, now),
       lastInput: asTime(data.lastInput, now),
@@ -203,33 +258,29 @@ export const findSandbox = async (name) => {
   }
 };
 
+const SCRIPT_OUTPUT_KEPT = 64 * 1024;
+
 /**
  * @param {any} sandbox
  * @param {string} script
  * @param {{ env?: Record<string, string>, sudo?: boolean, timeoutMs?: number, login?: boolean, signal?: AbortSignal }} [options]
  */
 const run = async (sandbox, script, { env, sudo = false, timeoutMs = 5 * MINUTE, login = true, signal } = {}) => {
-  const result = await sandbox.runCommand({
-    cmd: 'bash',
-    args: [login ? '-lc' : '-c', script],
-    env,
-    sudo,
-    timeoutMs,
-    signal,
-  });
+  const { exitCode, stdout, both, stopped } = await runBounded(
+    sandbox,
+    { cmd: 'bash', args: [login ? '-lc' : '-c', script], env, sudo },
+    { timeoutMs, keep: SCRIPT_OUTPUT_KEPT, signal },
+  );
 
-  if (result.exitCode !== 0) {
-    const output = await result.output('both').catch(() => '');
-    throw Object.assign(
-      new Error(`Sandbox command exited with ${result.exitCode}: ${script}\n${output.slice(-2000)}`),
-      {
-        exitCode: result.exitCode,
-        output,
-      },
-    );
+  if (exitCode !== 0) {
+    const output = stopped ? `${both}\n${stopped}` : both;
+    throw Object.assign(new Error(`Sandbox command exited with ${exitCode}: ${script}\n${output.slice(-2000)}`), {
+      exitCode,
+      output,
+    });
   }
 
-  return result;
+  return stdout;
 };
 
 const sanitizeExtensions = (extensions) => [
@@ -691,14 +742,12 @@ const guiImageEnv = ({ image, build }) => ({
 });
 
 export const pickGuiImage = async (sandbox, { image, build }) => {
-  const result = await run(sandbox, PICK_GUI_IMAGE, {
+  const output = await run(sandbox, PICK_GUI_IMAGE, {
     sudo: true,
     env: guiImageEnv({ image, build }),
     timeoutMs: 2 * MINUTE,
   });
-  const [state, reference] = String(await result.stdout())
-    .trim()
-    .split(/\s+/);
+  const [state, reference] = output.trim().split(/\s+/);
   if (state === 'current' || state === 'outdated') return { state, runImage: reference };
   return { state: 'missing', runImage: await setupGuiApp(sandbox, { image, build }) };
 };
@@ -816,14 +865,17 @@ const runtimeBundle = (sources) => {
   return runtimeBundles.get(sources);
 };
 
+const succeeds = async (sandbox, command) => {
+  const { exitCode } = await runBounded(sandbox, command, { timeoutMs: 5 * MINUTE, keep: 1024 });
+  return exitCode === 0;
+};
+
 const runtimeIsCurrent = (sandbox, dir, version) =>
-  sandbox
-    .runCommand({
-      cmd: 'bash',
-      args: ['-c', '[ "$(cat "$DIR/VERSION" 2>/dev/null)" = "$VERSION" ]'],
-      env: { DIR: dir, VERSION: version },
-    })
-    .then((result) => result.exitCode === 0);
+  succeeds(sandbox, {
+    cmd: 'bash',
+    args: ['-c', '[ "$(cat "$DIR/VERSION" 2>/dev/null)" = "$VERSION" ]'],
+    env: { DIR: dir, VERSION: version },
+  });
 
 const STAGE_RUNTIME_DIRS =
   '[ -n "$STAGE" ] || { echo "the runtime folder is missing"; exit 1; }; rm -rf "$STAGE" && printf "%s\\n" "$DIRS" | while IFS= read -r dir; do mkdir -p "$STAGE/$dir"; done';
@@ -867,10 +919,7 @@ const installRuntime = async (sandbox, { dir, sources, steps = [], env = {}, ver
 };
 
 const installedApp = (sandbox, dir) =>
-  sandbox
-    .runCommand({ cmd: 'test', args: ['-f', `${dir}/app/server.mjs`] })
-    .then((result) => result.exitCode === 0)
-    .catch(() => false);
+  succeeds(sandbox, { cmd: 'test', args: ['-f', `${dir}/app/server.mjs`] }).catch(() => false);
 
 const installDesktopApp = async (sandbox) => {
   try {
@@ -932,11 +981,11 @@ const STOP_DOCKER = [
 
 const imageVersion = async (sandbox, image) => {
   try {
-    const result = await run(sandbox, 'docker image inspect --format "{{json .Config.Labels}}" "$IMAGE"', {
+    const output = await run(sandbox, 'docker image inspect --format "{{json .Config.Labels}}" "$IMAGE"', {
       sudo: true,
       env: { IMAGE: image },
     });
-    const labels = JSON.parse((await result.stdout()).trim() || '{}') ?? {};
+    const labels = JSON.parse(output.trim() || '{}') ?? {};
     const version = labels['org.opencontainers.image.version'] || labels.build_version?.match(/version:-\s*(\S+)/)?.[1];
     return version ? String(version).slice(0, 100) : null;
   } catch (err) {
@@ -1031,14 +1080,13 @@ const DRIVE_READ_TIMEOUT_MS = 10 * 1000;
 
 const driveBytesUsed = async (sandbox) => {
   try {
-    const result = await sandbox.runCommand({
-      cmd: 'bash',
-      args: ['-c', `df -B1 --output=used ${IMAGE_DESKTOP_CONFIG} | tail -n 1`],
-      timeoutMs: DRIVE_READ_TIMEOUT_MS,
-      signal: AbortSignal.timeout(DRIVE_READ_TIMEOUT_MS),
-    });
-    const used = Number.parseInt(await result.stdout(), 10);
-    return result.exitCode === 0 && used >= 0 && used <= DESKTOP_DRIVE_MAX_BYTES ? used : null;
+    const { exitCode, stdout } = await runBounded(
+      sandbox,
+      { cmd: 'bash', args: ['-c', `df -B1 --output=used ${IMAGE_DESKTOP_CONFIG} | tail -n 1`] },
+      { timeoutMs: DRIVE_READ_TIMEOUT_MS, keep: 1024 },
+    );
+    const used = Number.parseInt(stdout, 10);
+    return exitCode === 0 && used >= 0 && used <= DESKTOP_DRIVE_MAX_BYTES ? used : null;
   } catch (err) {
     logger.warn(`Failed to measure the drive of ${sandbox.name}`, { err });
     return null;
@@ -1069,39 +1117,18 @@ export const deleteDesktopDrive = async (driveName) => {
 export const desktopDriveFiles = async (driveName) => (await Drive.get({ ...credentials(), name: driveName })).fs;
 
 const COMMAND_OUTPUT_LIMIT = 16 * 1024;
-const lastPart = (text) => (text.length > COMMAND_OUTPUT_LIMIT ? text.slice(-COMMAND_OUTPUT_LIMIT) : text);
-
-const COMMAND_READ_LIMIT = 10 * 1024 * 1024;
-const COMMAND_GRACE_MS = 10 * 1000;
-const KILLED_EXIT_CODE = 137;
-
-const readCommand = async (running, output, signal) => {
-  const logs = running.logs({ signal });
-  let read = 0;
-  try {
-    for await (const { stream, data } of logs) {
-      read += data.length;
-      output[stream] = lastPart(output[stream] + data);
-      if (read > COMMAND_READ_LIMIT) return { stopped: 'The command printed more than 10 MB, so it was stopped.' };
-    }
-  } finally {
-    logs.close();
-  }
-  return { exitCode: (await running.wait({ signal })).exitCode };
-};
 
 export const runInSpace = async (sandbox, command, { sudo = false, timeoutMs = MINUTE } = {}) => {
-  const running = await sandbox.runCommand({ cmd: 'bash', args: ['-c', command], sudo, timeoutMs, detached: true });
-  const signal = AbortSignal.timeout(timeoutMs + COMMAND_GRACE_MS);
-  const output = { stdout: '', stderr: '' };
-  const { exitCode, stopped } = await readCommand(running, output, signal).catch((err) => {
-    if (!signal.aborted) throw err;
-    return { exitCode: undefined, stopped: 'The command passed its time limit, so it was stopped.' };
-  });
-  if (!stopped) return { exitCode, ...output };
-
-  await running.kill('SIGKILL').catch(() => {});
-  return { exitCode: KILLED_EXIT_CODE, stdout: output.stdout, stderr: lastPart(`${output.stderr}\n${stopped}`.trim()) };
+  const { exitCode, stdout, stderr, stopped } = await runBounded(
+    sandbox,
+    { cmd: 'bash', args: ['-c', command], sudo },
+    { timeoutMs, keep: COMMAND_OUTPUT_LIMIT },
+  );
+  return {
+    exitCode,
+    stdout,
+    stderr: stopped ? lastPart(`${stderr}\n${stopped}`.trim(), COMMAND_OUTPUT_LIMIT) : stderr,
+  };
 };
 
 const MOVE_MAX_BYTES = 3 * 1024 ** 3;
@@ -1111,13 +1138,13 @@ const FINGERPRINT_HOME =
   'set -o pipefail; cd "$CONFIG"/ && find . -path ./lost+found -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d" " -f1';
 
 const fingerprintHome = async (sandbox, signal) => {
-  const result = await run(sandbox, FINGERPRINT_HOME, {
+  const output = await run(sandbox, FINGERPRINT_HOME, {
     sudo: true,
     env: { CONFIG: GUI_CONFIG_PATH },
     timeoutMs: MOVE_LIMIT_MS,
     signal,
   });
-  return (await result.stdout()).trim();
+  return output.trim();
 };
 
 const savedCopyOf = async (oldSandbox, signal) => {
@@ -1165,7 +1192,7 @@ export const moveDesktopHome = async (oldSandbox, { name, region, boot, signal }
   lap('openMs');
 
   const sized = await run(copier, 'du -sb "$CONFIG" | cut -f1', { sudo: true, env, signal });
-  const bytes = Number((await sized.stdout()).trim());
+  const bytes = Number(sized.trim());
   if (!Number.isFinite(bytes) || bytes > MOVE_MAX_BYTES) {
     throw new Error(`The home folder is too big to move to a Drive (${bytes} bytes)`);
   }

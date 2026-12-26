@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { needsDatabase } from '../support/environment.js';
+import { finished } from '../support/commands.js';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -30,11 +31,10 @@ describe('machines left running', { skip: needsDatabase }, () => {
       tags: { app: 'spaces' },
       statusUpdatedAt: Date.now() - minutesAgo * MINUTE,
       stops: 0,
-      runCommand: async () => ({
-        exitCode: activity ? 0 : 1,
-        stdout: async () => JSON.stringify(activity),
-        output: async () => 'the editor is broken',
-      }),
+      runCommand: async () =>
+        activity
+          ? finished({ stdout: JSON.stringify(activity) })
+          : finished({ exitCode: 1, stderr: 'the editor is broken' }),
       stop: async () => {
         sandbox.stops++;
         sandbox.status = 'stopped';
@@ -208,7 +208,7 @@ describe('machines left running', { skip: needsDatabase }, () => {
       sandbox.status = 'running';
       locking ??= lockAs(space);
       await locking;
-      return { exitCode: 0, stdout: async () => '', output: async () => '' };
+      return finished();
     };
 
     await assert.rejects(lifecycle.startSpace(user, space.id), { status: 403, code: 'space_locked' });

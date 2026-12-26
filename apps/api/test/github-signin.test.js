@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { finished } from './support/commands.js';
 
 const { signInGithub, signOutGithub } = await import('../src/integrations/vercel-sandbox.js');
 
 const failingSandbox = (output) => ({
-  runCommand: async () => ({ exitCode: 1, output: async () => output, stdout: async () => '' }),
+  runCommand: async () => finished({ exitCode: 1, stderr: output }),
 });
 
 const captureErrors = async (task) => {
@@ -49,7 +50,7 @@ test('a failed sign-out with no output logs output as null', async () => {
 const recordingSandbox = (commands) => ({
   runCommand: async (command) => {
     commands.push(command);
-    return { exitCode: 0, output: async () => '', stdout: async () => '' };
+    return finished();
   },
 });
 
