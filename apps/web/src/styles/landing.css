@@ -208,7 +208,7 @@
   }
 
   .kind-card {
-    flex: 0 1 calc((100% - 48px) / 4);
+    flex: 0 1 calc((100% - 32px) / 3);
     box-sizing: border-box;
     padding: 24px;
     background: var(--snow);
@@ -504,10 +504,6 @@
 
     .hero-visual {
       max-width: 100%;
-    }
-
-    .kind-card {
-      flex-basis: calc((100% - 32px) / 3);
     }
 
     .features-grid {

@@ -18,7 +18,8 @@
   };
 
   const GITHUB_MESSAGES = {
-    linked: "GitHub connected. Your VS Code, Godot and Ren'Py spaces can now clone and push to your public repos.",
+    linked:
+      "GitHub connected. Your VS Code, IntelliJ, Godot and Ren'Py spaces can now clone and push to your public repos.",
   };
 
   const errorCode = untrack(() => params.get('github_error'));
@@ -88,12 +89,12 @@
       </div>
       <p class="row-detail">
         {#if isGithubLinked}
-          Signed in as <strong>@{user.github_username}</strong>. Your VS Code, Godot and Ren'Py spaces can clone and
-          push to your public repos.
+          Signed in as <strong>@{user.github_username}</strong>. Your VS Code, IntelliJ, Godot and Ren'Py spaces can
+          clone and push to your public repos.
         {:else if needsReconnect}
           Your GitHub connection was revoked or needs renewing. Reconnect it so your spaces can use your repos again.
         {:else if user.github_available}
-          Connect it so your VS Code, Godot and Ren'Py spaces can clone and push to your public repos.
+          Connect it so your VS Code, IntelliJ, Godot and Ren'Py spaces can clone and push to your public repos.
         {:else}
           Connecting GitHub isn't available yet.
         {/if}
