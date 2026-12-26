@@ -124,6 +124,7 @@ Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are
 | `/api/v1/cron/hackatime`    | Hourly at :20    | Imports coding time per space from Hackatime                                                                    |
 | `/api/v1/cron/slack`        | Every 10 minutes | Finds Slack accounts by email and refreshes Slack names and pictures older than a day                           |
 | `/api/v1/cron/retention`    | Daily at 04:40   | Deletes logins and space runs after a year, admin log entries after two                                         |
+| `/api/v1/cron/storage`      | Daily at 05:10   | Records how much storage each space's saved machine takes                                                       |
 | `/api/v1/cron/event-access` | Hourly at :50    | Stops running spaces whose owner no longer has access, such as after an event ends                              |
 
 ## Outside services

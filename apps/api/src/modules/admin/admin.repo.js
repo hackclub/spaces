@@ -22,6 +22,7 @@ export const listUsersWithActivity = (staffPermissionKeys, { before = null, limi
       'users.username',
       'users.max_spaces',
       'users.max_running',
+      'users.max_storage_gb',
       'users.beta_access',
       'users.is_superadmin',
       pg.raw(
@@ -36,6 +37,7 @@ export const listUsersWithActivity = (staffPermissionKeys, { before = null, limi
       pg.raw('exists (select 1 from user_club_memberships m where m.user_id = users.id) as in_club'),
       pg.raw('count(spaces.id)::int as "spaceCount"'),
       pg.raw('(count(spaces.id) filter (where spaces.running))::int as "runningCount"'),
+      pg.raw('coalesce(sum(spaces.stored_bytes), 0)::float8 as "storageBytes"'),
       pg.raw('max(coalesce(spaces.last_opened_at, spaces.started_at)) as last_active'),
     )
     .modify((query) => {

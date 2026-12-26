@@ -79,6 +79,23 @@ export const getSandboxStats = async () => {
   };
 };
 
+export const listStoredSizes = async () => {
+  const [sandboxes, snapshots] = await Promise.all([
+    Sandbox.list({ ...credentials(), limit: LIST_PAGE_SIZE, tags: { app: 'spaces' } }).then((result) =>
+      result.toArray(),
+    ),
+    Snapshot.list({ ...credentials(), limit: LIST_PAGE_SIZE }).then((result) => result.toArray()),
+  ]);
+  const sizes = new Map(
+    snapshots.filter((snapshot) => snapshot.status === 'created').map((snapshot) => [snapshot.id, snapshot.sizeBytes]),
+  );
+  return new Map(
+    sandboxes
+      .filter((sandbox) => sizes.has(sandbox.currentSnapshotId))
+      .map((sandbox) => [sandbox.name, sizes.get(sandbox.currentSnapshotId)]),
+  );
+};
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const findOrphanSnapshots = async ({ keep = new Set(), minAgeMs = DAY_MS, now = Date.now() } = {}) => {
@@ -991,6 +1008,35 @@ export const createImageDesktop = async (name, { image, driveName, region, vcpus
     { sudo: true, signal },
   );
   return sandbox;
+};
+
+const DRIVE_READ_TIMEOUT_MS = 10 * 1000;
+
+const driveBytesUsed = async (sandbox) => {
+  try {
+    const result = await sandbox.runCommand({
+      cmd: 'bash',
+      args: ['-c', `df -B1 --output=used ${IMAGE_DESKTOP_CONFIG} | tail -n 1`],
+      timeoutMs: DRIVE_READ_TIMEOUT_MS,
+      signal: AbortSignal.timeout(DRIVE_READ_TIMEOUT_MS),
+    });
+    const used = Number.parseInt(await result.stdout(), 10);
+    return result.exitCode === 0 && used >= 0 ? used : null;
+  } catch (err) {
+    logger.warn(`Failed to measure the drive of ${sandbox.name}`, { err });
+    return null;
+  }
+};
+
+/**
+ * @param {any} sandbox
+ * @param {{ drive_name?: string | null }} space
+ * @returns {Promise<number | null>}
+ */
+export const stopAndMeasure = async (sandbox, space) => {
+  const used = space.drive_name && sandbox.status === 'running' ? await driveBytesUsed(sandbox) : null;
+  const stopped = await sandbox.stop();
+  return space.drive_name ? used : (stopped?.snapshot?.sizeBytes ?? null);
 };
 
 export const deleteDesktopDrive = async (driveName) => {

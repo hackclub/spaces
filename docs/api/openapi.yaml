@@ -3499,6 +3499,16 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /cron/storage:
+    get:
+      tags: [Cron]
+      summary: Record how much storage each space's saved machine takes
+      description: Daily at 05:10 UTC. Spaces on a drive are measured when they stop instead.
+      security:
+        - cronSecret: []
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /cron/event-access:
     get:
       tags: [Cron]
@@ -4152,6 +4162,8 @@ components:
         - max_spaces
         - running
         - max_running
+        - storage_bytes
+        - max_storage_gb
       properties:
         spaces:
           type: integer
@@ -4163,6 +4175,12 @@ components:
           description: How many of their spaces are running.
         max_running:
           type: integer
+        storage_bytes:
+          type: integer
+          description: How much their spaces store, measured when a space stops and once a day.
+        max_storage_gb:
+          type: integer
+          description: At or over this many GB, the person can't create spaces. Existing spaces keep working.
     SessionInfo:
       type: object
       required:
@@ -4999,6 +5017,7 @@ components:
         - username
         - max_spaces
         - max_running
+        - max_storage_gb
         - beta_access
         - is_superadmin
         - roles
@@ -5008,6 +5027,7 @@ components:
         - in_club
         - spaceCount
         - runningCount
+        - storageBytes
         - last_active
       properties:
         id:
@@ -5019,6 +5039,8 @@ components:
         max_spaces:
           type: integer
         max_running:
+          type: integer
+        max_storage_gb:
           type: integer
         beta_access:
           type: boolean
@@ -5046,6 +5068,9 @@ components:
           type: integer
         runningCount:
           type: integer
+        storageBytes:
+          type: integer
+          description: How much their spaces store.
         last_active:
           type:
             - string
@@ -5173,6 +5198,7 @@ components:
         - username
         - max_spaces
         - max_running
+        - max_storage_gb
         - is_superadmin
       properties:
         id:
@@ -5184,6 +5210,8 @@ components:
         max_spaces:
           type: integer
         max_running:
+          type: integer
+        max_storage_gb:
           type: integer
         is_superadmin:
           type: boolean
@@ -5975,6 +6003,7 @@ components:
             properties:
               max_spaces: { type: integer, minimum: 0, maximum: 100 }
               max_running: { type: integer, minimum: 0, maximum: 10 }
+              max_storage_gb: { type: integer, minimum: 1, maximum: 1000 }
     RoleIds:
       required: true
       content:

@@ -215,14 +215,15 @@ read('/spaces')(requirePermission('spaces.view'), validateInput(page), async (re
   );
 });
 
-const limit = (label, max) => {
-  const message = `${label} must be a whole number from 0 to ${max}`;
-  return z.coerce.number(message).int(message).min(0, message).max(max, message).optional();
+const limit = (label, max, min = 0) => {
+  const message = `${label} must be a whole number from ${min} to ${max}`;
+  return z.coerce.number(message).int(message).min(min, message).max(max, message).optional();
 };
 
 const userLimits = z.object({
   max_spaces: limit('Max spaces', 100),
   max_running: limit('Max running spaces', 10),
+  max_storage_gb: limit('Max storage in GB', 1000, 1),
 });
 
 route(['patch', '/users/:userId'], ['post', '/users/:userId/update'])(
@@ -242,6 +243,7 @@ route(['patch', '/users/:userId'], ['post', '/users/:userId/update'])(
       'username',
       'max_spaces',
       'max_running',
+      'max_storage_gb',
       'is_superadmin',
     ]);
 

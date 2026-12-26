@@ -41,6 +41,7 @@ export const userSorts = {
   oldest: (a, b) => a.id - b.id,
   active: (a, b) => time(b.last_active) - time(a.last_active),
   spaces: (a, b) => b.spaceCount - a.spaceCount || b.id - a.id,
+  storage: (a, b) => b.storageBytes - a.storageBytes || b.id - a.id,
   username: (a, b) => (a.username || '').localeCompare(b.username || ''),
 };
 

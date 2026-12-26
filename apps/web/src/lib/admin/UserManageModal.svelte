@@ -2,12 +2,17 @@
   import { confirmAction } from '../confirm.svelte.js';
   import Modal from '../components/Modal.svelte';
   import { manageUser } from '../api/admin.js';
+  import { formatBytes } from '../bytes.js';
 
   let { user = $bindable(), me, onchanged, onclose, onopenroles, onshowspaces } = $props();
   const can = (permission) => Boolean(me?.is_superadmin || me?.permissions?.includes(permission));
 
   let maxSpaces = $state(user.max_spaces);
   let maxRunning = $state(user.max_running);
+  let maxStorage = $state(user.max_storage_gb);
+  let limitsChanged = $derived(
+    maxSpaces !== user.max_spaces || maxRunning !== user.max_running || maxStorage !== user.max_storage_gb,
+  );
   let busy = $state('');
   let result = $state(null);
 
@@ -137,7 +142,7 @@
     <span class="badge">
       {user.spaceCount} space{user.spaceCount === 1 ? '' : 's'}{user.runningCount
         ? `, ${user.runningCount} running`
-        : ''}
+        : ''}, {formatBytes(user.storageBytes)}
     </span>
   </div>
 
@@ -159,11 +164,19 @@
               Running at once
               <input type="number" min="0" max="10" bind:value={maxRunning} />
             </label>
+            <label class="limit">
+              Storage (GB)
+              <input type="number" min="1" max="1000" bind:value={maxStorage} />
+            </label>
             <button
               class="btn btn-secondary"
-              disabled={busy !== '' || (maxSpaces === user.max_spaces && maxRunning === user.max_running)}
+              disabled={busy !== '' || !limitsChanged}
               onclick={() =>
-                act('limits', 'update', { max_spaces: Number(maxSpaces), max_running: Number(maxRunning) })}
+                act('limits', 'update', {
+                  max_spaces: Number(maxSpaces),
+                  max_running: Number(maxRunning),
+                  max_storage_gb: Number(maxStorage),
+                })}
             >
               {busy === 'limits' ? 'Saving...' : 'Save'}
             </button>

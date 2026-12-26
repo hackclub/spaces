@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import * as usersApi from '../api/users.js';
+  import { GB, formatBytes } from '../bytes.js';
 
   let limits = $state(null);
   let limitsError = $state('');
@@ -15,12 +16,38 @@
   }
 
   onMount(loadLimits);
+
+  let rows = $derived(
+    limits
+      ? [
+          {
+            label: 'Spaces',
+            used: limits.spaces,
+            max: limits.max_spaces,
+            full: 'Delete a space to make a new one.',
+          },
+          {
+            label: 'Running at once',
+            used: limits.running,
+            max: limits.max_running,
+            full: 'Stop a running space to start another.',
+          },
+          {
+            label: 'Storage',
+            used: limits.storage_bytes,
+            max: limits.max_storage_gb * GB,
+            show: formatBytes,
+            full: 'Your spaces keep working. Delete one to make a new one.',
+          },
+        ]
+      : [],
+  );
 </script>
 
 <section class="settings-section" aria-labelledby="limits-heading">
   <div class="section-intro">
     <h2 id="limits-heading">Limits</h2>
-    <p>How many spaces you can have, and how many can run at the same time.</p>
+    <p>How many spaces you can have, how many can run at the same time, and how much they can store.</p>
   </div>
 
   <div class="settings-panel">
@@ -29,11 +56,13 @@
     {:else if !limits}
       <div class="row"><p class="row-detail row-full">Loading…</p></div>
     {:else}
-      {#each [{ label: 'Spaces', used: limits.spaces, max: limits.max_spaces, full: 'Delete a space to make a new one.' }, { label: 'Running at once', used: limits.running, max: limits.max_running, full: 'Stop a running space to start another.' }] as limit}
+      {#each rows as limit (limit.label)}
         <div class="row row-stack">
           <div class="meter-head">
             <span class="row-label">{limit.label}</span>
-            <span class="meter-count"><strong>{limit.used}</strong> of {limit.max}</span>
+            <span class="meter-count">
+              <strong>{limit.show?.(limit.used) ?? limit.used}</strong> of {limit.show?.(limit.max) ?? limit.max}
+            </span>
           </div>
           <div
             class="meter"
@@ -43,6 +72,7 @@
             aria-valuemin="0"
             aria-valuemax={limit.max}
             aria-valuenow={Math.min(limit.used, limit.max)}
+            aria-valuetext={limit.show ? `${limit.show(limit.used)} of ${limit.show(limit.max)}` : undefined}
           >
             <span style="width: {Math.min(100, (limit.used / Math.max(limit.max, 1)) * 100)}%"></span>
           </div>

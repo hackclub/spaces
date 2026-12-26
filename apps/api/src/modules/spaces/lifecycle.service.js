@@ -25,6 +25,7 @@ import {
   createImageDesktop,
   moveDesktopHome,
   deleteDesktopDrive,
+  stopAndMeasure,
   startLoveApp,
   cloneGodotProject,
   ensureHackatime,
@@ -35,6 +36,7 @@ import {
 import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
 import { betaOverrides, usesPrebuiltImage, desktopImagesForEveryone } from './type-settings.repo.js';
 import { requireSpaceAccess } from './access.service.js';
+import { requireStorageRoom, storedBytesUpdate } from './storage.service.js';
 import { syncSpaceGithub, signSpaceOut } from './space-github.service.js';
 import { currentGithubLogin } from '../oauth/github.service.js';
 import {
@@ -191,7 +193,9 @@ const moveToDesktopImage = async (space, config, limitMs) => {
       }),
       signal,
     );
-    await pg('spaces').where('id', space.id).update({ sandbox_name: name, drive_name: name });
+    await pg('spaces')
+      .where('id', space.id)
+      .update({ sandbox_name: name, drive_name: name, stored_bytes: details.bytes });
     sandbox = machine;
     logger.info(`Moved space ${space.id} from ${space.sandbox_name} to the ${space.type} image`, {
       ...details,
@@ -275,6 +279,7 @@ const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) =>
       if (spaces.length >= user.max_spaces) {
         throw spaceLimitError(user.max_spaces);
       }
+      await requireStorageRoom(trx, user);
     }
 
     const maxRunning = user.max_running;
@@ -626,15 +631,16 @@ const shutDownSpace = (findSpace, reason) =>
 
     try {
       const sandbox = await findSandbox(space.sandbox_name);
-      if (sandbox) {
-        await sandbox.stop();
-      }
+      const bytes = sandbox ? await stopAndMeasure(sandbox, space) : null;
 
-      await pg('spaces').where('id', space.id).update({
-        running: false,
-        reserved_at: null,
-        transition: null,
-      });
+      await pg('spaces')
+        .where('id', space.id)
+        .update({
+          running: false,
+          reserved_at: null,
+          transition: null,
+          ...storedBytesUpdate(bytes),
+        });
     } catch (err) {
       await releaseSpace(space.id).catch(() => {});
       throw err;

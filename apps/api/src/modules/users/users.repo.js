@@ -49,8 +49,12 @@ export const markHackatimePromptAnswered = (userId) =>
     .whereNull('hackatime_prompt_answered_at')
     .update({ hackatime_prompt_answered_at: new Date() });
 
-/** @returns {Promise<{ spaces: number, running: number }>} */
+/** @returns {Promise<{ spaces: number, running: number, storage_bytes: number }>} */
 export const countUserSpaces = (userId) =>
   pg('spaces')
     .where('user_id', userId)
-    .first(pg.raw('count(*)::int as spaces'), pg.raw('count(*) filter (where running)::int as running'));
+    .first(
+      pg.raw('count(*)::int as spaces'),
+      pg.raw('count(*) filter (where running)::int as running'),
+      pg.raw('coalesce(sum(stored_bytes), 0)::float8 as storage_bytes'),
+    );

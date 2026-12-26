@@ -1,4 +1,5 @@
 <script>
+  import { GB } from '../bytes.js';
   import SpaceFilters from './SpaceFilters.svelte';
 
   let {
@@ -13,15 +14,19 @@
     oncreate,
   } = $props();
 
-  let atLimit = $derived(Boolean(limits) && limits.spaces >= limits.max_spaces);
+  let noSpacesLeft = $derived(Boolean(limits) && limits.spaces >= limits.max_spaces);
+  let storageFull = $derived(Boolean(limits) && limits.storage_bytes >= limits.max_storage_gb * GB);
+  let atLimit = $derived(noSpacesLeft || storageFull);
   let limitText = $derived(
     !limits
       ? ''
       : limits.max_spaces === 0
         ? "You can't create spaces right now"
-        : atLimit
+        : noSpacesLeft
           ? `${limits.spaces} of ${limits.max_spaces} spaces, delete one to make room`
-          : `${limits.spaces} of ${limits.max_spaces} spaces`,
+          : storageFull
+            ? `Your ${limits.max_storage_gb} GB of storage is full, delete a space to make room`
+            : `${limits.spaces} of ${limits.max_spaces} spaces`,
   );
 </script>
 

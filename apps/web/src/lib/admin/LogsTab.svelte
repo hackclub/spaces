@@ -61,15 +61,14 @@
       .join(', ');
   }
 
+  const LIMIT_NAMES = { max_spaces: 'max spaces', max_running: 'running at once', max_storage_gb: 'storage in GB' };
+
   function describe(entry) {
     const d = entry.details || {};
     switch (entry.action) {
       case 'user.limits':
         return Object.entries(d)
-          .map(
-            ([field, change]) =>
-              `${field === 'max_running' ? 'running at once' : 'max spaces'} from ${change.from} to ${change.to}`,
-          )
+          .map(([field, change]) => `${LIMIT_NAMES[field] ?? field} from ${change.from} to ${change.to}`)
           .join(', ');
       case 'user.roles':
         return d.from

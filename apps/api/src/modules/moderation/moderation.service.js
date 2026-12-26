@@ -5,6 +5,7 @@ import {
   GUI_CONFIG_PATH,
   IMAGE_DESKTOP_CONFIG,
   SANDBOX_ROOT,
+  stopAndMeasure,
 } from '../../integrations/vercel-sandbox.js';
 import { bootImageDesktop, startSpaceApp, removeSpaceCredentials } from '../spaces/lifecycle.service.js';
 import { newSpaceSecret, sealSpaceSecret, spaceEnterUrl } from '../../lib/space-tickets.js';
@@ -15,7 +16,8 @@ import { updateSpace, clearSpaceLock } from './moderation.repo.js';
 export const stopSandbox = async (space) => {
   const sandbox = await findSandbox(space.sandbox_name);
   if (sandbox && sandbox.status === 'running') {
-    await sandbox.stop();
+    const bytes = await stopAndMeasure(sandbox, space);
+    if (bytes !== null) await updateSpace(space.id, { stored_bytes: bytes });
   }
 };
 

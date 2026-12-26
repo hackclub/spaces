@@ -19,6 +19,7 @@
     { "path": "/api/v1/cron/hackatime", "schedule": "20 * * * *" },
     { "path": "/api/v1/cron/slack", "schedule": "*/10 * * * *" },
     { "path": "/api/v1/cron/retention", "schedule": "40 4 * * *" },
+    { "path": "/api/v1/cron/storage", "schedule": "10 5 * * *" },
     { "path": "/api/v1/cron/event-access", "schedule": "50 * * * *" }
   ],
   "headers": [

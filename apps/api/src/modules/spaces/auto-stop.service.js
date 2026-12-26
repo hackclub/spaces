@@ -1,9 +1,10 @@
 import pg from '../../lib/db.js';
-import { findSandbox, readSpaceActivity } from '../../integrations/vercel-sandbox.js';
+import { findSandbox, readSpaceActivity, stopAndMeasure } from '../../integrations/vercel-sandbox.js';
 import { IDLE_LIMIT_MS, MAX_RUN_MS } from '../../lib/run-limits.js';
 import { recordRunStop } from './space-runs.repo.js';
 import { recordMeasurement } from './measurements.repo.js';
 import { claimSpace, releaseSpace } from './transitions.js';
+import { storedBytesUpdate } from './storage.service.js';
 import { Conflict } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 
@@ -93,10 +94,10 @@ const checkSpace = async (space, summary) => {
     }
 
     try {
-      if (sandboxRunning) {
-        await sandbox.stop();
-      }
-      await pg('spaces').where('id', space.id).update({ running: false, reserved_at: null, transition: null });
+      const bytes = sandboxRunning ? await stopAndMeasure(sandbox, space) : null;
+      await pg('spaces')
+        .where('id', space.id)
+        .update({ running: false, reserved_at: null, transition: null, ...storedBytesUpdate(bytes) });
     } catch (err) {
       await releaseSpace(space.id).catch(() => {});
       throw err;
@@ -124,6 +125,7 @@ export const stopExpiredSpaces = async () => {
       .select([
         'id',
         'sandbox_name',
+        'drive_name',
         'user_id',
         'type',
         'region',

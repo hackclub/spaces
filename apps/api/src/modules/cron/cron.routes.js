@@ -3,6 +3,7 @@ import { BadRequest, Unauthorized } from '../../lib/errors.js';
 import { config } from '../../lib/config.js';
 import { safeEqual } from '../../lib/crypto.js';
 import { stopExpiredSpaces } from '../spaces/auto-stop.service.js';
+import { syncStoredSizes } from '../spaces/storage.service.js';
 import { deleteExpiredSessions } from '../sessions/sessions.repo.js';
 import { purgeVerificationCodes } from '../auth/verification.service.js';
 import { applyRetention } from '../admin/retention.service.js';
@@ -83,6 +84,10 @@ router.get('/slack', requireCronSecret, async (req, res) => {
 
 router.get('/event-access', requireCronSecret, async (req, res) => {
   res.status(200).json({ success: true, data: await stopEndedEventSpaces() });
+});
+
+router.get('/storage', requireCronSecret, async (req, res) => {
+  res.status(200).json({ success: true, data: await syncStoredSizes() });
 });
 
 router.get('/retention', requireCronSecret, async (req, res) => {

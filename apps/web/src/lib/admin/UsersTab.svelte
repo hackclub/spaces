@@ -1,4 +1,5 @@
 <script>
+  import { formatBytes } from '../bytes.js';
   import { PAGE_SIZE, VERIFIED_STATUSES, formatDate, matches, userFilters, userSorts } from './helpers.js';
 
   let {
@@ -73,6 +74,7 @@
     <option value="oldest">Oldest first</option>
     <option value="active">Recently active</option>
     <option value="spaces">Most spaces</option>
+    <option value="storage">Most storage</option>
     <option value="username">Username A–Z</option>
   </select>
   <span class="result-count">{filteredUsers.length} of {users.length}</span>
@@ -90,6 +92,7 @@
           <th>Hack Club</th>
           <th>Club</th>
           <th>Spaces</th>
+          <th>Storage</th>
           <th>Last active</th>
           <th>Max spaces</th>
           <th>Roles</th>
@@ -112,6 +115,7 @@
                 0
               {/if}
             </td>
+            <td>{user.storageBytes > 0 ? formatBytes(user.storageBytes) : '—'}</td>
             <td>{formatDate(user.last_active)}</td>
             <td>{user.max_spaces}</td>
             <td>{roleLabel(user)}</td>

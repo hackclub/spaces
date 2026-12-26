@@ -6021,6 +6021,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cron/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Record how much storage each space's saved machine takes
+         * @description Daily at 05:10 UTC. Spaces on a drive are measured when they stop instead.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Ok"];
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cron/event-access": {
         parameters: {
             query?: never;
@@ -6385,6 +6417,10 @@ export interface components {
             /** @description How many of their spaces are running. */
             running: number;
             max_running: number;
+            /** @description How much their spaces store, measured when a space stops and once a day. */
+            storage_bytes: number;
+            /** @description At or over this many GB, the person can't create spaces. Existing spaces keep working. */
+            max_storage_gb: number;
         };
         SessionInfo: {
             id: number;
@@ -6787,6 +6823,7 @@ export interface components {
             username: string;
             max_spaces: number;
             max_running: number;
+            max_storage_gb: number;
             beta_access: boolean;
             is_superadmin: boolean;
             /** @description Sorted by name */
@@ -6800,6 +6837,8 @@ export interface components {
             in_club: boolean;
             spaceCount: number;
             runningCount: number;
+            /** @description How much their spaces store. */
+            storageBytes: number;
             /**
              * Format: date-time
              * @description Latest last-opened or start time across their spaces
@@ -6855,6 +6894,7 @@ export interface components {
             username: string;
             max_spaces: number;
             max_running: number;
+            max_storage_gb: number;
             is_superadmin: boolean;
         };
         AdminRolesResult: {
@@ -7332,6 +7372,7 @@ export interface components {
                 "application/json": {
                     max_spaces?: number;
                     max_running?: number;
+                    max_storage_gb?: number;
                 };
             };
         };
