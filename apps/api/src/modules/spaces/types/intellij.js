@@ -22,7 +22,6 @@ const image = (name) => new URL(`../../../../../space-runtime/images/intellij/${
 export default withDesktopImage(
   {
     kind: 'gui',
-    beta: true,
     category: 'Code',
     image: SELKIES_IMAGE,
     label: 'IntelliJ IDEA',

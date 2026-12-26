@@ -13,6 +13,7 @@
 
   const typeSummaries = {
     'code-server': 'Write code in any language',
+    intellij: 'Java and Kotlin projects',
     blender: '3D modeling and animation',
     kicad: 'Schematics and circuit boards',
     freecad: '3D CAD for parts and prototypes',
@@ -48,7 +49,7 @@
         'M13.313 23.948C13.318 24.831 13.328 27.397 13.328 27.647H18.742C18.742 27.532 18.743 27.122 18.745 26.573C18.749 25.464 18.755 23.791 18.755 22.845C18.755 21.858 18.406 21.212 18.014 20.885C20.447 20.624 23 19.729 23 15.664C23 14.509 22.577 13.565 21.877 12.825C21.99 12.557 22.365 11.481 21.769 10.025C21.769 10.025 20.854 9.74 18.769 11.109C17.896 10.874 16.962 10.757 16.035 10.753C15.106 10.757 14.172 10.874 13.301 11.109C11.215 9.74 10.298 10.025 10.298 10.025C9.704 11.481 10.078 12.557 10.191 12.825C9.493 13.565 9.067 14.509 9.067 15.664C9.067 19.719 11.616 20.627 14.041 20.894C13.729 21.158 13.447 21.625 13.348 22.308C12.726 22.579 11.144 23.046 10.17 21.429C10.17 21.429 9.593 20.413 8.497 20.338C8.497 20.338 7.431 20.325 8.422 20.981C8.422 20.981 9.138 21.307 9.635 22.529C9.635 22.529 10.276 24.587 13.313 23.948Z',
       ],
       title: 'Works with GitHub',
-      description: "Sign in with GitHub to clone and push from VS Code, Godot and Ren'Py spaces.",
+      description: "Sign in with GitHub to clone and push from VS Code, IntelliJ, Godot and Ren'Py spaces.",
     },
   ];
 </script>
@@ -66,8 +67,8 @@
       <h1 class="hero-title">Hack Club Spaces</h1>
       <p class="hero-subtitle">Code from anywhere. Build anything.</p>
       <p class="hero-description">
-        Cloud workspaces for Hack Clubbers: code in VS Code, model in Blender, FreeCAD and Onshape, design circuits in
-        KiCad, and make games in Godot, LÖVE and Ren'Py.
+        Cloud workspaces for Hack Clubbers: code in VS Code and IntelliJ, model in Blender, FreeCAD and Onshape, design
+        circuits in KiCad, and make games in Godot, LÖVE and Ren'Py.
       </p>
       <div class="hero-actions">
         <button class="btn btn-primary btn-hero" onclick={handleGetStarted}> Get started </button>
@@ -117,7 +118,7 @@
   <section class="features">
     <div class="features-container">
       <h2 class="section-title">Everything you need to build</h2>
-      <p class="section-subtitle">Eight kinds of space, zero setup, right in your browser.</p>
+      <p class="section-subtitle">Nine kinds of space, zero setup, right in your browser.</p>
 
       <ul class="kinds-grid">
         {#each spaceTypes as spaceType}
