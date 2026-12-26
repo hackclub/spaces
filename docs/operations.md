@@ -83,11 +83,11 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://spaces.hackclub.com/api/v1/
 
 Moderators are people with a role that has the moderation permissions, given out by a superadmin in Admin > Roles:
 
-| Permission               | Lets them                                                                                                                                                                         |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `moderation.lock`        | Lock a space, with a reason: it stops, gets a new secret so open links stop working, and its owner can't start it until it's unlocked                                             |
-| `moderation.files`       | Browse a space's files and preview or download them                                                                                                                               |
-| `moderation.full_access` | Open someone's space. It starts if it isn't running, and the owner's GitHub and Hackatime sign-ins are removed from it first. Release stops it again unless the owner is using it |
+| Permission               | Lets them                                                                                                                                                                                 |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `moderation.lock`        | Lock a space, with a reason: it gets a new secret so open links stop working, its machine stops, and its owner can't start it until it's unlocked, even if it was starting at that moment |
+| `moderation.files`       | Browse a space's files and preview or download them                                                                                                                                       |
+| `moderation.full_access` | Open someone's space. It starts if it isn't running, and the owner's GitHub and Hackatime sign-ins are removed from it first. Release stops it again unless the owner is using it         |
 
 Only superadmins can moderate the spaces of people who have a role themselves. Every moderation and admin action is written to the admin log (`admin_actions`), with who did it, to whom and the reason; people with `logs.view` read it in Admin > Logs. Entries are deleted after two years.
 

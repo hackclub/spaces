@@ -311,6 +311,12 @@ const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) =>
     return reservedId;
   });
 
+const requireUnlocked = async (updated, spaceId) => {
+  if (updated) return;
+  const space = await findSpaceById(spaceId);
+  throw space ? lockedError(space, 'started') : new NotFound('Space not found');
+};
+
 const lifecycleStep = async (failure, task) => {
   try {
     return await task();
@@ -441,6 +447,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
 
     const [newSpace] = await pg('spaces')
       .where('id', reservedId)
+      .whereNull('locked_at')
       .update({
         access_url,
         running: true,
@@ -452,6 +459,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
         last_opened_at: new Date(),
       })
       .returning(['id', 'sandbox_name', 'type', 'description', 'access_url']);
+    await requireUnlocked(newSpace, reservedId);
 
     await recordRunStart({ id: newSpace.id, user_id: user.id, type: newSpace.type }, { country });
     await measure(true);
@@ -586,8 +594,9 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
 
     await requireSpaceAccess(user);
 
-    await pg('spaces')
+    const [started] = await pg('spaces')
       .where('id', space.id)
+      .whereNull('locked_at')
       .update({
         running: true,
         reserved_at: null,
@@ -599,7 +608,9 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
         access_url,
         run_secret: sealSpaceSecret(secret),
         ticket_login: true,
-      });
+      })
+      .returning(['id']);
+    await requireUnlocked(started, space.id);
     reserved = false;
 
     await recordRunStart(space, { country });

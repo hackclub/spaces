@@ -156,6 +156,72 @@ describe('machines left running', { skip: needsDatabase }, () => {
     assert.equal((await spaceRow(space)).reserved_at, null);
   });
 
+  const lockAs = async (space) => {
+    const staff = await api.createUser();
+    await api.giveRole(staff, await api.createRole({ permissions: ['moderation.lock', 'users.stop_spaces'] }));
+    return request('POST', `/admin/moderation/spaces/${space.id}/lock`, {
+      cookie: await api.signIn(staff),
+      body: { reason: 'Testing' },
+    });
+  };
+
+  const adminActions = (space, action) =>
+    api.pg('admin_actions').where({ target_space_id: space.id, action }).orderBy('id');
+
+  test('locking a space whose machine will not stop still locks it, and the next check switches it off', async () => {
+    const user = await api.createUser();
+    const space = await api.createSpace(user, {
+      running: true,
+      started_at: new Date(),
+      access_url: 'https://a.example',
+    });
+    const sandbox = machine(space.sandbox_name);
+    const { stop: works } = sandbox;
+    sandbox.stop = async () => {
+      throw new Error('Vercel is having a moment');
+    };
+
+    assert.equal((await lockAs(space)).status, 200);
+
+    const locked = await spaceRow(space);
+    assert.ok(locked.locked_at);
+    assert.equal(locked.running, false);
+    assert.equal(locked.access_url, null);
+    const [entry] = await adminActions(space, 'space.lock');
+    assert.equal(entry.details.machine_off, false);
+
+    sandbox.stop = works;
+    assert.equal((await sweep()).stopped, 1);
+    assert.equal(sandbox.status, 'stopped');
+  });
+
+  test('a space locked while it is starting does not come up', async () => {
+    const user = await api.createUser();
+    const space = await api.createSpace(user);
+    const sandbox = machine(space.sandbox_name, {
+      domain: () => 'https://a.example',
+      update: async () => {},
+      writeFiles: async () => {},
+    });
+    let locking = null;
+    sandbox.runCommand = async () => {
+      sandbox.status = 'running';
+      locking ??= lockAs(space);
+      await locking;
+      return { exitCode: 0, stdout: async () => '', output: async () => '' };
+    };
+
+    await assert.rejects(lifecycle.startSpace(user, space.id), { status: 403, code: 'space_locked' });
+
+    const row = await spaceRow(space);
+    assert.ok(row.locked_at);
+    assert.equal(row.running, false);
+    assert.equal(row.access_url, null);
+    assert.equal(row.reserved_at, null);
+    assert.equal(sandbox.status, 'stopped');
+    assert.equal(await api.pg('space_runs').where('space_id', space.id).first(), undefined);
+  });
+
   test('the check leaves running and busy spaces alone, and never stops a machine it does not know', async () => {
     const user = await api.createUser();
     const running = await api.createSpace(user, { sandbox_name: 'is-running', running: true, started_at: new Date() });

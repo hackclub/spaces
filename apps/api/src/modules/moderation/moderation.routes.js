@@ -87,11 +87,16 @@ router.post('/spaces/:spaceId/lock', requirePermission('moderation.lock'), withR
     throw new BadRequest('This space is already locked');
   }
 
-  await lockSpace(found.space, req.user, reason);
+  const { machineOff } = await lockSpace(found.space, req.user, reason);
   await logAdminAction(req.user, 'space.lock', {
     targetUser: found.owner,
     targetSpaceId: found.space.id,
-    details: { name: found.space.name, type: found.space.type, was_running: Boolean(found.space.running) },
+    details: {
+      name: found.space.name,
+      type: found.space.type,
+      was_running: Boolean(found.space.running),
+      ...(machineOff ? {} : { machine_off: false }),
+    },
     reason,
   });
 

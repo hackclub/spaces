@@ -12,6 +12,7 @@ import { newSpaceSecret, sealSpaceSecret, spaceEnterUrl } from '../../lib/space-
 import { recordRunStop } from '../spaces/space-runs.repo.js';
 import { BadRequest, Forbidden, NotFound, PayloadTooLarge, ServiceUnavailable } from '../../lib/errors.js';
 import { updateSpace, clearSpaceLock } from './moderation.repo.js';
+import { logger } from '../../lib/logger.js';
 
 export const stopSandbox = async (space) => {
   const sandbox = await findSandbox(space.sandbox_name);
@@ -22,8 +23,6 @@ export const stopSandbox = async (space) => {
 };
 
 export const lockSpace = async (space, actor, reason) => {
-  await stopSandbox(space);
-
   await updateSpace(space.id, {
     running: false,
     access_url: null,
@@ -33,8 +32,14 @@ export const lockSpace = async (space, actor, reason) => {
     locked_by: actor.id,
   });
 
-  if (space.running) {
-    await recordRunStop(space.id, 'locked');
+  await recordRunStop(space.id, 'locked');
+
+  try {
+    await stopSandbox(space);
+    return { machineOff: true };
+  } catch (err) {
+    logger.error(`Failed to switch off the machine of locked space ${space.id}`, { err });
+    return { machineOff: false };
   }
 };
 
