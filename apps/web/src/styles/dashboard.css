@@ -1031,6 +1031,17 @@ kbd.space-menu-hint {
   margin-left: auto;
 }
 
+.space-limit {
+  margin: 0 4px;
+  font-size: var(--font-size-sm);
+  color: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.space-limit.full {
+  color: var(--ui-text);
+}
+
 @media (max-width: 640px) {
   .actions-bar .search-input {
     flex-basis: 100%;
@@ -1044,10 +1055,19 @@ kbd.space-menu-hint {
 
   .toolbar-end {
     flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+
+  .space-limit {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
+    text-align: right;
   }
 
   .toolbar-end .btn-primary {
     margin-left: auto;
+    flex-shrink: 0;
   }
 }
 .spaces-grid.list-view {

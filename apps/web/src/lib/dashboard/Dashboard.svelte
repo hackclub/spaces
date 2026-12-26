@@ -3,6 +3,7 @@
   import { ERROR_MESSAGES } from '../../config.js';
   import { errorMessage } from '../api/client.js';
   import * as spacesApi from '../api/spaces.js';
+  import { getLimits } from '../api/users.js';
   import '../../styles/dashboard.css';
   import { userData } from '../../stores/user.svelte.js';
   import AccessPopup from './AccessPopup.svelte';
@@ -72,6 +73,7 @@
     { value: 'freecad', label: 'FreeCAD', description: 'CAD software', kind: 'gui', category: 'CAD design' },
   ]);
 
+  let limits = $state(null);
   let regions = $state([]);
   let suggestedRegion = $state('');
 
@@ -214,12 +216,22 @@
     }
   }
 
+  async function loadLimits() {
+    try {
+      limits = (await getLimits()).data;
+    } catch (err) {
+      console.error('Failed to load limits:', err);
+    }
+  }
+
   async function loadSpaces() {
+    const limitsLoaded = loadLimits();
     try {
       spaces = (await spacesApi.listSpaces()).spaces;
     } catch (err) {
       console.error('Failed to load spaces:', err);
     }
+    await limitsLoaded;
   }
 
   async function startSpace(spaceId) {
@@ -340,6 +352,7 @@
     bind:filterType
     bind:filterStatus
     types={spaceTypeOptions}
+    {limits}
     oncreate={() => {
       if (userData.user?.access && !userData.user.access.ok) accessPopup.show();
       else showCreateForm = true;

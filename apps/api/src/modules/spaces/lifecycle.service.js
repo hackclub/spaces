@@ -235,6 +235,14 @@ const runningLimitError = (maxRunning) =>
     maxRunning > 0 ? { code: 'running_limit', data: { reason: 'running_limit' } } : undefined,
   );
 
+const spaceLimitError = (maxSpaces) =>
+  new Forbidden(
+    maxSpaces === 0
+      ? "You can't create spaces right now."
+      : `You already have ${maxSpaces} ${maxSpaces === 1 ? 'space' : 'spaces'}, the most you can have. Delete one to make a new one.`,
+    { code: 'space_limit' },
+  );
+
 const removeStalePlaceholders = async (user) => {
   const stale = await pg('spaces')
     .where({ user_id: user.id, creating: true })
@@ -264,9 +272,8 @@ const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) =>
     const active = spaces.filter((space) => space.id !== spaceId && (space.running || isBusy(space)));
 
     if (placeholder) {
-      const maxSpaces = user.max_spaces;
-      if (spaces.length >= maxSpaces) {
-        throw new Forbidden(`Maximum space limit reached (${maxSpaces} spaces)`, { code: 'space_limit' });
+      if (spaces.length >= user.max_spaces) {
+        throw spaceLimitError(user.max_spaces);
       }
     }
 

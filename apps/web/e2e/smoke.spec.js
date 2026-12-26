@@ -47,7 +47,7 @@ const fakeApi = async (page, { signedIn }) => {
     if (path === '/users/me') return json(200, { success: true, data: ME });
     if (path === '/spaces') return json(200, { success: true, data: { spaces: [SPACE] } });
     if (path === '/users/limits') {
-      return json(200, { success: true, data: { spaces: 1, max_spaces: 3, running: 0, max_running: 1 } });
+      return json(200, { success: true, data: { spaces: 1, max_spaces: 10, running: 0, max_running: 1 } });
     }
     return json(200, { success: true, data: {} });
   });

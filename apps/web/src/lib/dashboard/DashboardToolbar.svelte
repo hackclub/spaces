@@ -4,6 +4,7 @@
   let {
     viewMode = $bindable('grid'),
     types = [],
+    limits = null,
     searchQuery = $bindable(''),
     filterType = $bindable('all'),
     filterStatus = $bindable('all'),
@@ -11,6 +12,17 @@
     refreshing = false,
     oncreate,
   } = $props();
+
+  let atLimit = $derived(Boolean(limits) && limits.spaces >= limits.max_spaces);
+  let limitText = $derived(
+    !limits
+      ? ''
+      : limits.max_spaces === 0
+        ? "You can't create spaces right now"
+        : atLimit
+          ? `${limits.spaces} of ${limits.max_spaces} spaces, delete one to make room`
+          : `${limits.spaces} of ${limits.max_spaces} spaces`,
+  );
 </script>
 
 <div class="actions-bar">
@@ -91,7 +103,13 @@
         <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" />
       </svg>
     </button>
-    <button class="btn btn-primary" onclick={() => oncreate?.()}>
+    {#if limitText}<span id="space-limit" class="space-limit" class:full={atLimit}>{limitText}</span>{/if}
+    <button
+      class="btn btn-primary"
+      disabled={atLimit}
+      aria-describedby={limitText ? 'space-limit' : undefined}
+      onclick={() => oncreate?.()}
+    >
       <svg
         viewBox="0 0 24 24"
         width="18"
