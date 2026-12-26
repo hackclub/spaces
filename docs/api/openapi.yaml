@@ -178,7 +178,7 @@ paths:
     post:
       tags: [Sign-in]
       summary: Join an event with its code and an emailed code
-      description: 'Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in, and people an admin removed from it are refused (403 `event_removed`). An email that already has an account signs in to it and gets the event (200). A new email gets an account that still has to choose its username (201). Either way the account is signed in.'
+      description: 'Send the code with POST /users/send first. The event must be Active (403 `event_inactive`) and below its Max people (403 `event_full`); people already on the event are let back in, and people an admin removed from it are refused (403 `event_removed`). Versions of one address (`name+2@…`, and extra dots at Gmail) count as one person: a second one is refused (403 `event_joined_already`) unless that account is verified with Hack Club Auth. An email that already has an account signs in to it and gets the event (200). A new email gets an account that still has to choose its username (201). Either way the account is signed in.'
       security: []
       requestBody:
         required: true

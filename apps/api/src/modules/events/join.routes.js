@@ -30,12 +30,13 @@ router.post(
     const address = normalizeEmail(req.body.email);
     const codeId = await checkCode(address, req.body.verificationCode);
     const existing = await findUserByEmail(address);
-    const event = await requireOpenEvent(req.body.code, { userId: existing?.id ?? null, hold: req.body.hold });
+    const person = existing ?? { email: address };
+    const event = await requireOpenEvent(req.body.code, { person, hold: req.body.hold });
 
     await useCode(codeId);
     const username = existing ? null : await placeholderUsername(address.split('@')[0]);
     const user = await admitToEvent(event, {
-      user: existing,
+      person,
       hold: req.body.hold,
       makeUser: (db) => createUser({ email: address, username, db }),
     });
@@ -56,8 +57,8 @@ router.post(
   eventCodeGuessLimiter,
   eventAddLimiter,
   async (req, res) => {
-    const event = await requireOpenEvent(req.body.code, { userId: req.user.id });
-    await admitToEvent(event, { user: req.user });
+    const event = await requireOpenEvent(req.body.code, { person: req.user });
+    await admitToEvent(event, { person: req.user });
     res.status(200).json({
       success: true,
       message: `You're in for ${event.name}`,

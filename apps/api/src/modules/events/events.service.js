@@ -1,10 +1,12 @@
 import crypto from 'crypto';
+import { isVerifiedStatus } from '../../integrations/hackclub-auth.js';
 import { createRecord, deleteRecords, listRecords, updateRecord } from '../../integrations/airtable.js';
 import { Conflict, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import {
   attendeeCount,
   attendeeCounts,
+  attendeesSharingMailbox,
   isAttendee,
   isRemoved,
   recordAttendance,
@@ -92,6 +94,23 @@ const removedFromEvent = () =>
     },
   );
 
+const joinedAlready = () =>
+  new Forbidden(
+    "You're already in this event with another version of this email, such as one with a + or extra dots. Use that one instead.",
+    { code: 'event_joined_already' },
+  );
+
+const isInEvent = async (event, person, db = pg) => {
+  if (person.id) {
+    if (await isRemoved(event.id, person.id, db)) throw removedFromEvent();
+    if (await isAttendee(event.id, person.id, db)) return true;
+  }
+  const others = await attendeesSharingMailbox(event.id, person, db);
+  if (others.some((other) => other.removed_at)) throw removedFromEvent();
+  if (others.length && !isVerifiedStatus(person.hackclub_verification_status)) throw joinedAlready();
+  return false;
+};
+
 const hasRoom = async (event, db = pg) => (await attendeeCount(event.id, db)) < event.maxPeople;
 
 const lockedTo = (event, work) =>
@@ -100,16 +119,15 @@ const lockedTo = (event, work) =>
     return work(trx);
   });
 
-export const requireOpenEvent = async (code, { userId = null, hold = null } = {}) => {
+export const requireOpenEvent = async (code, { person = null, hold = null } = {}) => {
   const event = await findActiveEvent(code);
   if (!event) {
     throw new Forbidden("That event code isn't active. Check it with the event's organizers.", {
       code: 'event_inactive',
     });
   }
-  if (userId && (await isRemoved(event.id, userId))) throw removedFromEvent();
+  if (person && (await isInEvent(event, person))) return event;
   if (!event.maxPeople) return event;
-  if (userId && (await isAttendee(event.id, userId))) return event;
   if (await findHold(event.id, hold)) return event;
   if (!(await hasRoom(event))) throw eventFull();
   return event;
@@ -126,13 +144,12 @@ export const holdSpot = async (code, hold = null) => {
   });
 };
 
-export const admitToEvent = (event, { user = null, makeUser = null, hold = null } = {}) =>
+export const admitToEvent = (event, { person, makeUser = null, hold = null }) =>
   lockedTo(event, async (trx) => {
-    if (user && (await isRemoved(event.id, user.id, trx))) throw removedFromEvent();
+    const returning = await isInEvent(event, person, trx);
     const held = await takeHold(event.id, hold, trx);
-    const returning = user ? await isAttendee(event.id, user.id, trx) : false;
     if (event.maxPeople && !held && !returning && !(await hasRoom(event, trx))) throw eventFull();
-    const member = user ?? (await makeUser(trx));
+    const member = person.id ? person : await makeUser(trx);
     await recordAttendance(event.id, member.id, event.name, trx);
     return member;
   });

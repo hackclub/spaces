@@ -1,4 +1,5 @@
 import pg from '../../lib/db.js';
+import { emailDomains, sameMailbox } from '../../lib/validation.js';
 
 export const recordAttendance = (eventId, userId, eventName, db = pg) =>
   db('event_attendees')
@@ -46,6 +47,15 @@ export const restoreAttendee = (eventId, userId) =>
 
 export const isRemoved = async (eventId, userId, db = pg) =>
   Boolean(await db('event_attendees').where({ event_id: eventId, user_id: userId }).whereNotNull('removed_at').first());
+
+export const attendeesSharingMailbox = async (eventId, { id = null, email }, db = pg) => {
+  const people = await db('event_attendees as a')
+    .join('users as u', 'u.id', 'a.user_id')
+    .where('a.event_id', eventId)
+    .whereRaw("split_part(lower(u.email), '@', 2) = any(?)", [emailDomains(email)])
+    .select('u.id', 'u.email', 'a.removed_at');
+  return people.filter((person) => person.id !== id && sameMailbox(person.email, email));
+};
 
 export const userEvents = (userId) =>
   pg('event_attendees')

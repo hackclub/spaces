@@ -209,6 +209,38 @@ describe('joining an event', { skip: needsDatabase }, () => {
     ]);
   });
 
+  test('versions of one address count as one person at an event, and as separate accounts everywhere else', async () => {
+    await api.pg('rate_limits').delete();
+    const camp = (
+      await request('POST', '/admin/events', { cookie: organizer, body: { name: 'Code camp', status: 'Active' } })
+    ).body.data;
+    const joinCamp = async (address) => {
+      await request('POST', '/users/send', { body: { identifier: address } });
+      return request('POST', '/users/event/join', {
+        body: { code: camp.code, email: address, verificationCode: emailedCode(address) },
+      });
+    };
+    const add = async (user) =>
+      request('POST', '/users/me/event', { cookie: await api.signIn(user), body: { code: camp.code } });
+
+    assert.equal((await joinCamp('camper@gmail.com')).status, 201);
+    const again = await joinCamp('camp.er+2@gmail.com');
+    assert.equal(again.status, 403);
+    assert.equal(again.body.code, 'event_joined_already');
+    assert.equal(await api.pg('users').where('email', 'camp.er+2@gmail.com').first(), undefined);
+
+    const plain = await api.createUser({ email: 'camper+3@gmail.com', hackclub_verification_status: null });
+    const verified = await api.createUser({ email: 'camper+4@gmail.com' });
+    assert.equal((await add(plain)).body.code, 'event_joined_already');
+    assert.equal((await add(verified)).status, 200);
+    assert.equal((await request('GET', '/users/me', { cookie: await api.signIn(plain) })).status, 200);
+
+    const first = await api.pg('users').where('email', 'camper@gmail.com').first();
+    await request('DELETE', `/admin/events/${camp.id}/attendees/${first.id}`, { cookie: organizer });
+    assert.equal((await add(plain)).body.code, 'event_removed');
+    assert.equal((await add(verified)).status, 200);
+  });
+
   test('requests arriving together for the last spot only get one of them in', async () => {
     await api.pg('rate_limits').delete();
     const last = (

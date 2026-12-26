@@ -6,6 +6,7 @@ import {
   likePattern,
   maskEmail,
   normalizeEmail,
+  sameMailbox,
   validateExtensionList,
 } from '../src/lib/validation.js';
 
@@ -25,6 +26,14 @@ test('normalizeEmail trims and lowercases, and refuses anything that is not a st
   assert.equal(normalizeEmail('  Someone@Example.COM '), 'someone@example.com');
   assert.equal(normalizeEmail(''), null);
   assert.equal(normalizeEmail(42), null);
+});
+
+test('versions of one address share a mailbox, and dots only stop counting at Gmail', () => {
+  assert.ok(sameMailbox('kid+2@example.com', 'Kid@example.com'));
+  assert.ok(sameMailbox('k.i.d+spaces@gmail.com', 'kid@googlemail.com'));
+  assert.ok(!sameMailbox('first.last@example.com', 'firstlast@example.com'));
+  assert.ok(!sameMailbox('kid@example.com', 'kid@example.org'));
+  assert.ok(!sameMailbox('+a@example.com', '+b@example.com'));
 });
 
 test('maskEmail keeps the first letter and the domain', () => {

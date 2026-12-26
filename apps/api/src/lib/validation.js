@@ -31,6 +31,24 @@ export function normalizeEmail(email) {
   return email.trim().toLowerCase();
 }
 
+const GMAIL_DOMAINS = ['gmail.com', 'googlemail.com'];
+
+export const emailDomains = (email) => {
+  const domain = normalizeEmail(email).split('@').at(-1);
+  return GMAIL_DOMAINS.includes(domain) ? GMAIL_DOMAINS : [domain];
+};
+
+export const sameMailbox = (one, other) => baseEmail(one) === baseEmail(other);
+
+const baseEmail = (email) => {
+  const address = normalizeEmail(email);
+  const at = address.lastIndexOf('@');
+  const [domain] = emailDomains(address);
+  const name = address.slice(0, at);
+  const base = name.split('+')[0] || name;
+  return `${domain === GMAIL_DOMAINS[0] ? base.replaceAll('.', '') : base}@${domain}`;
+};
+
 export const EXTENSION_ID_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]*\.[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 export const MAX_EXTENSIONS = 30;
 
