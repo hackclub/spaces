@@ -5,7 +5,7 @@ info:
   description: |
     The API behind spaces.hackclub.com. The website is its only client, so routes can change with the website.
 
-    Sign-in is a session cookie, `auth_token`, set by the sign-in routes. The raw session token in an `Authorization` header works too.
+    Sign-in is a session cookie, `__Host-auth_token` (`auth_token` when running locally), set by the sign-in routes. The raw session token in an `Authorization` header works too.
     Requests that change something and send an `Origin` header must come from the website.
 
     Every answer is JSON. Successes look like `{ "success": true, "message"?, "data"? }`; failures use the `Error` schema below.
@@ -3561,7 +3561,7 @@ components:
     session:
       type: apiKey
       in: cookie
-      name: auth_token
+      name: __Host-auth_token
     cronSecret:
       type: http
       scheme: bearer
@@ -6092,7 +6092,7 @@ components:
     Ok:
       description: Done
     SignedIn:
-      description: Signed in; the answer sets the `auth_token` cookie
+      description: Signed in; the answer sets the session cookie
     Redirect:
       description: Redirects to Hack Club Auth, GitHub, Hackatime or back to the website
     EventJoined:

@@ -22,7 +22,6 @@ const router = express.Router();
 
 const flow = createOAuthFlow({
   cookie: 'github_oauth_state',
-  path: '/api/v1/oauth/github',
   modes: ['github', 'github-retry'],
 });
 

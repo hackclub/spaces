@@ -26,7 +26,7 @@ flowchart LR
   airtable[Airtable]
 
   browser -- "pages and /love/" --> web
-  browser -- "/api/v1, auth_token cookie" --> api
+  browser -- "/api/v1, session cookie" --> api
   cron -- "/api/v1/cron/*" --> api
   api --> db
   api -- "create, start, stop, snapshot,<br/>upload the runtime files" --> sandbox
@@ -110,7 +110,7 @@ The sandbox verifies tickets with `apps/space-runtime/shared/space-login.mjs`, a
 
 ## Signing in to Spaces
 
-People sign in with Hack Club Auth. Club members who don't have a Hack Club account can sign in with a 6-digit code sent by email instead: the API adds the code to the "Spaces Emails" table in Airtable, which sends the email, and deletes the record once the code is used. Codes only work for emails the Clubs API lists as a club member; leaders and everyone else are sent to Hack Club Auth. After every sign-in, Spaces asks the Clubs API which club the email belongs to and connects or disconnects it to match. Every sign-in creates a row in `sessions` (the token is stored hashed) and sets the `auth_token` cookie for 7 days.
+People sign in with Hack Club Auth. Club members who don't have a Hack Club account can sign in with a 6-digit code sent by email instead: the API adds the code to the "Spaces Emails" table in Airtable, which sends the email, and deletes the record once the code is used. Codes only work for emails the Clubs API lists as a club member; leaders and everyone else are sent to Hack Club Auth. After every sign-in, Spaces asks the Clubs API which club the email belongs to and connects or disconnects it to match. Every sign-in creates a row in `sessions` (the token is stored hashed) and sets the `auth_token` cookie for 7 days. In production the cookie is called `__Host-auth_token`: browsers only accept that prefix from this exact site over HTTPS, so another hackclub.com site can't set it.
 
 Admin access comes from roles: each role is a list of permissions, and superadmins have all of them. See `apps/api/src/modules/roles/permissions.service.js`.
 

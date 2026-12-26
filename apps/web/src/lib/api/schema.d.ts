@@ -7202,7 +7202,7 @@ export interface components {
             };
             content?: never;
         };
-        /** @description Signed in; the answer sets the `auth_token` cookie */
+        /** @description Signed in; the answer sets the session cookie */
         SignedIn: {
             headers: {
                 [name: string]: unknown;

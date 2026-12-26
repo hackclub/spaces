@@ -3,6 +3,7 @@ import { hashToken } from '../../lib/crypto.js';
 import { applyRoleInvites } from '../roles/role-invites.service.js';
 import { spaceEndUrl, spaceVisitor } from '../../lib/space-tickets.js';
 import { httpRequest } from '../../lib/http-client.js';
+import { writeSessionCookie } from '../../lib/http/cookies.js';
 import {
   insertLogin,
   deleteExpiredUserSessions,
@@ -80,10 +81,5 @@ export const deleteSession = async (token) => {
 };
 
 export const setSessionCookie = (res, token, { sameSite = 'strict' } = {}) => {
-  res.cookie('auth_token', token, {
-    httpOnly: true,
-    maxAge: SESSION_MAX_AGE,
-    sameSite,
-    secure: true,
-  });
+  writeSessionCookie(res, token, { maxAge: SESSION_MAX_AGE, sameSite });
 };

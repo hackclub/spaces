@@ -19,7 +19,7 @@ import { syncClubMembership } from '../clubs/clubs.service.js';
 
 const router = express.Router();
 
-const flow = createOAuthFlow({ cookie: 'oauth_state', path: '/api/v1/oauth', modes: ['login', 'link'] });
+const flow = createOAuthFlow({ cookie: 'oauth_state', modes: ['login', 'link'] });
 
 router.get('/hackclub/login', oauthLoginLimiter, async (req, res) => {
   try {

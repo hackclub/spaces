@@ -11,6 +11,7 @@ import { validate } from '../../lib/http/validate.js';
 import { z, email, verificationCode, eventCode, eventHold } from '../../lib/schemas.js';
 import { maskSignInEmail, normalizeEmail } from '../../lib/validation.js';
 import { getRequestToken, getRequestUser } from './auth.middleware.js';
+import { clearSessionCookie } from '../../lib/http/cookies.js';
 import { createSession, deleteSession, setSessionCookie } from '../sessions/sessions.service.js';
 import { BadRequest, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { checkLeaderStatus, checkMemberStatus, syncClubMembership } from '../clubs/clubs.service.js';
@@ -178,7 +179,7 @@ router.post('/signout', async (req, res) => {
     logger.error('Error in /signout route', { err: error });
   }
 
-  res.clearCookie('auth_token');
+  clearSessionCookie(res);
   res.status(200).json({
     success: true,
     message: 'Sign out successful',

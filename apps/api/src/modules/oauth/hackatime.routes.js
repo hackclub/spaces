@@ -20,7 +20,6 @@ const router = express.Router();
 
 const flow = createOAuthFlow({
   cookie: 'hackatime_oauth_state',
-  path: '/api/v1/oauth/hackatime',
   modes: ['hackatime'],
 });
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, describe, test } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { needsDatabase } from '../support/environment.js';
 import { startHackClubAuth } from '../support/hackclub-auth.js';
 
@@ -37,6 +37,64 @@ describe('signing in with Hack Club Auth', { skip: needsDatabase }, () => {
       assert.equal(me.body.data.email, person.email);
     }
     assert.equal((await api.pg('users').where('email', person.email)).length, 1);
+  });
+
+  describe('in production', () => {
+    const environment = process.env.NODE_ENV;
+    const person = { id: 'ident!prod', email: 'prod@example.com' };
+
+    beforeEach(() => {
+      process.env.NODE_ENV = 'production';
+    });
+
+    afterEach(() => {
+      if (environment === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = environment;
+    });
+
+    test('its cookies can only be set by this exact site', async () => {
+      const { started, cookies } = await hackClub.signIn(baseUrl, person);
+      const kept = [...started.headers.getSetCookie(), ...cookies].filter((cookie) => !cookie.includes('1970'));
+      assert.deepEqual(
+        kept.map((cookie) => cookie.split('=')[0]),
+        ['__Host-oauth_state', '__Host-auth_token'],
+      );
+      for (const cookie of kept) {
+        assert.match(cookie, /; Path=\/(;|$)/);
+        assert.match(cookie, /; Secure(;|$)/);
+        assert.match(cookie, /; HttpOnly(;|$)/);
+        assert.doesNotMatch(cookie, /; Domain=/i);
+      }
+      assert.ok(cookies.some((cookie) => cookie.startsWith('auth_token=;')));
+    });
+
+    test('a sign-in from before the new name keeps working for a while', async (t) => {
+      const { cookies } = await hackClub.signIn(baseUrl, person);
+      const token = cookies
+        .find((cookie) => cookie.startsWith('__Host-auth_token='))
+        .split(';')[0]
+        .split('=')[1];
+      const { readSessionCookie } = await import('../../src/lib/http/cookies.js');
+      const old = { cookies: { auth_token: token } };
+
+      t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-01') });
+      assert.equal(readSessionCookie(old), token);
+      assert.equal(readSessionCookie({ cookies: { auth_token: 'other', '__Host-auth_token': token } }), token);
+      t.mock.timers.setTime(Date.parse('2027-02-01'));
+      assert.equal(readSessionCookie(old), null);
+    });
+
+    test('signing out removes both names', async () => {
+      const { cookies } = await hackClub.signIn(baseUrl, person);
+      const cookie = cookies.find((value) => value.startsWith('__Host-auth_token=')).split(';')[0];
+      assert.equal((await request('GET', '/users/me', { cookie })).status, 200);
+      const { headers } = await request('POST', '/users/signout', { cookie });
+      assert.deepEqual(
+        headers.getSetCookie().map((value) => value.split(';')[0]),
+        ['auth_token=', '__Host-auth_token='],
+      );
+      assert.equal((await request('GET', '/users/me', { cookie })).status, 401);
+    });
   });
 
   test("sign-ins that work don't use up the network's limit, and ones that stop halfway do", async () => {
