@@ -6,6 +6,8 @@ on:
       type:
         description: Space type to build, or all
         default: all
+  schedule:
+    - cron: '17 3 * * 1'
   push:
     branches: [main]
     paths:
@@ -40,10 +42,10 @@ jobs:
         env:
           TYPE: ${{ matrix.type }}
           EVENT: ${{ github.event_name }}
-          WANTED: ${{ inputs.type }}
+          WANTED: ${{ inputs.type || 'all' }}
           BEFORE: ${{ github.event.before }}
         run: |
-          if [ "$EVENT" = workflow_dispatch ]; then
+          if [ "$EVENT" != push ]; then
             if [ "$WANTED" = all ] || [ "$WANTED" = "$TYPE" ]; then echo build=true; else echo build=false; fi >> "$GITHUB_OUTPUT"
             exit 0
           fi
