@@ -64,6 +64,7 @@ import {
   insertInvite,
   deleteInvite,
 } from '../roles/roles.repo.js';
+import { cancelLostInvites } from '../roles/role-invites.service.js';
 import {
   countSpacesOverview,
   listUsersWithActivity,
@@ -292,6 +293,7 @@ route(['put', '/users/:userId/roles'], ['post', '/users/:userId/roles'])(
       targetUser: target,
       details: { added: added.map((role) => role.name), removed: removed.map((role) => role.name) },
     });
+    if (removed.length) await cancelLostInvites(req.user);
 
     const roles = (await getUserRoles(target.id)).map((role) => ({
       id: role.id,
@@ -333,6 +335,7 @@ router.post(
       await addUserRoleIfMissing(target.id, role.id);
     } else {
       await removeUserRole(target.id, role.id);
+      await cancelLostInvites(req.user);
     }
 
     await logAdminAction(req.user, 'user.roles', {
@@ -425,6 +428,7 @@ route(['put', '/role-invites'], ['post', '/role-invites/set'])(
       await addUserRoleIfMissing(target.id, role.id);
     } else {
       await removeUserRole(target.id, role.id);
+      await cancelLostInvites(req.user);
     }
     await logAdminAction(req.user, 'user.roles', {
       targetUser: target,
@@ -461,6 +465,7 @@ router.post(
       targetUser: target,
       details: { from: Boolean(target.is_superadmin), to: req.body.is_superadmin },
     });
+    if (!req.body.is_superadmin) await cancelLostInvites(req.user);
 
     res.status(200).json({
       success: true,
@@ -571,6 +576,7 @@ route(['delete', '/users/:userId'], ['post', '/users/:userId/delete'])(
 
     await pseudonymizeAuditTrail(target);
     await deleteUser(target.id);
+    await cancelLostInvites(req.user);
 
     res.status(200).json({
       success: true,

@@ -107,3 +107,27 @@ export const findInvite = (email, roleId) => pg('role_invites').where({ email, r
 export const insertInvite = (invite) => pg('role_invites').insert(invite);
 
 export const deleteInvite = (inviteId) => pg('role_invites').where('id', inviteId).delete();
+
+export const deleteInvites = (inviteIds, db = pg) => db('role_invites').whereIn('id', inviteIds).delete();
+
+export const listInvitesWithGranters = (where, db = pg) =>
+  db('role_invites')
+    .join('roles', 'roles.id', 'role_invites.role_id')
+    .leftJoin('users', 'users.id', 'role_invites.granted_by')
+    .where(where)
+    .select(
+      'role_invites.id',
+      'role_invites.email',
+      'role_invites.role_id',
+      'role_invites.granted_by',
+      'roles.name as role_name',
+      'roles.permissions',
+      'roles.grants',
+      'users.email as granter_email',
+      'users.is_superadmin as granter_is_superadmin',
+      pg.raw(`exists (
+        select 1 from user_roles
+        join roles as held on held.id = user_roles.role_id
+        where user_roles.user_id = role_invites.granted_by and role_invites.role_id = any(held.grants)
+      ) as granter_has_grant`),
+    );

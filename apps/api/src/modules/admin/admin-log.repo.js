@@ -4,9 +4,9 @@ import { likePattern } from '../../lib/validation.js';
 export const logAdminAction = async (
   actor,
   action,
-  { targetUser = null, targetSpaceId = null, details = null, reason = null } = {},
+  { targetUser = null, targetSpaceId = null, details = null, reason = null, db = pg } = {},
 ) => {
-  await pg('admin_actions').insert({
+  await db('admin_actions').insert({
     actor_id: actor.id,
     actor_email: actor.email,
     action,
