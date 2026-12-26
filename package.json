@@ -1,42 +1,62 @@
 {
-  "name": "spaces",
-  "version": "1.0.0",
-  "description": "Free web ide for teens",
-  "main": "src/app.js",
-  "type": "module",
-  "scripts": {
-    "client-install": "cd client && npm install",
-    "test": "node --test",
-    "start": "node src/index.js",
-    "serve:server": "nodemon src/index.js",
-    "serve:client": "cd client && npm run dev",
-    "dev": "concurrently \"npm run serve:server\" \"npm run serve:client\"",
-    "migrate": "knex migrate:latest",
-    "create-fake-user": "node create_user_dev.js"
-  },
-  "author": "Charmunk",
+  "name": "@hackclub/spaces",
+  "description": "Hack Club Spaces: coding spaces in the browser for teenagers",
+  "private": true,
   "license": "MIT",
-  "dependencies": {
-    "@vercel/sandbox": "^3.9.1",
-    "airtable": "^0.12.2",
-    "bcrypt": "^6.0.0",
-    "cookie-parser": "^1.4.7",
-    "cors": "^2.8.6",
-    "dotenv": "^18.0.9",
-    "express": "^5.3.0",
-    "express-rate-limit": "^8.7.3",
-    "knex": "^3.3.0",
-    "pg": "^8.23.1"
+  "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
+  "packageManager": "bun@1.4.0",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "bun run db:migrate && concurrently --names api,web \"bun run --cwd apps/api dev\" \"bun run --cwd apps/web dev\"",
+    "build": "bun run --cwd apps/web build",
+    "start": "bun run --cwd apps/api start",
+    "test": "bun run --cwd apps/api test && bun run --cwd apps/web test",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "bun run --cwd apps/api typecheck && bun run --cwd apps/web typecheck",
+    "api:types": "bun run --cwd apps/web api:types",
+    "api:types:check": "bun run --cwd apps/web api:types:check",
+    "db:migrate": "bun run --cwd apps/api db:migrate",
+    "db:rollback": "bun run --cwd apps/api db:rollback",
+    "db:make": "bun run --cwd apps/api db:make",
+    "db:seed": "bun run --cwd apps/api db:seed",
+    "prepare": "node -e \"process.exit(process.env.CI ? 0 : 1)\" || simple-git-hooks"
   },
   "devDependencies": {
-    "concurrently": "^10.0.6",
-    "nodemon": "^3.1.14"
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.2",
+    "concurrently": "^10.1.0",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-n": "18.6.0",
+    "eslint-plugin-svelte": "3.24.1",
+    "globals": "17.15.0",
+    "lint-staged": "17.7.0",
+    "prettier": "3.10.2",
+    "prettier-plugin-svelte": "4.2.0",
+    "simple-git-hooks": "2.14.0",
+    "svelte-check": "4.7.9",
+    "typescript": "6.0.3"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "bunx lint-staged"
+  },
+  "lint-staged": {
+    "*.{js,mjs,svelte}": [
+      "eslint --fix --no-warn-ignored",
+      "prettier --write --ignore-unknown"
+    ],
+    "*.{json,md,yml,yaml,css,html}": "prettier --write --ignore-unknown"
   },
   "overrides": {
     "qs": "^6.16.1",
-    "nodemon": {
-      "minimatch": "^11.0.1"
-    },
     "@vercel/cli-config": {
       "zod": "^4.6.6"
     }

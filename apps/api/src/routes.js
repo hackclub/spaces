@@ -1,0 +1,36 @@
+import express from 'express';
+import spaces from './modules/spaces/spaces.routes.js';
+import users from './modules/users/users.routes.js';
+import sessions from './modules/sessions/sessions.routes.js';
+import auth from './modules/auth/auth.routes.js';
+import admin from './modules/admin/admin.routes.js';
+import moderation from './modules/moderation/moderation.routes.js';
+import roles from './modules/roles/roles.routes.js';
+import hackclubOauth from './modules/oauth/hackclub.routes.js';
+import hackatimeOauth from './modules/oauth/hackatime.routes.js';
+import githubOauth from './modules/oauth/github.routes.js';
+import clubs from './modules/clubs/clubs.routes.js';
+import cron from './modules/cron/cron.routes.js';
+import events from './modules/events/events.routes.js';
+import eventJoin from './modules/events/join.routes.js';
+import mcpTokens from './modules/mcp/mcp-tokens.routes.js';
+
+const router = express.Router();
+
+router.use('/spaces/', spaces);
+router.use('/users/', users);
+router.use('/users/', sessions);
+router.use('/users/', auth);
+router.use('/users/', eventJoin);
+router.use('/admin/moderation/', moderation);
+router.use('/admin/roles/', roles);
+router.use('/admin/events/', events);
+router.use('/admin/mcp-tokens/', mcpTokens);
+router.use('/admin/', admin);
+router.use('/oauth/hackatime/', hackatimeOauth);
+router.use('/oauth/github/', githubOauth);
+router.use('/oauth/', hackclubOauth);
+router.use('/clubs/', clubs);
+router.use('/cron/', cron);
+
+export default router;

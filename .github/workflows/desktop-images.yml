@@ -1,0 +1,90 @@
+name: Desktop images
+
+on:
+  workflow_dispatch:
+    inputs:
+      type:
+        description: Space type to build, or all
+        default: all
+  push:
+    branches: [main]
+    paths:
+      - apps/api/src/modules/spaces/types/**
+      - apps/api/src/modules/spaces/images.js
+      - apps/api/src/integrations/sandbox-tools.js
+      - apps/space-runtime/images/**
+      - .github/workflows/desktop-images.yml
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  build:
+    name: ${{ matrix.type }} desktop image
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        type: [kicad, freecad, blender, godot, renpy, onshape, intellij]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check whether this image's files changed
+        id: changed
+        env:
+          TYPE: ${{ matrix.type }}
+          EVENT: ${{ github.event_name }}
+          WANTED: ${{ inputs.type }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            if [ "$WANTED" = all ] || [ "$WANTED" = "$TYPE" ]; then echo build=true; else echo build=false; fi >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo build=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pattern="^(apps/api/src/modules/spaces/types/($TYPE|shared)\.js|apps/api/src/modules/spaces/images\.js|apps/api/src/integrations/sandbox-tools\.js|apps/space-runtime/images/($TYPE|shared)/|\.github/workflows/desktop-images\.yml)"
+          if git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qE "$pattern"; then echo build=true; else echo build=false; fi >> "$GITHUB_OUTPUT"
+      - name: Write the desktop image Dockerfile
+        id: image
+        if: steps.changed.outputs.build == 'true'
+        env:
+          TYPE: ${{ matrix.type }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/image"
+          node --input-type=module -e "
+            const fs = await import('node:fs');
+            const { default: config } = await import('./apps/api/src/modules/spaces/types/' + process.env.TYPE + '.js');
+            fs.writeFileSync(process.argv[1] + '/Dockerfile', config.desktopImage.dockerfile);
+            console.log('repository=' + config.desktopImage.repository);
+            console.log('tag=' + config.desktopImage.tag);
+          " "$RUNNER_TEMP/image" >> "$GITHUB_OUTPUT"
+      - uses: vercel/vcr-action/login@6888f841cb0d2255ef9dab40f068cba07234ef47 # v1.1.0
+        if: steps.changed.outputs.build == 'true'
+        with:
+          team: ${{ vars.VERCEL_TEAM_ID }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.changed.outputs.build == 'true'
+      - name: Build and push
+        if: steps.changed.outputs.build == 'true'
+        env:
+          IMAGE: vcr.vercel.com/hackclub/spaces/${{ steps.image.outputs.repository }}:${{ steps.image.outputs.tag }}-${{ github.run_id }}
+          STABLE: vcr.vercel.com/hackclub/spaces/${{ steps.image.outputs.repository }}:${{ steps.image.outputs.tag }}
+        run: |
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --tag "$IMAGE" --tag "$STABLE" \
+            --output "type=image,push=true,oci-mediatypes=true,compression=zstd,force-compression=true" \
+            "$RUNNER_TEMP/image"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - uses: vercel/vcr-action/wait-for-optimized-image@6888f841cb0d2255ef9dab40f068cba07234ef47 # v1.1.0
+        if: steps.changed.outputs.build == 'true'
+        with:
+          image: ${{ env.IMAGE }}
+          timeout-seconds: 1800

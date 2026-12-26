@@ -1,0 +1,216 @@
+import { api, unwrap } from './client.js';
+
+/**
+ * @template {keyof import('./client.js').paths} P
+ * @template {keyof import('./client.js').paths[P]} M
+ * @typedef {import('./client.js').BodyOf<P, M>} BodyOf
+ */
+
+const FALLBACK = 'Something went wrong.';
+
+const userPath = (userId) => ({ params: { path: { userId } } });
+const rolePath = (roleId) => ({ params: { path: { roleId } } });
+
+export const getAnalytics = () => unwrap(api.GET('/admin/analytics'));
+
+export const getSandboxStats = () => unwrap(api.GET('/admin/sandbox-stats'));
+
+/** @param {7 | 30 | 90} days */
+export const getStats = (days) => unwrap(api.GET('/admin/stats', { params: { query: { days } } }));
+
+/** @param {1 | 7 | 30} days */
+export const getUsage = (days) => unwrap(api.GET('/admin/usage', { params: { query: { days } } }));
+
+export const countOrphanSnapshots = () => unwrap(api.GET('/admin/orphan-snapshots'));
+
+export const deleteOrphanSnapshots = () => unwrap(api.POST('/admin/orphan-snapshots/delete'));
+
+export const getMeasurements = (days) => unwrap(api.GET('/admin/measurements', { params: { query: { days } } }));
+
+/**
+ * @template T
+ * @param {(cursor: number | undefined) => Promise<{ data: T[], next_cursor?: number | null }>} page
+ */
+const allPages = async (page) => {
+  /** @type {T[]} */
+  const rows = [];
+  let cursor;
+  do {
+    const answer = await page(cursor);
+    rows.push(...answer.data);
+    cursor = answer.next_cursor ?? undefined;
+  } while (cursor);
+  return { success: /** @type {const} */ (true), data: rows };
+};
+
+export const listUsers = () =>
+  allPages((cursor) => unwrap(api.GET('/admin/users', { params: { query: { cursor, limit: 500 } } })));
+
+export const listSpaces = () =>
+  allPages((cursor) => unwrap(api.GET('/admin/spaces', { params: { query: { cursor, limit: 500 } } })));
+
+/** @param {number} spaceId */
+export const deleteSpace = (spaceId) =>
+  unwrap(
+    api.DELETE('/admin/spaces/{spaceId}', { params: { path: { spaceId } } }),
+    `Couldn't delete space #${spaceId}.`,
+  );
+
+const USER_ACTIONS = {
+  /** @param {number} userId @param {BodyOf<'/admin/users/{userId}', 'patch'>} body */
+  update: (userId, body) => api.PATCH('/admin/users/{userId}', { ...userPath(userId), body }),
+  /** @param {number} userId */
+  delete: (userId) => api.DELETE('/admin/users/{userId}', userPath(userId)),
+  /** @param {number} userId @param {BodyOf<'/admin/users/{userId}/superadmin', 'post'>} body */
+  superadmin: (userId, body) => api.POST('/admin/users/{userId}/superadmin', { ...userPath(userId), body }),
+  /** @param {number} userId @param {BodyOf<'/admin/users/{userId}/beta', 'post'>} body */
+  beta: (userId, body) => api.POST('/admin/users/{userId}/beta', { ...userPath(userId), body }),
+  /** @param {number} userId */
+  'sign-out': (userId) => api.POST('/admin/users/{userId}/sign-out', userPath(userId)),
+  /** @param {number} userId */
+  'stop-spaces': (userId) => api.POST('/admin/users/{userId}/stop-spaces', userPath(userId)),
+};
+
+/**
+ * @template {keyof typeof USER_ACTIONS} A
+ * @param {number} userId
+ * @param {A} action
+ * @param {Parameters<(typeof USER_ACTIONS)[A]>[1]} [body]
+ */
+export const manageUser = (userId, action, body) =>
+  unwrap(Promise.resolve(USER_ACTIONS[action](userId, /** @type {any} */ (body))), FALLBACK);
+
+export const listAllRoles = () => unwrap(api.GET('/admin/roles'));
+
+/** @type {[RegExp, (match: RegExpMatchArray, body: any) => Promise<any>][]} */
+const ROLE_ACTIONS = [
+  [/^$/, () => api.GET('/admin/roles')],
+  [/^\/create$/, (match, body) => api.POST('/admin/roles', { body })],
+  [/^\/(\d+)\/update$/, ([, id], body) => api.PATCH('/admin/roles/{roleId}', { ...rolePath(Number(id)), body })],
+  [/^\/(\d+)\/delete$/, ([, id]) => api.DELETE('/admin/roles/{roleId}', rolePath(Number(id)))],
+  [/^\/(\d+)\/members$/, ([, id]) => api.GET('/admin/roles/{roleId}/members', rolePath(Number(id)))],
+  [
+    /^\/(\d+)\/members\/add$/,
+    ([, id], body) => api.POST('/admin/roles/{roleId}/members', { ...rolePath(Number(id)), body }),
+  ],
+  [
+    /^\/(\d+)\/members\/remove$/,
+    ([, id], body) =>
+      api.DELETE('/admin/roles/{roleId}/members/{userId}', {
+        params: { path: { roleId: Number(id), userId: body.userId } },
+      }),
+  ],
+];
+
+/**
+ * @param {string} path
+ * @param {any} [body]
+ */
+export const roleAction = (path, body = {}) => {
+  for (const [pattern, call] of ROLE_ACTIONS) {
+    const match = path.match(pattern);
+    if (match) return unwrap(call(match, body), FALLBACK);
+  }
+  return Promise.reject(new Error(`Unknown role action ${path}`));
+};
+
+export const listRoleInvites = () => unwrap(api.GET('/admin/role-invites'), FALLBACK);
+
+/** @param {BodyOf<'/admin/role-invites', 'put'>} body */
+export const setRoleInvite = (body) => unwrap(api.PUT('/admin/role-invites', { body }), FALLBACK);
+
+/** @param {{ days?: number | null, [key: string]: unknown }} [filters] */
+export const getHackatimeReport = (filters = {}) =>
+  unwrap(
+    api.GET('/admin/hackatime', {
+      params: { query: /** @type {any} */ ({ ...filters, days: filters.days === null ? 'all' : filters.days }) },
+    }),
+    'Failed to load Hackatime time',
+  );
+
+/** @param {BodyOf<'/admin/hackatime/recalculate', 'post'>} body */
+export const recalculateHackatime = (body) =>
+  unwrap(api.POST('/admin/hackatime/recalculate', { body }), 'Something went wrong');
+
+/** @param {Record<string, unknown>} [filters] */
+export const getLogs = (filters = {}) =>
+  unwrap(
+    api.GET('/admin/logs', {
+      params: {
+        query: /** @type {any} */ (
+          Object.fromEntries(
+            Object.entries(filters).filter(([, value]) => value !== undefined && value !== null && value !== ''),
+          )
+        ),
+      },
+    }),
+  );
+
+export const listEvents = () => unwrap(api.GET('/admin/events'), 'Failed to load events');
+
+/** @param {BodyOf<'/admin/events', 'post'>} body */
+export const createEvent = (body) => unwrap(api.POST('/admin/events', { body }), FALLBACK);
+
+/**
+ * @param {string} eventId
+ * @param {BodyOf<'/admin/events/{eventId}', 'patch'>} body
+ */
+export const updateEvent = (eventId, body) =>
+  unwrap(api.PATCH('/admin/events/{eventId}', { params: { path: { eventId } }, body }), FALLBACK);
+
+/** @param {string} eventId */
+export const listEventAttendees = (eventId) =>
+  unwrap(api.GET('/admin/events/{eventId}/attendees', { params: { path: { eventId } } }), 'Failed to load attendees');
+
+/**
+ * @param {string} eventId
+ * @param {number} userId
+ */
+export const removeEventAttendee = (eventId, userId) =>
+  unwrap(api.DELETE('/admin/events/{eventId}/attendees/{userId}', { params: { path: { eventId, userId } } }), FALLBACK);
+
+/** @param {string} eventId */
+export const deleteEvent = (eventId) =>
+  unwrap(api.DELETE('/admin/events/{eventId}', { params: { path: { eventId } } }), FALLBACK);
+
+/**
+ * @param {string} eventId
+ * @param {number} userId
+ */
+export const restoreEventAttendee = (eventId, userId) =>
+  unwrap(
+    api.POST('/admin/events/{eventId}/attendees/{userId}/restore', { params: { path: { eventId, userId } } }),
+    FALLBACK,
+  );
+
+export const listSpaceTypes = () => unwrap(api.GET('/admin/space-types'), 'Failed to load space types');
+
+/**
+ * @param {string} type
+ * @param {boolean} beta
+ */
+export const setSpaceTypeBeta = (type, beta) =>
+  unwrap(api.POST('/admin/space-types/{type}/beta', { params: { path: { type } }, body: { beta } }), FALLBACK);
+
+export const setSpaceTypePrebuiltImage = (type, enabled) =>
+  unwrap(
+    api.POST('/admin/space-types/{type}/prebuilt-image', { params: { path: { type } }, body: { enabled } }),
+    FALLBACK,
+  );
+
+export const getDesktopImages = () => unwrap(api.GET('/admin/desktop-images'));
+
+export const setDesktopImagesForEveryone = (enabled) =>
+  unwrap(api.POST('/admin/desktop-images/for-everyone', { body: { enabled } }), FALLBACK);
+
+/** @param {string} [type] */
+export const rebuildTemplates = (type) => unwrap(api.POST('/admin/templates/rebuild', { body: type ? { type } : {} }));
+
+export const listMcpTokens = () => unwrap(api.GET('/admin/mcp-tokens'));
+
+/** @param {{ name: string, days: 7 | 30 | 90 }} body */
+export const createMcpToken = (body) => unwrap(api.POST('/admin/mcp-tokens', { body }), "Couldn't create the token.");
+
+/** @param {number} tokenId */
+export const revokeMcpToken = (tokenId) =>
+  unwrap(api.DELETE('/admin/mcp-tokens/{tokenId}', { params: { path: { tokenId } } }), "Couldn't revoke the token.");

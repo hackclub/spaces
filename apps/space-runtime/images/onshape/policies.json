@@ -1,0 +1,37 @@
+{
+  "URLBlocklist": [
+    "*"
+  ],
+  "URLAllowlist": [
+    "onshape.com",
+    "about:blank",
+    ".accounts.google.com",
+    ".accounts.youtube.com",
+    ".www.google.com/recaptcha",
+    ".www.recaptcha.net",
+    ".appleid.apple.com",
+    ".login.microsoftonline.com",
+    ".login.live.com"
+  ],
+  "HomepageLocation": "https://cad.onshape.com",
+  "HomepageIsNewTabPage": false,
+  "NewTabPageLocation": "https://cad.onshape.com",
+  "RestoreOnStartup": 4,
+  "RestoreOnStartupURLs": [
+    "https://cad.onshape.com"
+  ],
+  "ShowHomeButton": true,
+  "DeveloperToolsAvailability": 2,
+  "IncognitoModeAvailability": 1,
+  "BrowserGuestModeEnabled": false,
+  "BrowserAddPersonEnabled": false,
+  "ExtensionInstallBlocklist": [
+    "*"
+  ],
+  "DefaultBrowserSettingEnabled": false,
+  "MetricsReportingEnabled": false,
+  "TranslateEnabled": false,
+  "BookmarkBarEnabled": false,
+  "DownloadDirectory": "/config/Downloads",
+  "PromptForDownloadLocation": false
+}

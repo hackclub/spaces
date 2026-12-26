@@ -1,8 +1,14 @@
 .env
+*.local
 node_modules
 dist
+dist-ssr
 build
+*.log
 AGENTS.md
 .vscode
+.idea
 .DS_Store
 .claude
+test-results
+playwright-report

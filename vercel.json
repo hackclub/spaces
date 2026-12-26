@@ -3,33 +3,54 @@
   "regions": ["arn1"],
   "services": {
     "app": {
-      "root": ".",
+      "root": "apps/api",
       "framework": "express",
-      "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run migrate; fi"
+      "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npx knex migrate:latest; fi"
     },
     "client": {
-      "root": "client",
+      "root": "apps/web",
       "framework": "vite",
-      "rewrites": [
-        { "source": "/love/", "destination": "/love/index.html" },
-        { "source": "/((?!love/).*)", "destination": "/index.html" }
-      ]
+      "rewrites": [{ "source": "/((?!love/).*)", "destination": "/index.html" }]
     }
   },
   "crons": [
     { "path": "/api/v1/cron/auto-stop", "schedule": "*/5 * * * *" },
-    { "path": "/api/v1/cron/templates", "schedule": "0 4 * * *" }
+    { "path": "/api/v1/cron/templates", "schedule": "0 4 * * *" },
+    { "path": "/api/v1/cron/hackatime", "schedule": "20 * * * *" },
+    { "path": "/api/v1/cron/slack", "schedule": "*/10 * * * *" },
+    { "path": "/api/v1/cron/retention", "schedule": "40 4 * * *" },
+    { "path": "/api/v1/cron/event-access", "schedule": "50 * * * *" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    },
+    {
+      "source": "/((?!love/|godot/|api/).*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' https://assets.hackclub.com; connect-src 'self' https://open-vsx.org; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+        },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+        { "key": "X-Frame-Options", "value": "DENY" }
+      ]
+    }
   ],
   "redirects": [
-    { "source": "/godot", "destination": "https://spaces.hackclub.com/playground", "permanent": false },
-    { "source": "/godot/:path((?!service\\.worker\\.js$).*)", "destination": "https://spaces.hackclub.com/playground", "permanent": false },
     {
       "source": "/love/:path*",
       "missing": [{ "type": "host", "value": "spaces-playground.hackclub.dev" }],
       "destination": "https://spaces-playground.hackclub.dev/love/:path*",
       "permanent": false
     },
-    { "source": "/love", "destination": "https://spaces-playground.hackclub.dev/love/", "permanent": false },
+    { "source": "/love", "destination": "https://spaces-playground.hackclub.dev/love/export.html", "permanent": false },
+    { "source": "/love/", "destination": "/love/export.html", "permanent": false },
+    { "source": "/love/index.html", "destination": "/love/export.html", "permanent": false },
     {
       "source": "/((?!love/|_vercel/).*)",
       "has": [{ "type": "host", "value": "spaces-playground.hackclub.dev" }],

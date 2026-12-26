@@ -1,0 +1,14 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.wasm binary
+*.love binary
+*.woff binary
+*.woff2 binary
+apps/web/public/love/** linguist-vendored
+apps/web/src/lib/api/schema.d.ts linguist-generated

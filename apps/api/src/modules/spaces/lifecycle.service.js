@@ -1,0 +1,709 @@
+import pg from '../../lib/db.js';
+import { recordRunStart, recordRunStop } from './space-runs.repo.js';
+import { recordMeasurement } from './measurements.repo.js';
+import { findTemplate } from './templates.service.js';
+import { currentHackatimeKey } from '../oauth/hackatime.service.js';
+import { newSpaceSecret, sealSpaceSecret } from '../../lib/space-tickets.js';
+import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailable } from '../../lib/errors.js';
+import crypto from 'crypto';
+import { config as appConfig } from '../../lib/config.js';
+import { MOVE_LIMIT_MS } from '../../lib/run-limits.js';
+import {
+  GUI_PORT,
+  GUI_VCPUS,
+  matchVcpus,
+  matchSessionTimeout,
+  sandboxNameFor,
+  createSandbox,
+  findSandbox,
+  setupCodeServer,
+  startCodeServer,
+  setUpEditor,
+  runStartupScript,
+  startGuiApp,
+  startImageDesktop,
+  createImageDesktop,
+  moveDesktopHome,
+  deleteDesktopDrive,
+  startLoveApp,
+  cloneGodotProject,
+  ensureHackatime,
+  writeHackatimeConfig,
+  hackatimeMachineFor,
+  clearHackatimeKey,
+} from '../../integrations/vercel-sandbox.js';
+import { spaceConfigs, configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
+import { betaOverrides, usesPrebuiltImage, desktopImagesForEveryone } from './type-settings.repo.js';
+import { requireSpaceAccess } from './access.service.js';
+import { syncSpaceGithub, signSpaceOut } from './space-github.service.js';
+import { currentGithubLogin } from '../oauth/github.service.js';
+import {
+  GUI_HOME_DIR,
+  PROJECTS_DIR,
+  editorWorkspaceDir,
+  sanitizeSpaceName,
+  parseGithubRepo,
+  toSandboxPath,
+} from './workspace.js';
+import { lockedError, requireSpaceId, findOwnedSpace } from './spaces.service.js';
+import { findSpaceById } from './spaces.repo.js';
+import { RESERVATION_MS, lockUserSpaces, isBusy, busyError, claimSpace, releaseSpace } from './transitions.js';
+import { logger } from '../../lib/logger.js';
+import { editorThemeFor } from '../users/editor-themes.js';
+import { DEFAULT_REGION, REGIONS, OFFERED_REGION_IDS, isOfferedRegion } from './regions.js';
+
+export const startSpaceApp = async (sandbox, space, password, { alongside = null } = {}) => {
+  const config = configFor(space.type);
+  if (config?.kind === 'gui' && space.drive_name) {
+    return startImageDesktop(sandbox, {
+      password,
+      env: config.env,
+      resetFiles: config.resetFiles,
+      unpackZips: config.unpackZips,
+      alongside,
+    });
+  }
+  if (config?.kind === 'gui') {
+    return startGuiApp(sandbox, {
+      image: config.image,
+      password,
+      build: config.build,
+      env: config.env,
+      resetFiles: config.resetFiles,
+      unpackZips: config.unpackZips,
+      alongside,
+    });
+  }
+  if (config?.kind === 'web') {
+    return startLoveApp(sandbox, {
+      password,
+      dataPath: toSandboxPath(space.workspace_dir),
+      firstProjectName: space.name,
+      alongside,
+    });
+  }
+  const [url] = await Promise.all([
+    startCodeServer(sandbox, { password, workspacePath: toSandboxPath(space.workspace_dir) }),
+    alongside,
+  ]);
+  return url;
+};
+
+export const removeSpaceCredentials = async (sandbox, space) => {
+  const config = configFor(space.type);
+  const [signedOut, keyCleared] = await Promise.all([
+    signSpaceOut(sandbox, space),
+    clearHackatimeKey(sandbox, { desktop: config?.kind === 'gui' }),
+  ]);
+  return signedOut && keyCleared;
+};
+
+const writeSpaceHackatime = (sandbox, config, apiKey, spaceId) =>
+  writeHackatimeConfig(sandbox, apiKey, hackatimeMachineFor(spaceId), { inHome: config.kind !== 'gui' });
+
+const placement = (region) => ({ region, failoverRegions: REGIONS[region].failoverRegions });
+
+const createGuiSandbox = async (sandboxName, type, config, region) => {
+  const options = { port: GUI_PORT, vcpus: config.vcpus ?? GUI_VCPUS, ...placement(region) };
+  const template = await findTemplate(type, config, region).catch((err) => {
+    logger.error(`Failed to look up the ${type} template in ${region}`, { err });
+    return null;
+  });
+
+  if (template) {
+    try {
+      return await createSandbox(sandboxName, { ...options, snapshotId: template.snapshot_id });
+    } catch (err) {
+      logger.error(`Failed to create ${sandboxName} from the ${type} template, falling back`, { err });
+      const leftover = await findSandbox(sandboxName).catch(() => null);
+      await leftover?.delete({ deleteOrphanSnapshots: true }).catch(() => {});
+    }
+  }
+
+  return createSandbox(sandboxName, options);
+};
+
+/**
+ * @param {any} space
+ * @param {any} config
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+const imageDesktopFor = (space, config, { signal } = {}) =>
+  createImageDesktop(space.sandbox_name, {
+    image: config.prebuiltImage,
+    driveName: space.drive_name,
+    region: space.region,
+    vcpus: config.vcpus ?? GUI_VCPUS,
+    signal,
+  });
+
+const replaceImageDesktop = async (space, config) => {
+  const old = await findSandbox(space.sandbox_name);
+  await old?.delete().catch((err) => {
+    logger.error(`Failed to remove the old machine of ${space.sandbox_name}`, { err });
+  });
+  return imageDesktopFor(space, config);
+};
+
+export const bootImageDesktop = (space) => replaceImageDesktop(space, configFor(space.type));
+
+const getsDesktopImage = async (user, type, config) =>
+  config?.kind === 'gui' &&
+  Boolean(config.prebuiltImage) &&
+  (config.imageOnly ||
+    ((await usesPrebuiltImage(type).catch(() => false)) &&
+      (hasBetaAccess(user) || (await desktopImagesForEveryone().catch(() => false)))));
+
+const withinLimit = (task, signal) =>
+  Promise.race([
+    task,
+    new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }),
+  ]);
+
+const removeFailedMove = async (name) => {
+  const leftover = await findSandbox(name).catch(() => null);
+  await leftover?.delete().catch((err) => {
+    logger.error(`Failed to clean up machine ${name}`, { err });
+  });
+  await deleteDesktopDrive(name).catch((err) => {
+    logger.error(`Failed to clean up drive ${name}`, { err });
+  });
+};
+
+const moveToDesktopImage = async (space, config, limitMs) => {
+  const old = await findSandbox(space.sandbox_name);
+  if (!old) return null;
+
+  const name = sandboxNameFor(crypto.randomUUID());
+  const moved = { ...space, sandbox_name: name, drive_name: name };
+  const signal = AbortSignal.timeout(limitMs);
+
+  let sandbox;
+  try {
+    const { sandbox: machine, details } = await withinLimit(
+      moveDesktopHome(old, {
+        name,
+        region: space.region,
+        boot: () => imageDesktopFor(moved, config, { signal }),
+        signal,
+      }),
+      signal,
+    );
+    await pg('spaces').where('id', space.id).update({ sandbox_name: name, drive_name: name });
+    sandbox = machine;
+    logger.info(`Moved space ${space.id} from ${space.sandbox_name} to the ${space.type} image`, {
+      ...details,
+      region: space.region,
+    });
+  } catch (err) {
+    logger.error(`Failed to move space ${space.id} to the ${space.type} image, starting it the old way`, { err });
+    await removeFailedMove(name);
+    return null;
+  }
+
+  await old.delete({ deleteOrphanSnapshots: true }).catch((err) => {
+    logger.error(`Failed to remove the old machine ${space.sandbox_name} of space ${space.id}`, { err });
+  });
+  return { sandbox, space: moved };
+};
+
+const createEditorSandbox = async (sandboxName, type, config, region) => {
+  const options = placement(region);
+  const image =
+    config.prebuiltImage && (await usesPrebuiltImage(type).catch(() => false)) ? config.prebuiltImage : null;
+  if (image) {
+    try {
+      return await createSandbox(sandboxName, { ...options, image });
+    } catch (err) {
+      logger.error(`Failed to create ${sandboxName} from the ${type} image, falling back`, { err });
+      const leftover = await findSandbox(sandboxName).catch(() => null);
+      await leftover?.delete({ deleteOrphanSnapshots: true }).catch(() => {});
+    }
+  }
+  return createSandbox(sandboxName, options);
+};
+
+const runningLimitError = (maxRunning) =>
+  new Conflict(
+    maxRunning === 1
+      ? 'You can only have one space running at a time. Please stop your other space first.'
+      : maxRunning === 0
+        ? "You can't start spaces right now."
+        : `You can only have ${maxRunning} spaces running at a time. Please stop one first.`,
+    maxRunning > 0 ? { code: 'running_limit', data: { reason: 'running_limit' } } : undefined,
+  );
+
+const removeStalePlaceholders = async (user) => {
+  const stale = await pg('spaces')
+    .where({ user_id: user.id, creating: true })
+    .where((query) => query.whereNull('reserved_at').orWhere('reserved_at', '<', new Date(Date.now() - RESERVATION_MS)))
+    .del()
+    .returning(['sandbox_name', 'drive_name']);
+
+  for (const { sandbox_name: name, drive_name: driveName } of stale) {
+    await deleteDesktopDrive(driveName).catch((err) => {
+      logger.error(`Failed to clean up stale drive ${driveName}`, { err });
+    });
+    if (!name) continue;
+    const leftover = await findSandbox(name).catch(() => null);
+    await leftover?.delete({ deleteOrphanSnapshots: true }).catch((err) => {
+      logger.error(`Failed to clean up stale sandbox ${name}`, { err });
+    });
+  }
+};
+
+const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) =>
+  pg.transaction(async (trx) => {
+    await lockUserSpaces(trx, user.id);
+
+    const spaces = await trx('spaces')
+      .where('user_id', user.id)
+      .select('id', 'running', 'reserved_at', 'creating', 'transition');
+    const active = spaces.filter((space) => space.id !== spaceId && (space.running || isBusy(space)));
+
+    if (placeholder) {
+      const maxSpaces = user.max_spaces;
+      if (spaces.length >= maxSpaces) {
+        throw new Forbidden(`Maximum space limit reached (${maxSpaces} spaces)`, { code: 'space_limit' });
+      }
+    }
+
+    const maxRunning = user.max_running;
+    if (active.length >= maxRunning) {
+      throw runningLimitError(maxRunning);
+    }
+
+    let reservedId = spaceId;
+    if (placeholder) {
+      const [row] = await trx('spaces')
+        .insert({
+          ...placeholder,
+          user_id: user.id,
+          running: false,
+          creating: true,
+          reserved_at: new Date(),
+          transition: 'creating',
+        })
+        .returning(['id']);
+      reservedId = row.id;
+    } else {
+      const current = spaces.find((space) => space.id === spaceId);
+      if (current && isBusy(current)) {
+        throw busyError(current);
+      }
+      await trx('spaces').where('id', spaceId).update({ reserved_at: new Date(), transition: 'starting' });
+    }
+
+    return reservedId;
+  });
+
+const lifecycleStep = async (failure, task) => {
+  try {
+    return await task();
+  } catch (err) {
+    logger.error('Sandbox error', { err });
+
+    if (err instanceof HttpError) {
+      throw err;
+    }
+
+    throw new Error(failure, { cause: err });
+  }
+};
+
+/**
+ * @param {any} actor
+ * @param {string} type
+ * @param {string} name
+ * @param {string | null} [repo]
+ * @param {string} [region]
+ * @param {{ country?: string | null }} [options]
+ */
+export const createSpace = async (actor, type, name, repo = null, region = DEFAULT_REGION, { country = null } = {}) => {
+  if (appConfig.spacesCreationPaused) {
+    throw new ServiceUnavailable(
+      'Space creation is temporarily paused for maintenance. Your existing spaces are unaffected.',
+    );
+  }
+
+  if (!type) {
+    throw new BadRequest('Missing space type');
+  }
+
+  if (!isOfferedRegion(region)) {
+    throw new BadRequest('Unknown server location', { data: { regions: OFFERED_REGION_IDS } });
+  }
+
+  const user = { ...actor };
+
+  await requireSpaceAccess(user);
+
+  const typeLower = type.toLowerCase();
+
+  const config = spaceConfigs[typeLower];
+  const betas = await betaOverrides();
+  if (!config || (isBeta(typeLower, betas) && !hasBetaAccess(user))) {
+    throw new BadRequest('Invalid space type', {
+      data: { validTypes: availableSpaceTypes(user, { betas }).map((spaceType) => spaceType.value) },
+    });
+  }
+
+  const isGui = config.kind === 'gui';
+  const isEditor = config.kind === 'editor';
+  const secret = newSpaceSecret();
+  const githubRepo = isEditor || config.repo ? parseGithubRepo(repo) : null;
+  const spaceName = isGui ? null : sanitizeSpaceName(name) || sanitizeSpaceName(githubRepo?.name);
+  const displayName = isGui && typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 64) : '';
+  if (!isGui && !spaceName) {
+    throw new BadRequest('Give your space a name, using letters, numbers, dashes, underscores or dots.');
+  }
+  const workspaceDir = isEditor ? editorWorkspaceDir(spaceName) : isGui ? GUI_HOME_DIR : PROJECTS_DIR;
+  const sandboxName = sandboxNameFor(crypto.randomUUID());
+  const driveName = (await getsDesktopImage(user, typeLower, config)) ? sandboxName : null;
+
+  await removeStalePlaceholders(user);
+  const reservedId = await reserveSpaceSlot(user, {
+    placeholder: {
+      sandbox_name: sandboxName,
+      region,
+      type: typeLower,
+      name: spaceName ?? (displayName || config.label),
+      description: config.description,
+      workspace_dir: workspaceDir,
+      run_secret: sealSpaceSecret(secret),
+      ticket_login: true,
+      drive_name: driveName,
+    },
+  });
+
+  const createStartedAt = Date.now();
+  const measure = (ok) =>
+    recordMeasurement({ kind: 'create', type: typeLower, region, country, valueMs: Date.now() - createStartedAt, ok });
+  let sandbox = null;
+  const hackatimeKey = currentHackatimeKey(user);
+  const cloneLogin = githubRepo ? currentGithubLogin(user) : Promise.resolve(null);
+  hackatimeKey.catch(() => {});
+  cloneLogin.catch(() => {});
+
+  try {
+    sandbox = driveName
+      ? await imageDesktopFor({ sandbox_name: sandboxName, drive_name: driveName, region }, config)
+      : isGui
+        ? await createGuiSandbox(sandboxName, typeLower, config, region)
+        : await createEditorSandbox(sandboxName, typeLower, config, region);
+
+    user.hackatime_api_key = await hackatimeKey;
+    if (isEditor) {
+      await setupCodeServer(sandbox, {
+        workspacePath: workspaceDir,
+        hackatimeApiKey: user.hackatime_api_key,
+        hackatimeMachine: hackatimeMachineFor(reservedId),
+        repoUrl: githubRepo?.url,
+        cloneToken: (await cloneLogin)?.token ?? null,
+      });
+    }
+
+    const access_url = await startSpaceApp(
+      sandbox,
+      { type: typeLower, workspace_dir: workspaceDir, name: spaceName, drive_name: driveName },
+      secret,
+      {
+        alongside: Promise.all([
+          config.hackatime ? writeSpaceHackatime(sandbox, config, user.hackatime_api_key, reservedId) : null,
+          isGui && githubRepo
+            ? cloneLogin.then((login) =>
+                cloneGodotProject(sandbox, { repoUrl: githubRepo.url, folder: githubRepo.name, token: login?.token }),
+              )
+            : null,
+        ]),
+      },
+    );
+    await Promise.all([
+      isEditor && setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
+      syncSpaceGithub(sandbox, { id: reservedId, type: typeLower }, user),
+    ]);
+
+    await requireSpaceAccess(user);
+
+    const [newSpace] = await pg('spaces')
+      .where('id', reservedId)
+      .update({
+        access_url,
+        running: true,
+        creating: false,
+        reserved_at: null,
+        transition: null,
+        created_at: new Date(),
+        started_at: new Date(),
+        last_opened_at: new Date(),
+      })
+      .returning(['id', 'sandbox_name', 'type', 'description', 'access_url']);
+
+    await recordRunStart({ id: newSpace.id, user_id: user.id, type: newSpace.type }, { country });
+    await measure(true);
+
+    return {
+      message: 'Space created successfully',
+      spaceId: newSpace.id,
+      sandboxName: newSpace.sandbox_name,
+      type: newSpace.type,
+      description: newSpace.description,
+      accessUrl: newSpace.access_url,
+    };
+  } catch (err) {
+    logger.error('Sandbox error', { err });
+
+    if (sandbox) {
+      await sandbox.delete({ deleteOrphanSnapshots: true }).catch((deleteErr) => {
+        logger.error(`Failed to clean up sandbox ${sandboxName}`, { err: deleteErr });
+      });
+    }
+    await deleteDesktopDrive(driveName).catch((deleteErr) => {
+      logger.error(`Failed to clean up drive ${driveName}`, { err: deleteErr });
+    });
+
+    await pg('spaces')
+      .where({ id: reservedId, creating: true })
+      .del()
+      .catch((deleteErr) => {
+        logger.error(`Failed to remove the placeholder for ${sandboxName}`, { err: deleteErr });
+      });
+
+    if (err instanceof HttpError) {
+      throw err;
+    }
+
+    await measure(false);
+    throw new Error('Failed to create space', { cause: err });
+  }
+};
+
+/**
+ * @param {any} actor
+ * @param {number} spaceId
+ * @param {{ country?: string | null, moveLimitMs?: number }} [options]
+ */
+export const startSpace = async (actor, spaceId, { country = null, moveLimitMs = MOVE_LIMIT_MS } = {}) => {
+  requireSpaceId(spaceId);
+
+  const user = { ...actor };
+  let reserved = false;
+  let measure = null;
+
+  try {
+    let space = await findOwnedSpace(user, spaceId);
+
+    if (!space) {
+      throw new NotFound('Space not found or not owned by user');
+    }
+
+    if (space.locked_at) {
+      throw lockedError(space, 'started');
+    }
+
+    if (space.creating) {
+      throw new Conflict('This space is still being created.');
+    }
+
+    await requireSpaceAccess(user);
+
+    await reserveSpaceSlot(user, { spaceId: space.id });
+    reserved = true;
+    const startStartedAt = Date.now();
+    measure = (ok) =>
+      recordMeasurement({
+        kind: 'start',
+        type: space.type,
+        region: space.region,
+        country,
+        valueMs: Date.now() - startStartedAt,
+        ok,
+      });
+
+    const hackatimeKey = currentHackatimeKey(user);
+    hackatimeKey.catch(() => {});
+    const config = configFor(space.type);
+    const moved =
+      !space.drive_name && (await getsDesktopImage(user, space.type, config))
+        ? await moveToDesktopImage(space, config, moveLimitMs)
+        : null;
+    if (moved) space = moved.space;
+    const sandbox =
+      moved?.sandbox ??
+      (space.drive_name ? await replaceImageDesktop(space, config) : await findSandbox(space.sandbox_name));
+    if (!sandbox) {
+      throw new NotFound("This space's machine could not be found");
+    }
+
+    const secret = newSpaceSecret();
+
+    if (!space.drive_name) {
+      await matchSessionTimeout(sandbox);
+      if (config?.kind === 'gui') await matchVcpus(sandbox, config.vcpus ?? GUI_VCPUS);
+    }
+    user.hackatime_api_key = await hackatimeKey;
+
+    const access_url = await startSpaceApp(sandbox, space, secret, {
+      alongside: config?.hackatime ? writeSpaceHackatime(sandbox, config, user.hackatime_api_key, space.id) : null,
+    });
+
+    const isEditor = config?.kind === 'editor';
+    await Promise.all([
+      isEditor &&
+        user.hackatime_api_key &&
+        ensureHackatime(sandbox, user.hackatime_api_key, hackatimeMachineFor(space.id)),
+      syncSpaceGithub(sandbox, space, user),
+      isEditor && setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
+    ]);
+
+    await requireSpaceAccess(user).catch(async (err) => {
+      await sandbox.stop().catch(() => {});
+      throw err;
+    });
+
+    await pg('spaces')
+      .where('id', space.id)
+      .update({
+        running: true,
+        reserved_at: null,
+        transition: null,
+        started_at: new Date(),
+        last_opened_at: new Date(),
+        last_active_at: null,
+        update_ready_at: null,
+        access_url,
+        run_secret: sealSpaceSecret(secret),
+        ticket_login: true,
+      });
+    reserved = false;
+
+    await recordRunStart(space, { country });
+    await measure(true);
+
+    if (isEditor || config?.kind === 'gui') {
+      await runStartupScript(sandbox, { desktop: config?.kind === 'gui' });
+    }
+
+    return {
+      message: 'Space started successfully',
+      spaceId: space.id,
+      sandboxName: space.sandbox_name,
+    };
+  } catch (err) {
+    logger.error('Sandbox error', { err });
+
+    if (reserved) {
+      await releaseSpace(spaceId).catch(() => {});
+    }
+
+    if (err instanceof HttpError) {
+      throw err;
+    }
+
+    await measure?.(false);
+    throw new Error('Failed to start space', { cause: err });
+  }
+};
+
+const shutDownSpace = (findSpace, reason) =>
+  lifecycleStep('Failed to stop space', async () => {
+    const found = await findSpace();
+
+    if (!found) {
+      throw new NotFound('Space not found or not owned by user');
+    }
+
+    const space = await claimSpace(found, 'stopping');
+
+    try {
+      const sandbox = await findSandbox(space.sandbox_name);
+      if (sandbox) {
+        await sandbox.stop();
+      }
+
+      await pg('spaces').where('id', space.id).update({
+        running: false,
+        reserved_at: null,
+        transition: null,
+      });
+    } catch (err) {
+      await releaseSpace(space.id).catch(() => {});
+      throw err;
+    }
+
+    await recordRunStop(space.id, reason);
+
+    return {
+      message: 'Space stopped successfully',
+      spaceId: space.id,
+      sandboxName: space.sandbox_name,
+    };
+  });
+
+export const stopSpace = async (actor, spaceId) => {
+  requireSpaceId(spaceId);
+  return shutDownSpace(() => findOwnedSpace(actor, spaceId), 'user');
+};
+
+export const adminStopSpace = async (spaceId, { reason = 'admin' } = {}) => {
+  requireSpaceId(spaceId);
+  return shutDownSpace(() => findSpaceById(spaceId), reason);
+};
+
+const removeSpace = async (found) => {
+  const space = await claimSpace(found, 'deleting');
+
+  try {
+    const sandbox = await findSandbox(space.sandbox_name);
+    if (sandbox) {
+      await sandbox.delete({ deleteOrphanSnapshots: true });
+    }
+    await deleteDesktopDrive(space.drive_name);
+
+    await recordRunStop(space.id, 'deleted');
+
+    await pg('spaces').where('id', space.id).delete();
+  } catch (err) {
+    await releaseSpace(space.id).catch(() => {});
+    throw err;
+  }
+
+  return {
+    message: 'Space deleted successfully',
+    spaceId: space.id,
+  };
+};
+
+export const deleteSpace = async (actor, spaceId) => {
+  requireSpaceId(spaceId);
+
+  return lifecycleStep('Failed to delete space', async () => {
+    const space = await findOwnedSpace(actor, spaceId);
+
+    if (!space) {
+      throw new NotFound('Space not found or not owned by user');
+    }
+
+    if (space.locked_at) {
+      throw lockedError(space, 'deleted');
+    }
+
+    return removeSpace(space);
+  });
+};
+
+export const adminDeleteSpace = async (spaceId) => {
+  requireSpaceId(spaceId);
+
+  return lifecycleStep('Failed to delete space', async () => {
+    const space = await findSpaceById(spaceId);
+
+    if (!space) {
+      throw new NotFound('Space not found');
+    }
+
+    return removeSpace(space);
+  });
+};

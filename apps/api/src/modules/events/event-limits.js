@@ -1,0 +1,38 @@
+import { ACCOUNT_IP, ACCOUNT_WINDOW_MS, SEND_CODE_IP, limiter } from '../../lib/http/rate-limit.js';
+import { findActiveEvent, normalizeEventCode } from './events.service.js';
+
+const HOUR_MS = 60 * 60 * 1000;
+
+const activeEvent = (req, field) => findActiveEvent(req.body?.[field]).catch(() => null);
+
+export const eventAllowance = (event) => (event.maxPeople ? Math.max(30, event.maxPeople * 3) : 300);
+
+const perEvent = (name, field) =>
+  limiter({
+    name,
+    windowMs: HOUR_MS,
+    max: async (req) => {
+      const event = await activeEvent(req, field);
+      return event ? eventAllowance(event) : 1;
+    },
+    key: (req) => `event:${normalizeEventCode(req.body?.[field])}`,
+    skip: async (req) => !(await activeEvent(req, field)),
+    message: 'A lot of people are joining this event right now. Please try again in a few minutes.',
+  });
+
+const outsideEvents = (options, field) =>
+  limiter({ ...options, skip: async (req) => Boolean(await activeEvent(req, field)) });
+
+export const eventCodeGuessLimiter = limiter({
+  name: 'event-code-ip',
+  windowMs: ACCOUNT_WINDOW_MS,
+  max: 20,
+  skip: async (req) => Boolean(await activeEvent(req, 'code')),
+  message: 'Too many wrong event codes from your network. Please try again in 15 minutes.',
+});
+
+export const eventCheckLimiter = perEvent('event-check', 'code');
+export const eventSendLimiter = perEvent('event-send', 'event');
+export const eventJoinLimiter = perEvent('event-join', 'code');
+export const sendCodeIpLimiterOutsideEvents = outsideEvents(SEND_CODE_IP, 'event');
+export const accountIpLimiterOutsideEvents = outsideEvents(ACCOUNT_IP, 'code');
