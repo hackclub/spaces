@@ -15,6 +15,7 @@ import { createSession, setSessionCookie } from '../sessions/sessions.service.js
 import { findUserByEmail } from '../users/users.repo.js';
 import { createUser } from '../users/users.service.js';
 import { placeholderUsername } from '../users/username.service.js';
+import { requireNotBlocked, requireNotSuspended } from '../suspensions/suspensions.service.js';
 import { spaceAccess } from '../spaces/access.service.js';
 import { admitToEvent, requireOpenEvent } from './events.service.js';
 
@@ -30,6 +31,7 @@ router.post(
     const address = normalizeEmail(req.body.email);
     const codeId = await checkCode(address, req.body.verificationCode);
     const existing = await findUserByEmail(address);
+    await (existing ? requireNotSuspended(existing.id) : requireNotBlocked({ email: address }));
     await requireEmailSignIn(existing);
     const person = existing ?? { email: address };
     const event = await requireOpenEvent(req.body.code, { person, hold: req.body.hold });

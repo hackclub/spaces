@@ -1,5 +1,6 @@
 import { checkVerification, isVerifiedStatus } from '../../integrations/hackclub-auth.js';
 import { insertUser, updateVerificationStatus } from './users.repo.js';
+import { requireNotBlocked } from '../suspensions/suspensions.service.js';
 import { logger } from '../../lib/logger.js';
 
 export { isVerifiedStatus };
@@ -28,6 +29,7 @@ export const ensureHackclubVerified = async (user) => {
 };
 
 export const createUser = async ({ email, username, usernameChosen = false, hackclub = null, db = undefined }) => {
+  await requireNotBlocked({ email, hackclubId: hackclub?.id });
   const [user] = await insertUser(
     {
       email,

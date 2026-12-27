@@ -112,6 +112,8 @@ The sandbox verifies tickets with `apps/space-runtime/shared/space-login.mjs`, a
 
 People sign in with Hack Club Auth. Anyone can also sign in with a 6-digit code sent by email instead, except superadmins and people with a staff role, who always use Hack Club Auth: the API adds the code to the "Spaces Emails" table in Airtable, which sends the email, and deletes the record once the code is used. Codes open an account that already exists. A code only creates a new account for an email the Clubs API lists as a club member, or for someone joining an event with its code; leaders and everyone else are sent to Hack Club Auth. A staff role promised to an email is given at that person's first Hack Club Auth sign-in, not after an emailed code. After every sign-in, Spaces asks the Clubs API which club the email belongs to and connects or disconnects it to match. Every sign-in creates a row in `sessions` (the token is stored hashed) and sets the `auth_token` cookie for 7 days. In production the cookie is called `__Host-auth_token`: browsers only accept that prefix from this exact site over HTTPS, so another hackclub.com site can't set it.
 
+Staff can suspend an account. That ends its sessions and MCP tokens, stops its running spaces and refuses every sign-in until someone lifts it; the spaces and files stay. `blocked_sign_ins` keeps the account's Hack Club Auth ID and a hash of its email, so the same person can't make another account. That block outlives the account: when a suspended account is deleted, it stays until someone removes it.
+
 Admin access comes from roles: each role is a list of permissions, and superadmins have all of them. See `apps/api/src/modules/roles/permissions.service.js`.
 
 ## Cron jobs

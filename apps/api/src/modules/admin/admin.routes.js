@@ -50,7 +50,7 @@ import { deleteUserMcpTokens } from '../mcp/mcp-tokens.repo.js';
 import { signInEmailUse } from '../auth/sign-in-emails.service.js';
 import { BadGateway, BadRequest, Conflict, Forbidden, NotFound } from '../../lib/errors.js';
 import { validate, validateInput, idParam } from '../../lib/http/validate.js';
-import { z, emailField, integerId, flag } from '../../lib/schemas.js';
+import { z, emailField, integerId, flag, reason as reasonField } from '../../lib/schemas.js';
 import { findUserById } from '../users/users.repo.js';
 import { deleteAllUserSessions } from '../sessions/sessions.repo.js';
 import { endSessions } from '../sessions/sessions.service.js';
@@ -67,6 +67,13 @@ import {
   insertInvite,
   deleteInvite,
 } from '../roles/roles.repo.js';
+import {
+  clearSuspension,
+  deleteBlockedSignIn,
+  keepBlockAfterDeletion,
+  listBlockedSignIns,
+  markSuspended,
+} from '../suspensions/suspensions.repo.js';
 import { dropLostAccess } from '../roles/lost-access.service.js';
 import {
   countSpacesOverview,
@@ -84,6 +91,7 @@ const router = express.Router();
 
 router.param('userId', idParam('Invalid user ID'));
 router.param('spaceId', idParam('Invalid space ID'));
+router.param('blockId', idParam('Invalid block ID'));
 
 const route =
   (...endpoints) =>
@@ -544,19 +552,22 @@ router.post('/users/:userId/sign-out', requirePermission('users.sign_out'), asyn
   });
 });
 
+const stopRunningSpaces = async (userId, reason) => {
+  const running = await listRunningSpaceIds(userId);
+  const results = await Promise.allSettled(running.map((space) => adminStopSpace(space.id, { reason })));
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      logger.error(`Error stopping space ${running[index].id}`, { err: result.reason });
+    }
+  });
+  const idsWhere = (status) => running.filter((space, index) => results[index].status === status).map(({ id }) => id);
+  return { stopped: idsWhere('fulfilled'), failed: idsWhere('rejected') };
+};
+
 router.post('/users/:userId/stop-spaces', requirePermission('users.stop_spaces'), async (req, res) => {
   const target = await findTarget(req);
 
-  const running = await listRunningSpaceIds(target.id);
-  const stopped = [];
-  for (const space of running) {
-    try {
-      await adminStopSpace(space.id, { reason: 'admin' });
-      stopped.push(space.id);
-    } catch (error) {
-      logger.error(`Error stopping space ${space.id}`, { err: error });
-    }
-  }
+  const { stopped } = await stopRunningSpaces(target.id, 'admin');
 
   await logAdminAction(req.user, 'user.stop_spaces', { targetUser: target, details: { spaces: stopped } });
 
@@ -564,6 +575,83 @@ router.post('/users/:userId/stop-spaces', requirePermission('users.stop_spaces')
     success: true,
     message: `Stopped ${stopped.length} space${stopped.length === 1 ? '' : 's'}`,
   });
+});
+
+router.post(
+  '/users/:userId/suspend',
+  requirePermission('users.suspend'),
+  validate({ body: z.object({ reason: reasonField.min(1, 'Give a reason') }) }),
+  async (req, res) => {
+    const target = await findTarget(req);
+    const { reason } = req.body;
+
+    if (target.id === req.user.id) {
+      throw new BadRequest("You can't suspend your own account");
+    }
+    if (target.is_superadmin) {
+      throw new BadRequest('Remove superadmin before suspending this account');
+    }
+
+    const suspended = await markSuspended(target, { reason, actorId: req.user.id });
+    if (!suspended) {
+      throw new BadRequest('This account is already suspended');
+    }
+
+    const sessions = await endSessions(deleteAllUserSessions(target.id));
+    const mcpTokens = await deleteUserMcpTokens(target.id);
+    const { stopped, failed } = await stopRunningSpaces(target.id, 'suspended');
+
+    await logAdminAction(req.user, 'user.suspend', {
+      targetUser: target,
+      details: {
+        sessions,
+        spaces: stopped,
+        ...(mcpTokens ? { mcp_tokens: mcpTokens } : {}),
+        ...(failed.length ? { failed_spaces: failed } : {}),
+      },
+      reason,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: [
+        `Suspended. Signed out of ${plural(sessions, 'device')} and stopped ${plural(stopped.length, 'space')}.`,
+        failed.length ? `Couldn't stop ${plural(failed.length, 'space')} yet; it's tried again every 5 minutes.` : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      data: { ...suspended, runningCount: failed.length },
+    });
+  },
+);
+
+router.post('/users/:userId/unsuspend', requirePermission('users.suspend'), async (req, res) => {
+  const target = await findTarget(req);
+
+  const restored = await clearSuspension(target.id);
+  if (!restored) {
+    throw new BadRequest("This account isn't suspended");
+  }
+
+  await logAdminAction(req.user, 'user.unsuspend', {
+    targetUser: target,
+    details: { suspended_reason: target.suspended_reason },
+  });
+
+  res.status(200).json({ success: true, message: 'They can sign in and use their spaces again.', data: restored });
+});
+
+router.get('/blocked-sign-ins', requirePermission('users.suspend'), async (req, res) => {
+  res.status(200).json({ success: true, data: await listBlockedSignIns() });
+});
+
+router.delete('/blocked-sign-ins/:blockId', requirePermission('users.suspend'), async (req, res) => {
+  const removed = await deleteBlockedSignIn(req.params.blockId);
+  if (!removed) {
+    throw new NotFound('That block was already removed');
+  }
+  await logAdminAction(req.user, 'user.unblock', { details: { label: removed.label, blocked_for: removed.reason } });
+  res.status(200).json({ success: true, message: 'They can sign up again.' });
 });
 
 route(['delete', '/users/:userId'], ['post', '/users/:userId/delete'])(
@@ -595,6 +683,7 @@ route(['delete', '/users/:userId'], ['post', '/users/:userId/delete'])(
       details: {
         username: target.username,
         spaces: userSpaces,
+        ...(target.suspended_at ? { sign_in_blocked: true } : {}),
         ...(failed.length ? { failed_spaces: failed, account_kept: true } : {}),
       },
     });
@@ -605,6 +694,7 @@ route(['delete', '/users/:userId'], ['post', '/users/:userId/delete'])(
       );
     }
 
+    if (target.suspended_at) await keepBlockAfterDeletion(target.id);
     await pseudonymizeAuditTrail(target);
     await deleteUser(target.id);
     await dropLostAccess(req.user);

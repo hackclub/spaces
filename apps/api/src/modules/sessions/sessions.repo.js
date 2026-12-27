@@ -17,6 +17,7 @@ export const findSessionUser = async (token) => {
     .join('sessions', 'sessions.user_id', 'users.id')
     .where('sessions.token_hash', hashToken(token))
     .where('sessions.expires_at', '>', new Date())
+    .whereNull('users.suspended_at')
     .first('users.*');
 };
 

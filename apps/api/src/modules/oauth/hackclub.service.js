@@ -8,6 +8,7 @@ import {
 } from '../users/users.repo.js';
 import { createUser } from '../users/users.service.js';
 import { placeholderUsername } from '../users/username.service.js';
+import { isSignInBlocked } from '../suspensions/suspensions.repo.js';
 
 const linkFields = (hackclubId, verificationStatus) => ({
   hackclub_id: hackclubId,
@@ -29,6 +30,10 @@ const linkToSignedInUser = async ({ stateRow, hackclubId, email, verificationSta
 
   if (!currentUser) {
     return { error: 'oauth_link_user_not_found' };
+  }
+
+  if (currentUser.suspended_at) {
+    return { error: 'oauth_account_suspended' };
   }
 
   const sessionUser = await loadSessionUser();
@@ -66,7 +71,18 @@ const signInOrSignUp = async ({ hackclubId, email, firstName, verificationStatus
   return { user: newUser, hasSession: false };
 };
 
-export const resolveHackclubUser = ({ stateRow, hackclubId, email, firstName, verificationStatus, loadSessionUser }) =>
-  stateRow.mode === 'link'
+export const resolveHackclubUser = async ({
+  stateRow,
+  hackclubId,
+  email,
+  firstName,
+  verificationStatus,
+  loadSessionUser,
+}) => {
+  if (await isSignInBlocked({ email, hackclubId })) {
+    return { error: 'oauth_account_suspended' };
+  }
+  return stateRow.mode === 'link'
     ? linkToSignedInUser({ stateRow, hackclubId, email, verificationStatus, loadSessionUser })
     : signInOrSignUp({ hackclubId, email, firstName, verificationStatus });
+};

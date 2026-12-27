@@ -2055,6 +2055,149 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/users/{userId}/suspend:
+    post:
+      tags: [Admin]
+      summary: Suspend an account
+      description: Signs the person out everywhere, revokes their MCP tokens, stops their running spaces and refuses every sign-in until the suspension is lifted. Their spaces and files are kept. Superadmins can't be suspended.
+      x-permission: users.suspend
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 1000, description: Only staff see it }
+      responses:
+        '200':
+          description: Message and the new state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    required: [id, suspended_at, suspended_reason, runningCount]
+                    properties:
+                      id:
+                        type: integer
+                      suspended_at:
+                        type: [string, 'null']
+                        format: date-time
+                      suspended_reason:
+                        type: [string, 'null']
+                      runningCount:
+                        type: integer
+                        description: Spaces that couldn't be stopped yet
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/users/{userId}/unsuspend:
+    post:
+      tags: [Admin]
+      summary: Lift an account's suspension
+      x-permission: users.suspend
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      responses:
+        '200':
+          description: Message and the new state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    required: [id, suspended_at, suspended_reason]
+                    properties:
+                      id:
+                        type: integer
+                      suspended_at:
+                        type: [string, 'null']
+                        format: date-time
+                      suspended_reason:
+                        type: [string, 'null']
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/blocked-sign-ins:
+    get:
+      tags: [Admin]
+      summary: List deleted accounts that can't sign up again
+      description: Deleting a suspended account leaves one behind. Only the Hack Club Auth ID and a hash of the email are kept, and neither is returned.
+      x-permission: users.suspend
+      responses:
+        '200':
+          description: Blocked sign-ins, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, label, reason, created_at, blocked_by]
+                      properties:
+                        id:
+                          type: integer
+                        label:
+                          type: [string, 'null']
+                          description: Which account it was, such as "deleted user #123"
+                        reason:
+                          type: [string, 'null']
+                        created_at:
+                          type: string
+                          format: date-time
+                        blocked_by:
+                          type: [string, 'null']
+                          description: Username of the staff member who suspended the account
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/blocked-sign-ins/{blockId}:
+    delete:
+      tags: [Admin]
+      summary: Let the person behind a deleted account sign up again
+      x-permission: users.suspend
+      parameters:
+        - name: blockId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Confirmation message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMessage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/role-invites:
     get:
       tags: [Admin]
@@ -4037,6 +4180,7 @@ components:
         - users.limits
         - users.sign_out
         - users.stop_spaces
+        - users.suspend
         - spaces.delete
         - users.delete
         - beta.manage
@@ -5131,6 +5275,8 @@ components:
         - max_storage_gb
         - beta_access
         - is_superadmin
+        - suspended_at
+        - suspended_reason
         - roles
         - hackclub_verification_status
         - hackclub_linked
@@ -5157,6 +5303,11 @@ components:
           type: boolean
         is_superadmin:
           type: boolean
+        suspended_at:
+          type: [string, 'null']
+          format: date-time
+        suspended_reason:
+          type: [string, 'null']
         roles:
           type: array
           items:

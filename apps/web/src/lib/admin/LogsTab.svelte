@@ -17,6 +17,9 @@
     'mcp_token.revoke': 'Revoked MCP token',
     'sign_in_emails.nearly_used': 'Sign-in emails nearly used up',
     'user.stop_spaces': 'Stopped running spaces',
+    'user.suspend': 'Suspended account',
+    'user.unsuspend': 'Lifted suspension',
+    'user.unblock': 'Let a deleted account sign up again',
     'user.delete': 'Deleted user',
     'space.delete': 'Deleted space',
     'space.lock': 'Locked space',
@@ -108,7 +111,21 @@
       case 'user.stop_spaces':
         return d.spaces?.length ? d.spaces.map((id) => `#${id}`).join(', ') : 'none running';
       case 'user.delete':
-        return joined(d.username, plural(d.spaces?.length ?? 0, 'space'));
+        return joined(
+          d.username,
+          plural(d.spaces?.length ?? 0, 'space'),
+          d.sign_in_blocked && "suspended, so they can't sign up again",
+        );
+      case 'user.suspend':
+        return joined(
+          `signed out of ${plural(d.sessions ?? 0, 'device')}`,
+          `stopped ${plural(d.spaces?.length ?? 0, 'space')}`,
+          d.failed_spaces?.length && `couldn't stop ${d.failed_spaces.map((id) => `#${id}`).join(', ')} right away`,
+        );
+      case 'user.unsuspend':
+        return d.suspended_reason ? `had been suspended for: ${d.suspended_reason}` : '';
+      case 'user.unblock':
+        return joined(d.label, d.blocked_for && `had been blocked for: ${d.blocked_for}`);
       case 'space.delete':
         return spaceName(d);
       case 'space.lock':

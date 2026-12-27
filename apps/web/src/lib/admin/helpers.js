@@ -27,6 +27,7 @@ export const userFilters = {
   all: () => true,
   staff: (user) => user.is_superadmin || user.roles?.length > 0,
   superadmins: (user) => user.is_superadmin,
+  suspended: (user) => Boolean(user.suspended_at),
   beta: (user) => user.beta_access || user.is_superadmin,
   leaders: (user) => user.club_leader,
   members: (user) => user.in_club && !user.club_leader,

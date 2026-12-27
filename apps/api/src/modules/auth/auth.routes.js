@@ -24,6 +24,7 @@ import { createSession, deleteSession, setSessionCookie } from '../sessions/sess
 import { BadRequest, Forbidden, NotFound, ServiceUnavailable } from '../../lib/errors.js';
 import { checkLeaderStatus, checkMemberStatus, syncClubMembership } from '../clubs/clubs.service.js';
 import { findUserByEmail, findUserByUsername } from '../users/users.repo.js';
+import { requireNotBlocked, requireNotSuspended } from '../suspensions/suspensions.service.js';
 import { holdSpot, requireOpenEvent } from '../events/events.service.js';
 import {
   eventCheckLimiter,
@@ -137,6 +138,7 @@ router.post(
     const { email: address, verificationCode: code } = req.body;
 
     const codeId = await checkCode(address, code);
+    await requireNotBlocked({ email: address });
     await requireClubMember(address);
     const newUser = await signUpWithCode({ email: address, codeId });
     await findClub(newUser.id);
@@ -163,6 +165,7 @@ router.post(
     if (!user) {
       throw new NotFound('No account uses this email yet.', { code: 'no_account' });
     }
+    await requireNotSuspended(user.id);
     await requireEmailSignIn(user);
     await useCode(codeId);
     await findClub(user.id);

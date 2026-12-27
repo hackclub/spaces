@@ -74,6 +74,10 @@ const USER_ACTIONS = {
   'sign-out': (userId) => api.POST('/admin/users/{userId}/sign-out', userPath(userId)),
   /** @param {number} userId */
   'stop-spaces': (userId) => api.POST('/admin/users/{userId}/stop-spaces', userPath(userId)),
+  /** @param {number} userId @param {BodyOf<'/admin/users/{userId}/suspend', 'post'>} body */
+  suspend: (userId, body) => api.POST('/admin/users/{userId}/suspend', { ...userPath(userId), body }),
+  /** @param {number} userId */
+  unsuspend: (userId) => api.POST('/admin/users/{userId}/unsuspend', userPath(userId)),
 };
 
 /**
@@ -84,6 +88,12 @@ const USER_ACTIONS = {
  */
 export const manageUser = (userId, action, body) =>
   unwrap(Promise.resolve(USER_ACTIONS[action](userId, /** @type {any} */ (body))), FALLBACK);
+
+export const listBlockedSignIns = () => unwrap(api.GET('/admin/blocked-sign-ins'));
+
+/** @param {number} blockId */
+export const deleteBlockedSignIn = (blockId) =>
+  unwrap(api.DELETE('/admin/blocked-sign-ins/{blockId}', { params: { path: { blockId } } }), FALLBACK);
 
 export const listAllRoles = () => unwrap(api.GET('/admin/roles'));
 

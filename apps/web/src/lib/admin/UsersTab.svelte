@@ -1,9 +1,11 @@
 <script>
   import { formatBytes } from '../bytes.js';
+  import BlockedSignIns from './BlockedSignIns.svelte';
   import { PAGE_SIZE, VERIFIED_STATUSES, formatDate, matches, userFilters, userSorts } from './helpers.js';
 
   let {
     users = [],
+    canSuspend = false,
     loadingUsers = true,
     userSearch = $bindable(''),
     userFilter = $bindable('all'),
@@ -59,6 +61,7 @@
     {#each roleOptions as role}
       <option value={`role:${role.id}`}>Role: {role.name}</option>
     {/each}
+    <option value="suspended">Suspended</option>
     <option value="beta">Beta testers</option>
     <option value="leaders">Club leaders</option>
     <option value="members">Club members</option>
@@ -104,7 +107,10 @@
           <tr>
             <td>{user.id}</td>
             <td>{user.email}</td>
-            <td>{user.username}</td>
+            <td>
+              {user.username}
+              {#if user.suspended_at}<span class="suspended">Suspended</span>{/if}
+            </td>
             <td>{hackClubLabel(user)}</td>
             <td>{user.club_leader ? 'Leader' : user.in_club ? 'Member' : '—'}</td>
             <td>
@@ -132,9 +138,21 @@
       Show more ({filteredUsers.length - shownUsers.length} left)
     </button>
   {/if}
+  {#if canSuspend && userFilter === 'suspended'}
+    <BlockedSignIns />
+  {/if}
 {/if}
 
 <style>
+  .suspended {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--red) 15%, transparent);
+    font-size: var(--font-size-xs);
+    white-space: nowrap;
+  }
+
   .stat-sub {
     margin: 6px 0 0 0;
     font-size: var(--font-size-xs);

@@ -381,6 +381,7 @@
       {#if activeTab === 'users'}
         <UsersTab
           {users}
+          canSuspend={can('users.suspend')}
           {loadingUsers}
           bind:userSearch
           bind:userFilter

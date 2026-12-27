@@ -45,10 +45,17 @@ const LOG_MESSAGES = {
   idle: 'Stopped idle space',
   'no-report': 'Stopped a space that no longer reports its activity',
   'time-limit': 'Stopped space at the time limit',
+  suspended: 'Stopped a space of a suspended account',
   'timed-out': 'Space was already stopped, marked it stopped',
 };
 
-const SUMMARY_KEYS = { idle: 'idle', 'no-report': 'noReport', 'time-limit': 'stopped', 'timed-out': 'reconciled' };
+const SUMMARY_KEYS = {
+  idle: 'idle',
+  'no-report': 'noReport',
+  'time-limit': 'stopped',
+  suspended: 'suspended',
+  'timed-out': 'reconciled',
+};
 
 export const ACTIVITY_DEADLINE_MS = 20 * 1000;
 
@@ -65,12 +72,15 @@ const checkSpace = async (space, summary) => {
     const sandbox = await findSandbox(space.sandbox_name);
     const sandboxRunning = Boolean(sandbox) && sandbox.status === 'running';
     const activity = sandboxRunning ? await withDeadline(readSpaceActivity(sandbox), ACTIVITY_DEADLINE_MS) : null;
-    const reason = stopReasonFor({
-      startedAt: space.started_at,
-      sandboxRunning,
-      activity,
-      lastReportedAt: space.last_active_at,
-    });
+    const reason =
+      sandboxRunning && space.owner_suspended
+        ? 'suspended'
+        : stopReasonFor({
+            startedAt: space.started_at,
+            sandboxRunning,
+            activity,
+            lastReportedAt: space.last_active_at,
+          });
     if (!reason) {
       if (activity?.ping) {
         await recordMeasurement({
@@ -126,7 +136,7 @@ const checkSpace = async (space, summary) => {
 };
 
 export const stopExpiredSpaces = async () => {
-  const summary = { stopped: 0, idle: 0, noReport: 0, reconciled: 0, busy: 0, failed: 0 };
+  const summary = { stopped: 0, idle: 0, noReport: 0, suspended: 0, reconciled: 0, busy: 0, failed: 0 };
 
   try {
     const runningSpaces = await pg('spaces')
@@ -140,6 +150,10 @@ export const stopExpiredSpaces = async () => {
         'region',
         'started_at',
         'last_active_at',
+        pg('users')
+          .select(pg.raw('suspended_at is not null'))
+          .whereRaw('users.id = spaces.user_id')
+          .as('owner_suspended'),
         pg('space_runs')
           .select('country')
           .whereRaw('space_runs.space_id = spaces.id')

@@ -2,6 +2,7 @@ import { ensureHackclubVerified, isVerifiedStatus } from '../users/users.service
 import { confirmMembership, getUserPrimaryMembership } from '../clubs/clubs.service.js';
 import { hasPermission } from '../roles/permissions.service.js';
 import { eventAccessFor } from '../events/events.service.js';
+import { requireNotSuspended } from '../suspensions/suspensions.service.js';
 import { Forbidden } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 
@@ -38,6 +39,7 @@ export const spaceAccess = async (user, { live = false, confirmClub = false } = 
 };
 
 export const requireSpaceAccess = async (user, { confirmClub = true } = {}) => {
+  await requireNotSuspended(user.id);
   const access = await spaceAccess(user, { live: true, confirmClub });
   if (access.ok) return access;
   throw new Forbidden(ACCESS_MESSAGES[access.reason], {

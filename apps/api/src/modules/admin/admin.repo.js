@@ -25,6 +25,8 @@ export const listUsersWithActivity = (staffPermissionKeys, { before = null, limi
       'users.max_storage_gb',
       'users.beta_access',
       'users.is_superadmin',
+      'users.suspended_at',
+      'users.suspended_reason',
       pg.raw(
         `coalesce((select json_agg(json_build_object('id', r.id, 'name', r.name, 'staff', (r.permissions && ?::text[]) or cardinality(r.grants) > 0) order by r.name) from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = users.id), '[]'::json) as roles`,
         [staffPermissionKeys],

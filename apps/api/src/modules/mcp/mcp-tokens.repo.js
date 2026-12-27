@@ -54,6 +54,7 @@ export const findMcpTokenUser = (tokenHash) =>
     .join('mcp_tokens', 'mcp_tokens.user_id', 'users.id')
     .where('mcp_tokens.token_hash', tokenHash)
     .where('mcp_tokens.expires_at', '>', new Date())
+    .whereNull('users.suspended_at')
     .first(
       'users.*',
       'mcp_tokens.id as mcp_token_id',

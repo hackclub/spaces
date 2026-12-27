@@ -20,6 +20,7 @@
     oauth_link_user_mismatch:
       'You are signed in to a different Spaces account than the one that started linking. Sign in again and retry.',
     oauth_callback_failed: 'Something went wrong. Please try again.',
+    oauth_account_suspended: "This account is suspended, so you can't sign in.",
     oauth_rate_limited: 'Too many sign-in attempts from your network. Please try again in a few minutes.',
   };
 

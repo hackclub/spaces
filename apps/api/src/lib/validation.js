@@ -40,9 +40,7 @@ export const emailDomains = (email) => {
   return GMAIL_DOMAINS.includes(domain) ? GMAIL_DOMAINS : [domain];
 };
 
-export const sameMailbox = (one, other) => baseEmail(one) === baseEmail(other);
-
-const baseEmail = (email) => {
+export const mailboxOf = (email) => {
   const address = normalizeEmail(email);
   const at = address.lastIndexOf('@');
   const [domain] = emailDomains(address);
@@ -50,6 +48,8 @@ const baseEmail = (email) => {
   const base = name.split('+')[0] || name;
   return `${domain === GMAIL_DOMAINS[0] ? base.replaceAll('.', '') : base}@${domain}`;
 };
+
+export const sameMailbox = (one, other) => mailboxOf(one) === mailboxOf(other);
 
 export const EXTENSION_ID_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]*\.[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 export const MAX_EXTENSIONS = 30;

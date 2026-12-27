@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { hashToken } from '../../lib/crypto.js';
+import { requireNotSuspended } from '../suspensions/suspensions.service.js';
 import { applyRoleInvites } from '../roles/role-invites.service.js';
 import { spaceEndUrl, spaceVisitor } from '../../lib/space-tickets.js';
 import { httpRequest } from '../../lib/http-client.js';
@@ -28,6 +29,8 @@ const recordLogin = async (userId, method) => {
 };
 
 export const createSession = async (userId, method, req = null) => {
+  await requireNotSuspended(userId);
+
   const token = crypto.randomBytes(32).toString('hex');
 
   await deleteExpiredUserSessions(userId);

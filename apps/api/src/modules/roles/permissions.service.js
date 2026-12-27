@@ -9,6 +9,7 @@ export const PERMISSIONS = [
   { key: 'users.limits', category: 'User management', label: 'Change how many spaces someone can have and run' },
   { key: 'users.sign_out', category: 'User management', label: 'Sign someone out on every device' },
   { key: 'users.stop_spaces', category: 'User management', label: "Stop someone's running spaces" },
+  { key: 'users.suspend', category: 'User management', label: 'Suspend accounts and let them back in' },
   { key: 'spaces.delete', category: 'User management', label: 'Delete spaces' },
   { key: 'users.delete', category: 'User management', label: 'Delete accounts and all their spaces' },
   { key: 'beta.manage', category: 'Access', label: 'Give or remove beta access' },

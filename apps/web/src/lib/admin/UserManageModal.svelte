@@ -3,6 +3,7 @@
   import Modal from '../components/Modal.svelte';
   import { manageUser } from '../api/admin.js';
   import { formatBytes } from '../bytes.js';
+  import { formatDateTime } from '../dates.js';
 
   let { user = $bindable(), me, onchanged, onclose, onopenroles, onshowspaces } = $props();
   const can = (permission) => Boolean(me?.is_superadmin || me?.permissions?.includes(permission));
@@ -13,6 +14,7 @@
   let limitsChanged = $derived(
     maxSpaces !== user.max_spaces || maxRunning !== user.max_running || maxStorage !== user.max_storage_gb,
   );
+  let suspendReason = $state('');
   let busy = $state('');
   let result = $state(null);
 
@@ -22,12 +24,15 @@
     beta: 'beta',
     signout: 'actions',
     stop: 'actions',
+    suspend: 'suspend',
+    unsuspend: 'suspend',
     delete: 'delete',
   };
 
   let isSelf = $derived(me?.email === user.email);
   let isStaff = $derived(user.is_superadmin || (user.roles ?? []).some((role) => role.staff));
   let canManage = $derived(me?.is_superadmin || !isStaff);
+  let canSuspend = $derived(can('users.suspend') && !isSelf && !user.is_superadmin);
   let canGiveRoles = $derived(!me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && !isSelf);
   let hasActions = $derived(
     can('users.sign_out') ||
@@ -101,6 +106,22 @@
       confirmLabel: 'Stop spaces',
       busyLabel: 'Stopping…',
     }),
+    suspend: () => ({
+      title: `Suspend ${user.username}?`,
+      subtitle: `${user.email} · ID ${user.id}`,
+      message:
+        "They're signed out everywhere, their running spaces stop, and they can't sign in or make another account until you lift this. Their spaces and files are kept.",
+      warning: user.runningCount ? "Anything they haven't saved in their running spaces is lost." : '',
+      confirmLabel: 'Suspend account',
+      busyLabel: 'Suspending…',
+    }),
+    unsuspend: () => ({
+      title: `Lift ${user.username}'s suspension?`,
+      subtitle: `${user.email} · ID ${user.id}`,
+      message: 'They can sign in and use their spaces again. Spaces you locked stay locked.',
+      confirmLabel: 'Lift suspension',
+      busyLabel: 'Lifting…',
+    }),
     remove: () => ({
       icon: 'trash',
       title: `Delete ${user.username}?`,
@@ -109,13 +130,27 @@
         user.spaceCount === 0
           ? "This deletes the account. They don't have any spaces. It can't be undone."
           : `This deletes the account and ${user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`}, including their files. It can't be undone.`,
-      warning: user.runningCount
-        ? `${plural(user.runningCount, 'space')} ${user.runningCount === 1 ? 'is' : 'are'} running and will be shut down.`
-        : '',
+      warning: [
+        user.runningCount
+          ? `${plural(user.runningCount, 'space')} ${user.runningCount === 1 ? 'is' : 'are'} running and will be shut down.`
+          : '',
+        user.suspended_at ? "They're suspended, so they still can't sign up again afterwards." : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
       confirmLabel: 'Delete user',
       busyLabel: 'Deleting…',
     }),
   };
+
+  function suspend() {
+    const reason = suspendReason.trim();
+    if (!reason) {
+      result = { section: 'suspend', text: 'Give a reason. Only staff see it.', error: true };
+      return;
+    }
+    act('suspend', 'suspend', { reason }, PROMPTS.suspend());
+  }
 
   function close() {
     onclose?.();
@@ -131,6 +166,7 @@
   {/snippet}
 
   <div class="badges">
+    {#if user.suspended_at}<span class="badge suspended">Suspended</span>{/if}
     {#if user.is_superadmin}<span class="badge strong">Superadmin</span>{/if}
     {#each user.roles ?? [] as role}<span class="badge strong">{role.name}</span>{/each}
     {#if user.club_leader}<span class="badge">Club leader</span>{:else if user.in_club}<span class="badge">
@@ -302,6 +338,50 @@
         </p>{/if}
     {/if}
 
+    {#if canSuspend}
+      <div class="suspension">
+        <span class="setting-text">
+          <span class="setting-name">{user.suspended_at ? 'Suspended' : 'Suspend account'}</span>
+          <span class="setting-desc">
+            {#if user.suspended_at}
+              Since {formatDateTime(user.suspended_at)}{user.suspended_reason ? `: ${user.suspended_reason}` : ''}
+            {:else}
+              Signs them out, stops their spaces and refuses new sign-ins. Their files are kept.
+            {/if}
+          </span>
+        </span>
+        {#if user.suspended_at}
+          <button
+            class="btn btn-secondary"
+            disabled={busy !== ''}
+            onclick={() => act('unsuspend', 'unsuspend', {}, PROMPTS.unsuspend())}
+          >
+            {busy === 'unsuspend' ? 'Lifting...' : 'Lift suspension'}
+          </button>
+        {:else}
+          <div class="suspend-form">
+            <input
+              type="text"
+              aria-label="Reason for suspending"
+              placeholder="Reason (only staff see this)"
+              bind:value={suspendReason}
+              maxlength="1000"
+            />
+            <button class="btn btn-warning" disabled={busy !== ''} onclick={suspend}>
+              {busy === 'suspend' ? 'Suspending...' : 'Suspend'}
+            </button>
+          </div>
+        {/if}
+        {#if result?.section === 'suspend'}<p
+            class="result"
+            class:error={result.error}
+            role={result.error ? 'alert' : 'status'}
+          >
+            {result.text}
+          </p>{/if}
+      </div>
+    {/if}
+
     {#if can('users.delete') && !isSelf && !user.is_superadmin}
       <div class="danger">
         <span class="setting-text">
@@ -345,6 +425,32 @@
   .badge.strong {
     background: var(--btn-blue);
     color: var(--on-blue);
+  }
+
+  .badge.suspended {
+    background: color-mix(in srgb, var(--red) 15%, transparent);
+  }
+
+  .suspension {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--ui-border);
+  }
+
+  .suspend-form {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 8px;
+  }
+
+  .suspend-form input {
+    flex: 1;
+    min-width: 0;
   }
 
   .settings {
@@ -454,8 +560,6 @@
   }
 
   .danger {
-    position: sticky;
-    bottom: calc(-1 * var(--dialog-padding));
     display: flex;
     flex-wrap: wrap;
     align-items: center;

@@ -3483,6 +3483,218 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/{userId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend an account
+         * @description Signs the person out everywhere, revokes their MCP tokens, stops their running spaces and refuses every sign-in until the suspension is lifted. Their spaces and files are kept. Superadmins can't be suspended.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: components["parameters"]["userId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Only staff see it */
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Message and the new state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: {
+                                id: number;
+                                /** Format: date-time */
+                                suspended_at: string | null;
+                                suspended_reason: string | null;
+                                /** @description Spaces that couldn't be stopped yet */
+                                runningCount: number;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{userId}/unsuspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lift an account's suspension */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: components["parameters"]["userId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Message and the new state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            message: string;
+                            data: {
+                                id: number;
+                                /** Format: date-time */
+                                suspended_at: string | null;
+                                suspended_reason: string | null;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/blocked-sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List deleted accounts that can't sign up again
+         * @description Deleting a suspended account leaves one behind. Only the Hack Club Auth ID and a hash of the email are kept, and neither is returned.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Blocked sign-ins, newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                id: number;
+                                /** @description Which account it was, such as "deleted user */
+                                label: string | null;
+                                reason: string | null;
+                                /** Format: date-time */
+                                created_at: string;
+                                /** @description Username of the staff member who suspended the account */
+                                blocked_by: string | null;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/blocked-sign-ins/{blockId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Let the person behind a deleted account sign up again */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    blockId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Confirmation message */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMessage"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/role-invites": {
         parameters: {
             query?: never;
@@ -6486,7 +6698,7 @@ export interface components {
          */
         UserTheme: "light" | "dark" | "darkPurple" | "catppuccin" | "nord" | "darkGradient" | "lgbtq" | "sunset" | "ocean" | "forest" | null;
         /** @enum {string} */
-        UserPermission: "stats.view" | "usage.view" | "hackatime.view" | "users.view" | "spaces.view" | "users.limits" | "users.sign_out" | "users.stop_spaces" | "spaces.delete" | "users.delete" | "beta.manage" | "events.manage" | "spaces.skip_verification" | "moderation.lock" | "moderation.files" | "moderation.full_access" | "logs.view" | "sandbox.view" | "templates.manage";
+        UserPermission: "stats.view" | "usage.view" | "hackatime.view" | "users.view" | "spaces.view" | "users.limits" | "users.sign_out" | "users.stop_spaces" | "users.suspend" | "spaces.delete" | "users.delete" | "beta.manage" | "events.manage" | "spaces.skip_verification" | "moderation.lock" | "moderation.files" | "moderation.full_access" | "logs.view" | "sandbox.view" | "templates.manage";
         UserRoleRef: {
             id: number;
             name: string;
@@ -6994,6 +7206,9 @@ export interface components {
             max_storage_gb: number;
             beta_access: boolean;
             is_superadmin: boolean;
+            /** Format: date-time */
+            suspended_at: string | null;
+            suspended_reason: string | null;
             /** @description Sorted by name */
             roles: components["schemas"]["AdminUserRole"][];
             hackclub_verification_status: string | null;
