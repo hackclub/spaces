@@ -67,4 +67,17 @@ describe('space limits', { skip: needsDatabase }, () => {
     assert.equal(await limitOf(paused), 0);
     assert.equal(await limitOf(custom), 5);
   });
+
+  test('the later migration raises every limit under 10 and keeps higher ones', async () => {
+    const migration = await import('../../db/migrations/20261227000005_raise_custom_space_limits.js');
+    const before = [0, 2, 4, 9, 10, 25];
+    const users = [];
+    for (const max_spaces of before) users.push(await api.createUser({ max_spaces }));
+
+    await migration.up(api.pg);
+
+    const after = [];
+    for (const { id } of users) after.push((await api.pg('users').where({ id }).first('max_spaces')).max_spaces);
+    assert.deepEqual(after, [10, 10, 10, 10, 10, 25]);
+  });
 });
