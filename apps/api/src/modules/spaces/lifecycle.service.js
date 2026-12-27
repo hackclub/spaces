@@ -32,6 +32,7 @@ import {
   cloneGodotProject,
   ensureHackatime,
   hackatimeMachineFor,
+  signOutBrowser,
 } from '../../integrations/vercel-sandbox.js';
 import { removeSpaceHackatimeKey, setUpSpaceHackatime } from './space-hackatime.service.js';
 import { configFor, hasBetaAccess, availableSpaceTypes, isBeta } from './catalog.js';
@@ -93,11 +94,12 @@ export const startSpaceApp = async (sandbox, space, password, { alongside = null
 };
 
 export const removeSpaceCredentials = async (sandbox, space) => {
-  const [signedOut, keyCleared] = await Promise.all([
+  const removed = await Promise.all([
     signSpaceOut(sandbox, space),
     removeSpaceHackatimeKey(sandbox, space),
+    configFor(space.type)?.browserLogin ? signOutBrowser(sandbox) : true,
   ]);
-  return signedOut && keyCleared;
+  return removed.every(Boolean);
 };
 
 const placement = (region) => ({ region, failoverRegions: REGIONS[region].failoverRegions });

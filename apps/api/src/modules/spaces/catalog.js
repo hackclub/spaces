@@ -8,6 +8,7 @@ import renpy from './types/renpy.js';
 import onshape from './types/onshape.js';
 import linuxDesktop from './types/linux-desktop.js';
 import intellij from './types/intellij.js';
+import slick from './types/slick.js';
 
 export const spaceConfigs = {
   'code-server': codeServer,
@@ -20,6 +21,7 @@ export const spaceConfigs = {
   onshape,
   'linux-desktop': linuxDesktop,
   intellij,
+  slick,
 };
 
 export const configFor = (type) => {

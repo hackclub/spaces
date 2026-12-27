@@ -7075,7 +7075,7 @@ export interface components {
                 /** @description true when the space's app was started for this; false when the owner already had it running */
                 started: boolean;
                 /**
-                 * @description The owner's GitHub and Hackatime sign-ins were removed from the space before opening it
+                 * @description The owner's GitHub, Hackatime and Slack sign-ins were removed from the space before opening it
                  * @constant
                  */
                 credentials_removed: true;

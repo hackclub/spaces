@@ -54,11 +54,11 @@ flowchart LR
 
 ## Space types
 
-| Kind    | Types                                                                         | What runs in the sandbox                                                                                                                        |
-| ------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Editor  | VS Code                                                                       | code-server behind the sign-in server. New spaces boot from an image that already has code-server, or install it when that image can't be used. |
-| Web     | LÖVE                                                                          | The LÖVE server from `apps/space-runtime/love`, which serves Cupid and stores projects in the space                                             |
-| Desktop | Blender, FreeCAD, Godot, IntelliJ IDEA, KiCad, Onshape, Ren'Py, Linux desktop | A linuxserver.io desktop, streamed to the browser, behind the sign-in server. See [Desktop apps](#desktop-apps).                                |
+| Kind    | Types                                                                                | What runs in the sandbox                                                                                                                        |
+| ------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Editor  | VS Code                                                                              | code-server behind the sign-in server. New spaces boot from an image that already has code-server, or install it when that image can't be used. |
+| Web     | LÖVE                                                                                 | The LÖVE server from `apps/space-runtime/love`, which serves Cupid and stores projects in the space                                             |
+| Desktop | Blender, FreeCAD, Godot, IntelliJ IDEA, KiCad, Onshape, Ren'Py, Slick, Linux desktop | A linuxserver.io desktop, streamed to the browser, behind the sign-in server. See [Desktop apps](#desktop-apps).                                |
 
 Each type is a file in `apps/api/src/modules/spaces/types/`.
 
@@ -76,6 +76,8 @@ A desktop space runs in one of two ways.
 | `spaces.drive_name` | Empty                                                                                                       | The Drive's name                                                                          |
 
 Two settings on the admin Space types tab decide who gets image spaces. "Use prebuilt image" turns them on for one type, and "Desktop images" chooses between people with beta access and everyone. Linux desktop has no image and is always classic, because people install their own tools on it. IntelliJ IDEA is marked `imageOnly`: it always runs from its image whatever the settings say, and has no templates. Its image has JetBrains' open-source build, because the license of the regular one doesn't allow giving other people access to it.
+
+Slick is `imageOnly` too. It's Slack's website in Chromium with the Slick extension, which updates itself from the Chrome Web Store. A browser policy only lets it open Slack and the sign-in pages Slack uses. Because the browser holds the owner's Slack login, the type is marked `browserLogin`: when staff open the space, its browser profile is deleted first, and the owner signs in to Slack again next time. Staff can't read browser profiles in any space's files.
 
 If those settings give a classic space's owner image spaces, the space moves the next time they start it:
 

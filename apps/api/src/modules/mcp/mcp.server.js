@@ -210,7 +210,7 @@ const TOOLS = [
   {
     name: 'open_full_access',
     description:
-      "Start a space's app for moderation and sign it out of its owner's GitHub and Hackatime, like Full access in the panel. A stopped image space boots a fresh machine. The link to open it is not returned here; open it from the admin panel. Call release_space when done.",
+      "Start a space's app for moderation and sign it out of its owner's GitHub, Hackatime and Slack, like Full access in the panel. A stopped image space boots a fresh machine. The link to open it is not returned here; open it from the admin panel. Call release_space when done.",
     input: { space_id: spaceId, reason },
     annotations: CHANGE,
     call: ({ space_id: id, reason: why }) => ({

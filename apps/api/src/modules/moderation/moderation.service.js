@@ -70,8 +70,10 @@ export const cleanPath = (space, value) => {
 
 export const parentPath = (space, dir) => (dir === browseRoot(space) ? null : path.posix.dirname(dir));
 
-const PROTECTED = '*/.wakatime.cfg|*/.config/gh|*/.config/gh/*|*/.ssh|*/.ssh/*|*/.git-credentials';
-const PROTECTED_PATH = /\/\.wakatime\.cfg$|\/\.config\/gh(\/|$)|\/\.ssh(\/|$)|\/\.git-credentials$/;
+const PROTECTED =
+  '*/.wakatime.cfg|*/.config/gh|*/.config/gh/*|*/.ssh|*/.ssh/*|*/.git-credentials|*/.config/chromium|*/.config/chromium/*|*/.cache/chromium|*/.cache/chromium/*';
+const PROTECTED_PATH =
+  /\/\.wakatime\.cfg$|\/\.config\/gh(\/|$)|\/\.ssh(\/|$)|\/\.git-credentials$|\/\.(config|cache)\/chromium(\/|$)/;
 
 const RESOLVE = [
   'real=$(realpath -e -- "$TARGET" 2>/dev/null) || exit 3',
@@ -288,7 +290,7 @@ export const looksLikeText = (buffer) => !buffer.subarray(0, 8000).includes(0);
 const removeOwnerCredentials = async (sandbox, space) => {
   if (!(await removeSpaceCredentials(sandbox, space))) {
     throw new ServiceUnavailable(
-      "Couldn't sign this space out of the owner's GitHub and Hackatime, so full access wasn't opened. Try again.",
+      "Couldn't sign this space out of the owner's accounts, so full access wasn't opened. Try again.",
     );
   }
 };

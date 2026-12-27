@@ -255,8 +255,8 @@
           Opened in a new tab. Each opening link works once, so press Open space again if you need another tab.
         </p>
         {#if access.credentials_removed}<p class="note">
-            The owner's GitHub and Hackatime sign-ins were removed from this space before it opened. They come back the
-            next time the owner starts it.
+            The owner's sign-ins were removed from this space before it opened. GitHub and Hackatime come back the next
+            time the owner starts it. In a Slick space, they sign in to Slack again.
           </p>{/if}
       {/if}
     </section>

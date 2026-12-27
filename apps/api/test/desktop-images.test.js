@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { spaceConfigs } from '../src/modules/spaces/catalog.js';
 import { hasTemplates } from '../src/modules/spaces/templates.service.js';
@@ -14,6 +15,7 @@ test('every desktop app type except the Linux desktop has an image, named after 
     'kicad',
     'onshape',
     'renpy',
+    'slick',
   ]);
   for (const [type, config] of desktopTypes) {
     assert.equal(config.kind, 'gui');
@@ -55,6 +57,17 @@ test('IntelliJ only runs from its image, so it has no templates', () => {
   assert.equal(hasTemplates(spaceConfigs.intellij), false);
   assert.equal(hasTemplates(spaceConfigs.kicad), true);
   assert.equal(hasTemplates(spaceConfigs['code-server']), false);
+});
+
+test('Slick only runs from its image and only opens Slack and its sign-in pages', () => {
+  assert.equal(spaceConfigs.slick.imageOnly, true);
+  assert.equal(spaceConfigs.slick.browserLogin, true);
+  const policies = JSON.parse(
+    readFileSync(new URL('../../space-runtime/images/slick/policies.json', import.meta.url), 'utf8'),
+  );
+  assert.deepEqual(policies.URLBlocklist, ['*']);
+  assert.ok(policies.URLAllowlist.includes('slack.com'));
+  assert.equal(policies.ExtensionSettings['*'].installation_mode, 'blocked');
 });
 
 test('IntelliJ checks every download against a SHA-256 kept in the repo', () => {

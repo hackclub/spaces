@@ -76,6 +76,10 @@ driveFiles.set(
     '/proj/link': { type: 'symlink', size: 7, mode: 511, mtime: 1797782793718, linkTarget: '../.ssh' },
     '/.ssh': dir(),
     '/.ssh/id': file('secret'),
+    '/.config': dir(),
+    '/.config/chromium': dir(),
+    '/.config/chromium/Cookies': file('secret'),
+    '/.config/chromium-notes': file('mine'),
     '/big.bin': file('x'.repeat(10), { size: 5 * 1024 * 1024 }),
   }),
 );
@@ -105,7 +109,7 @@ test('a stopped image space is listed from its Drive without starting a machine'
   assert.ok(driveCalls.some(([call, target]) => call === 'readdir' && target === '/proj'));
 
   const root = await listDirectory(image, '/vercel/sandbox/config');
-  assert.deepEqual(root.map(({ name }) => name).sort(), ['.ssh', 'big.bin', 'proj']);
+  assert.deepEqual(root.map(({ name }) => name).sort(), ['.config', '.ssh', 'big.bin', 'proj']);
 });
 
 test('a stopped image space reads files from its Drive within the size limit', async () => {
@@ -122,6 +126,15 @@ test('Drive reads refuse key files and anything reached through a link', async (
   await assert.rejects(readSpaceFile(image, '/vercel/sandbox/config/proj/link/id', { maxBytes: 1024 }), /a link/);
   await assert.rejects(listDirectory(image, '/vercel/sandbox/config/proj/link'), /a link/);
   assert.ok(!driveCalls.some(([call, target]) => call === 'readFile' && target.includes('.ssh')));
+});
+
+test("staff can't read the browser logins in someone's space", async () => {
+  const config = '/vercel/sandbox/config/.config';
+  await assert.rejects(readSpaceFile(image, `${config}/chromium/Cookies`, { maxBytes: 1024 }), /login or key file/);
+  await assert.rejects(listDirectory(image, `${config}/chromium`), /login or key file/);
+  await assert.rejects(listDirectory(image, '/vercel/sandbox/config/.cache/chromium'), /login or key file/);
+  const content = await readSpaceFile(image, `${config}/chromium-notes`, { maxBytes: 1024 });
+  assert.equal(content.toString('utf8'), 'mine');
 });
 
 test('a running image space is read inside its machine, with /config as the root', async () => {

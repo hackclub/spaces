@@ -561,6 +561,27 @@ export const signOutGithub = async (sandbox, { desktop = false } = {}) => {
   }
 };
 
+const SIGN_OUT_BROWSER = [
+  'request="$HOME/.sign-out-browser"',
+  'touch "$request" || exit 1',
+  'for i in $(seq 1 60); do [ -e "$request" ] || exit 0; pkill -KILL -x chromium; sleep 0.5; done',
+  'exit 1',
+].join('\n');
+
+export const signOutBrowser = async (sandbox) => {
+  try {
+    await run(sandbox, inDesktopApp(SIGN_OUT_BROWSER), { sudo: true });
+    return true;
+  } catch (err) {
+    logger.error("Failed to sign the space's browser out", {
+      error: err.message.split('\n')[0],
+      exitCode: err.exitCode ?? null,
+      output: lastOutputLine(err),
+    });
+    return false;
+  }
+};
+
 const DASHBOARD_URL = config.frontendUrl || 'https://spaces.hackclub.com';
 const CODE_SERVER_INTERNAL_PORT = CODE_SERVER_PORT + 1;
 
