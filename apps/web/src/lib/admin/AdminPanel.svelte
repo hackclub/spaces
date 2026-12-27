@@ -26,6 +26,7 @@
     inactiveDays: 90,
   });
   let signInEmails = $state(null);
+  let unusual = $state(null);
   let sandboxStats = $state(null);
   let users = $state([]);
   let spaces = $state([]);
@@ -228,6 +229,7 @@
 
   function loadData() {
     if (TABS.length > 0) loadSignInEmails();
+    if (can('usage.view')) loadUnusualRuns();
     if (can('stats.view')) loadAnalytics();
     if (can('sandbox.view')) loadSandboxStats();
     if (can('users.view')) loadUsers();
@@ -239,6 +241,14 @@
       signInEmails = (await adminApi.getSignInEmails()).data;
     } catch (err) {
       console.error('Failed to load sign-in email use:', err);
+    }
+  }
+
+  async function loadUnusualRuns() {
+    try {
+      unusual = (await adminApi.listUnusualRuns()).data;
+    } catch (err) {
+      console.error('Failed to load unusual runs:', err);
     }
   }
 
@@ -339,6 +349,18 @@
     </div>
   {/if}
 
+  {#if unusual?.spaces.length > 0 && activeTab !== 'usage'}
+    <div class="banner" role="status">
+      <span>
+        <strong>
+          {unusual.spaces.length === 1 ? '1 space' : `${unusual.spaces.length} spaces`} had unusual runs.
+        </strong>
+        They used far more processor time or sent far more data than spaces usually do, and nobody has checked them yet.
+      </span>
+      <button class="btn btn-secondary" onclick={() => navigate(tabPath('usage'))}>Take a look</button>
+    </div>
+  {/if}
+
   {#if TABS.length === 0}
     <p class="stat-sub">Your roles don't include anything in the admin panel yet.</p>
   {/if}
@@ -411,7 +433,13 @@
       {/if}
 
       {#if activeTab === 'usage' && can('usage.view')}
-        <UsageTab bind:usage bind:usageDays onshowspaces={(detail) => showSpacesOf(detail)} />
+        <UsageTab
+          bind:usage
+          bind:usageDays
+          {unusual}
+          onshowspaces={(detail) => showSpacesOf(detail)}
+          onchecked={loadUnusualRuns}
+        />
       {/if}
 
       {#if activeTab === 'latency' && can('usage.view')}

@@ -10,7 +10,7 @@ import {
 } from '../../integrations/vercel-sandbox.js';
 import { bootImageDesktop, startSpaceApp, removeSpaceCredentials } from '../spaces/lifecycle.service.js';
 import { newSpaceSecret, sealSpaceSecret, spaceEnterUrl } from '../../lib/space-tickets.js';
-import { recordRunStop } from '../spaces/space-runs.repo.js';
+import { recordRunStop, recordRunUsage } from '../spaces/space-runs.repo.js';
 import { BadRequest, Forbidden, NotFound, PayloadTooLarge, ServiceUnavailable } from '../../lib/errors.js';
 import { updateSpace, clearSpaceLock } from './moderation.repo.js';
 import { logger } from '../../lib/logger.js';
@@ -18,8 +18,9 @@ import { logger } from '../../lib/logger.js';
 export const stopSandbox = async (space) => {
   const sandbox = await findSandbox(space.sandbox_name);
   if (sandbox?.status !== 'running') return false;
-  const bytes = await stopAndMeasure(sandbox, space);
+  const { bytes, usage } = await stopAndMeasure(sandbox, space);
   if (bytes !== null) await updateSpace(space.id, { stored_bytes: bytes });
+  if (space.running) await recordRunUsage(space.id, usage);
   return true;
 };
 

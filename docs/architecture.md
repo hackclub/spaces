@@ -116,6 +116,10 @@ Staff can suspend an account. That ends its sessions and MCP tokens, stops its r
 
 Admin access comes from roles: each role is a list of permissions, and superadmins have all of them. See `apps/api/src/modules/roles/permissions.service.js`.
 
+## Unusual runs
+
+When a space stops, its row in `space_runs` gets the processor time and network traffic Vercel measured for that run. Runs with at least 3 hours of processor time or 2 GB sent show up in the admin panel, under Usage, until someone marks the space as checked. Nothing is stopped or blocked automatically: heavy use can be a big project. Limits are in `UNUSUAL_RUNS` in `apps/api/src/modules/spaces/space-runs.repo.js`.
+
 ## Cron jobs
 
 Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are in `vercel.json`, in UTC).

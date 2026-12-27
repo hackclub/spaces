@@ -2599,6 +2599,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/unusual-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List spaces with unusual runs nobody has checked yet
+         * @description A run is unusual when it used at least 3 hours of processor time or sent at least 2 GB. Nothing is blocked. Covers runs that ended in the last 30 days, deleted spaces included, and leaves out spaces checked in that time.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Spaces with unusual runs, latest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                days: number;
+                                limits: {
+                                    cpu_hours: number;
+                                    sent_bytes: number;
+                                };
+                                spaces: components["schemas"]["AdminUnusualSpace"][];
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/unusual-runs/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a space's unusual runs as checked
+         * @description The space stays off the list for 30 days.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        space_id: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Confirmation message */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMessage"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/measurements": {
         parameters: {
             query?: never;
@@ -7144,6 +7245,10 @@ export interface components {
             hours: number;
             /** @description Longest single run, in hours (counted from its start, even before the period) */
             longest_hours: number;
+            /** @description Hours of processor time of those runs, counted once a run stops */
+            cpu_hours: number;
+            /** @description Bytes those runs sent, counted once a run stops */
+            sent_bytes: number;
             /** @description Distinct days with a run start */
             active_days: number;
             /** @description Has a run that has not stopped */
@@ -7270,6 +7375,30 @@ export interface components {
             data: components["schemas"]["AdminSpaceRow"][];
             /** @description ID of the last row when the page is full (pass as cursor for the next page); null when the page is short */
             next_cursor: number | null;
+        };
+        AdminUnusualSpace: {
+            space_id: number;
+            space_name: string | null;
+            type: string | null;
+            /** @description False once the space was deleted */
+            space_exists: boolean;
+            user_id: number;
+            username: string;
+            /** @description Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission */
+            email: string;
+            /** @description How many of its runs were unusual */
+            runs: number;
+            /** @description Most hours of processor time in one unusual run */
+            cpu_hours: number;
+            /** @description Most bytes sent in one unusual run */
+            sent_bytes: number;
+            /** @description Most bytes received in one unusual run */
+            received_bytes: number;
+            /**
+             * Format: date-time
+             * @description When the latest unusual run started
+             */
+            last_started: string;
         };
         AdminAddressRun: {
             id: number;

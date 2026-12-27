@@ -7,6 +7,7 @@ const READS = [
   ['GET', '/admin/stats', 'stats.view'],
   ['GET', '/admin/usage', 'usage.view'],
   ['GET', '/admin/measurements', 'usage.view'],
+  ['GET', '/admin/unusual-runs', 'usage.view'],
   ['GET', '/admin/users', 'users.view'],
   ['GET', '/admin/spaces', 'spaces.view'],
   ['GET', '/admin/blocked-sign-ins', 'users.suspend'],
@@ -19,6 +20,7 @@ const READS = [
 const CHANGES = [
   ['GET', '/admin/sandbox-stats', 'sandbox.view'],
   ['GET', '/admin/hackatime', 'hackatime.view'],
+  ['POST', '/admin/unusual-runs/check', 'usage.view'],
   ['POST', '/admin/templates/rebuild', 'templates.manage'],
   ['PATCH', '/admin/users/:user', 'users.limits'],
   ['POST', '/admin/users/:user/beta', 'beta.manage'],

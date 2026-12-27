@@ -1,5 +1,5 @@
 import pg from '../../lib/db.js';
-import { findSandbox, readSpaceActivity, stopAndMeasure } from '../../integrations/vercel-sandbox.js';
+import { findSandbox, readSpaceActivity, stopAndMeasure, usageOf } from '../../integrations/vercel-sandbox.js';
 import { IDLE_LIMIT_MS, MAX_RUN_MS, NO_REPORT_LIMIT_MS } from '../../lib/run-limits.js';
 import { recordRunStop } from './space-runs.repo.js';
 import { recordMeasurement } from './measurements.repo.js';
@@ -112,11 +112,13 @@ const checkSpace = async (space, summary) => {
       return;
     }
 
+    let usage;
     try {
-      const bytes = sandboxRunning ? await stopAndMeasure(sandbox, space) : null;
+      const measured = sandboxRunning ? await stopAndMeasure(sandbox, space) : { bytes: null, usage: usageOf(sandbox) };
+      usage = measured.usage;
       await pg('spaces')
         .where('id', space.id)
-        .update({ running: false, reserved_at: null, transition: null, ...storedBytesUpdate(bytes) });
+        .update({ running: false, reserved_at: null, transition: null, ...storedBytesUpdate(measured.bytes) });
     } catch (err) {
       await releaseSpace(space.id).catch(() => {});
       throw err;
@@ -124,7 +126,7 @@ const checkSpace = async (space, summary) => {
 
     summary[SUMMARY_KEYS[reason]]++;
     log.info(LOG_MESSAGES[reason], { spaceId: space.id, sandbox: space.sandbox_name });
-    await recordRunStop(space.id, reason, { timedOut: reason === 'timed-out' });
+    await recordRunStop(space.id, reason, { timedOut: reason === 'timed-out', usage });
   } catch (err) {
     if (err instanceof Conflict) {
       summary.busy++;

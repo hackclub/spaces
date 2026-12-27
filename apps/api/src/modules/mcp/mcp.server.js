@@ -70,6 +70,14 @@ const TOOLS = [
     call: ({ url }) => ({ path: '/admin/space-addresses', query: { url } }),
   },
   {
+    name: 'list_unusual_runs',
+    description:
+      'List spaces whose runs used far more processor time or sent far more data than usual in the last 30 days and that no staff member has checked yet. The numbers are the highest of one run. Heavy use can be legitimate.',
+    input: {},
+    annotations: READ,
+    call: () => ({ path: '/admin/unusual-runs' }),
+  },
+  {
     name: 'find_users',
     description: 'List users, newest first, optionally matching a username or email. Emails are never returned.',
     input: { search: z.string().trim().max(254).optional(), limit: limit(50, 20) },

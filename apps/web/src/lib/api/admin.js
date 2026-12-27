@@ -23,6 +23,12 @@ export const getStats = (days) => unwrap(api.GET('/admin/stats', { params: { que
 /** @param {1 | 7 | 30} days */
 export const getUsage = (days) => unwrap(api.GET('/admin/usage', { params: { query: { days } } }));
 
+export const listUnusualRuns = () => unwrap(api.GET('/admin/unusual-runs'));
+
+/** @param {number} spaceId */
+export const checkUnusualRuns = (spaceId) =>
+  unwrap(api.POST('/admin/unusual-runs/check', { body: { space_id: spaceId } }), FALLBACK);
+
 export const countOrphanSnapshots = () => unwrap(api.GET('/admin/orphan-snapshots'));
 
 export const deleteOrphanSnapshots = () => unwrap(api.POST('/admin/orphan-snapshots/delete'));

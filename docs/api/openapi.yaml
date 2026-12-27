@@ -1552,6 +1552,70 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/unusual-runs:
+    get:
+      tags: [Admin]
+      summary: List spaces with unusual runs nobody has checked yet
+      description: A run is unusual when it used at least 3 hours of processor time or sent at least 2 GB. Nothing is blocked. Covers runs that ended in the last 30 days, deleted spaces included, and leaves out spaces checked in that time.
+      x-permission: usage.view
+      responses:
+        '200':
+          description: Spaces with unusual runs, latest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [days, limits, spaces]
+                    properties:
+                      days:
+                        type: integer
+                      limits:
+                        type: object
+                        required: [cpu_hours, sent_bytes]
+                        properties:
+                          cpu_hours:
+                            type: number
+                          sent_bytes:
+                            type: integer
+                      spaces:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AdminUnusualSpace'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/unusual-runs/check:
+    post:
+      tags: [Admin]
+      summary: Mark a space's unusual runs as checked
+      description: The space stays off the list for 30 days.
+      x-permission: usage.view
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [space_id]
+              properties:
+                space_id:
+                  type: integer
+      responses:
+        '200':
+          description: Confirmation message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMessage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/measurements:
     get:
       tags: [Admin]
@@ -5134,6 +5198,8 @@ components:
         - runs
         - hours
         - longest_hours
+        - cpu_hours
+        - sent_bytes
         - active_days
         - running_now
         - last_started
@@ -5154,6 +5220,12 @@ components:
         longest_hours:
           type: number
           description: Longest single run, in hours (counted from its start, even before the period)
+        cpu_hours:
+          type: number
+          description: Hours of processor time of those runs, counted once a run stops
+        sent_bytes:
+          type: number
+          description: Bytes those runs sent, counted once a run stops
         active_days:
           type: integer
           description: Distinct days with a run start
@@ -5452,6 +5524,54 @@ components:
             - integer
             - 'null'
           description: ID of the last row when the page is full (pass as cursor for the next page); null when the page is short
+    AdminUnusualSpace:
+      type: object
+      required:
+        - space_id
+        - space_name
+        - type
+        - space_exists
+        - user_id
+        - username
+        - email
+        - runs
+        - cpu_hours
+        - sent_bytes
+        - received_bytes
+        - last_started
+      properties:
+        space_id:
+          type: integer
+        space_name:
+          type: [string, 'null']
+        type:
+          type: [string, 'null']
+        space_exists:
+          type: boolean
+          description: False once the space was deleted
+        user_id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+          description: Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission
+        runs:
+          type: integer
+          description: How many of its runs were unusual
+        cpu_hours:
+          type: number
+          description: Most hours of processor time in one unusual run
+        sent_bytes:
+          type: number
+          description: Most bytes sent in one unusual run
+        received_bytes:
+          type: number
+          description: Most bytes received in one unusual run
+        last_started:
+          type: string
+          format: date-time
+          description: When the latest unusual run started
     AdminAddressRun:
       type: object
       required:

@@ -1093,15 +1093,40 @@ const driveBytesUsed = async (sandbox) => {
   }
 };
 
+/** @typedef {{ cpuMs: number | null, sentBytes: number | null, receivedBytes: number | null }} RunUsage */
+
+/**
+ * @param {any} machine
+ * @returns {RunUsage}
+ */
+export const usageOf = (machine) => ({
+  cpuMs: machine?.activeCpuDurationMs ?? machine?.activeCpuUsageMs ?? null,
+  sentBytes: machine?.networkTransfer?.egress ?? null,
+  receivedBytes: machine?.networkTransfer?.ingress ?? null,
+});
+
 /**
  * @param {any} sandbox
  * @param {{ drive_name?: string | null }} space
- * @returns {Promise<number | null>}
+ * @returns {Promise<{ bytes: number | null, usage: RunUsage }>}
  */
 export const stopAndMeasure = async (sandbox, space) => {
   const used = space.drive_name && sandbox.status === 'running' ? await driveBytesUsed(sandbox) : null;
   const stopped = await sandbox.stop();
-  return space.drive_name ? used : (stopped?.snapshot?.sizeBytes ?? null);
+  return { bytes: space.drive_name ? used : (stopped?.snapshot?.sizeBytes ?? null), usage: usageOf(stopped) };
+};
+
+const LAST_STOP_LIMIT_MS = 20 * 1000;
+
+/** @returns {Promise<RunUsage | null>} */
+export const usageBeforeRemoval = async (sandbox) => {
+  if (sandbox.status !== 'running') return usageOf(sandbox);
+  try {
+    return usageOf(await sandbox.stop({ signal: AbortSignal.timeout(LAST_STOP_LIMIT_MS) }));
+  } catch (err) {
+    logger.warn(`Failed to read the usage of ${sandbox.name} before removing it`, { err });
+    return null;
+  }
 };
 
 export const deleteDesktopDrive = async (driveName) => {

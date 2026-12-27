@@ -2,7 +2,7 @@ import pg from '../../lib/db.js';
 
 export const PERMISSIONS = [
   { key: 'stats.view', category: 'Insights', label: 'See stats and growth charts' },
-  { key: 'usage.view', category: 'Insights', label: 'See how many hours each person uses spaces' },
+  { key: 'usage.view', category: 'Insights', label: 'See how much each person uses spaces, and unusual runs' },
   { key: 'hackatime.view', category: 'Insights', label: 'See Hackatime time tracked in spaces' },
   { key: 'users.view', category: 'User data', label: 'See the users list, including emails' },
   { key: 'spaces.view', category: 'User data', label: 'See the spaces list, including lock reasons' },

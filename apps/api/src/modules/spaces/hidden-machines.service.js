@@ -45,7 +45,7 @@ const switchOff = async (space, openedAt, summary) => {
     const current = await claimSpace(space, 'stopping');
     try {
       if (current.running) return;
-      const bytes = await stopAndMeasure(sandbox, current);
+      const { bytes } = await stopAndMeasure(sandbox, current);
       if (bytes !== null) await pg('spaces').where('id', space.id).update({ stored_bytes: bytes });
     } finally {
       await releaseSpace(space.id);

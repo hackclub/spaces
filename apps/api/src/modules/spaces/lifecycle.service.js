@@ -1,5 +1,5 @@
 import pg from '../../lib/db.js';
-import { recordRunStart, recordRunStop } from './space-runs.repo.js';
+import { recordRunStart, recordRunStop, recordRunUsage } from './space-runs.repo.js';
 import { recordMeasurement } from './measurements.repo.js';
 import { findTemplate } from './templates.service.js';
 import { currentHackatimeKey } from '../oauth/hackatime.service.js';
@@ -26,6 +26,8 @@ import {
   moveDesktopHome,
   deleteDesktopDrive,
   stopAndMeasure,
+  usageBeforeRemoval,
+  usageOf,
   startLoveApp,
   cloneGodotProject,
   ensureHackatime,
@@ -136,6 +138,7 @@ const imageDesktopFor = (space, config, { signal } = {}) =>
 
 const replaceImageDesktop = async (space, config) => {
   const old = await findSandbox(space.sandbox_name);
+  if (old && space.running) await recordRunUsage(space.id, await usageBeforeRemoval(old));
   await old?.delete().catch((err) => {
     logger.error(`Failed to remove the old machine of ${space.sandbox_name}`, { err });
   });
@@ -499,11 +502,11 @@ const switchOffFailedStart = async (spaceId) => {
     const space = await findSpaceById(spaceId);
     const sandbox = await findSandbox(space?.sandbox_name);
     const isOn = sandbox?.status === 'running' || sandbox?.status === 'pending';
-    const bytes = isOn ? await stopAndMeasure(sandbox, space) : null;
+    const { bytes, usage } = isOn ? await stopAndMeasure(sandbox, space) : { bytes: null, usage: null };
     await pg('spaces')
       .where('id', spaceId)
       .update({ running: false, ...storedBytesUpdate(bytes) });
-    await recordRunStop(spaceId, 'start-failed');
+    await recordRunStop(spaceId, 'start-failed', { usage });
   } catch (err) {
     logger.error(`Failed to switch off the machine of space ${spaceId} after a failed start`, { err });
   }
@@ -569,6 +572,7 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
     const secret = newSpaceSecret();
 
     if (!space.drive_name) {
+      if (space.running && sandbox.status !== 'running') await recordRunUsage(space.id, usageOf(sandbox));
       await matchSessionTimeout(sandbox);
       if (config?.kind === 'gui') await matchVcpus(sandbox, config.vcpus ?? GUI_VCPUS);
     }
@@ -646,10 +650,12 @@ const shutDownSpace = (findSpace, reason) =>
     }
 
     const space = await claimSpace(found, 'stopping');
+    let usage;
 
     try {
       const sandbox = await findSandbox(space.sandbox_name);
-      const bytes = sandbox ? await stopAndMeasure(sandbox, space) : null;
+      const measured = sandbox ? await stopAndMeasure(sandbox, space) : null;
+      usage = measured?.usage;
 
       await pg('spaces')
         .where('id', space.id)
@@ -657,14 +663,14 @@ const shutDownSpace = (findSpace, reason) =>
           running: false,
           reserved_at: null,
           transition: null,
-          ...storedBytesUpdate(bytes),
+          ...storedBytesUpdate(measured?.bytes ?? null),
         });
     } catch (err) {
       await releaseSpace(space.id).catch(() => {});
       throw err;
     }
 
-    await recordRunStop(space.id, reason);
+    await recordRunStop(space.id, reason, { usage });
 
     return {
       message: 'Space stopped successfully',
@@ -688,12 +694,13 @@ const removeSpace = async (found) => {
 
   try {
     const sandbox = await findSandbox(space.sandbox_name);
+    const usage = sandbox && space.running ? await usageBeforeRemoval(sandbox) : null;
     if (sandbox) {
       await sandbox.delete({ deleteOrphanSnapshots: true });
     }
     await deleteDesktopDrive(space.drive_name);
 
-    await recordRunStop(space.id, 'deleted');
+    await recordRunStop(space.id, 'deleted', { usage });
 
     await deleteSpaceRow(space);
   } catch (err) {

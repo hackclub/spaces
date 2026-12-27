@@ -39,7 +39,7 @@ import {
   recalculateSpacesActivity,
 } from '../hackatime/activity.service.js';
 import { getSandboxStats, findSandbox, runInSpace } from '../../integrations/vercel-sandbox.js';
-import { getUsage, listRunsAt } from '../spaces/space-runs.repo.js';
+import { getUsage, listRunsAt, listUnusualSpaces, markRunsChecked, UNUSUAL_RUNS } from '../spaces/space-runs.repo.js';
 import { getMeasurements } from '../spaces/measurements.repo.js';
 import { countOrphanSnapshots, deleteOrphanSnapshots } from '../spaces/snapshots.service.js';
 import { getStats } from './stats.repo.js';
@@ -158,6 +158,44 @@ read('/usage')(
         days,
         users: (await getUsage(since)).map((user) => ({ ...user, email: emailsFor(req)(user.email) })),
       },
+    });
+  },
+);
+
+router.get('/unusual-runs', requirePermission('usage.view'), async (req, res) => {
+  const showEmail = emailsFor(req);
+  const spaces = await listUnusualSpaces();
+  res.status(200).json({
+    success: true,
+    data: {
+      days: UNUSUAL_RUNS.days,
+      limits: { cpu_hours: UNUSUAL_RUNS.cpuHours, sent_bytes: UNUSUAL_RUNS.sentBytes },
+      spaces: spaces.map((space) => ({ ...space, email: showEmail(space.email) })),
+    },
+  });
+});
+
+router.post(
+  '/unusual-runs/check',
+  requirePermission('usage.view'),
+  validate({ body: z.object({ space_id: integerId('Which space?') }) }),
+  async (req, res) => {
+    const { space_id: spaceId } = req.body;
+    const runs = await markRunsChecked(spaceId, req.user.id);
+    if (runs.length === 0) {
+      throw new NotFound('Nothing left to check for that space');
+    }
+
+    const [owner, space] = await Promise.all([findUserById(runs[0].user_id), findSpaceById(spaceId)]);
+    await logAdminAction(req.user, 'space.usage_check', {
+      targetUser: owner,
+      targetSpaceId: space?.id ?? null,
+      details: { space_id: spaceId, name: space?.name ?? null, type: runs[0].type, runs: runs.length },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Marked as checked. This space won't be listed again for ${UNUSUAL_RUNS.days} days.`,
     });
   },
 );

@@ -22,6 +22,7 @@
     'user.unblock': 'Let a deleted account sign up again',
     'user.delete': 'Deleted user',
     'space.delete': 'Deleted space',
+    'space.usage_check': 'Checked unusual runs',
     'space.lock': 'Locked space',
     'space.unlock': 'Unlocked space',
     'space.hackatime_exclude': 'Left space out of Hackatime stats',
@@ -128,6 +129,8 @@
         return joined(d.label, d.blocked_for && `had been blocked for: ${d.blocked_for}`);
       case 'space.delete':
         return spaceName(d);
+      case 'space.usage_check':
+        return joined(spaceName(d), `#${d.space_id}`, plural(d.runs ?? 0, 'run'));
       case 'space.lock':
         return joined(spaceName(d), d.was_running && 'was running');
       case 'space.unlock':
