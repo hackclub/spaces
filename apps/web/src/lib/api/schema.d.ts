@@ -2831,7 +2831,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List users, newest first, a page at a time */
+        /** List users, newest first, a page at a time. Someone has to match every filter given */
         get: {
             parameters: {
                 query?: {
@@ -2839,6 +2839,52 @@ export interface paths {
                     cursor?: components["parameters"]["cursor"];
                     limit?: components["parameters"]["limit"];
                     search?: components["parameters"]["search"];
+                    /** @description At least this: their limit on how many spaces they can have */
+                    max_spaces_from?: number;
+                    /** @description At most this: their limit on how many spaces they can have */
+                    max_spaces_to?: number;
+                    /** @description At least this: their limit on spaces running at once */
+                    max_running_from?: number;
+                    /** @description At most this: their limit on spaces running at once */
+                    max_running_to?: number;
+                    /** @description At least this: their storage limit in GB */
+                    max_storage_gb_from?: number;
+                    /** @description At most this: their storage limit in GB */
+                    max_storage_gb_to?: number;
+                    /** @description At least this: how many spaces they have now */
+                    spaces_from?: number;
+                    /** @description At most this: how many spaces they have now */
+                    spaces_to?: number;
+                    /** @description At least this: how many GB their spaces use now */
+                    storage_gb_from?: number;
+                    /** @description At most this: how many GB their spaces use now */
+                    storage_gb_to?: number;
+                    /** @description Filter by whether any of their three limits differs from the default */
+                    custom_limits?: boolean;
+                    /** @description Filter by whether a space of theirs is running now */
+                    running?: boolean;
+                    /** @description Filter by whether they are suspended */
+                    suspended?: boolean;
+                    /** @description Filter by whether they have beta access */
+                    beta_access?: boolean;
+                    /** @description Filter by whether they are a superadmin */
+                    superadmin?: boolean;
+                    /** @description Filter by whether they have any role */
+                    has_role?: boolean;
+                    /** @description Filter by whether they are in a club */
+                    in_club?: boolean;
+                    /** @description Filter by whether they lead a club */
+                    club_leader?: boolean;
+                    /** @description Filter by whether Hack Club Auth is linked */
+                    hackclub_linked?: boolean;
+                    /** @description The name of a role they have */
+                    role?: string;
+                    /** @description Their Hack Club verification status */
+                    verification?: string;
+                    /** @description Only people who used a space in the last this many days */
+                    active_within_days?: number;
+                    /** @description Only people who used a space before, but not in the last this many days */
+                    inactive_for_days?: number;
                 };
                 header?: never;
                 path?: never;

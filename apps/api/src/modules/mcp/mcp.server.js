@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { logAdminAction } from '../admin/admin-log.repo.js';
+import { userFilterInput } from '../admin/user-filters.js';
 import { randomHex } from '../../lib/crypto.js';
 import { logger } from '../../lib/logger.js';
 import { callAdmin } from './admin-client.js';
@@ -79,10 +80,16 @@ const TOOLS = [
   },
   {
     name: 'find_users',
-    description: 'List users, newest first, optionally matching a username or email. Emails are never returned.',
-    input: { search: z.string().trim().max(254).optional(), limit: limit(50, 20) },
+    description:
+      'List users, newest first, optionally matching a username or email and any of the filters, such as their limits, how much they use, roles or last activity. Someone has to match every filter given. When next_cursor is not null there may be more: pass it as cursor with the same filters. Emails are never returned.',
+    input: {
+      search: z.string().trim().max(254).optional(),
+      ...userFilterInput,
+      cursor: z.number().int().positive().optional().describe('next_cursor of the previous page'),
+      limit: limit(50, 20),
+    },
     annotations: READ,
-    call: ({ search, limit: count }) => ({ path: '/admin/users', query: { search, limit: count } }),
+    call: (query) => ({ path: '/admin/users', query }),
   },
   {
     name: 'get_space',

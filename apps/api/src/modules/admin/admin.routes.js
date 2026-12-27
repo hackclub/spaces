@@ -85,6 +85,7 @@ import {
   listUserSpaceSummaries,
   deleteUser,
 } from './admin.repo.js';
+import { userFilterQuery } from './user-filters.js';
 import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
@@ -250,9 +251,9 @@ const sendPage = (res, rows, limit) => {
   });
 };
 
-read('/users')(requirePermission('users.view'), validateInput(page), async (req, res) => {
-  const { cursor, limit, search } = req.input;
-  sendPage(res, await listUsersWithActivity(STAFF_PERMISSION_KEYS, { before: cursor, limit, search }), limit);
+read('/users')(requirePermission('users.view'), validateInput(page.extend(userFilterQuery)), async (req, res) => {
+  const { cursor, limit, search, ...filters } = req.input;
+  sendPage(res, await listUsersWithActivity(STAFF_PERMISSION_KEYS, { before: cursor, limit, search, filters }), limit);
 });
 
 read('/spaces')(requirePermission('spaces.view'), validateInput(page), async (req, res) => {

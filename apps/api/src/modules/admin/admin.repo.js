@@ -1,5 +1,6 @@
 import pg from '../../lib/db.js';
 import { likePattern } from '../../lib/validation.js';
+import { filterUsers } from './user-filters.js';
 
 export const countSpacesOverview = async (inactiveSince) => {
   const [userCount] = await pg('users').count('id as count');
@@ -13,7 +14,7 @@ export const countSpacesOverview = async (inactiveSince) => {
   return { userCount, spaceCount, activeSpaces, inactiveSpaces };
 };
 
-export const listUsersWithActivity = (staffPermissionKeys, { before = null, limit, search = null }) =>
+export const listUsersWithActivity = (staffPermissionKeys, { before = null, limit, search = null, filters = {} }) =>
   pg('users')
     .leftJoin('spaces', 'spaces.user_id', 'users.id')
     .select(
@@ -52,6 +53,7 @@ export const listUsersWithActivity = (staffPermissionKeys, { before = null, limi
             .orWhereRaw('users.id::text = ?', [search]),
         );
       }
+      filterUsers(query, filters);
     })
     .groupBy('users.id')
     .orderBy('users.id', 'desc')

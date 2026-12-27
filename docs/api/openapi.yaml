@@ -1694,12 +1694,104 @@ paths:
   /admin/users:
     get:
       tags: [Admin]
-      summary: List users, newest first, a page at a time
+      summary: List users, newest first, a page at a time. Someone has to match every filter given
       x-permission: users.view
       parameters:
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/search'
+        - name: max_spaces_from
+          in: query
+          description: 'At least this: their limit on how many spaces they can have'
+          schema: { type: number, minimum: 0 }
+        - name: max_spaces_to
+          in: query
+          description: 'At most this: their limit on how many spaces they can have'
+          schema: { type: number, minimum: 0 }
+        - name: max_running_from
+          in: query
+          description: 'At least this: their limit on spaces running at once'
+          schema: { type: number, minimum: 0 }
+        - name: max_running_to
+          in: query
+          description: 'At most this: their limit on spaces running at once'
+          schema: { type: number, minimum: 0 }
+        - name: max_storage_gb_from
+          in: query
+          description: 'At least this: their storage limit in GB'
+          schema: { type: number, minimum: 0 }
+        - name: max_storage_gb_to
+          in: query
+          description: 'At most this: their storage limit in GB'
+          schema: { type: number, minimum: 0 }
+        - name: spaces_from
+          in: query
+          description: 'At least this: how many spaces they have now'
+          schema: { type: number, minimum: 0 }
+        - name: spaces_to
+          in: query
+          description: 'At most this: how many spaces they have now'
+          schema: { type: number, minimum: 0 }
+        - name: storage_gb_from
+          in: query
+          description: 'At least this: how many GB their spaces use now'
+          schema: { type: number, minimum: 0 }
+        - name: storage_gb_to
+          in: query
+          description: 'At most this: how many GB their spaces use now'
+          schema: { type: number, minimum: 0 }
+        - name: custom_limits
+          in: query
+          description: Filter by whether any of their three limits differs from the default
+          schema: { type: boolean }
+        - name: running
+          in: query
+          description: Filter by whether a space of theirs is running now
+          schema: { type: boolean }
+        - name: suspended
+          in: query
+          description: Filter by whether they are suspended
+          schema: { type: boolean }
+        - name: beta_access
+          in: query
+          description: Filter by whether they have beta access
+          schema: { type: boolean }
+        - name: superadmin
+          in: query
+          description: Filter by whether they are a superadmin
+          schema: { type: boolean }
+        - name: has_role
+          in: query
+          description: Filter by whether they have any role
+          schema: { type: boolean }
+        - name: in_club
+          in: query
+          description: Filter by whether they are in a club
+          schema: { type: boolean }
+        - name: club_leader
+          in: query
+          description: Filter by whether they lead a club
+          schema: { type: boolean }
+        - name: hackclub_linked
+          in: query
+          description: Filter by whether Hack Club Auth is linked
+          schema: { type: boolean }
+        - name: role
+          in: query
+          description: The name of a role they have
+          schema: { type: string, maxLength: 100 }
+        - name: verification
+          in: query
+          description: Their Hack Club verification status
+          schema: { type: string, maxLength: 100 }
+        - name: active_within_days
+          in: query
+          description: Only people who used a space in the last this many days
+          schema: { type: integer, minimum: 1, maximum: 3650 }
+        - name: inactive_for_days
+          in: query
+          description: Only people who used a space before, but not in the last this many days
+          schema: { type: integer, minimum: 1, maximum: 3650 }
       responses:
         '200':
           description: A page of users with roles and activity, plus next_cursor
