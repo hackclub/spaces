@@ -45,7 +45,11 @@ export default withDesktopImage(
         files: { policies: image('policies.json'), run: image('run.sh'), menu: OPENBOX_MENU },
       }),
     },
-    env: selkiesDesktopEnv(),
+    env: {
+      ...selkiesDesktopEnv(),
+      SELKIES_MICROPHONE_ON_START: 'demand',
+      NO_WEBCAM: 'true',
+    },
     resetFiles: openboxResetFiles(),
   },
   { repository: 'slick-desktop', distro: 'debian', imageOnly: true },

@@ -70,6 +70,12 @@ test('Slick only runs from its image and only opens Slack and its sign-in pages'
   assert.equal(policies.ExtensionSettings['*'].installation_mode, 'blocked');
 });
 
+test('Slick asks for the microphone only while a call uses it and has no webcam', () => {
+  assert.equal(spaceConfigs.slick.env.SELKIES_MICROPHONE_ON_START, 'demand');
+  assert.equal(spaceConfigs.slick.env.NO_WEBCAM, 'true');
+  assert.equal(spaceConfigs.slick.env.SELKIES_UI_SIDEBAR_SHOW_WEBCAM, 'false|locked');
+});
+
 test('IntelliJ checks every download against a SHA-256 kept in the repo', () => {
   const { dockerfile } = spaceConfigs.intellij.desktopImage;
   assert.doesNotMatch(dockerfile, /\{\{|\|\s*(ba)?sh\b/);
