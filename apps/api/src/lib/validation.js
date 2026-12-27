@@ -15,6 +15,19 @@ export const maskSignInEmail = (address) => `${address[0]}*****@*****`;
 
 export const likePattern = (text) => `%${text.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 
+export const hostnameOf = (address) => {
+  const text = String(address ?? '')
+    .trim()
+    .replace(/\[\.\]|\(\.\)/g, '.')
+    .replace(/^hxxp/i, 'http');
+  try {
+    const { hostname } = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(text) ? text : `https://${text}`);
+    return hostname.includes('.') ? hostname : null;
+  } catch {
+    return null;
+  }
+};
+
 export function normalizeEmail(email) {
   if (!email || typeof email !== 'string') return null;
   return email.trim().toLowerCase();

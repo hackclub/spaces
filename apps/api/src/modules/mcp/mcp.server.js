@@ -62,6 +62,14 @@ const TOOLS = [
     call: ({ search, limit: count }) => ({ path: '/admin/spaces', query: { search, limit: count } }),
   },
   {
+    name: 'trace_space_address',
+    description:
+      'Find whose space used a web address, such as https://something.vercel.run, and when. Works after the space was restarted, locked or deleted. Runs are kept for a year.',
+    input: { url: z.string().trim().min(1).max(2000).describe('The reported address, or only its hostname') },
+    annotations: READ,
+    call: ({ url }) => ({ path: '/admin/space-addresses', query: { url } }),
+  },
+  {
     name: 'find_users',
     description: 'List users, newest first, optionally matching a username or email. Emails are never returned.',
     input: { search: z.string().trim().max(254).optional(), limit: limit(50, 20) },

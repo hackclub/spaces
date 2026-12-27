@@ -39,13 +39,13 @@ import {
   recalculateSpacesActivity,
 } from '../hackatime/activity.service.js';
 import { getSandboxStats, findSandbox, runInSpace } from '../../integrations/vercel-sandbox.js';
-import { getUsage } from '../spaces/space-runs.repo.js';
+import { getUsage, listRunsAt } from '../spaces/space-runs.repo.js';
 import { getMeasurements } from '../spaces/measurements.repo.js';
 import { countOrphanSnapshots, deleteOrphanSnapshots } from '../spaces/snapshots.service.js';
 import { getStats } from './stats.repo.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-log.repo.js';
 import { pseudonymizeAuditTrail } from './retention.service.js';
-import { maskEmail } from '../../lib/validation.js';
+import { hostnameOf, maskEmail } from '../../lib/validation.js';
 import { deleteUserMcpTokens } from '../mcp/mcp-tokens.repo.js';
 import { signInEmailUse } from '../auth/sign-in-emails.service.js';
 import { BadGateway, BadRequest, Conflict, Forbidden, NotFound } from '../../lib/errors.js';
@@ -224,6 +224,24 @@ read('/spaces')(requirePermission('spaces.view'), validateInput(page), async (re
     limit,
   );
 });
+
+router.get(
+  '/space-addresses',
+  requirePermission('spaces.view'),
+  validate({ query: z.object({ url: z.string('Paste a space address').trim().max(2000) }) }),
+  async (req, res) => {
+    const hostname = hostnameOf(req.query.url);
+    if (!hostname) {
+      throw new BadRequest("That doesn't look like a web address");
+    }
+    const showEmail = emailsFor(req);
+    const runs = await listRunsAt(hostname);
+    res.status(200).json({
+      success: true,
+      data: { hostname, runs: runs.map((run) => ({ ...run, email: showEmail(run.email) })) },
+    });
+  },
+);
 
 const limit = (label, max, min = 0) => {
   const message = `${label} must be a whole number from ${min} to ${max}`;

@@ -1,6 +1,7 @@
 import pg from '../../lib/db.js';
 import { logger } from '../../lib/logger.js';
 import { SESSION_TIMEOUT_MS } from '../../lib/run-limits.js';
+import { hostnameOf } from '../../lib/validation.js';
 
 export const recordRunStop = async (spaceId, reason, { timedOut = false } = {}) => {
   try {
@@ -18,7 +19,11 @@ export const recordRunStop = async (spaceId, reason, { timedOut = false } = {}) 
   }
 };
 
-export const recordRunStart = async (space, { country = null } = {}) => {
+/**
+ * @param {any} space
+ * @param {{ country?: string | null, accessUrl?: string | null }} [options]
+ */
+export const recordRunStart = async (space, { country = null, accessUrl = null } = {}) => {
   await recordRunStop(space.id, 'restarted');
   try {
     await pg('space_runs').insert({
@@ -26,12 +31,40 @@ export const recordRunStart = async (space, { country = null } = {}) => {
       user_id: space.user_id,
       type: space.type,
       country,
+      hostname: accessUrl ? hostnameOf(accessUrl) : null,
+      sandbox_name: space.sandbox_name,
       started_at: new Date(),
     });
   } catch (err) {
     logger.error(`Failed to record start of space ${space.id}`, { err });
   }
 };
+
+const MAX_RUNS_PER_ADDRESS = 50;
+
+export const listRunsAt = (hostname) =>
+  pg('space_runs')
+    .join('users', 'users.id', 'space_runs.user_id')
+    .leftJoin('spaces', 'spaces.id', 'space_runs.space_id')
+    .leftJoin('deleted_spaces', 'deleted_spaces.space_id', 'space_runs.space_id')
+    .where('space_runs.hostname', hostname)
+    .orderBy('space_runs.started_at', 'desc')
+    .limit(MAX_RUNS_PER_ADDRESS)
+    .select(
+      'space_runs.id',
+      'space_runs.space_id',
+      'space_runs.type',
+      'space_runs.sandbox_name',
+      'space_runs.started_at',
+      'space_runs.stopped_at',
+      'space_runs.stop_reason',
+      pg.raw('coalesce(spaces.name, deleted_spaces.name) as space_name'),
+      pg.raw('spaces.id is not null as space_exists'),
+      'deleted_spaces.deleted_at',
+      'users.id as user_id',
+      'users.username',
+      'users.email',
+    );
 
 export const getUsage = async (since) => {
   const end = pg.raw('coalesce(space_runs.stopped_at, now())');

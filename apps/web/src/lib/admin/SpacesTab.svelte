@@ -1,7 +1,17 @@
 <script>
   import { confirmAction } from '../confirm.svelte.js';
   import * as adminApi from '../api/admin.js';
-  import { PAGE_SIZE, formatDate, formatDateTime, lastOpened, matches, spaceSorts, spaceStatuses } from './helpers.js';
+  import AddressRuns from './AddressRuns.svelte';
+  import {
+    PAGE_SIZE,
+    formatDate,
+    formatDateTime,
+    lastOpened,
+    looksLikeAddress,
+    matches,
+    spaceSorts,
+    spaceStatuses,
+  } from './helpers.js';
 
   let {
     can,
@@ -109,6 +119,7 @@
       },
     });
   }
+  let tracing = $derived(looksLikeAddress(spaceSearch));
   let filteredSpaces = $derived(
     spaces
       .filter((space) => spaceType === 'all' || space.type === spaceType)
@@ -139,33 +150,35 @@
   <input
     type="text"
     aria-label="Search spaces"
-    placeholder="Search by ID, name, owner, email, or sandbox..."
+    placeholder="Search by ID, name, owner, email, sandbox or web address..."
     bind:value={spaceSearch}
     class="search-input"
   />
-  <select bind:value={spaceType} class="sort-select" aria-label="Type">
-    <option value="all">All types</option>
-    {#each spaceTypes as type}
-      <option value={type}>{type}</option>
-    {/each}
-  </select>
-  <select bind:value={spaceStatus} class="sort-select" aria-label="Status">
-    <option value="all">Any status</option>
-    <option value="running">Running</option>
-    <option value="stopped">Stopped</option>
-    <option value="locked">Locked</option>
-    <option value="favorite">Favourited</option>
-    <option value="inactive">Inactive &gt; {inactiveDays ?? 90} days</option>
-    <option value="never">Never opened</option>
-  </select>
-  <select bind:value={spaceSort} class="sort-select" aria-label="Sort">
-    <option value="newest">Newest first</option>
-    <option value="oldest">Oldest first</option>
-    <option value="opened">Recently opened</option>
-    <option value="owner">Owner A–Z</option>
-    <option value="type">Type</option>
-  </select>
-  <span class="result-count">{filteredSpaces.length} of {spaces.length}</span>
+  {#if !tracing}
+    <select bind:value={spaceType} class="sort-select" aria-label="Type">
+      <option value="all">All types</option>
+      {#each spaceTypes as type}
+        <option value={type}>{type}</option>
+      {/each}
+    </select>
+    <select bind:value={spaceStatus} class="sort-select" aria-label="Status">
+      <option value="all">Any status</option>
+      <option value="running">Running</option>
+      <option value="stopped">Stopped</option>
+      <option value="locked">Locked</option>
+      <option value="favorite">Favourited</option>
+      <option value="inactive">Inactive &gt; {inactiveDays ?? 90} days</option>
+      <option value="never">Never opened</option>
+    </select>
+    <select bind:value={spaceSort} class="sort-select" aria-label="Sort">
+      <option value="newest">Newest first</option>
+      <option value="oldest">Oldest first</option>
+      <option value="opened">Recently opened</option>
+      <option value="owner">Owner A–Z</option>
+      <option value="type">Type</option>
+    </select>
+    <span class="result-count">{filteredSpaces.length} of {spaces.length}</span>
+  {/if}
 </div>
 <div class="spaces-controls">
   {#if can('spaces.delete') && selectedSpaces.size > 0 && !bulk?.running}
@@ -191,7 +204,9 @@
     {/if}
   </div>
 </div>
-{#if loadingSpaces}
+{#if tracing}
+  <AddressRuns address={spaceSearch} {spaces} {canModerate} {onmoderate} />
+{:else if loadingSpaces}
   <p class="loading-note">Loading spaces...</p>
 {:else}
   <div class="table-container">

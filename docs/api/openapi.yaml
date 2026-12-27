@@ -1699,6 +1699,43 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/space-addresses:
+    get:
+      tags: [Admin]
+      summary: Find who used a space address
+      description: Takes a full URL or only a hostname. Finds spaces that were restarted, locked or deleted since. Runs are kept for a year, and go when the account is deleted.
+      x-permission: spaces.view
+      parameters:
+        - name: url
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 2000
+      responses:
+        '200':
+          description: The runs that used this address, newest first, at most 50
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [hostname, runs]
+                    properties:
+                      hostname:
+                        type: string
+                      runs:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AdminAddressRun'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /admin/spaces/{spaceId}:
     delete:
       tags: [Admin]
@@ -5264,6 +5301,55 @@ components:
             - integer
             - 'null'
           description: ID of the last row when the page is full (pass as cursor for the next page); null when the page is short
+    AdminAddressRun:
+      type: object
+      required:
+        - id
+        - space_id
+        - space_name
+        - space_exists
+        - type
+        - sandbox_name
+        - started_at
+        - stopped_at
+        - stop_reason
+        - deleted_at
+        - user_id
+        - username
+        - email
+      properties:
+        id:
+          type: integer
+        space_id:
+          type: [integer, 'null']
+        space_name:
+          type: [string, 'null']
+        space_exists:
+          type: boolean
+          description: False once the space was deleted
+        type:
+          type: [string, 'null']
+        sandbox_name:
+          type: [string, 'null']
+        started_at:
+          type: string
+          format: date-time
+        stopped_at:
+          type: [string, 'null']
+          format: date-time
+          description: Null while it runs
+        stop_reason:
+          type: [string, 'null']
+        deleted_at:
+          type: [string, 'null']
+          format: date-time
+        user_id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+          description: Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission
     AdminUserLimits:
       type: object
       required:

@@ -16,6 +16,8 @@ export function matches(search, values) {
   return values.some((value) => value != null && String(value).toLowerCase().includes(needle));
 }
 
+export const looksLikeAddress = (search) => /:\/\/|vercel(\.|\[\.\])run/i.test(search);
+
 export function isInactive(space, inactiveDays) {
   const cutoff = Date.now() - (inactiveDays ?? 90) * 24 * 60 * 60 * 1000;
   return !space.running && time(lastOpened(space) || space.created_at) < cutoff;

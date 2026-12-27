@@ -2867,6 +2867,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/space-addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find who used a space address
+         * @description Takes a full URL or only a hostname. Finds spaces that were restarted, locked or deleted since. Runs are kept for a year, and go when the account is deleted.
+         */
+        get: {
+            parameters: {
+                query: {
+                    url: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The runs that used this address, newest first, at most 50 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: {
+                                hostname: string;
+                                runs: components["schemas"]["AdminAddressRun"][];
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/spaces/{spaceId}": {
         parameters: {
             query?: never;
@@ -7004,6 +7055,29 @@ export interface components {
             data: components["schemas"]["AdminSpaceRow"][];
             /** @description ID of the last row when the page is full (pass as cursor for the next page); null when the page is short */
             next_cursor: number | null;
+        };
+        AdminAddressRun: {
+            id: number;
+            space_id: number | null;
+            space_name: string | null;
+            /** @description False once the space was deleted */
+            space_exists: boolean;
+            type: string | null;
+            sandbox_name: string | null;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description Null while it runs
+             */
+            stopped_at: string | null;
+            stop_reason: string | null;
+            /** Format: date-time */
+            deleted_at: string | null;
+            user_id: number;
+            username: string;
+            /** @description Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission */
+            email: string;
         };
         AdminUserLimits: {
             id: number;

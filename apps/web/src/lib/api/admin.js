@@ -51,6 +51,9 @@ export const listUsers = () =>
 export const listSpaces = () =>
   allPages((cursor) => unwrap(api.GET('/admin/spaces', { params: { query: { cursor, limit: 500 } } })));
 
+/** @param {string} url */
+export const traceSpaceAddress = (url) => unwrap(api.GET('/admin/space-addresses', { params: { query: { url } } }));
+
 /** @param {number} spaceId */
 export const deleteSpace = (spaceId) =>
   unwrap(

@@ -2,6 +2,22 @@ import pg from '../../lib/db.js';
 
 export const findSpaceById = (spaceId) => pg('spaces').where('id', spaceId).first();
 
+export const deleteSpaceRow = (space) =>
+  pg.transaction(async (trx) => {
+    await trx('deleted_spaces')
+      .insert({
+        space_id: space.id,
+        user_id: space.user_id,
+        type: space.type,
+        name: space.name,
+        sandbox_name: space.sandbox_name,
+        created_at: space.created_at,
+      })
+      .onConflict('space_id')
+      .ignore();
+    await trx('spaces').where('id', space.id).delete();
+  });
+
 export const findOwnedSpace = (userId, spaceId) => pg('spaces').where('id', spaceId).where('user_id', userId).first();
 
 export const findOpenableSpace = (userId, spaceId) =>

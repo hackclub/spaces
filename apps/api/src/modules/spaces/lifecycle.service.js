@@ -47,7 +47,7 @@ import {
   toSandboxPath,
 } from './workspace.js';
 import { lockedError, requireSpaceId, findOwnedSpace } from './spaces.service.js';
-import { findSpaceById } from './spaces.repo.js';
+import { deleteSpaceRow, findSpaceById } from './spaces.repo.js';
 import { RESERVATION_MS, lockUserSpaces, isBusy, busyError, claimSpace, releaseSpace } from './transitions.js';
 import { logger } from '../../lib/logger.js';
 import { editorThemeFor } from '../users/editor-themes.js';
@@ -456,7 +456,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
       .returning(['id', 'sandbox_name', 'type', 'description', 'access_url']);
     await requireUnlocked(newSpace, reservedId);
 
-    await recordRunStart({ id: newSpace.id, user_id: user.id, type: newSpace.type }, { country });
+    await recordRunStart({ ...newSpace, user_id: user.id }, { country, accessUrl: access_url });
     await measure(true);
 
     return {
@@ -608,7 +608,7 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
     await requireUnlocked(started, space.id);
     reserved = false;
 
-    await recordRunStart(space, { country });
+    await recordRunStart(space, { country, accessUrl: access_url });
     await measure(true);
 
     if (isEditor || config?.kind === 'gui') {
@@ -695,7 +695,7 @@ const removeSpace = async (found) => {
 
     await recordRunStop(space.id, 'deleted');
 
-    await pg('spaces').where('id', space.id).delete();
+    await deleteSpaceRow(space);
   } catch (err) {
     await releaseSpace(space.id).catch(() => {});
     throw err;
