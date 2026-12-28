@@ -13,7 +13,6 @@ const image = (name) => new URL(`../../../../../space-runtime/images/slick/${nam
 export default withDesktopImage(
   {
     kind: 'gui',
-    beta: true,
     category: 'Chat',
     image: SELKIES_IMAGE,
     label: 'Slick',

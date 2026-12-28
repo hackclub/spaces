@@ -197,30 +197,27 @@
     margin: 0 0 48px 0;
   }
 
-  .kinds-grid {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 16px;
-    margin: 0 0 32px;
+  .kinds {
+    margin: 0 0 24px;
     padding: 0;
     list-style: none;
+    text-wrap: balance;
   }
 
-  .kind-card {
-    flex: 0 1 calc((100% - 32px) / 3);
+  .kind {
+    display: inline-block;
+    width: 20%;
     box-sizing: border-box;
-    padding: 24px;
-    background: var(--snow);
-    border-radius: 12px;
-    text-align: left;
+    padding: 0 12px;
+    margin-bottom: 40px;
+    vertical-align: top;
   }
 
   .kind-logo {
     display: block;
-    width: 40px;
-    height: 40px;
-    margin-bottom: 12px;
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 12px;
     object-fit: contain;
   }
 
@@ -502,6 +499,10 @@
       justify-content: center;
     }
 
+    .kind {
+      width: 25%;
+    }
+
     .hero-visual {
       max-width: 100%;
     }
@@ -551,9 +552,13 @@
       padding: 64px 16px;
     }
 
-    .kind-card {
-      flex-basis: calc((100% - 16px) / 2);
-      padding: 16px;
+    .kinds {
+      text-wrap: wrap;
+    }
+
+    .kind {
+      width: 50%;
+      margin-bottom: 32px;
     }
 
     .features-grid {
@@ -583,7 +588,6 @@
     background: transparent;
   }
 
-  .kind-card,
   .feature-card,
   .browser-mockup {
     background: color-mix(in srgb, var(--white) 70%, transparent);

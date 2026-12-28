@@ -21,6 +21,7 @@
     godot: '2D and 3D games',
     love2d: '2D games in Lua',
     renpy: 'Visual novels and story games',
+    slick: 'Slack with themes and plugins',
   };
 
   const spaceTypes = Object.entries(typeSummaries).map(([type, summary]) => ({
@@ -68,7 +69,7 @@
       <p class="hero-subtitle">Code from anywhere. Build anything.</p>
       <p class="hero-description">
         Cloud workspaces for Hack Clubbers: code in VS Code and IntelliJ, model in Blender, FreeCAD and Onshape, design
-        circuits in KiCad, and make games in Godot, LÖVE and Ren'Py.
+        circuits in KiCad, make games in Godot, LÖVE and Ren'Py, and chat on Slack in Slick.
       </p>
       <div class="hero-actions">
         <button class="btn btn-primary btn-hero" onclick={handleGetStarted}> Get started </button>
@@ -118,11 +119,11 @@
   <section class="features">
     <div class="features-container">
       <h2 class="section-title">Everything you need to build</h2>
-      <p class="section-subtitle">Nine kinds of space, zero setup, right in your browser.</p>
+      <p class="section-subtitle">Ten kinds of space, zero setup, right in your browser.</p>
 
-      <ul class="kinds-grid">
+      <ul class="kinds">
         {#each spaceTypes as spaceType}
-          <li class="kind-card">
+          <li class="kind">
             <img class="kind-logo" src={spaceType.src} alt="" />
             <h3 class="kind-name">{spaceType.label}</h3>
             <p class="kind-summary">{spaceType.summary}</p>
