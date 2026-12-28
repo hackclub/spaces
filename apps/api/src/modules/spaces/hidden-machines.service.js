@@ -4,11 +4,13 @@ import {
   listRunningSandboxes,
   readSpaceActivity,
   stopAndMeasure,
+  STOP_LIMIT_MS,
 } from '../../integrations/vercel-sandbox.js';
-import { ACTIVITY_DEADLINE_MS, stopReasonFor, withDeadline } from './auto-stop.service.js';
+import { ACTIVITY_DEADLINE_MS, SLOW_STOP_MS, stopReasonFor, withDeadline } from './auto-stop.service.js';
 import { RESERVATION_MS, claimSpace, isBusy, releaseSpace } from './transitions.js';
 import { Conflict, NotFound } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
+import { watchStep, watchSteps } from '../../lib/slow-steps.js';
 
 const log = logger.child({ job: 'hidden-machines' });
 
@@ -27,28 +29,37 @@ const staffOpenings = async (spaceIds) => {
   );
 };
 
-const staffStillThere = async (sandbox, openedAt) => {
+const staffStillThere = async (sandbox, openedAt, steps) => {
   if (!openedAt) return false;
-  const activity = await withDeadline(readSpaceActivity(sandbox), ACTIVITY_DEADLINE_MS);
+  const activity = await steps.run('read activity', () =>
+    withDeadline(readSpaceActivity(sandbox), ACTIVITY_DEADLINE_MS),
+  );
   return stopReasonFor({ startedAt: openedAt, sandboxRunning: true, activity }) === null;
 };
 
 const switchOff = async (space, openedAt, summary) => {
+  const steps = watchSteps(log, { spaceId: space.id });
   try {
-    const sandbox = await findSandbox(space.sandbox_name);
+    const sandbox = await steps.run('find machine', () => findSandbox(space.sandbox_name));
     if (sandbox?.status !== 'running') return;
-    if (await staffStillThere(sandbox, openedAt)) {
+    if (await staffStillThere(sandbox, openedAt, steps)) {
       summary.staff++;
       return;
     }
 
-    const current = await claimSpace(space, 'stopping');
+    const current = await steps.run('claim space', () => claimSpace(space, 'stopping'));
     try {
       if (current.running) return;
-      const { bytes } = await stopAndMeasure(sandbox, current);
-      if (bytes !== null) await pg('spaces').where('id', space.id).update({ stored_bytes: bytes });
+      const { bytes } = await steps.run(
+        'stop machine',
+        () => stopAndMeasure(sandbox, current, { limitMs: STOP_LIMIT_MS }),
+        { slowMs: SLOW_STOP_MS },
+      );
+      if (bytes !== null) {
+        await steps.run('save size', () => pg('spaces').where('id', space.id).update({ stored_bytes: bytes }));
+      }
     } finally {
-      await releaseSpace(space.id);
+      await steps.run('release space', () => releaseSpace(space.id));
     }
 
     summary.stopped++;
@@ -59,7 +70,7 @@ const switchOff = async (space, openedAt, summary) => {
   } catch (err) {
     if (err instanceof Conflict || err instanceof NotFound) return;
     summary.failed++;
-    log.error('Failed to switch off a machine left running', { spaceId: space.id, err });
+    log.error('Failed to switch off a machine left running', { spaceId: space.id, step: steps.failed, err });
   }
 };
 
@@ -67,13 +78,15 @@ export const stopHiddenMachines = async () => {
   const summary = { stopped: 0, staff: 0, unknown: 0, failed: 0 };
 
   try {
-    const machines = await listRunningSandboxes();
-    const spaces = await pg('spaces')
-      .whereIn(
-        'sandbox_name',
-        machines.map(({ name }) => name),
-      )
-      .select('id', 'user_id', 'sandbox_name', 'running', 'reserved_at');
+    const machines = await watchStep(log, 'list machines', () => listRunningSandboxes());
+    const spaces = await watchStep(log, 'read spaces', () =>
+      pg('spaces')
+        .whereIn(
+          'sandbox_name',
+          machines.map(({ name }) => name),
+        )
+        .select('id', 'user_id', 'sandbox_name', 'running', 'reserved_at'),
+    );
 
     const known = new Set(spaces.map((space) => space.sandbox_name));
     const unknown = machines.filter(
@@ -85,7 +98,7 @@ export const stopHiddenMachines = async () => {
     }
 
     const hidden = spaces.filter((space) => !space.running && !isBusy(space));
-    const openings = await staffOpenings(hidden.map((space) => space.id));
+    const openings = await watchStep(log, 'read staff openings', () => staffOpenings(hidden.map((space) => space.id)));
     await Promise.all(hidden.map((space) => switchOff(space, openings.get(space.id), summary)));
   } catch (err) {
     summary.failed++;

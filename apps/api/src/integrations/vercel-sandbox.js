@@ -81,6 +81,8 @@ export const getSandboxStats = async () => {
 
 const RUNNING_LOOKBACK_MS = SESSION_TIMEOUT_MS + 60 * MINUTE;
 
+const LIST_LIMIT_MS = 20 * 1000;
+
 export const listRunningSandboxes = async ({ now = Date.now() } = {}) => {
   const running = [];
   const newestFirst = await Sandbox.list({
@@ -88,6 +90,7 @@ export const listRunningSandboxes = async ({ now = Date.now() } = {}) => {
     limit: LIST_PAGE_SIZE,
     sortBy: 'statusUpdatedAt',
     sortOrder: 'desc',
+    signal: AbortSignal.timeout(LIST_LIMIT_MS),
   });
   for await (const { name, status, tags, statusUpdatedAt = now } of newestFirst) {
     if (now - statusUpdatedAt > RUNNING_LOOKBACK_MS) break;
@@ -243,20 +246,23 @@ export const readSpaceActivity = async (sandbox, { now = Date.now() } = {}) => {
   }
 };
 
-export const findSandbox = async (name) => {
-  if (!name) {
-    return null;
-  }
+const LOOKUP_LIMIT_MS = 10 * 1000;
 
+const lookUp = async (name, { triesLeft }) => {
+  const signal = AbortSignal.timeout(LOOKUP_LIMIT_MS);
   try {
-    return await Sandbox.get({ ...credentials(), name });
+    return await Sandbox.get({ ...credentials(), name, signal });
   } catch (err) {
     if (err?.response?.status === 404) {
       return null;
     }
-    throw err;
+    if (!signal.aborted || triesLeft === 0) throw err;
+    logger.warn(`Looking up ${name} got no answer, trying again`, { afterMs: LOOKUP_LIMIT_MS });
+    return lookUp(name, { triesLeft: triesLeft - 1 });
   }
 };
+
+export const findSandbox = async (name) => (name ? lookUp(name, { triesLeft: 1 }) : null);
 
 const SCRIPT_OUTPUT_KEPT = 64 * 1024;
 
@@ -1114,6 +1120,8 @@ const driveBytesUsed = async (sandbox) => {
   }
 };
 
+export const STOP_LIMIT_MS = 120 * 1000;
+
 /** @typedef {{ cpuMs: number | null, sentBytes: number | null, receivedBytes: number | null }} RunUsage */
 
 /**
@@ -1129,11 +1137,12 @@ export const usageOf = (machine) => ({
 /**
  * @param {any} sandbox
  * @param {{ drive_name?: string | null }} space
+ * @param {{ limitMs?: number }} [options]
  * @returns {Promise<{ bytes: number | null, usage: RunUsage }>}
  */
-export const stopAndMeasure = async (sandbox, space) => {
+export const stopAndMeasure = async (sandbox, space, { limitMs } = {}) => {
   const used = space.drive_name && sandbox.status === 'running' ? await driveBytesUsed(sandbox) : null;
-  const stopped = await sandbox.stop();
+  const stopped = await sandbox.stop(limitMs ? { signal: AbortSignal.timeout(limitMs) } : undefined);
   return { bytes: space.drive_name ? used : (stopped?.snapshot?.sizeBytes ?? null), usage: usageOf(stopped) };
 };
 

@@ -16,8 +16,10 @@ import { syncSpacesActivity, typeDeletedSpacesActivity } from '../hackatime/acti
 import { syncSlackProfiles } from '../users/slack-profile.service.js';
 import { findUserById } from '../users/users.repo.js';
 import { logger } from '../../lib/logger.js';
+import { watchStep } from '../../lib/slow-steps.js';
 
 const router = express.Router();
+const autoStopLog = logger.child({ job: 'auto-stop' });
 
 const requireCronSecret = (req, res, next) => {
   const cronSecret = config.cronSecret;
@@ -32,8 +34,8 @@ const requireCronSecret = (req, res, next) => {
 router.get('/auto-stop', requireCronSecret, async (req, res) => {
   const summary = await stopExpiredSpaces();
   const hiddenMachines = await stopHiddenMachines();
-  const expiredSessions = await deleteExpiredSessions();
-  const verificationCodes = await purgeVerificationCodes();
+  const expiredSessions = await watchStep(autoStopLog, 'delete expired sessions', deleteExpiredSessions);
+  const verificationCodes = await watchStep(autoStopLog, 'delete old codes', purgeVerificationCodes);
   res.status(200).json({ success: true, data: { ...summary, hiddenMachines, expiredSessions, verificationCodes } });
 });
 

@@ -1,5 +1,11 @@
 import pg from '../../lib/db.js';
-import { findSandbox, readSpaceActivity, stopAndMeasure, usageOf } from '../../integrations/vercel-sandbox.js';
+import {
+  findSandbox,
+  readSpaceActivity,
+  stopAndMeasure,
+  STOP_LIMIT_MS,
+  usageOf,
+} from '../../integrations/vercel-sandbox.js';
 import { IDLE_LIMIT_MS, MAX_RUN_MS, NO_REPORT_LIMIT_MS } from '../../lib/run-limits.js';
 import { recordRunStop } from './space-runs.repo.js';
 import { recordMeasurement } from './measurements.repo.js';
@@ -7,6 +13,7 @@ import { claimSpace, releaseSpace } from './transitions.js';
 import { storedBytesUpdate } from './storage.service.js';
 import { Conflict } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
+import { watchStep, watchSteps } from '../../lib/slow-steps.js';
 
 const log = logger.child({ job: 'auto-stop' });
 
@@ -58,6 +65,7 @@ const SUMMARY_KEYS = {
 };
 
 export const ACTIVITY_DEADLINE_MS = 20 * 1000;
+export const SLOW_STOP_MS = 30 * 1000;
 
 export const withDeadline = (promise, ms) => {
   let timer;
@@ -68,10 +76,13 @@ export const withDeadline = (promise, ms) => {
 };
 
 const checkSpace = async (space, summary) => {
+  const steps = watchSteps(log, { spaceId: space.id });
   try {
-    const sandbox = await findSandbox(space.sandbox_name);
+    const sandbox = await steps.run('find machine', () => findSandbox(space.sandbox_name));
     const sandboxRunning = Boolean(sandbox) && sandbox.status === 'running';
-    const activity = sandboxRunning ? await withDeadline(readSpaceActivity(sandbox), ACTIVITY_DEADLINE_MS) : null;
+    const activity = sandboxRunning
+      ? await steps.run('read activity', () => withDeadline(readSpaceActivity(sandbox), ACTIVITY_DEADLINE_MS))
+      : null;
     const reason =
       sandboxRunning && space.owner_suspended
         ? 'suspended'
@@ -83,57 +94,69 @@ const checkSpace = async (space, summary) => {
           });
     if (!reason) {
       if (activity?.ping) {
-        await recordMeasurement({
-          kind: 'ping',
-          type: space.type,
-          region: space.region,
-          country: space.country,
-          valueMs: activity.ping.ms,
-        });
+        await steps.run('save ping', () =>
+          recordMeasurement({
+            kind: 'ping',
+            type: space.type,
+            region: space.region,
+            country: space.country,
+            valueMs: activity.ping.ms,
+          }),
+        );
       }
       if (activity?.updateReady) {
-        await pg('spaces')
-          .where({ id: space.id, running: true })
-          .whereNull('update_ready_at')
-          .update({ update_ready_at: new Date() });
+        await steps.run('save update state', () =>
+          pg('spaces')
+            .where({ id: space.id, running: true })
+            .whereNull('update_ready_at')
+            .update({ update_ready_at: new Date() }),
+        );
       }
       const lastActive = lastActiveAt({ startedAt: space.started_at, activity });
       if (lastActive !== null) {
-        await pg('spaces')
-          .where({ id: space.id, running: true })
-          .update({ last_active_at: new Date(lastActive) });
+        await steps.run('save last activity', () =>
+          pg('spaces')
+            .where({ id: space.id, running: true })
+            .update({ last_active_at: new Date(lastActive) }),
+        );
       }
       return;
     }
 
-    const current = await claimSpace(space, 'stopping');
+    const current = await steps.run('claim space', () => claimSpace(space, 'stopping'));
     if (!current.running) {
-      await releaseSpace(space.id);
+      await steps.run('release space', () => releaseSpace(space.id));
       return;
     }
 
     let usage;
     try {
-      const measured = sandboxRunning ? await stopAndMeasure(sandbox, space) : { bytes: null, usage: usageOf(sandbox) };
+      const measured = sandboxRunning
+        ? await steps.run('stop machine', () => stopAndMeasure(sandbox, space, { limitMs: STOP_LIMIT_MS }), {
+            slowMs: SLOW_STOP_MS,
+          })
+        : { bytes: null, usage: usageOf(sandbox) };
       usage = measured.usage;
-      await pg('spaces')
-        .where('id', space.id)
-        .update({ running: false, reserved_at: null, transition: null, ...storedBytesUpdate(measured.bytes) });
+      await steps.run('save space', () =>
+        pg('spaces')
+          .where('id', space.id)
+          .update({ running: false, reserved_at: null, transition: null, ...storedBytesUpdate(measured.bytes) }),
+      );
     } catch (err) {
-      await releaseSpace(space.id).catch(() => {});
+      await steps.run('release space', () => releaseSpace(space.id)).catch(() => {});
       throw err;
     }
 
     summary[SUMMARY_KEYS[reason]]++;
     log.info(LOG_MESSAGES[reason], { spaceId: space.id, sandbox: space.sandbox_name });
-    await recordRunStop(space.id, reason, { timedOut: reason === 'timed-out', usage });
+    await steps.run('record run', () => recordRunStop(space.id, reason, { timedOut: reason === 'timed-out', usage }));
   } catch (err) {
     if (err instanceof Conflict) {
       summary.busy++;
       return;
     }
     summary.failed++;
-    log.error('Failed to stop space', { spaceId: space.id, err });
+    log.error('Failed to stop space', { spaceId: space.id, step: steps.failed, err });
   }
 };
 
@@ -141,33 +164,37 @@ export const stopExpiredSpaces = async () => {
   const summary = { stopped: 0, idle: 0, noReport: 0, suspended: 0, reconciled: 0, busy: 0, failed: 0 };
 
   try {
-    const runningSpaces = await pg('spaces')
-      .where('running', true)
-      .select([
-        'id',
-        'sandbox_name',
-        'drive_name',
-        'user_id',
-        'type',
-        'region',
-        'started_at',
-        'last_active_at',
-        pg('users')
-          .select(pg.raw('suspended_at is not null'))
-          .whereRaw('users.id = spaces.user_id')
-          .as('owner_suspended'),
-        pg('space_runs')
-          .select('country')
-          .whereRaw('space_runs.space_id = spaces.id')
-          .whereNull('stopped_at')
-          .orderBy('started_at', 'desc')
-          .limit(1)
-          .as('country'),
-      ]);
+    const runningSpaces = await watchStep(log, 'list running spaces', () =>
+      pg('spaces')
+        .where('running', true)
+        .select([
+          'id',
+          'sandbox_name',
+          'drive_name',
+          'user_id',
+          'type',
+          'region',
+          'started_at',
+          'last_active_at',
+          pg('users')
+            .select(pg.raw('suspended_at is not null'))
+            .whereRaw('users.id = spaces.user_id')
+            .as('owner_suspended'),
+          pg('space_runs')
+            .select('country')
+            .whereRaw('space_runs.space_id = spaces.id')
+            .whereNull('stopped_at')
+            .orderBy('started_at', 'desc')
+            .limit(1)
+            .as('country'),
+        ]),
+    );
 
-    for (let index = 0; index < runningSpaces.length; index += SPACES_AT_ONCE) {
-      await Promise.all(runningSpaces.slice(index, index + SPACES_AT_ONCE).map((space) => checkSpace(space, summary)));
-    }
+    const waiting = runningSpaces.values();
+    const worker = async () => {
+      for (const space of waiting) await checkSpace(space, summary);
+    };
+    await Promise.all(Array.from({ length: SPACES_AT_ONCE }, worker));
   } catch (err) {
     log.error('Failed to stop expired spaces', { err });
   }
