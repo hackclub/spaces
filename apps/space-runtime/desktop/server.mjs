@@ -17,9 +17,14 @@ const UNPACK_DIR = process.env.UNPACK_DIR || '';
 const PING_PATH = '/__spaces/ping';
 const PING_SCRIPT_PATH = '/__spaces/ping.js';
 const PING_TAG = `<script src="${PING_SCRIPT_PATH}" defer></script>`;
-const SPACE_TAGS = `${PING_TAG}${IDLE_SCRIPT_TAG}`;
+const PASTE_SCRIPT_PATH = '/__spaces/paste.js';
+const PASTE_TAG = `<script src="${PASTE_SCRIPT_PATH}"></script>`;
+const SPACE_TAGS = `${PASTE_TAG}${PING_TAG}${IDLE_SCRIPT_TAG}`;
 
-const PING_SCRIPT = fs.readFileSync(new URL('./ping.js', import.meta.url), 'utf8');
+const PAGE_SCRIPTS = new Map([
+  [PING_SCRIPT_PATH, fs.readFileSync(new URL('./ping.js', import.meta.url), 'utf8')],
+  [PASTE_SCRIPT_PATH, fs.readFileSync(new URL('./paste.js', import.meta.url), 'utf8')],
+]);
 
 const activity = createActivityTracker();
 const UPDATE_READY_FILE = process.env.SPACE_UPDATE_READY_FILE || '/tmp/spaces-update-ready';
@@ -116,9 +121,9 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
 
-  if (url.pathname === PING_SCRIPT_PATH) {
+  if (PAGE_SCRIPTS.has(url.pathname)) {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(PING_SCRIPT);
+    return res.end(PAGE_SCRIPTS.get(url.pathname));
   }
 
   if (handleActivityRequest(activity, req, res, url)) return;

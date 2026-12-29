@@ -208,22 +208,25 @@ describe('in-space login servers', () => {
   test('the desktop page gets the ping indicator, and the ping endpoint answers only signed-in visitors', async () => {
     assert.equal((await request(desktop.port, '/__spaces/ping')).status, 401);
     assert.equal((await request(desktop.port, '/__spaces/ping.js')).status, 401);
+    assert.equal((await request(desktop.port, '/__spaces/paste.js')).status, 401);
 
     const cookie = await signIn(desktop.port, secret);
     const ping = await request(desktop.port, '/__spaces/ping', { cookie });
     assert.equal(ping.status, 204);
     assert.equal(ping.headers['cache-control'], 'no-store');
 
-    const script = await request(desktop.port, '/__spaces/ping.js', { cookie });
-    assert.equal(script.status, 200);
-    assert.match(script.headers['content-type'], /javascript/);
-    assert.doesNotThrow(() => new Function(script.body));
+    for (const file of ['ping.js', 'paste.js']) {
+      const script = await request(desktop.port, `/__spaces/${file}`, { cookie });
+      assert.equal(script.status, 200);
+      assert.match(script.headers['content-type'], /javascript/);
+      assert.doesNotThrow(() => new Function(script.body));
+    }
 
     const page = await request(desktop.port, '/index.html', { cookie, 'accept-encoding': 'gzip, br' });
     assert.equal(page.status, 200);
     assert.match(
       page.body,
-      /<script src="\/__spaces\/ping\.js" defer><\/script><script src="\/__spaces\/idle\.js" defer><\/script><\/head>/,
+      /<script src="\/__spaces\/paste\.js"><\/script><script src="\/__spaces\/ping\.js" defer><\/script><script src="\/__spaces\/idle\.js" defer><\/script><\/head>/,
     );
     assert.match(page.body, /<body>identity<\/body>/);
     assert.equal(page.headers.etag, undefined);
