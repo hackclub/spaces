@@ -2831,14 +2831,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List users, newest first, a page at a time. Someone has to match every filter given */
+        /** List users, newest first unless sorted another way, a page at a time. Someone has to match every filter given */
         get: {
             parameters: {
                 query?: {
-                    /** @description The last ID of the previous page, from `next_cursor` */
+                    /** @description The `next_cursor` of the previous page, sent with the same filters and sort */
                     cursor?: components["parameters"]["cursor"];
                     limit?: components["parameters"]["limit"];
                     search?: components["parameters"]["search"];
+                    /** @description With `shown`, the search matches everything the panel shows, so also part of an ID and the masked form of an email the caller can't see. Without it, an ID has to match exactly and masked emails aren't searched */
+                    match?: components["parameters"]["match"];
+                    /** @description Adds a `summary` with the number of matches and the choices for the filters */
+                    summary?: components["parameters"]["summary"];
+                    sort?: "newest" | "oldest" | "active" | "spaces" | "storage" | "username";
                     /** @description At least this: their limit on how many spaces they can have */
                     max_spaces_from?: number;
                     /** @description At most this: their limit on how many spaces they can have */
@@ -2871,6 +2876,12 @@ export interface paths {
                     superadmin?: boolean;
                     /** @description Filter by whether they have any role */
                     has_role?: boolean;
+                    /** @description Filter by whether they are a superadmin or have any role */
+                    superadmin_or_role?: boolean;
+                    /** @description Filter by whether they can use beta space types, which superadmins always can */
+                    beta_tester?: boolean;
+                    /** @description Filter by whether Hack Club has verified them, whatever their age */
+                    verified?: boolean;
                     /** @description Filter by whether they are in a club */
                     in_club?: boolean;
                     /** @description Filter by whether they lead a club */
@@ -2879,6 +2890,8 @@ export interface paths {
                     hackclub_linked?: boolean;
                     /** @description The name of a role they have */
                     role?: string;
+                    /** @description The ID of a role they have */
+                    role_id?: number;
                     /** @description Their Hack Club verification status */
                     verification?: string;
                     /** @description Only people who used a space in the last this many days */
@@ -2949,14 +2962,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List spaces, newest first, a page at a time */
+        /** List spaces, newest first unless sorted another way, a page at a time */
         get: {
             parameters: {
                 query?: {
-                    /** @description The last ID of the previous page, from `next_cursor` */
+                    /** @description The `next_cursor` of the previous page, sent with the same filters and sort */
                     cursor?: components["parameters"]["cursor"];
                     limit?: components["parameters"]["limit"];
                     search?: components["parameters"]["search"];
+                    /** @description With `shown`, the search matches everything the panel shows, so also part of an ID and the masked form of an email the caller can't see. Without it, an ID has to match exactly and masked emails aren't searched */
+                    match?: components["parameters"]["match"];
+                    /** @description Adds a `summary` with the number of matches and the choices for the filters */
+                    summary?: components["parameters"]["summary"];
+                    sort?: "newest" | "oldest" | "opened" | "owner" | "type";
+                    /** @description A space type key, for example kicad */
+                    type?: string;
+                    /** @description inactive means not running and not opened for 90 days */
+                    status?: "running" | "stopped" | "locked" | "favorite" | "inactive" | "never";
+                    /** @description Only these space IDs, up to 100 with commas between them */
+                    ids?: string;
                 };
                 header?: never;
                 path?: never;
@@ -7381,10 +7405,22 @@ export interface components {
         AdminUserPage: {
             /** @constant */
             success: true;
-            /** @description Newest first */
+            /** @description Newest first unless sorted another way */
             data: components["schemas"]["AdminUserRow"][];
-            /** @description ID of the last row when the page is full (pass as cursor for the next page); null when the page is short */
-            next_cursor: number | null;
+            /** @description Pass as cursor for the next page; null when the page is short. The ID of the last row when sorted by newest or oldest, otherwise text that only means something to the API */
+            next_cursor: number | string | null;
+            /** @description Only with summary=true */
+            summary?: {
+                /** @description How many match the search and filters, on every page together */
+                matching: number;
+                /** @description How many there are without any search or filter */
+                total: number;
+                /** @description The roles anyone has, by name */
+                roles: {
+                    id: number;
+                    name: string;
+                }[];
+            };
         };
         AdminSpaceRow: {
             id: number;
@@ -7416,10 +7452,19 @@ export interface components {
         AdminSpacePage: {
             /** @constant */
             success: true;
-            /** @description Newest first; spaces still being created are left out */
+            /** @description Newest first unless sorted another way; spaces still being created are left out */
             data: components["schemas"]["AdminSpaceRow"][];
-            /** @description ID of the last row when the page is full (pass as cursor for the next page); null when the page is short */
-            next_cursor: number | null;
+            /** @description Pass as cursor for the next page; null when the page is short. The ID of the last row when sorted by newest or oldest, otherwise text that only means something to the API */
+            next_cursor: number | string | null;
+            /** @description Only with summary=true */
+            summary?: {
+                /** @description How many match the search and filters, on every page together */
+                matching: number;
+                /** @description How many there are without any search or filter */
+                total: number;
+                /** @description The space types there are spaces of, by key */
+                types: string[];
+            };
         };
         AdminUnusualSpace: {
             space_id: number;
@@ -7891,10 +7936,14 @@ export interface components {
         eventId: string;
         roleId: number;
         sessionId: number;
-        /** @description The last ID of the previous page, from `next_cursor` */
-        cursor: number;
+        /** @description The `next_cursor` of the previous page, sent with the same filters and sort */
+        cursor: number | string;
         limit: number;
         search: string;
+        /** @description With `shown`, the search matches everything the panel shows, so also part of an ID and the masked form of an email the caller can't see. Without it, an ID has to match exactly and masked emails aren't searched */
+        match: "shown";
+        /** @description Adds a `summary` with the number of matches and the choices for the filters */
+        summary: boolean;
         statsDays: 7 | 30 | 90;
         usageDays: 1 | 7 | 30;
     };

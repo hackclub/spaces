@@ -1,16 +1,16 @@
 <script>
+  import { untrack } from 'svelte';
   import { formatBytes } from '../bytes.js';
   import BlockedSignIns from './BlockedSignIns.svelte';
-  import { PAGE_SIZE, VERIFIED_STATUSES, formatDate, matches, userFilters, userSorts } from './helpers.js';
+  import ListError from './ListError.svelte';
+  import { SEARCH_MAX_LENGTH, VERIFIED_STATUSES, formatDate, userQuery } from './helpers.js';
 
   let {
-    users = [],
+    list,
     canSuspend = false,
-    loadingUsers = true,
     userSearch = $bindable(''),
     userFilter = $bindable('all'),
     userSort = $bindable('newest'),
-    userLimit = $bindable(PAGE_SIZE),
     onshowspaces,
     onmanage,
   } = $props();
@@ -26,24 +26,13 @@
     return names.length ? names.join(', ') : '—';
   }
 
-  let roleOptions = $derived(
-    [...new Map(users.flatMap((user) => user.roles ?? []).map((role) => [role.id, role])).values()].sort((a, b) =>
-      a.name.localeCompare(b.name),
-    ),
-  );
-  let userFilterFn = $derived(
-    userFilter.startsWith('role:')
-      ? (user) => (user.roles ?? []).some((role) => String(role.id) === userFilter.slice(5))
-      : (userFilters[userFilter] ?? userFilters.all),
-  );
+  let roleOptions = $derived(list.summary?.roles ?? []);
+  let failed = $derived(!list.current && !list.busy);
 
-  let filteredUsers = $derived(
-    users
-      .filter(userFilterFn)
-      .filter((user) => matches(userSearch, [user.id, user.email, user.username]))
-      .sort(userSorts[userSort]),
-  );
-  let shownUsers = $derived(filteredUsers.slice(0, userLimit));
+  $effect(() => {
+    const query = userQuery({ search: userSearch, filter: userFilter, sort: userSort });
+    untrack(() => list.show(query));
+  });
 </script>
 
 <div class="spaces-controls">
@@ -51,6 +40,7 @@
     type="text"
     aria-label="Search users"
     placeholder="Search by ID, username, or email..."
+    maxlength={SEARCH_MAX_LENGTH}
     bind:value={userSearch}
     class="search-input"
   />
@@ -80,12 +70,22 @@
     <option value="storage">Most storage</option>
     <option value="username">Username A–Z</option>
   </select>
-  <span class="result-count">{filteredUsers.length} of {users.length}</span>
+  <span class="result-count" role="status">
+    {#if list.summary && !list.current && list.busy}
+      Searching…
+    {:else if list.summary && list.current}
+      {list.summary.matching} of {list.summary.total}
+    {/if}
+  </span>
 </div>
-{#if loadingUsers}
-  <p class="loading-note">Loading users...</p>
+{#if failed}
+  {#if list.error}<ListError message={list.error} onretry={() => list.retry()} />{/if}
+{:else if !list.rows.length && list.busy}
+  <p class="loading-note" role="status">Loading users...</p>
+{:else if !list.rows.length}
+  <p class="loading-note">Nobody matches.</p>
 {:else}
-  <div class="table-container">
+  <div class={['table-container', { stale: !list.current }]} aria-busy={!list.current}>
     <table>
       <thead>
         <tr>
@@ -103,7 +103,7 @@
         </tr>
       </thead>
       <tbody>
-        {#each shownUsers as user (user.id)}
+        {#each list.rows as user (user.id)}
           <tr>
             <td>{user.id}</td>
             <td>{user.email}</td>
@@ -133,14 +133,15 @@
       </tbody>
     </table>
   </div>
-  {#if filteredUsers.length > shownUsers.length}
-    <button class="btn btn-quiet show-more" onclick={() => (userLimit += PAGE_SIZE)}>
-      Show more ({filteredUsers.length - shownUsers.length} left)
+  {#if list.error}<ListError message={list.error} onretry={() => list.retry()} />{/if}
+  {#if list.current && list.left > 0}
+    <button class="btn btn-quiet show-more" disabled={list.busy === 'more'} onclick={() => list.more()}>
+      {list.busy === 'more' ? 'Loading more...' : `Show more (${list.left} left)`}
     </button>
   {/if}
-  {#if canSuspend && userFilter === 'suspended'}
-    <BlockedSignIns />
-  {/if}
+{/if}
+{#if canSuspend && userFilter === 'suspended' && list.current}
+  <BlockedSignIns />
 {/if}
 
 <style>
@@ -167,6 +168,10 @@
 
   .table-container {
     overflow-x: auto;
+  }
+
+  .stale {
+    opacity: 0.5;
   }
 
   table {

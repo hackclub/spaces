@@ -1,14 +1,16 @@
 <script>
   import { onMount } from 'svelte';
-  import { listRoleInvites, setRoleInvite } from '../api/admin.js';
+  import { listEveryUser, listRoleInvites, setRoleInvite } from '../api/admin.js';
   import { formatDate } from '../dates.js';
   import { userData } from '../../stores/user.svelte.js';
 
-  let { users = [], onchanged } = $props();
+  let { canSeeUsers = false } = $props();
   const me = userData.user;
 
   let roles = $state([]);
   let invites = $state([]);
+  let people = $state.raw(null);
+  let peopleError = $state('');
   let loading = $state(true);
   let loadError = $state('');
   let email = $state('');
@@ -34,6 +36,17 @@
     }
   }
 
+  async function loadPeople() {
+    if (!canSeeUsers) return;
+    try {
+      people = (await listEveryUser({ has_role: true })).data;
+      peopleError = '';
+    } catch (err) {
+      people = null;
+      peopleError = err.message;
+    }
+  }
+
   async function set(targetEmail, targetRoleId, granted, key) {
     busy = key;
     message = '';
@@ -44,7 +57,7 @@
       message = result.message;
       if (key === 'give') email = '';
       if (key === 'remove') removeEmail = '';
-      onchanged?.();
+      loadPeople();
     } catch (err) {
       error = err.message;
     } finally {
@@ -56,12 +69,15 @@
 
   let givableIds = $derived(new Set(roles.map((role) => role.id)));
   let holders = $derived(
-    users
+    (people ?? [])
       .filter((user) => user.email !== me?.email)
       .flatMap((user) => (user.roles ?? []).filter((role) => givableIds.has(role.id)).map((role) => ({ user, role }))),
   );
 
-  onMount(load);
+  onMount(() => {
+    load();
+    loadPeople();
+  });
 </script>
 
 <div class="give">
@@ -97,9 +113,11 @@
     {#if message}<p class="result" role="status">{message}</p>{/if}
     {#if error}<p class="result error" role="alert">{error}</p>{/if}
 
-    {#if users.length}
+    {#if canSeeUsers && !peopleError}
       <h3>People with these roles</h3>
-      {#if holders.length}
+      {#if !people}
+        <p class="note" role="status">Loading people...</p>
+      {:else if holders.length}
         <ul class="people">
           {#each holders as { user, role } (`${user.id}-${role.id}`)}
             <li>
@@ -122,6 +140,9 @@
       {/if}
     {:else}
       <h3>Take a role away</h3>
+      {#if peopleError}
+        <p class="result error" role="alert">Couldn't load who has these roles: {peopleError}</p>
+      {/if}
       <form
         class="row"
         onsubmit={(event) => {

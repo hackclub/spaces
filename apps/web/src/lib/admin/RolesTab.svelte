@@ -1,10 +1,13 @@
 <script>
   import { onMount } from 'svelte';
-  import { roleAction, listRoleInvites, setRoleInvite } from '../api/admin.js';
+  import { listUsers, roleAction, listRoleInvites, setRoleInvite } from '../api/admin.js';
   import { confirmAction } from '../confirm.svelte.js';
   import { formatDate } from '../dates.js';
 
-  let { users = [], onchanged, onviewas } = $props();
+  let { onviewas } = $props();
+
+  const SEARCH_WAIT_MS = 300;
+  const MOST_CANDIDATES = 8;
 
   let roles = $state([]);
   let permissions = $state([]);
@@ -16,6 +19,7 @@
   let invites = $state([]);
   let membersLoading = $state(false);
   let memberSearch = $state('');
+  let found = $state.raw({ search: '', users: [], error: '' });
   let busy = $state('');
   let message = $state('');
   let error = $state('');
@@ -124,7 +128,6 @@
       const role = roles.find((existing) => existing.id === result.data.id);
       if (role) pick(role);
       message = result.message;
-      onchanged?.();
     });
 
   async function remove() {
@@ -150,7 +153,6 @@
     }
     await loadRoles();
     message = result.message;
-    onchanged?.();
   }
 
   const changeMember = (user, adding) =>
@@ -159,7 +161,6 @@
       memberSearch = '';
       await Promise.all([loadMembers(selectedId), loadRoles()]);
       message = result.message;
-      onchanged?.();
     });
 
   const changeInvite = (email, granted) =>
@@ -202,24 +203,42 @@
         grantsChanged),
   );
   let memberIds = $derived(new Set(members.map((member) => member.id)));
+  let peopleSearch = $derived(memberSearch.trim());
+  let searching = $derived(peopleSearch !== '' && found.search !== peopleSearch);
   let candidates = $derived(
-    memberSearch.trim()
-      ? users
-          .filter((user) => !memberIds.has(user.id))
-          .filter((user) =>
-            [user.username, user.email, String(user.id)].some((value) =>
-              value?.toLowerCase().includes(memberSearch.trim().toLowerCase()),
-            ),
-          )
-          .slice(0, 8)
-      : [],
+    peopleSearch && !searching ? found.users.filter((user) => !memberIds.has(user.id)).slice(0, MOST_CANDIDATES) : [],
   );
+
+  $effect(() => {
+    const search = peopleSearch;
+    const limit = Math.min(MOST_CANDIDATES + members.length, 500);
+    if (!search) return;
+    let replaced = false;
+    const show = (users, problem) => {
+      if (!replaced) found = { search, users, error: problem };
+    };
+    const timer = setTimeout(
+      () =>
+        listUsers({ search, match: 'shown', limit }).then(
+          ({ data }) => show(data, ''),
+          (err) => show([], err.message),
+        ),
+      SEARCH_WAIT_MS,
+    );
+    return () => {
+      replaced = true;
+      clearTimeout(timer);
+    };
+  });
+
   let roleInvites = $derived(invites.filter((invite) => invite.role_id === selectedId));
-  let searchEmail = $derived(memberSearch.trim().toLowerCase());
+  let searchEmail = $derived(peopleSearch.toLowerCase());
   let inviteEmail = $derived(
-    searchEmail.length <= 254 &&
+    !searching &&
+      !found.error &&
+      searchEmail.length <= 254 &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(searchEmail) &&
-      !users.some((user) => user.email?.toLowerCase() === searchEmail) &&
+      !found.users.some((user) => user.email?.toLowerCase() === searchEmail) &&
       !roleInvites.some((invite) => invite.email === searchEmail)
       ? searchEmail
       : '',
@@ -348,6 +367,7 @@
           <input
             type="text"
             class="search"
+            maxlength="254"
             bind:value={memberSearch}
             placeholder="Add someone: search by username, email or ID, or enter a new email"
           />
@@ -379,7 +399,11 @@
                 </button>
               </li>
             </ul>
-          {:else if memberSearch.trim()}
+          {:else if searching}
+            <p class="note" role="status">Searching...</p>
+          {:else if peopleSearch && found.error}
+            <p class="result error" role="alert">{found.error}</p>
+          {:else if peopleSearch}
             <p class="note">Nobody else matches.</p>
           {/if}
 

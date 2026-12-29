@@ -1,14 +1,16 @@
 <script>
   import { errorMessage } from '../api/client.js';
-  import { traceSpaceAddress } from '../api/admin.js';
+  import { listSpaces, traceSpaceAddress } from '../api/admin.js';
   import { formatDateTime } from './helpers.js';
 
-  let { address, spaces = [], canModerate = false, onmoderate } = $props();
+  let { address, moderated = 0, canModerate = false, onmoderate } = $props();
 
   const WAIT_MS = 300;
 
   let found = $state(null);
   let error = $state('');
+  let spaces = $state.raw([]);
+  let spacesError = $state('');
   let latest = 0;
 
   $effect(() => {
@@ -27,6 +29,27 @@
       }
     }, WAIT_MS);
     return () => clearTimeout(timer);
+  });
+
+  $effect(() => {
+    moderated;
+    const ids = [...new Set((found?.runs ?? []).filter((run) => run.space_exists).map((run) => run.space_id))];
+    let replaced = false;
+    if (ids.length === 0) {
+      spaces = [];
+      return;
+    }
+    listSpaces({ ids: ids.join(','), limit: ids.length }).then(
+      ({ data }) => {
+        if (replaced) return;
+        spaces = data;
+        spacesError = '';
+      },
+      (err) => {
+        if (!replaced) spacesError = errorMessage(err, "Couldn't check whether these spaces are locked.");
+      },
+    );
+    return () => (replaced = true);
   });
 
   const spaceFor = (run) => spaces.find((space) => space.id === run.space_id);
@@ -50,6 +73,7 @@
   </p>
 {:else}
   <p class="note" role="status">Spaces that used <strong>{found.hostname}</strong>, newest first.</p>
+  {#if spacesError}<p class="note" role="alert">{spacesError}</p>{/if}
   <div class="table-container">
     <table>
       <thead>

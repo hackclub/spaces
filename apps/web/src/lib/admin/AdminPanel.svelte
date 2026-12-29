@@ -15,7 +15,8 @@
   import McpTab from './McpTab.svelte';
   import UserManageModal from './UserManageModal.svelte';
   import SpaceModerationModal from './SpaceModerationModal.svelte';
-  import { PAGE_SIZE, spaceSorts, spaceStatuses, userFilters, userSorts } from './helpers.js';
+  import { isUserFilter, spaceSorts, spaceStatuses, userSorts } from './helpers.js';
+  import { PagedList } from './paged-list.svelte.js';
   import { userData } from '../../stores/user.svelte.js';
 
   let analytics = $state({
@@ -28,12 +29,10 @@
   let signInEmails = $state(null);
   let unusual = $state(null);
   let sandboxStats = $state(null);
-  let users = $state([]);
-  let spaces = $state([]);
+  const usersList = new PagedList(adminApi.listUsers);
+  const spacesList = new PagedList(adminApi.listSpaces);
   let loadingAnalytics = $state(true);
   let loadingSandboxStats = $state(true);
-  let loadingUsers = $state(true);
-  let loadingSpaces = $state(true);
   let usage = $state(null);
   let usageDays = $state(7);
   let latencyDays = $state(7);
@@ -41,6 +40,7 @@
   let statsDays = $state(30);
   let managing = $state(null);
   let moderating = $state(null);
+  let moderated = $state(0);
   const me = userData.user;
 
   let { url = '/admin', navigate = () => {} } = $props();
@@ -89,36 +89,11 @@
   let userSearch = $state('');
   let userFilter = $state('all');
   let userSort = $state('newest');
-  let userLimit = $state(PAGE_SIZE);
   let spaceSearch = $state('');
   let spaceType = $state('all');
   let spaceStatus = $state('all');
   let spaceSort = $state('newest');
-  let spaceLimit = $state(PAGE_SIZE);
   let selectedSpaces = $state(new Set());
-
-  function removeSpacesLocally(deletedIds) {
-    const ids = new Set(deletedIds);
-    const removed = spaces.filter((space) => ids.has(space.id));
-    if (removed.length === 0) return;
-
-    spaces = spaces.filter((space) => !ids.has(space.id));
-
-    const removedPerUser = new Map();
-    for (const space of removed) {
-      removedPerUser.set(space.user_id, (removedPerUser.get(space.user_id) || 0) + 1);
-    }
-    users = users.map((user) => {
-      const count = removedPerUser.get(user.id);
-      return count ? { ...user, spaceCount: Math.max(0, user.spaceCount - count) } : user;
-    });
-
-    analytics = {
-      ...analytics,
-      totalSpaces: Math.max(0, analytics.totalSpaces - removed.length),
-      activeSpaces: Math.max(0, analytics.activeSpaces - removed.filter((s) => s.running).length),
-    };
-  }
 
   function showSpacesOf(user) {
     spaceSearch = user.email;
@@ -160,15 +135,14 @@
     activeTab = TABS.includes(tab) ? tab : TABS[0];
     if (activeTab === 'users') {
       userSearch = params.get('q') ?? '';
-      userFilter =
-        params.get('filter') in userFilters || params.get('filter')?.startsWith('role:') ? params.get('filter') : 'all';
-      userSort = params.get('sort') in userSorts ? params.get('sort') : 'newest';
+      userFilter = isUserFilter(params.get('filter')) ? params.get('filter') : 'all';
+      userSort = userSorts.includes(params.get('sort')) ? params.get('sort') : 'newest';
     }
     if (activeTab === 'spaces') {
       spaceSearch = params.get('q') ?? '';
       spaceType = params.get('type') ?? 'all';
-      spaceStatus = params.get('status') in spaceStatuses ? params.get('status') : 'all';
-      spaceSort = params.get('sort') in spaceSorts ? params.get('sort') : 'newest';
+      spaceStatus = spaceStatuses.includes(params.get('status')) ? params.get('status') : 'all';
+      spaceSort = spaceSorts.includes(params.get('sort')) ? params.get('sort') : 'newest';
     }
     if (activeTab === 'analytics') {
       const days = Number(params.get('days'));
@@ -209,20 +183,6 @@
     syncUrl();
   });
 
-  $effect.pre(() => {
-    userSearch;
-    userFilter;
-    userSort;
-    userLimit = PAGE_SIZE;
-  });
-  $effect.pre(() => {
-    spaceSearch;
-    spaceType;
-    spaceStatus;
-    spaceSort;
-    spaceLimit = PAGE_SIZE;
-  });
-
   onMount(() => {
     loadData();
   });
@@ -232,8 +192,6 @@
     if (can('usage.view')) loadUnusualRuns();
     if (can('stats.view')) loadAnalytics();
     if (can('sandbox.view')) loadSandboxStats();
-    if (can('users.view')) loadUsers();
-    if (can('spaces.view')) loadSpaces();
   }
 
   async function loadSignInEmails() {
@@ -273,28 +231,20 @@
     }
   }
 
-  async function loadUsers() {
-    try {
-      users = (await adminApi.listUsers()).data;
-    } catch (err) {
-      console.error('Failed to load users:', err);
-    } finally {
-      loadingUsers = false;
-    }
+  function spacesDeleted(ids) {
+    if (ids.length === 0) return;
+    spacesList.remove(ids);
+    spacesList.refresh();
+    if (can('stats.view')) loadAnalytics();
   }
 
-  async function loadSpaces() {
-    try {
-      spaces = (await adminApi.listSpaces()).data;
-    } catch (err) {
-      console.error('Failed to load spaces:', err);
-    } finally {
-      loadingSpaces = false;
-    }
+  function spaceModerated() {
+    moderated += 1;
+    spacesList.refresh();
   }
 
   function userChanged() {
-    loadUsers();
+    usersList.refresh();
     if (can('stats.view')) loadAnalytics();
   }
 
@@ -402,13 +352,11 @@
 
       {#if activeTab === 'users'}
         <UsersTab
-          {users}
+          list={usersList}
           canSuspend={can('users.suspend')}
-          {loadingUsers}
           bind:userSearch
           bind:userFilter
           bind:userSort
-          bind:userLimit
           onmanage={(detail) => (managing = detail)}
           onshowspaces={(detail) => showSpacesOf(detail)}
         />
@@ -418,17 +366,16 @@
         <SpacesTab
           {can}
           {canModerate}
-          {spaces}
-          {loadingSpaces}
+          list={spacesList}
+          {moderated}
           inactiveDays={analytics.inactiveDays}
           bind:spaceSearch
           bind:spaceType
           bind:spaceStatus
           bind:spaceSort
-          bind:spaceLimit
           bind:selectedSpaces
           onmoderate={(detail) => (moderating = detail)}
-          ondeleted={(detail) => removeSpacesLocally(detail)}
+          ondeleted={spacesDeleted}
         />
       {/if}
 
@@ -467,18 +414,18 @@
       {/if}
 
       {#if activeTab === 'give'}
-        <GiveRolesTab {users} onchanged={loadUsers} />
+        <GiveRolesTab canSeeUsers={can('users.view')} />
       {/if}
 
       {#if activeTab === 'roles' && me?.is_superadmin}
-        <RolesTab {users} onchanged={loadUsers} onviewas={(detail) => viewAs(detail)} />
+        <RolesTab onviewas={(detail) => viewAs(detail)} />
       {/if}
     </div>
   </div>
 </div>
 
 {#if moderating}
-  <SpaceModerationModal space={moderating} onclose={() => (moderating = null)} onchanged={loadSpaces} />
+  <SpaceModerationModal space={moderating} onclose={() => (moderating = null)} onchanged={spaceModerated} />
 {/if}
 
 {#if managing}

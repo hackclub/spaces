@@ -50,7 +50,7 @@ import { deleteUserMcpTokens } from '../mcp/mcp-tokens.repo.js';
 import { signInEmailUse } from '../auth/sign-in-emails.service.js';
 import { BadGateway, BadRequest, Conflict, Forbidden, NotFound } from '../../lib/errors.js';
 import { validate, validateInput, idParam } from '../../lib/http/validate.js';
-import { z, emailField, integerId, flag, reason as reasonField } from '../../lib/schemas.js';
+import { z, id as idField, emailField, integerId, flag, reason as reasonField } from '../../lib/schemas.js';
 import { findUserById } from '../users/users.repo.js';
 import { deleteAllUserSessions } from '../sessions/sessions.repo.js';
 import { endSessions } from '../sessions/sessions.service.js';
@@ -79,13 +79,17 @@ import {
   countSpacesOverview,
   listUsersWithActivity,
   listSpacesWithOwners,
+  summarizeUsers,
+  summarizeSpaces,
+  SPACE_STATUS_KEYS,
   updateUserReturning,
   findUserByEmailIgnoringCase,
   listRunningSpaceIds,
   listUserSpaceSummaries,
   deleteUser,
 } from './admin.repo.js';
-import { userFilterQuery } from './user-filters.js';
+import { onOff, userFilterQuery } from './user-filters.js';
+import { USER_SORTS, SPACE_SORTS, readCursor, nextCursor } from './list-sorting.js';
 import { logger } from '../../lib/logger.js';
 
 const router = express.Router();
@@ -103,6 +107,7 @@ const route =
 const read = (path) => route(['get', path], ['post', path]);
 
 const INACTIVE_DAYS = 90;
+const inactiveSince = () => new Date(Date.now() - INACTIVE_DAYS * 24 * 60 * 60 * 1000);
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -124,9 +129,7 @@ router.get('/sign-in-emails', requireStaff, async (req, res) => {
 });
 
 read('/analytics')(requirePermission('stats.view'), async (req, res) => {
-  const { userCount, spaceCount, activeSpaces, inactiveSpaces } = await countSpacesOverview(
-    new Date(Date.now() - INACTIVE_DAYS * 24 * 60 * 60 * 1000),
-  );
+  const { userCount, spaceCount, activeSpaces, inactiveSpaces } = await countSpacesOverview(inactiveSince());
 
   res.status(200).json({
     success: true,
@@ -232,44 +235,87 @@ read('/sandbox-stats')(requirePermission('sandbox.view'), async (req, res) => {
   });
 });
 
-const page = z.object({
-  cursor: z.coerce.number().int().positive().nullable().catch(null),
-  limit: z.coerce.number().int().min(1).max(500).catch(100),
-  search: z
-    .string()
-    .trim()
-    .max(254)
-    .transform((value) => value || null)
-    .catch(null),
-});
+const listInput = (sorts) =>
+  z.object({
+    cursor: z.unknown().optional(),
+    limit: z.coerce.number().int().min(1).max(500).catch(100),
+    search: z
+      .string()
+      .trim()
+      .max(254)
+      .transform((value) => value || null)
+      .catch(null),
+    match: z.enum(['shown'], 'match must be shown').optional(),
+    sort: z.enum(Object.keys(sorts), `sort must be one of ${Object.keys(sorts).join(', ')}`).default('newest'),
+    summary: onOff('summary').default(false),
+  });
 
-const sendPage = (res, rows, limit) => {
+const sendList = async (res, { sort, limit, summary, list, summarize }) => {
+  const [rows, counts] = await Promise.all([list(), summary ? summarize() : null]);
   res.status(200).json({
     success: true,
-    data: rows,
-    next_cursor: rows.length === limit ? rows[rows.length - 1].id : null,
+    data: rows.map(({ sort_key: sortKey, ...row }) => row),
+    next_cursor: rows.length === limit ? nextCursor(sort, rows[rows.length - 1]) : null,
+    ...(counts ? { summary: counts } : {}),
   });
 };
 
-read('/users')(requirePermission('users.view'), validateInput(page.extend(userFilterQuery)), async (req, res) => {
-  const { cursor, limit, search, ...filters } = req.input;
-  sendPage(res, await listUsersWithActivity(STAFF_PERMISSION_KEYS, { before: cursor, limit, search, filters }), limit);
+read('/users')(
+  requirePermission('users.view'),
+  validateInput(listInput(USER_SORTS).extend(userFilterQuery)),
+  async (req, res) => {
+    const { cursor: given, limit, search, match, sort: name, summary, ...filters } = req.input;
+    const sort = USER_SORTS[name];
+    const cursor = readCursor(sort, given);
+    const wanted = { search, partialIds: match === 'shown', filters };
+    await sendList(res, {
+      sort,
+      limit,
+      summary,
+      list: () => listUsersWithActivity(STAFF_PERMISSION_KEYS, { ...wanted, sort, cursor, limit }),
+      summarize: () => summarizeUsers(wanted),
+    });
+  },
+);
+
+const IDS_MESSAGE = 'ids must be up to 100 space IDs with commas between them';
+
+const spaceListInput = listInput(SPACE_SORTS).extend({
+  type: z.string('type must be text').trim().min(1, 'type is empty').max(100, 'type is too long').optional(),
+  status: z.enum(SPACE_STATUS_KEYS, `status must be one of ${SPACE_STATUS_KEYS.join(', ')}`).optional(),
+  ids: z
+    .string(IDS_MESSAGE)
+    .transform((value) => /** @type {unknown[]} */ (value.split(',')))
+    .pipe(z.array(idField(IDS_MESSAGE)).max(100, IDS_MESSAGE))
+    .optional(),
 });
 
-read('/spaces')(requirePermission('spaces.view'), validateInput(page), async (req, res) => {
-  const { cursor, limit, search } = req.input;
+read('/spaces')(requirePermission('spaces.view'), validateInput(spaceListInput), async (req, res) => {
+  const { cursor: given, limit, search, match, sort: name, summary, type, status, ids } = req.input;
+  const sort = SPACE_SORTS[name];
+  const cursor = readCursor(sort, given);
   const showEmail = emailsFor(req);
-  const spaces = await listSpacesWithOwners({
-    before: cursor,
-    limit,
+  const masked = match === 'shown' ? 'masked' : null;
+  const wanted = {
     search,
-    searchEmails: req.permissions.has('users.view'),
-  });
-  sendPage(
-    res,
-    spaces.map((space) => ({ ...space, email: showEmail(space.email) })),
+    partialIds: match === 'shown',
+    emails: req.permissions.has('users.view') ? 'whole' : masked,
+    type,
+    status,
+    ids,
+    inactiveSince: inactiveSince(),
+  };
+  await sendList(res, {
+    sort,
     limit,
-  );
+    summary,
+    list: async () =>
+      (await listSpacesWithOwners({ ...wanted, sort, cursor, limit })).map((space) => ({
+        ...space,
+        email: showEmail(space.email),
+      })),
+    summarize: () => summarizeSpaces(wanted),
+  });
 });
 
 router.get(

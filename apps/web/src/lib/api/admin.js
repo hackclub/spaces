@@ -37,7 +37,7 @@ export const getMeasurements = (days) => unwrap(api.GET('/admin/measurements', {
 
 /**
  * @template T
- * @param {(cursor: number | undefined) => Promise<{ data: T[], next_cursor?: number | null }>} page
+ * @param {(cursor: number | string | undefined) => Promise<{ data: T[], next_cursor?: number | string | null }>} page
  */
 const allPages = async (page) => {
   /** @type {T[]} */
@@ -51,11 +51,15 @@ const allPages = async (page) => {
   return { success: /** @type {const} */ (true), data: rows };
 };
 
-export const listUsers = () =>
-  allPages((cursor) => unwrap(api.GET('/admin/users', { params: { query: { cursor, limit: 500 } } })));
+/** @param {import('./client.js').QueryOf<'/admin/users', 'get'>} query */
+export const listUsers = (query) => unwrap(api.GET('/admin/users', { params: { query } }), "Couldn't load the users.");
 
-export const listSpaces = () =>
-  allPages((cursor) => unwrap(api.GET('/admin/spaces', { params: { query: { cursor, limit: 500 } } })));
+/** @param {import('./client.js').QueryOf<'/admin/users', 'get'>} query */
+export const listEveryUser = (query) => allPages((cursor) => listUsers({ ...query, cursor, limit: 500 }));
+
+/** @param {import('./client.js').QueryOf<'/admin/spaces', 'get'>} query */
+export const listSpaces = (query) =>
+  unwrap(api.GET('/admin/spaces', { params: { query } }), "Couldn't load the spaces.");
 
 /** @param {string} url */
 export const traceSpaceAddress = (url) => unwrap(api.GET('/admin/space-addresses', { params: { query: { url } } }));

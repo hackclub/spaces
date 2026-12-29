@@ -13,6 +13,12 @@ const unauthorizedListeners = new Set();
  */
 
 /**
+ * @template {keyof paths} P
+ * @template {keyof paths[P]} M
+ * @typedef {paths[P][M] extends { parameters: { query?: infer Q } } ? Q : never} QueryOf
+ */
+
+/**
  * @template T
  * @typedef {T extends { data: infer D } ? (D extends readonly unknown[] ? T : Omit<T, 'data'> & NonNullable<D>) : T} Flat
  */

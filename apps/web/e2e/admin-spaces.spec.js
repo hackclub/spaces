@@ -38,17 +38,37 @@ const SPACES = [
   space(1, 'platformer', 'godot', 'linus'),
 ];
 
-const openSpaces = async (page, { failing = [] } = {}) => {
+const listOf = (rows, params, types) => {
+  const search = params.get('search') ?? '';
+  const matching = rows.filter(
+    (row) => JSON.stringify(row).includes(search) && [null, row.type].includes(params.get('type')),
+  );
+  return {
+    success: true,
+    data: matching,
+    next_cursor: null,
+    summary: { matching: matching.length, total: rows.length, ...types },
+  };
+};
+
+const openAdmin = async (page, path, { failing = [], list = async () => {} } = {}) => {
   let spaces = [...SPACES];
   const deleted = [];
+  const lists = [];
   await page.route('**/api/v1/**', async (route) => {
-    const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+    const { pathname, searchParams } = new URL(route.request().url());
+    const path = pathname.replace('/api/v1', '');
     const json = (status, body) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
     if (path === '/users/me') return json(200, { success: true, data: ME });
-    if (path === '/admin/spaces') return json(200, { success: true, data: spaces, next_cursor: null });
-    if (path === '/admin/users') return json(200, { success: true, data: [], next_cursor: null });
+    if (path === '/admin/spaces' || path === '/admin/users') {
+      lists.push(`${path}?${searchParams}`);
+      if (await list(searchParams, lists.length)) return json(500, { success: false, message: 'The list is broken.' });
+      return path === '/admin/users'
+        ? json(200, listOf([], searchParams, { roles: [] }))
+        : json(200, listOf(spaces, searchParams, { types: ['code-server', 'godot', 'kicad'] }));
+    }
     if (route.request().method() === 'DELETE' && path.startsWith('/admin/spaces/')) {
       const id = Number(path.split('/').at(-1));
       if (failing.includes(id)) return json(502, { success: false, message: 'Failed to delete space' });
@@ -58,7 +78,12 @@ const openSpaces = async (page, { failing = [] } = {}) => {
     }
     return json(404, { success: false, message: 'Not found' });
   });
-  await page.goto('/admin/spaces');
+  await page.goto(path);
+  return { deleted, lists };
+};
+
+const openSpaces = async (page, options) => {
+  const { deleted } = await openAdmin(page, '/admin/spaces', options);
   await expect(page.getByRole('row', { name: /robot-arm/ })).toBeVisible();
   return deleted;
 };
@@ -114,4 +139,43 @@ test("spaces that couldn't be deleted stay selected", async ({ page }) => {
   await expect(page.getByText("Couldn't delete #2: Failed to delete space. It's still selected.")).toBeVisible();
   await expect(deleteSelected(page)).toHaveText('Delete selected (1)');
   await expect(page.getByLabel('Select space #2')).toBeChecked();
+});
+
+test('the lists are only loaded by the tabs that show them', async ({ page }) => {
+  const { lists } = await openAdmin(page, '/admin');
+  await expect(page.getByRole('button', { name: 'Analytics' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(lists).toEqual([]);
+
+  await page.getByRole('button', { name: 'Users', exact: true }).click();
+  await expect(page.getByText('Nobody matches.')).toBeVisible();
+  expect(lists).toEqual(['/admin/users?sort=newest&limit=100&summary=true']);
+
+  await page.getByRole('button', { name: 'Spaces', exact: true }).click();
+  await expect(page.getByRole('row', { name: /robot-arm/ })).toBeVisible();
+  await expect(page.getByText('3 of 3')).toBeVisible();
+  expect(lists).toHaveLength(2);
+});
+
+test('nothing can be deleted while a changed search is still loading', async ({ page }) => {
+  let release;
+  const released = new Promise((resolve) => (release = resolve));
+  await openSpaces(page, { list: async (params) => void (params.has('search') && (await released)) });
+  await selectAll(page);
+  await page.getByLabel('Search spaces').fill('chess');
+  await expect(page.getByText('Searching…')).toBeVisible();
+  await expect(deleteSelected(page)).toBeDisabled();
+  release();
+  await expect(deleteSelected(page)).toHaveText('Delete selected (1)');
+  await expect(deleteSelected(page)).toBeEnabled();
+});
+
+test('a list that fails to load says so and can be tried again', async ({ page }) => {
+  await openAdmin(page, '/admin/spaces', { list: async (params, count) => count === 1 });
+  await expect(page.getByRole('alert')).toContainText('The list is broken.');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('row', { name: /robot-arm/ })).toBeVisible();
+  await page.getByLabel('Search spaces').fill('nothing-like-this');
+  await expect(page.getByText('No spaces match.')).toBeVisible();
+  await expect(page.getByText('0 of 3')).toBeVisible();
 });

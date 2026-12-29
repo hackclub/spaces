@@ -1694,12 +1694,17 @@ paths:
   /admin/users:
     get:
       tags: [Admin]
-      summary: List users, newest first, a page at a time. Someone has to match every filter given
+      summary: List users, newest first unless sorted another way, a page at a time. Someone has to match every filter given
       x-permission: users.view
       parameters:
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/search'
+        - $ref: '#/components/parameters/match'
+        - $ref: '#/components/parameters/summary'
+        - name: sort
+          in: query
+          schema: { type: string, enum: [newest, oldest, active, spaces, storage, username], default: newest }
         - name: max_spaces_from
           in: query
           description: 'At least this: their limit on how many spaces they can have'
@@ -1764,6 +1769,18 @@ paths:
           in: query
           description: Filter by whether they have any role
           schema: { type: boolean }
+        - name: superadmin_or_role
+          in: query
+          description: Filter by whether they are a superadmin or have any role
+          schema: { type: boolean }
+        - name: beta_tester
+          in: query
+          description: Filter by whether they can use beta space types, which superadmins always can
+          schema: { type: boolean }
+        - name: verified
+          in: query
+          description: Filter by whether Hack Club has verified them, whatever their age
+          schema: { type: boolean }
         - name: in_club
           in: query
           description: Filter by whether they are in a club
@@ -1780,6 +1797,10 @@ paths:
           in: query
           description: The name of a role they have
           schema: { type: string, maxLength: 100 }
+        - name: role_id
+          in: query
+          description: The ID of a role they have
+          schema: { type: integer }
         - name: verification
           in: query
           description: Their Hack Club verification status
@@ -1822,12 +1843,29 @@ paths:
   /admin/spaces:
     get:
       tags: [Admin]
-      summary: List spaces, newest first, a page at a time
+      summary: List spaces, newest first unless sorted another way, a page at a time
       x-permission: spaces.view
       parameters:
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/search'
+        - $ref: '#/components/parameters/match'
+        - $ref: '#/components/parameters/summary'
+        - name: sort
+          in: query
+          schema: { type: string, enum: [newest, oldest, opened, owner, type], default: newest }
+        - name: type
+          in: query
+          description: A space type key, for example kicad
+          schema: { type: string, maxLength: 100 }
+        - name: status
+          in: query
+          description: inactive means not running and not opened for 90 days
+          schema: { type: string, enum: [running, stopped, locked, favorite, inactive, never] }
+        - name: ids
+          in: query
+          description: Only these space IDs, up to 100 with commas between them
+          schema: { type: string }
       responses:
         '200':
           description: A page of spaces with their owners, plus next_cursor
@@ -5513,12 +5551,30 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminUserRow'
-          description: Newest first
+          description: Newest first unless sorted another way
         next_cursor:
-          type:
-            - integer
-            - 'null'
-          description: ID of the last row when the page is full (pass as cursor for the next page); null when the page is short
+          type: [integer, string, 'null']
+          description: Pass as cursor for the next page; null when the page is short. The ID of the last row when sorted by newest or oldest, otherwise text that only means something to the API
+        summary:
+          type: object
+          description: Only with summary=true
+          required: [matching, total, roles]
+          properties:
+            matching:
+              type: integer
+              description: How many match the search and filters, on every page together
+            total:
+              type: integer
+              description: How many there are without any search or filter
+            roles:
+              type: array
+              description: The roles anyone has, by name
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: integer }
+                  name: { type: string }
     AdminSpaceRow:
       type: object
       required:
@@ -5607,12 +5663,25 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminSpaceRow'
-          description: Newest first; spaces still being created are left out
+          description: Newest first unless sorted another way; spaces still being created are left out
         next_cursor:
-          type:
-            - integer
-            - 'null'
-          description: ID of the last row when the page is full (pass as cursor for the next page); null when the page is short
+          type: [integer, string, 'null']
+          description: Pass as cursor for the next page; null when the page is short. The ID of the last row when sorted by newest or oldest, otherwise text that only means something to the API
+        summary:
+          type: object
+          description: Only with summary=true
+          required: [matching, total, types]
+          properties:
+            matching:
+              type: integer
+              description: How many match the search and filters, on every page together
+            total:
+              type: integer
+              description: How many there are without any search or filter
+            types:
+              type: array
+              description: The space types there are spaces of, by key
+              items: { type: string }
     AdminUnusualSpace:
       type: object
       required:
@@ -6436,8 +6505,8 @@ components:
     cursor:
       name: cursor
       in: query
-      description: The last ID of the previous page, from `next_cursor`
-      schema: { type: integer }
+      description: The `next_cursor` of the previous page, sent with the same filters and sort
+      schema: { type: [integer, string] }
     limit:
       name: limit
       in: query
@@ -6446,6 +6515,16 @@ components:
       name: search
       in: query
       schema: { type: string, maxLength: 254 }
+    match:
+      name: match
+      in: query
+      description: With `shown`, the search matches everything the panel shows, so also part of an ID and the masked form of an email the caller can't see. Without it, an ID has to match exactly and masked emails aren't searched
+      schema: { type: string, enum: [shown] }
+    summary:
+      name: summary
+      in: query
+      description: Adds a `summary` with the number of matches and the choices for the filters
+      schema: { type: boolean, default: false }
     statsDays:
       name: days
       in: query

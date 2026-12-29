@@ -1,30 +1,21 @@
 <script>
+  import { untrack } from 'svelte';
   import { confirmAction } from '../confirm.svelte.js';
   import * as adminApi from '../api/admin.js';
   import AddressRuns from './AddressRuns.svelte';
-  import {
-    PAGE_SIZE,
-    formatDate,
-    formatDateTime,
-    keepShown,
-    lastOpened,
-    looksLikeAddress,
-    matches,
-    spaceSorts,
-    spaceStatuses,
-  } from './helpers.js';
+  import ListError from './ListError.svelte';
+  import { formatDate, formatDateTime, keepShown, lastOpened, looksLikeAddress, spaceQuery } from './helpers.js';
 
   let {
     can,
     canModerate = false,
-    spaces = [],
-    loadingSpaces = true,
+    list,
+    moderated = 0,
     inactiveDays = 90,
     spaceSearch = $bindable(''),
     spaceType = $bindable('all'),
     spaceStatus = $bindable('all'),
     spaceSort = $bindable('newest'),
-    spaceLimit = $bindable(PAGE_SIZE),
     selectedSpaces = $bindable(new Set()),
     ondeleted,
     onmoderate,
@@ -43,7 +34,7 @@
     if (allSelected) {
       selectedSpaces = new Set();
     } else {
-      selectedSpaces = new Set(shownSpaces.map((s) => s.id));
+      selectedSpaces = new Set(visibleSpaces.map((s) => s.id));
     }
   }
 
@@ -65,6 +56,7 @@
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
   async function deleteSelectedSpaces() {
+    if (!settled) return;
     const chosen = visibleSpaces.filter((space) => selectedSpaces.has(space.id));
     const ids = chosen.map((space) => space.id);
     if (ids.length === 0) return;
@@ -126,18 +118,10 @@
     });
   }
   let tracing = $derived(looksLikeAddress(spaceSearch));
-  let filteredSpaces = $derived(
-    spaces
-      .filter((space) => spaceType === 'all' || space.type === spaceType)
-      .filter((space) => spaceStatuses[spaceStatus](space, inactiveDays))
-      .filter((space) =>
-        matches(spaceSearch, [space.id, space.name, space.type, space.username, space.email, space.sandbox_name]),
-      )
-      .sort(spaceSorts[spaceSort]),
-  );
-  let shownSpaces = $derived(filteredSpaces.slice(0, spaceLimit));
-  let visibleSpaces = $derived(tracing || loadingSpaces ? [] : shownSpaces);
-  let allSelected = $derived(shownSpaces.length > 0 && shownSpaces.every((s) => selectedSpaces.has(s.id)));
+  let settled = $derived(!tracing && list.current);
+  let failed = $derived(!list.current && !list.busy);
+  let visibleSpaces = $derived(tracing || failed ? [] : list.rows);
+  let allSelected = $derived(visibleSpaces.length > 0 && visibleSpaces.every((s) => selectedSpaces.has(s.id)));
   let stillSelected = $derived(
     !bulk?.failed.length || !bulk.failed.every((id) => selectedSpaces.has(id))
       ? ''
@@ -159,7 +143,13 @@
     selectedSpaces = keepShown(selectedSpaces, visibleSpaces);
   });
 
-  let spaceTypes = $derived([...new Set(spaces.map((space) => space.type).filter(Boolean))].sort());
+  $effect(() => {
+    if (tracing) return;
+    const query = spaceQuery({ search: spaceSearch, type: spaceType, status: spaceStatus, sort: spaceSort });
+    untrack(() => list.show(query));
+  });
+
+  let spaceTypes = $derived(list.summary?.types ?? []);
 </script>
 
 <div class="spaces-controls">
@@ -193,12 +183,18 @@
       <option value="owner">Owner A–Z</option>
       <option value="type">Type</option>
     </select>
-    <span class="result-count">{filteredSpaces.length} of {spaces.length}</span>
+    <span class="result-count" role="status">
+      {#if list.summary && !list.current && list.busy}
+        Searching…
+      {:else if list.summary && list.current}
+        {list.summary.matching} of {list.summary.total}
+      {/if}
+    </span>
   {/if}
 </div>
 <div class="spaces-controls">
   {#if can('spaces.delete') && selectedSpaces.size > 0 && !bulk?.running}
-    <button onclick={deleteSelectedSpaces} class="btn btn-danger">
+    <button onclick={deleteSelectedSpaces} class="btn btn-danger" disabled={!settled}>
       Delete selected ({selectedSpaces.size})
     </button>
   {/if}
@@ -221,11 +217,15 @@
   </div>
 </div>
 {#if tracing}
-  <AddressRuns address={spaceSearch} {spaces} {canModerate} {onmoderate} />
-{:else if loadingSpaces}
-  <p class="loading-note">Loading spaces...</p>
+  <AddressRuns address={spaceSearch} {moderated} {canModerate} {onmoderate} />
+{:else if failed}
+  {#if list.error}<ListError message={list.error} onretry={() => list.retry()} />{/if}
+{:else if !visibleSpaces.length && list.busy}
+  <p class="loading-note" role="status">Loading spaces...</p>
+{:else if !visibleSpaces.length}
+  <p class="loading-note">{list.summary?.total ? 'No spaces match.' : 'There are no spaces yet.'}</p>
 {:else}
-  <div class="table-container">
+  <div class={['table-container', { stale: !list.current }]} aria-busy={!list.current}>
     <table>
       <thead>
         <tr>
@@ -234,7 +234,7 @@
                 type="checkbox"
                 aria-label="Select all shown spaces"
                 checked={allSelected}
-                disabled={bulk?.running}
+                disabled={bulk?.running || !settled}
                 onchange={toggleSelectAll}
               />
             </th>{/if}
@@ -251,14 +251,14 @@
         </tr>
       </thead>
       <tbody>
-        {#each shownSpaces as space (space.id)}
+        {#each visibleSpaces as space (space.id)}
           <tr>
             {#if can('spaces.delete')}<td>
                 <input
                   type="checkbox"
                   aria-label="Select space #{space.id}"
                   checked={selectedSpaces.has(space.id)}
-                  disabled={bulk?.running}
+                  disabled={bulk?.running || !settled}
                   onchange={() => toggleSpaceSelection(space.id)}
                 />
               </td>{/if}
@@ -341,9 +341,10 @@
       </tbody>
     </table>
   </div>
-  {#if filteredSpaces.length > shownSpaces.length}
-    <button class="btn btn-quiet show-more" onclick={() => (spaceLimit += PAGE_SIZE)}>
-      Show more ({filteredSpaces.length - shownSpaces.length} left)
+  {#if list.error}<ListError message={list.error} onretry={() => list.retry()} />{/if}
+  {#if list.current && list.left > 0}
+    <button class="btn btn-quiet show-more" disabled={list.busy === 'more'} onclick={() => list.more()}>
+      {list.busy === 'more' ? 'Loading more...' : `Show more (${list.left} left)`}
     </button>
   {/if}
 {/if}
@@ -391,6 +392,10 @@
 
   .table-container {
     overflow-x: auto;
+  }
+
+  .stale {
+    opacity: 0.5;
   }
 
   table {

@@ -1,5 +1,6 @@
 import pg from '../../lib/db.js';
 import { likePattern } from '../../lib/validation.js';
+import { sortAndSkip } from './list-sorting.js';
 import { filterUsers } from './user-filters.js';
 
 export const countSpacesOverview = async (inactiveSince) => {
@@ -14,9 +15,28 @@ export const countSpacesOverview = async (inactiveSince) => {
   return { userCount, spaceCount, activeSpaces, inactiveSpaces };
 };
 
-export const listUsersWithActivity = (staffPermissionKeys, { before = null, limit, search = null, filters = {} }) =>
+/** @returns {[string, string[]]} */
+const matchId = (column, search, partial) =>
+  partial ? [`${column}::text like ?`, [likePattern(search)]] : [`${column}::text = ?`, [search]];
+
+const matchingUsers = ({ search = null, partialIds = false, filters = {} }) =>
   pg('users')
     .leftJoin('spaces', 'spaces.user_id', 'users.id')
+    .modify((query) => {
+      if (search) {
+        query.where((match) =>
+          match
+            .whereRaw('lower(users.email) like ?', [likePattern(search)])
+            .orWhereRaw('lower(users.username) like ?', [likePattern(search)])
+            .orWhereRaw(...matchId('users.id', search, partialIds)),
+        );
+      }
+      filterUsers(query, filters);
+    })
+    .groupBy('users.id');
+
+export const listUsersWithActivity = (staffPermissionKeys, { sort, cursor = null, limit, ...wanted }) =>
+  matchingUsers(wanted)
     .select(
       'users.id',
       'users.email',
@@ -43,24 +63,80 @@ export const listUsersWithActivity = (staffPermissionKeys, { before = null, limi
       pg.raw('coalesce(sum(spaces.stored_bytes), 0)::float8 as "storageBytes"'),
       pg.raw('max(coalesce(spaces.last_opened_at, spaces.started_at)) as last_active'),
     )
-    .modify((query) => {
-      if (before) query.where('users.id', '<', before);
-      if (search) {
-        query.where((match) =>
-          match
-            .whereRaw('lower(users.email) like ?', [likePattern(search)])
-            .orWhereRaw('lower(users.username) like ?', [likePattern(search)])
-            .orWhereRaw('users.id::text = ?', [search]),
-        );
-      }
-      filterUsers(query, filters);
-    })
-    .groupBy('users.id')
-    .orderBy('users.id', 'desc')
+    .modify(sortAndSkip, sort, { table: 'users', cursor, grouped: true })
     .limit(limit);
 
-export const listSpacesWithOwners = ({ before = null, limit, search = null, searchEmails = false }) =>
+const countRows = async (query) => {
+  const { rows } = await pg.raw('select count(*)::int as count from (?) as found', [query]);
+  return rows[0].count;
+};
+
+export const summarizeUsers = async (wanted) => {
+  const [matching, total, roles] = await Promise.all([
+    countRows(matchingUsers(wanted).select('users.id')),
+    countRows(pg('users').select('id')),
+    pg('roles').whereIn('id', pg('user_roles').select('role_id')).select('id', 'name').orderBy('name'),
+  ]);
+  return { matching, total, roles };
+};
+
+const MASKED_EMAIL = String.raw`regexp_replace(users.email, '^(.).*(@[^@]*)$', '\1***\2')`;
+
+const LAST_OPENED = 'coalesce(spaces.last_opened_at, spaces.started_at)';
+
+/** @type {Record<string, (inactiveSince?: Date) => [string, Date[]?]>} */
+const SPACE_STATUSES = {
+  running: () => ['spaces.running is true'],
+  stopped: () => ['spaces.running is not true'],
+  locked: () => ['spaces.locked_at is not null'],
+  favorite: () => ['spaces.is_favorite is true'],
+  inactive: (inactiveSince) => [
+    `spaces.running is not true and coalesce(${LAST_OPENED}, spaces.created_at) < ?`,
+    [inactiveSince],
+  ],
+  never: () => [`${LAST_OPENED} is null`],
+};
+
+export const SPACE_STATUS_KEYS = Object.keys(SPACE_STATUSES);
+
+/**
+ * @param {{
+ *   search?: string | null,
+ *   partialIds?: boolean,
+ *   emails?: 'whole' | 'masked' | null,
+ *   type?: string,
+ *   status?: string,
+ *   ids?: number[],
+ *   inactiveSince?: Date,
+ * }} wanted
+ */
+const matchingSpaces = ({ search = null, partialIds = false, emails = null, type, status, ids, inactiveSince }) =>
   pg('spaces')
+    .join('users', 'spaces.user_id', 'users.id')
+    .where('spaces.creating', false)
+    .modify((query) => {
+      if (type) query.where('spaces.type', type);
+      if (status) query.whereRaw(...SPACE_STATUSES[status](inactiveSince));
+      if (ids) query.whereIn('spaces.id', ids);
+      if (search) {
+        query.where((match) => {
+          match
+            .whereRaw('lower(spaces.name) like ?', [likePattern(search)])
+            .orWhereRaw('lower(spaces.type) like ?', [likePattern(search)])
+            .orWhereRaw('lower(users.username) like ?', [likePattern(search)])
+            .orWhereRaw('lower(spaces.sandbox_name) like ?', [likePattern(search)])
+            .orWhereRaw(...matchId('spaces.id', search, partialIds));
+          if (emails) {
+            match.orWhereRaw(`lower(${emails === 'whole' ? 'users.email' : MASKED_EMAIL}) like ?`, [
+              likePattern(search),
+            ]);
+          }
+        });
+      }
+    });
+
+export const listSpacesWithOwners = ({ sort, cursor = null, limit, ...wanted }) =>
+  matchingSpaces(wanted)
     .select(
       'spaces.id',
       'spaces.type',
@@ -78,24 +154,17 @@ export const listSpacesWithOwners = ({ before = null, limit, search = null, sear
       'users.username',
       'users.email',
     )
-    .join('users', 'spaces.user_id', 'users.id')
-    .where('spaces.creating', false)
-    .modify((query) => {
-      if (before) query.where('spaces.id', '<', before);
-      if (search) {
-        query.where((match) => {
-          match
-            .whereRaw('lower(spaces.name) like ?', [likePattern(search)])
-            .orWhereRaw('lower(spaces.type) like ?', [likePattern(search)])
-            .orWhereRaw('lower(users.username) like ?', [likePattern(search)])
-            .orWhereRaw('lower(spaces.sandbox_name) like ?', [likePattern(search)])
-            .orWhereRaw('spaces.id::text = ?', [search]);
-          if (searchEmails) match.orWhereRaw('lower(users.email) like ?', [likePattern(search)]);
-        });
-      }
-    })
-    .orderBy('spaces.id', 'desc')
+    .modify(sortAndSkip, sort, { table: 'spaces', cursor })
     .limit(limit);
+
+export const summarizeSpaces = async (wanted) => {
+  const [matching, total, types] = await Promise.all([
+    countRows(matchingSpaces(wanted).select('spaces.id')),
+    countRows(matchingSpaces({}).select('spaces.id')),
+    matchingSpaces({}).whereNotNull('spaces.type').distinct('spaces.type').orderBy('spaces.type').pluck('spaces.type'),
+  ]);
+  return { matching, total, types };
+};
 
 export const updateUserReturning = async (userId, updates, fields) => {
   const [updated] = await pg('users').where('id', userId).update(updates).returning(fields);
