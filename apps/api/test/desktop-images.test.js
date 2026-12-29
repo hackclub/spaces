@@ -48,6 +48,11 @@ test('FreeCAD runs the X11 desktop its lock-down was written for, and Wayland de
   }
 });
 
+test('the Godot terminal pastes with Ctrl+V, with or without Shift', () => {
+  const terminal = readFileSync(new URL('../../space-runtime/images/godot/terminal.sh', import.meta.url), 'utf8');
+  assert.match(terminal, /Ctrl <Key>V: insert-selection\(CLIPBOARD\)/);
+});
+
 test("Ren'Py turns off the second mouse input path that makes it count a quick click twice", () => {
   assert.equal(spaceConfigs.renpy.env.SDL_VIDEO_X11_XINPUT2, '0');
 });
