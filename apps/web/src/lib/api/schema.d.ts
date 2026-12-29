@@ -6324,7 +6324,7 @@ export interface paths {
         };
         /**
          * Stop spaces that ran too long and clear expired sessions and sign-in codes
-         * @description Every 5 minutes. Also switches off machines that are still running for a space that is stopped.
+         * @description Every 5 minutes. Also switches off machines that are still running for a space that is stopped, and removes spaces that never finished being created.
          */
         get: {
             parameters: {

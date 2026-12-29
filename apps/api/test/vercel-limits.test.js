@@ -2,12 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Sandbox } from '@vercel/sandbox';
 import {
+  createSandbox,
   findSandbox,
   listRunningSandboxes,
+  runInSpace,
+  runStartupScript,
+  setUpEditor,
   stopAndMeasure,
   STOP_LIMIT_MS,
 } from '../src/integrations/vercel-sandbox.js';
-import { neverAnswers, speedUpLimits } from './support/limits.js';
+import { runWithin } from '../src/lib/deadline.js';
+import { finished } from './support/commands.js';
+import { neverAnswers, speedUpLimits, stopsHalfway } from './support/limits.js';
 
 test('a machine lookup without an answer is given up after 10 seconds and tried once more', async (t) => {
   const limits = speedUpLimits(t);
@@ -64,4 +70,79 @@ test('a stop only has a time limit when it is given one', async (t) => {
     name: 'TimeoutError',
   });
   assert.deepEqual(limits, [STOP_LIMIT_MS, STOP_LIMIT_MS]);
+});
+
+const hangingLogs = ({ signal }) =>
+  Object.assign(
+    (async function* () {
+      yield { stream: 'stdout', data: 'done\n' };
+      await neverAnswers({ signal });
+    })(),
+    { close: () => {} },
+  );
+
+test('a command that gets no answer when it is started is given up after 45 seconds', async (t) => {
+  const limits = speedUpLimits(t);
+  await assert.rejects(runInSpace({ runCommand: neverAnswers }, 'true', { timeoutMs: 300000 }), {
+    name: 'TimeoutError',
+  });
+  assert.ok(limits.includes(45000));
+});
+
+test('a finished command whose output never ends is given up on, even when stopping it gets no answer', async (t) => {
+  const limits = speedUpLimits(t);
+  const command = {
+    ...finished(),
+    logs: hangingLogs,
+    kill: (signal, options) => neverAnswers({ signal: options?.abortSignal }),
+  };
+  const startedAt = Date.now();
+  await assert.rejects(runInSpace({ runCommand: async () => command }, 'true', { timeoutMs: 300000 }), {
+    name: 'TimeoutError',
+  });
+  assert.ok(limits.includes(30000));
+  assert.ok(Date.now() - startedAt < 3000);
+});
+
+test('asking how a command ended is asked again when its output is over and no answer comes', async (t) => {
+  speedUpLimits(t);
+  let asked = 0;
+  const command = {
+    ...finished({ stdout: 'hi\n' }),
+    wait: (options) => (++asked === 1 ? neverAnswers(options) : Promise.resolve({ exitCode: 4 })),
+  };
+  const result = await runInSpace({ runCommand: async () => command }, 'true', { timeoutMs: 300000 });
+  assert.deepEqual([result.exitCode, result.stdout, asked], [4, 'hi\n', 2]);
+});
+
+test('starting something in the background does not wait forever', async (t) => {
+  const limits = speedUpLimits(t);
+  await runStartupScript({ runCommand: neverAnswers });
+  await setUpEditor({ runCommand: neverAnswers });
+  assert.deepEqual(limits, [45000, 45000]);
+});
+
+test('an answer that stops halfway counts as no answer', async (t) => {
+  speedUpLimits(t);
+  t.mock.method(Sandbox, 'get', stopsHalfway);
+  t.mock.method(Sandbox, 'create', stopsHalfway);
+  const noAnswer = { name: 'TimeoutError' };
+  await assert.rejects(findSandbox('space-a'), noAnswer);
+  await assert.rejects(createSandbox('space-a', { region: 'fra1' }), noAnswer);
+  await assert.rejects(runInSpace({ runCommand: stopsHalfway }, 'true', { timeoutMs: 300000 }), noAnswer);
+});
+
+test('nothing asked inside a deadline outlives it', async (t) => {
+  speedUpLimits(t);
+  const get = t.mock.method(Sandbox, 'get', neverAnswers);
+  let later;
+  await assert.rejects(
+    runWithin(2000, async () => {
+      later = findSandbox('space-a');
+      await later;
+    }),
+    { name: 'TimeoutError' },
+  );
+  await assert.rejects(later, { name: 'TimeoutError' });
+  assert.ok(get.mock.calls.every((call) => call.arguments[0].signal.aborted));
 });

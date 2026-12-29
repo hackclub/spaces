@@ -8,6 +8,7 @@ import { createSpaceTicket } from '../lib/space-tickets.js';
 import { BadRequest } from '../lib/errors.js';
 import { config } from '../lib/config.js';
 import { logger } from '../lib/logger.js';
+import { answerWithin, gotNoAnswer, limitedTo, withinLimit } from '../lib/deadline.js';
 import { ACTIVITY_FILE, IDLE_LIMIT_MS, MAX_RUN_MS, MOVE_LIMIT_MS, SESSION_TIMEOUT_MS } from '../lib/run-limits.js';
 import { CODE_SERVER, TERMINAL_WAKATIME, WAKATIME_CLI } from './sandbox-tools.js';
 
@@ -41,12 +42,31 @@ const SET_HACKATIME_KEY =
 const TAG_HACKATIME_HOSTNAME =
   '[ -z "$MACHINE" ] || { if grep -q "^hostname" "$FILE"; then sed -i "s/^hostname.*/hostname = $MACHINE/" "$FILE"; else sed -i "/^\\[settings\\]/a hostname = $MACHINE" "$FILE"; fi; }';
 
+const CREATE_LIMIT_MS = 45 * 1000;
+
+/**
+ * @param {any} params
+ * @param {{ signal?: AbortSignal, triesLeft?: number }} [options]
+ */
+const createMachine = async (params, { signal, triesLeft = 1 } = {}) => {
+  const limit = limitedTo(CREATE_LIMIT_MS);
+  try {
+    return await answerWithin(signal ? AbortSignal.any([limit, signal]) : limit, (either) =>
+      Sandbox.create({ ...credentials(), ...params, signal: either }),
+    );
+  } catch (err) {
+    if (!limit.aborted || signal?.aborted || triesLeft === 0) throw err;
+    logger.warn(`Creating ${params.name} got no answer, trying again`, { afterMs: CREATE_LIMIT_MS });
+    await removeSandbox(params.name);
+    return createMachine(params, { signal, triesLeft: triesLeft - 1 });
+  }
+};
+
 export const createSandbox = (
   name,
   { port = CODE_SERVER_PORT, vcpus = VCPUS, snapshotId = null, image = SANDBOX_IMAGE, region, failoverRegions = [] },
 ) =>
-  Sandbox.create({
-    ...credentials(),
+  createMachine({
     name,
     ...(snapshotId ? { source: { type: 'snapshot', snapshotId } } : { image }),
     region,
@@ -134,10 +154,12 @@ export const findOrphanSnapshots = async ({ keep = new Set(), minAgeMs = DAY_MS,
   );
 };
 
+const UPDATE_LIMIT_MS = 15 * 1000;
+
 export const matchSessionTimeout = async (sandbox) => {
   if (sandbox.timeout === SESSION_TIMEOUT_MS) return false;
   try {
-    await sandbox.update({ timeout: SESSION_TIMEOUT_MS });
+    await sandbox.update({ timeout: SESSION_TIMEOUT_MS }, { signal: limitedTo(UPDATE_LIMIT_MS) });
     return true;
   } catch (err) {
     logger.error(`Failed to set the session length of ${sandbox.name}`, { err });
@@ -170,6 +192,10 @@ const asPing = (value, now) => {
 
 const COMMAND_READ_LIMIT = 10 * 1024 * 1024;
 const COMMAND_GRACE_MS = 10 * 1000;
+const COMMAND_START_LIMIT_MS = 45 * 1000;
+const LAST_OUTPUT_LIMIT_MS = 30 * 1000;
+const EXIT_ANSWER_LIMIT_MS = 10 * 1000;
+const KILL_LIMIT_MS = 10 * 1000;
 const KILLED_EXIT_CODE = 137;
 const PRINTED_TOO_MUCH = 'The command printed more than 10 MB, so it was stopped.';
 const TOOK_TOO_LONG = 'The command passed its time limit, so it was stopped.';
@@ -187,6 +213,13 @@ const collectOutput = async (logs, output, keep) => {
   return null;
 };
 
+const startCommand = (sandbox, command, signal = undefined) =>
+  answerWithin(limitedTo(COMMAND_START_LIMIT_MS, signal), (limit) =>
+    sandbox.runCommand({ ...command, detached: true, signal: limit }),
+  );
+
+const never = () => new Promise(() => {});
+
 /**
  * @param {any} sandbox
  * @param {{ cmd: string, args?: string[], env?: Record<string, string>, sudo?: boolean }} command
@@ -198,27 +231,30 @@ export const runBounded = async (
   { timeoutMs = MINUTE, keep = COMMAND_READ_LIMIT, signal: cancel } = {},
 ) => {
   const startedAt = Date.now();
-  const limit = AbortSignal.timeout(timeoutMs + COMMAND_GRACE_MS);
-  const signal = cancel ? AbortSignal.any([cancel, limit]) : limit;
-  const running = await sandbox.runCommand({ ...command, timeoutMs, signal, detached: true });
+  const signal = limitedTo(timeoutMs + COMMAND_GRACE_MS, cancel);
+  const running = await startCommand(sandbox, { ...command, timeoutMs }, signal);
   const output = { stdout: '', stderr: '', both: '' };
   const logs = running.logs({ signal });
   const exited = running.wait({ signal });
   exited.catch(() => {});
 
-  const kill = () => running.kill('SIGKILL').catch(() => {});
+  const outputLost = exited.then(() => withinLimit(never(), AbortSignal.timeout(LAST_OUTPUT_LIMIT_MS)), never);
+
+  const kill = () => running.kill('SIGKILL', { abortSignal: AbortSignal.timeout(KILL_LIMIT_MS) }).catch(() => {});
   try {
-    const flooded = await collectOutput(logs, output, keep);
+    const flooded = await Promise.race([collectOutput(logs, output, keep), outputLost]);
     if (flooded) {
       await kill();
       return { exitCode: KILLED_EXIT_CODE, stopped: flooded, ...output };
     }
-    const { exitCode } = await exited.catch(() => running.wait({ signal }));
+    const { exitCode } = await withinLimit(exited, AbortSignal.timeout(EXIT_ANSWER_LIMIT_MS)).catch(() =>
+      running.wait({ signal }),
+    );
     const late = exitCode === KILLED_EXIT_CODE && Date.now() - startedAt >= timeoutMs;
     return { exitCode, stopped: late ? TOOK_TOO_LONG : null, ...output };
   } catch (err) {
     await kill();
-    if (!limit.aborted || cancel?.aborted) throw err;
+    if (!signal.aborted || cancel?.aborted) throw err;
     return { exitCode: KILLED_EXIT_CODE, stopped: TOOK_TOO_LONG, ...output };
   } finally {
     logs.close();
@@ -248,21 +284,46 @@ export const readSpaceActivity = async (sandbox, { now = Date.now() } = {}) => {
 
 const LOOKUP_LIMIT_MS = 10 * 1000;
 
-const lookUp = async (name, { triesLeft }) => {
-  const signal = AbortSignal.timeout(LOOKUP_LIMIT_MS);
+const WAKE_LIMIT_MS = 45 * 1000;
+const REMOVE_LIMIT_MS = 45 * 1000;
+
+/**
+ * @param {string} name
+ * @param {{ triesLeft: number, wake?: boolean }} options
+ */
+const lookUp = async (name, { triesLeft, wake = false }) => {
+  const limitMs = wake ? WAKE_LIMIT_MS : LOOKUP_LIMIT_MS;
+  const signal = limitedTo(limitMs);
   try {
-    return await Sandbox.get({ ...credentials(), name, signal });
+    return await answerWithin(signal, () =>
+      Sandbox.get({ ...credentials(), name, signal, ...(wake ? { resume: true } : {}) }),
+    );
   } catch (err) {
     if (err?.response?.status === 404) {
       return null;
     }
     if (!signal.aborted || triesLeft === 0) throw err;
-    logger.warn(`Looking up ${name} got no answer, trying again`, { afterMs: LOOKUP_LIMIT_MS });
-    return lookUp(name, { triesLeft: triesLeft - 1 });
+    logger.warn(`${wake ? 'Waking' : 'Looking up'} ${name} got no answer, trying again`, { afterMs: limitMs });
+    return lookUp(name, { triesLeft: triesLeft - 1, wake });
   }
 };
 
 export const findSandbox = async (name) => (name ? lookUp(name, { triesLeft: 1 }) : null);
+
+export const wakeSandbox = (name) => lookUp(name, { triesLeft: 1, wake: true });
+
+export const deleteSandbox = async (sandbox, options = {}) => {
+  try {
+    await sandbox.delete({ ...options, signal: limitedTo(REMOVE_LIMIT_MS) });
+  } catch (err) {
+    if (!notFound(err)) throw err;
+  }
+};
+
+export const removeSandbox = async (name) => {
+  const sandbox = await findSandbox(name);
+  if (sandbox) await deleteSandbox(sandbox, { deleteOrphanSnapshots: true });
+};
 
 const SCRIPT_OUTPUT_KEPT = 64 * 1024;
 
@@ -323,7 +384,7 @@ export const setUpEditor = async (sandbox, { extensions = '', theme = null } = {
   const list = sanitizeExtensions(extensions);
 
   try {
-    await sandbox.runCommand({
+    await startCommand(sandbox, {
       cmd: 'bash',
       args: ['-lc', SET_UP_EDITOR],
       env: {
@@ -333,7 +394,6 @@ export const setUpEditor = async (sandbox, { extensions = '', theme = null } = {
         APPLY_THEME_SCRIPT: theme ? APPLY_THEME_SCRIPT : '',
         APPLY_DEFAULTS_SCRIPT,
       },
-      detached: true,
     });
   } catch (err) {
     logger.error('Failed to start setting up the editor', { err });
@@ -430,6 +490,7 @@ const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null, sudo =
     await cloneAttempt(sandbox, { repoUrl, workspacePath, sudo });
     return;
   } catch (err) {
+    if (gotNoAnswer(err)) throw err;
     if (!token) {
       logger.error(`Failed to clone ${repoUrl}`, { err });
       throw new BadRequest(
@@ -441,6 +502,7 @@ const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null, sudo =
   try {
     await cloneAttempt(sandbox, { repoUrl, workspacePath, token, sudo });
   } catch (err) {
+    if (gotNoAnswer(err)) throw err;
     logger.error(`Failed to clone ${repoUrl}`, { err });
     throw new BadRequest(
       "Couldn't copy that repo. Check the link, and for a private repo make sure the Spaces app can reach it in your GitHub settings.",
@@ -508,11 +570,10 @@ const RUN_STARTUP_SCRIPT = [
 
 export const runStartupScript = async (sandbox, { desktop = false } = {}) => {
   try {
-    await sandbox.runCommand({
+    await startCommand(sandbox, {
       cmd: 'bash',
       args: ['-lc', desktop ? inDesktopApp(RUN_STARTUP_SCRIPT) : RUN_STARTUP_SCRIPT],
       sudo: desktop,
-      detached: true,
     });
   } catch (err) {
     logger.error('Failed to start the startup script', { err });
@@ -601,11 +662,10 @@ const STOP_OLD_SERVER =
   'pkill -f "$OLD_PROCESS" || true; for i in $(seq 1 50); do pgrep -f "$OLD_PROCESS" >/dev/null || break; sleep 0.1; done';
 
 const launch = (sandbox, { prepare = [], oldProcess, exec, env = {} }) =>
-  sandbox.runCommand({
+  startCommand(sandbox, {
     cmd: 'bash',
     args: ['-c', [...prepare, STOP_OLD_SERVER, exec].join('\n')],
     env: { ...env, OLD_PROCESS: oldProcess },
-    detached: true,
   });
 
 const launchNodeServer = (sandbox, server, { prepare = [], env = {} } = {}) =>
@@ -668,7 +728,7 @@ export const GUI_VCPUS = 2;
 export const matchVcpus = async (sandbox, vcpus) => {
   if (!vcpus || sandbox.vcpus === vcpus) return false;
   try {
-    await sandbox.update({ resources: { vcpus } });
+    await sandbox.update({ resources: { vcpus } }, { signal: limitedTo(UPDATE_LIMIT_MS) });
     return true;
   } catch (err) {
     logger.error(`Failed to resize ${sandbox.name} to ${vcpus} vCPUs`, { err });
@@ -781,7 +841,7 @@ export const pickGuiImage = async (sandbox, { image, build }) => {
 
 const runDetached = async (sandbox, script, env, label) => {
   try {
-    await sandbox.runCommand({ cmd: 'bash', args: ['-c', script], env, sudo: true, detached: true });
+    await startCommand(sandbox, { cmd: 'bash', args: ['-c', script], env, sudo: true });
   } catch (err) {
     logger.error(`Failed to start ${label}`, { err });
   }
@@ -929,6 +989,8 @@ const ADD_WAKATIME_CLI = [
   'chmod 755 "$DIR.new/wakatime-cli"',
 ];
 
+const WRITE_LIMIT_MS = 45 * 1000;
+
 const installRuntime = async (sandbox, { dir, sources, steps = [], env = {}, versionSuffix = '' }) => {
   const bundle = runtimeBundle(sources);
   const version = `${bundle.version}${versionSuffix}`;
@@ -937,7 +999,12 @@ const installRuntime = async (sandbox, { dir, sources, steps = [], env = {}, ver
   const stage = `${RUNTIME_STAGE_DIR}${dir}`;
   const dirs = [...new Set(bundle.files.map((file) => path.posix.dirname(file.path)))];
   await run(sandbox, STAGE_RUNTIME_DIRS, { env: { STAGE: stage, DIRS: dirs.join('\n') } });
-  await sandbox.writeFiles(bundle.files.map((file) => ({ path: `${stage}/${file.path}`, content: file.content })));
+  await answerWithin(limitedTo(WRITE_LIMIT_MS), (signal) =>
+    sandbox.writeFiles(
+      bundle.files.map((file) => ({ path: `${stage}/${file.path}`, content: file.content })),
+      { signal },
+    ),
+  );
   await run(sandbox, [...INSTALL_RUNTIME, ...steps, ...FINISH_RUNTIME].join('\n'), {
     sudo: true,
     env: { ...env, DIR: dir, STAGE: stage, VERSION: version },
@@ -1069,32 +1136,45 @@ const DESKTOP_DRIVE_MAX_BYTES = 10 * 1024 ** 3;
 
 const notFound = (err) => err?.response?.status === 404 || err?.status === 404 || err?.statusCode === 404;
 
+const DRIVE_LIMIT_MS = 30 * 1000;
+
+/**
+ * @param {{ name: string, region: string, signal?: AbortSignal, triesLeft?: number }} options
+ */
+const openDrive = async ({ name, region, signal, triesLeft = 1 }) => {
+  const limit = limitedTo(DRIVE_LIMIT_MS, signal);
+  try {
+    return await answerWithin(limit, () =>
+      Drive.getOrCreate({ ...credentials(), name, region, maxSize: DESKTOP_DRIVE_MAX_BYTES, signal: limit }),
+    );
+  } catch (err) {
+    if (!limit.aborted || triesLeft === 0) throw err;
+    logger.warn(`Opening drive ${name} got no answer, trying again`, { afterMs: DRIVE_LIMIT_MS });
+    return openDrive({ name, region, signal, triesLeft: triesLeft - 1 });
+  }
+};
+
 /**
  * @param {string} name
  * @param {{ image: string, driveName: string, region: string, vcpus?: number, signal?: AbortSignal }} options
  */
 export const createImageDesktop = async (name, { image, driveName, region, vcpus = GUI_VCPUS, signal }) => {
-  const drive = await Drive.getOrCreate({
-    ...credentials(),
-    name: driveName,
-    region,
-    maxSize: DESKTOP_DRIVE_MAX_BYTES,
-    signal,
-  });
-  const sandbox = await Sandbox.create({
-    ...credentials(),
-    name,
-    image,
-    region,
-    failoverRegions: [],
-    mounts: { [IMAGE_DESKTOP_CONFIG]: /** @type {any} */ (drive) },
-    ports: [GUI_PORT],
-    timeout: SESSION_TIMEOUT_MS,
-    resources: { vcpus },
-    persistent: false,
-    tags: { app: 'spaces' },
-    signal,
-  });
+  const drive = await openDrive({ name: driveName, region, signal });
+  const sandbox = await createMachine(
+    {
+      name,
+      image,
+      region,
+      failoverRegions: [],
+      mounts: { [IMAGE_DESKTOP_CONFIG]: drive },
+      ports: [GUI_PORT],
+      timeout: SESSION_TIMEOUT_MS,
+      resources: { vcpus },
+      persistent: false,
+      tags: { app: 'spaces' },
+    },
+    { signal },
+  );
   await run(
     sandbox,
     `mkdir -p ${SANDBOX_ROOT} && ln -sfn ${IMAGE_DESKTOP_CONFIG} ${GUI_CONFIG_PATH} && chown 1000:1000 ${IMAGE_DESKTOP_CONFIG}`,
@@ -1162,8 +1242,9 @@ export const usageBeforeRemoval = async (sandbox) => {
 export const deleteDesktopDrive = async (driveName) => {
   if (!driveName) return;
   try {
-    const drive = await Drive.get({ ...credentials(), name: driveName });
-    await drive.delete();
+    const signal = limitedTo(DRIVE_LIMIT_MS);
+    const drive = await Drive.get({ ...credentials(), name: driveName, signal });
+    await drive.delete({ signal });
   } catch (err) {
     if (!notFound(err)) throw err;
   }

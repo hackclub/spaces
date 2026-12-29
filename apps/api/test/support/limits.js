@@ -11,11 +11,18 @@ export const speedUpLimits = (t) => {
 /** @param {{ signal?: AbortSignal }} [options] */
 export const neverAnswers = ({ signal } = {}) =>
   new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
     const keepAlive = setTimeout(resolve, 5000);
     signal?.addEventListener('abort', () => {
       clearTimeout(keepAlive);
       reject(signal.reason);
     });
+  });
+
+/** @param {{ signal: AbortSignal }} options */
+export const stopsHalfway = ({ signal }) =>
+  neverAnswers({ signal }).catch(() => {
+    throw new Error('The answer was cut off');
   });
 
 export const recordLogs = (t) => {

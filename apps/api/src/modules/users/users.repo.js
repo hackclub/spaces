@@ -1,5 +1,6 @@
 import pg from '../../lib/db.js';
 import { Conflict } from '../../lib/errors.js';
+import { RESERVATION_MS } from '../spaces/transitions.js';
 
 export const NEW_USER_FIELDS = [
   'id',
@@ -54,7 +55,10 @@ export const countUserSpaces = (userId) =>
   pg('spaces')
     .where('user_id', userId)
     .first(
-      pg.raw('count(*)::int as spaces'),
+      pg.raw(
+        "count(*) filter (where not creating or reserved_at > now() - ? * interval '1 millisecond')::int as spaces",
+        [RESERVATION_MS],
+      ),
       pg.raw('count(*) filter (where running)::int as running'),
       pg.raw('coalesce(sum(stored_bytes), 0)::float8 as storage_bytes'),
     );

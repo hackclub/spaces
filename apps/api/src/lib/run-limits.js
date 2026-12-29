@@ -11,3 +11,5 @@ export const SESSION_TIMEOUT_MS = MAX_RUN_MS + 15 * MINUTE;
 
 export const ACTIVITY_FILE = '/tmp/spaces-activity.json';
 export const MOVE_LIMIT_MS = 2 * MINUTE;
+export const BOOT_LIMIT_MS = 220 * 1000;
+export const CLEAN_UP_LIMIT_MS = 45 * 1000;
