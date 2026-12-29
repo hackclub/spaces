@@ -1,6 +1,15 @@
 import pg from '../../lib/db.js';
 import { likePattern } from '../../lib/validation.js';
 
+const spaceField = (db, column, spaceId) =>
+  spaceId &&
+  db.raw('coalesce((select ?? from spaces where id = ?), (select ?? from deleted_spaces where space_id = ?))', [
+    column,
+    spaceId,
+    column,
+    spaceId,
+  ]);
+
 export const logAdminAction = async (
   actor,
   action,
@@ -13,6 +22,8 @@ export const logAdminAction = async (
     target_user_id: targetUser?.id ?? null,
     target_email: targetUser?.email ?? null,
     target_space_id: targetSpaceId,
+    target_space_name: spaceField(db, 'name', targetSpaceId),
+    target_space_type: spaceField(db, 'type', targetSpaceId),
     details: details ? JSON.stringify(details) : null,
     reason,
   });
@@ -21,7 +32,11 @@ export const logAdminAction = async (
 export const getAdminActions = async ({ limit = 100, before = null, action = null, search = null } = {}) => {
   const query = pg('admin_actions')
     .leftJoin('spaces', 'spaces.id', 'admin_actions.target_space_id')
-    .select('admin_actions.*', 'spaces.name as target_space_name', 'spaces.type as target_space_type')
+    .select(
+      'admin_actions.*',
+      pg.raw('coalesce(spaces.name, admin_actions.target_space_name) as target_space_name'),
+      pg.raw('coalesce(spaces.type, admin_actions.target_space_type) as target_space_type'),
+    )
     .orderBy('admin_actions.id', 'desc')
     .limit(limit);
 

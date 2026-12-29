@@ -7753,16 +7753,20 @@ export interface components {
             actor_email: string | null;
             /** @description Action key, for example user.limits */
             action: string;
+            /** @description Kept after that account is deleted */
             target_user_id: number | null;
             /** @description Email address; masked as first letter + "***" + "@domain" when the caller lacks the users.view permission */
             target_email: string | null;
+            /** @description Kept after the space is deleted */
             target_space_id: number | null;
             /** @description Free-form JSON whose shape depends on the action; may be null */
             details: unknown;
             reason: string | null;
             /** Format: date-time */
             created_at: string;
+            /** @description The space's current name, or the one it had when this was logged if the space is gone. Null once its owner's account is deleted */
             target_space_name: string | null;
+            /** @description Kept after the space is deleted */
             target_space_type: string | null;
         };
         AdminLogs: {

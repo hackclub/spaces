@@ -190,7 +190,7 @@ router.post(
     const [owner, space] = await Promise.all([findUserById(runs[0].user_id), findSpaceById(spaceId)]);
     await logAdminAction(req.user, 'space.usage_check', {
       targetUser: owner,
-      targetSpaceId: space?.id ?? null,
+      targetSpaceId: spaceId,
       details: { space_id: spaceId, name: space?.name ?? null, type: runs[0].type, runs: runs.length },
     });
 
