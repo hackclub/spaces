@@ -93,6 +93,16 @@
         </div>
       </div>
       {#if request.message}<p class="dialog-text">{request.message}</p>{/if}
+      {#if request.items.length}
+        <ul class="items">
+          {#each request.items as item (item.id)}
+            <li>
+              <span class="item-name">{item.name}</span>
+              <span class="item-detail">{item.detail}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
       {#if request.warning}<p class="warn">{request.warning}</p>{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="dialog-actions">
@@ -141,6 +151,45 @@
   .default-action:focus {
     outline: 2px solid var(--ui-focus);
     outline-offset: 2px;
+  }
+
+  .items {
+    max-height: min(240px, 34vh);
+    margin: 0 0 12px;
+    padding: 0;
+    overflow-y: auto;
+    border: 1px solid var(--ui-border);
+    border-radius: 8px;
+    list-style: none;
+    font-size: var(--font-size-md);
+  }
+
+  .items:focus-visible {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 2px;
+  }
+
+  .items li {
+    padding: 8px 12px;
+  }
+
+  .items li + li {
+    border-top: 1px solid var(--ui-border-soft);
+  }
+
+  .item-name,
+  .item-detail {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .item-name {
+    font-weight: bold;
+  }
+
+  .item-detail {
+    font-size: var(--font-size-sm);
+    color: var(--ui-text-muted);
   }
 
   .warn {

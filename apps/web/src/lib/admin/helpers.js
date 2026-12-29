@@ -16,6 +16,11 @@ export function matches(search, values) {
   return values.some((value) => value != null && String(value).toLowerCase().includes(needle));
 }
 
+export const keepShown = (selected, shown) => {
+  const kept = shown.filter((space) => selected.has(space.id)).map((space) => space.id);
+  return kept.length === selected.size ? selected : new Set(kept);
+};
+
 export const looksLikeAddress = (search) => /:\/\/|vercel(\.|\[\.\])run/i.test(search);
 
 export function isInactive(space, inactiveDays) {

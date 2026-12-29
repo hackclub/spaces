@@ -6,6 +6,7 @@
     PAGE_SIZE,
     formatDate,
     formatDateTime,
+    keepShown,
     lastOpened,
     looksLikeAddress,
     matches,
@@ -64,9 +65,9 @@
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
   async function deleteSelectedSpaces() {
-    const ids = [...selectedSpaces];
+    const chosen = visibleSpaces.filter((space) => selectedSpaces.has(space.id));
+    const ids = chosen.map((space) => space.id);
     if (ids.length === 0) return;
-    const chosen = spaces.filter((space) => selectedSpaces.has(space.id));
     const running = chosen.filter((space) => space.running).length;
     const owners = new Set(chosen.map((space) => space.user_id)).size;
 
@@ -75,6 +76,11 @@
       title: `Delete ${plural(ids.length, 'space')}?`,
       subtitle: owners > 1 ? `Owned by ${owners} people` : chosen[0] ? `Owned by ${chosen[0].username}` : '',
       message: `This deletes ${ids.length === 1 ? 'the space' : 'these spaces'} and all the files in ${ids.length === 1 ? 'it' : 'them'}. Owners aren't told, and deleted spaces can't be recovered.`,
+      items: chosen.map((space) => ({
+        id: space.id,
+        name: space.name ?? space.type,
+        detail: `${space.type} space #${space.id} · owned by ${space.username}`,
+      })),
       warning: !running
         ? ''
         : ids.length === 1
@@ -130,19 +136,29 @@
       .sort(spaceSorts[spaceSort]),
   );
   let shownSpaces = $derived(filteredSpaces.slice(0, spaceLimit));
+  let visibleSpaces = $derived(tracing || loadingSpaces ? [] : shownSpaces);
   let allSelected = $derived(shownSpaces.length > 0 && shownSpaces.every((s) => selectedSpaces.has(s.id)));
+  let stillSelected = $derived(
+    !bulk?.failed.length || !bulk.failed.every((id) => selectedSpaces.has(id))
+      ? ''
+      : ` ${bulk.failed.length === 1 ? "It's" : "They're"} still selected.`,
+  );
   let bulkSummary = $derived(
     !bulk || bulk.running
       ? ''
       : [
           bulk.deleted.length ? `Deleted ${plural(bulk.deleted.length, 'space')}.` : '',
           bulk.failed.length
-            ? `Couldn't delete ${bulk.failed.map((id) => `#${id}`).join(', ')}: ${bulk.reason} ${bulk.failed.length === 1 ? "It's" : "They're"} still selected.`
+            ? `Couldn't delete ${bulk.failed.map((id) => `#${id}`).join(', ')}: ${bulk.reason.replace(/([^.!?])$/, '$1.')}${stillSelected}`
             : '',
         ]
           .filter(Boolean)
           .join(' '),
   );
+  $effect.pre(() => {
+    selectedSpaces = keepShown(selectedSpaces, visibleSpaces);
+  });
+
   let spaceTypes = $derived([...new Set(spaces.map((space) => space.type).filter(Boolean))].sort());
 </script>
 
