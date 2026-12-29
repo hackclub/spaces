@@ -42,6 +42,7 @@ describe('signing in with Hack Club Auth', { skip: needsDatabase }, () => {
   describe('in production', () => {
     const environment = process.env.NODE_ENV;
     const person = { id: 'ident!prod', email: 'prod@example.com' };
+    const isCleared = (cookie) => Date.parse(cookie.match(/; Expires=([^;]+)/)?.[1]) <= Date.now();
 
     beforeEach(() => {
       process.env.NODE_ENV = 'production';
@@ -54,7 +55,7 @@ describe('signing in with Hack Club Auth', { skip: needsDatabase }, () => {
 
     test('its cookies can only be set by this exact site', async () => {
       const { started, cookies } = await hackClub.signIn(baseUrl, person);
-      const kept = [...started.headers.getSetCookie(), ...cookies].filter((cookie) => !cookie.includes('1970'));
+      const kept = [...started.headers.getSetCookie(), ...cookies].filter((cookie) => !isCleared(cookie));
       assert.deepEqual(
         kept.map((cookie) => cookie.split('=')[0]),
         ['__Host-oauth_state', '__Host-auth_token'],
