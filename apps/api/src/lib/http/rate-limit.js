@@ -1,4 +1,4 @@
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { postgresStore } from './rate-limit-store.js';
 import { TooManyRequests } from '../errors.js';
 
