@@ -27,12 +27,6 @@
             full: 'Delete a space to make a new one.',
           },
           {
-            label: 'Running at once',
-            used: limits.running,
-            max: limits.max_running,
-            full: 'Stop a running space to start another.',
-          },
-          {
             label: 'Storage',
             used: limits.storage_bytes,
             max: limits.max_storage_gb * GB,
@@ -47,7 +41,7 @@
 <section class="settings-section" aria-labelledby="limits-heading">
   <div class="section-intro">
     <h2 id="limits-heading">Limits</h2>
-    <p>How many spaces you can have, how many can run at the same time, and how much they can store.</p>
+    <p>How many spaces you can have, and how much they can store.</p>
   </div>
 
   <div class="settings-panel">

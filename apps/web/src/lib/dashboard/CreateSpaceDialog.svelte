@@ -171,7 +171,7 @@
       error = errorMessage(err, ERROR_MESSAGES.CREATE_FAILED);
       if (err.data?.reason === 'running_limit') {
         await loadSpaces();
-        runningConflict = spaces.filter((space) => space.running);
+        runningConflict = spaces.filter((space) => space.running && err.data.can_stop.includes(space.id));
       }
     } finally {
       loading = false;

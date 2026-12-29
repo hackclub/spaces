@@ -50,7 +50,7 @@ export const markHackatimePromptAnswered = (userId) =>
     .whereNull('hackatime_prompt_answered_at')
     .update({ hackatime_prompt_answered_at: new Date() });
 
-/** @returns {Promise<{ spaces: number, running: number, storage_bytes: number }>} */
+/** @returns {Promise<{ spaces: number, storage_bytes: number }>} */
 export const countUserSpaces = (userId) =>
   pg('spaces')
     .where('user_id', userId)
@@ -59,6 +59,5 @@ export const countUserSpaces = (userId) =>
         "count(*) filter (where not creating or reserved_at > now() - ? * interval '1 millisecond')::int as spaces",
         [RESERVATION_MS],
       ),
-      pg.raw('count(*) filter (where running)::int as running'),
       pg.raw('coalesce(sum(stored_bytes), 0)::float8 as storage_bytes'),
     );

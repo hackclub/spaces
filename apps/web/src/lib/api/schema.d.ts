@@ -6678,6 +6678,8 @@ export interface components {
             error: string;
             /** @description A machine-readable reason, for example invalid_input or needs_restart */
             code?: string;
+            /** @description With code running_limit: the ids of the spaces that make enough room when one of them stops */
+            can_stop?: number[];
             /** @description Also in the X-Request-Id header */
             requestId: string;
         };
@@ -6941,9 +6943,6 @@ export interface components {
             /** @description How many spaces the person has. */
             spaces: number;
             max_spaces: number;
-            /** @description How many of their spaces are running. */
-            running: number;
-            max_running: number;
             /** @description How much their spaces store, measured when a space stops and once a day. */
             storage_bytes: number;
             /** @description At or over this many GB, the person can't create spaces. Existing spaces keep working. */

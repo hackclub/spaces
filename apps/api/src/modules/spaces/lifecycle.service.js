@@ -57,6 +57,7 @@ import {
 import { lockedError, requireSpaceId, findOwnedSpace } from './spaces.service.js';
 import { deleteSpaceRow, findSpaceById } from './spaces.repo.js';
 import { removeMachineAndDrive, removeUnfinishedSpace } from './unfinished-spaces.service.js';
+import { requireRunningRoom } from './running-limit.js';
 import { lockUserSpaces, isBusy, busyError, claimSpace, releaseSpace } from './transitions.js';
 import { logger } from '../../lib/logger.js';
 import { editorThemeFor } from '../users/editor-themes.js';
@@ -228,16 +229,6 @@ const createEditorSandbox = async (sandboxName, type, config, region) => {
   return createSandbox(sandboxName, options);
 };
 
-const runningLimitError = (maxRunning) =>
-  new Conflict(
-    maxRunning === 1
-      ? 'You can only have one space running at a time. Please stop your other space first.'
-      : maxRunning === 0
-        ? "You can't start spaces right now."
-        : `You can only have ${maxRunning} spaces running at a time. Please stop one first.`,
-    maxRunning > 0 ? { code: 'running_limit', data: { reason: 'running_limit' } } : undefined,
-  );
-
 const spaceLimitError = (maxSpaces) =>
   new Forbidden(
     maxSpaces === 0
@@ -246,13 +237,13 @@ const spaceLimitError = (maxSpaces) =>
     { code: 'space_limit' },
   );
 
-const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) =>
+const reserveSpaceSlot = (user, { spaceId = null, type = null, placeholder = null }) =>
   pg.transaction(async (trx) => {
     await lockUserSpaces(trx, user.id);
 
     const spaces = await trx('spaces')
       .where('user_id', user.id)
-      .select('id', 'running', 'reserved_at', 'creating', 'transition');
+      .select('id', 'type', 'running', 'reserved_at', 'creating', 'transition');
     const active = spaces.filter((space) => space.id !== spaceId && (space.running || isBusy(space)));
 
     if (placeholder) {
@@ -263,10 +254,7 @@ const reserveSpaceSlot = (user, { spaceId = null, placeholder = null }) =>
       await requireStorageRoom(trx, user);
     }
 
-    const maxRunning = user.max_running;
-    if (active.length >= maxRunning) {
-      throw runningLimitError(maxRunning);
-    }
+    requireRunningRoom({ active, starting: placeholder ?? { type }, maxRunning: user.max_running });
 
     let reservedId = spaceId;
     if (placeholder) {
@@ -558,7 +546,7 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
 
     await requireSpaceAccess(user);
 
-    await reserveSpaceSlot(user, { spaceId: space.id });
+    await reserveSpaceSlot(user, { spaceId: space.id, type: space.type });
     reserved = true;
     const startStartedAt = Date.now();
     measure = (ok) =>

@@ -20,10 +20,11 @@ export default withDesktopImage(
     summary: 'Slack with themes and plugins',
     versionLabel: 'Always up to date',
     about:
-      "Slick is an open-source mod that adds themes and plugins to Slack. This space opens Slack with Slick in a browser that only goes to Slack and its sign-in pages. You'll sign in with your own Slack account.",
+      "Slick is an open-source mod that adds themes and plugins to Slack. This space opens Slack with Slick in a browser that only goes to Slack and its sign-in pages. You'll sign in with your own Slack account. One running Slick space doesn't count towards how many spaces you can run at once.",
     description: 'Slack with Slick',
     vcpus: 4,
     browserLogin: true,
+    oneRunsFree: true,
     versions: [
       {
         name: 'Slick',

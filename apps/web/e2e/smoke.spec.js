@@ -49,7 +49,7 @@ const fakeApi = async (page, { signedIn }) => {
     if (path === '/users/limits') {
       return json(200, {
         success: true,
-        data: { spaces: 1, max_spaces: 10, running: 0, max_running: 1, storage_bytes: 0, max_storage_gb: 30 },
+        data: { spaces: 1, max_spaces: 10, storage_bytes: 0, max_storage_gb: 30 },
       });
     }
     return json(200, { success: true, data: {} });

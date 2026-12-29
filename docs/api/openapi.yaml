@@ -3990,6 +3990,10 @@ components:
         message: { type: string, description: Safe to show to people }
         error: { type: string, description: Same as message }
         code: { type: string, description: 'A machine-readable reason, for example invalid_input or needs_restart' }
+        can_stop:
+          type: array
+          items: { type: integer }
+          description: 'With code running_limit: the ids of the spaces that make enough room when one of them stops'
         requestId: { type: string, description: 'Also in the X-Request-Id header' }
     Username:
       type: string
@@ -4571,8 +4575,6 @@ components:
       required:
         - spaces
         - max_spaces
-        - running
-        - max_running
         - storage_bytes
         - max_storage_gb
       properties:
@@ -4580,11 +4582,6 @@ components:
           type: integer
           description: How many spaces the person has.
         max_spaces:
-          type: integer
-        running:
-          type: integer
-          description: How many of their spaces are running.
-        max_running:
           type: integer
         storage_bytes:
           type: integer
