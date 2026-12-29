@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import * as environment from '../support/environment.js';
+import { finished } from '../support/commands.js';
+import { neverAnswers, speedUpLimits } from '../support/limits.js';
 
 const { needsDatabase } = environment;
 
@@ -57,6 +59,35 @@ describe('template rebuilds', { skip: needsDatabase }, () => {
     assert.ok(!built.has('intellij'));
     const ready = await templates.readyTemplateRegions(catalog.spaceConfigs);
     assert.deepEqual(ready.get('intellij'), [...regions.OFFERED_REGION_IDS]);
+  });
+
+  test('a build that gets no answer keeps the old template and says so', async (t) => {
+    speedUpLimits(t);
+    const { Sandbox, Snapshot } = await import('@vercel/sandbox');
+    t.mock.method(Sandbox, 'create', async () => ({
+      runCommand: async () => finished({ stdout: '{}' }),
+      snapshot: neverAnswers,
+      delete: async () => {},
+    }));
+    const removed = t.mock.method(Snapshot, 'get', async () => assert.fail('the old template was removed'));
+    const old = {
+      type: 'kicad',
+      region: 'fra1',
+      source: templates.templateSource(catalog.spaceConfigs.kicad),
+      snapshot_id: 'snap_old',
+      built_at: new Date(),
+    };
+    await api.pg('space_type_templates').insert(old);
+
+    const { status, body } = await request('GET', '/cron/templates/build?type=kicad&region=fra1', {
+      headers: { authorization: 'Bearer test-cron-secret' },
+    });
+
+    assert.equal(status, 503);
+    assert.match(body.message, /kicad template in fra1 was not rebuilt/);
+    assert.equal((await templates.findTemplate('kicad', catalog.spaceConfigs.kicad, 'fra1')).snapshot_id, 'snap_old');
+    assert.equal(removed.mock.callCount(), 0);
+    await api.pg('space_type_templates').del();
   });
 
   test('the single-build endpoint needs the cron secret and a desktop type in a known region', async () => {

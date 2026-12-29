@@ -1,5 +1,6 @@
 import pg from '../../lib/db.js';
 import { buildTemplateSnapshot, deleteSnapshot } from '../../integrations/vercel-sandbox.js';
+import { TEMPLATE_CALL_LIMIT_MS } from '../../lib/run-limits.js';
 import { logger } from '../../lib/logger.js';
 import { logAdminAction } from '../admin/admin-log.repo.js';
 import { config as appConfig } from '../../lib/config.js';
@@ -175,8 +176,6 @@ const removeUnusedTemplates = async (configs, templates) => {
   }
 };
 
-const BUILD_CALL_TIMEOUT_MS = 10 * 60 * 1000;
-
 const ownOrigin = () =>
   process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
@@ -193,7 +192,7 @@ export const buildInOwnCall = async (type, region, { origin, secret, fetchImpl =
   url.searchParams.set('region', region);
   const response = await fetchImpl(url, {
     headers: { Authorization: `Bearer ${secret}` },
-    signal: AbortSignal.timeout(BUILD_CALL_TIMEOUT_MS),
+    signal: AbortSignal.timeout(TEMPLATE_CALL_LIMIT_MS),
   });
   const body = await response.json().catch(() => null);
   if (!response.ok || !body?.success) {

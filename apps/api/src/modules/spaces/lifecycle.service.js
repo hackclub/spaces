@@ -34,6 +34,7 @@ import {
   usageBeforeRemoval,
   usageOf,
   startLoveApp,
+  STOP_LIMIT_MS,
   cloneGodotProject,
   ensureHackatime,
   hackatimeMachineFor,
@@ -299,7 +300,7 @@ const watchBoot = (action, spaceId) => {
   };
 };
 
-const lifecycleStep = async (failure, task) => {
+const lifecycleStep = async ({ failure, tookTooLong: message }, task) => {
   try {
     return await task();
   } catch (err) {
@@ -307,6 +308,9 @@ const lifecycleStep = async (failure, task) => {
 
     if (err instanceof HttpError) {
       throw err;
+    }
+    if (gotNoAnswer(err)) {
+      throw new ServiceUnavailable(message, { cause: err });
     }
 
     throw new Error(failure, { cause: err });
@@ -658,8 +662,25 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
   }
 };
 
+const STOPPING = {
+  failure: 'Failed to stop space',
+  tookTooLong: 'This space is taking too long to stop. It may still be stopping, so try again in a minute.',
+};
+
+const DELETING = {
+  failure: 'Failed to delete space',
+  tookTooLong: "This space is taking too long to delete, so it's still here. Try again in a minute.",
+};
+
+const switchOffMachine = async (space) => {
+  const sandbox = await findSandbox(space.sandbox_name);
+  if (!sandbox) return null;
+  if (sandbox.status === 'stopped') return { bytes: null, usage: usageOf(sandbox) };
+  return stopAndMeasure(sandbox, space, { limitMs: STOP_LIMIT_MS });
+};
+
 const shutDownSpace = (findSpace, reason) =>
-  lifecycleStep('Failed to stop space', async () => {
+  lifecycleStep(STOPPING, async () => {
     const found = await findSpace();
 
     if (!found) {
@@ -670,8 +691,7 @@ const shutDownSpace = (findSpace, reason) =>
     let usage;
 
     try {
-      const sandbox = await findSandbox(space.sandbox_name);
-      const measured = sandbox ? await stopAndMeasure(sandbox, space) : null;
+      const measured = await switchOffMachine(space);
       usage = measured?.usage;
 
       await pg('spaces')
@@ -713,7 +733,7 @@ const removeSpace = async (found) => {
     const sandbox = await findSandbox(space.sandbox_name);
     const usage = sandbox && space.running ? await usageBeforeRemoval(sandbox) : null;
     if (sandbox) {
-      await sandbox.delete({ deleteOrphanSnapshots: true });
+      await deleteSandbox(sandbox, { deleteOrphanSnapshots: true });
     }
     await deleteDesktopDrive(space.drive_name);
 
@@ -734,7 +754,7 @@ const removeSpace = async (found) => {
 export const deleteSpace = async (actor, spaceId) => {
   requireSpaceId(spaceId);
 
-  return lifecycleStep('Failed to delete space', async () => {
+  return lifecycleStep(DELETING, async () => {
     const space = await findOwnedSpace(actor, spaceId);
 
     if (!space) {
@@ -752,7 +772,7 @@ export const deleteSpace = async (actor, spaceId) => {
 export const adminDeleteSpace = async (spaceId) => {
   requireSpaceId(spaceId);
 
-  return lifecycleStep('Failed to delete space', async () => {
+  return lifecycleStep(DELETING, async () => {
     const space = await findSpaceById(spaceId);
 
     if (!space) {

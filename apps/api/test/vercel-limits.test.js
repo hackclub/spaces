@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Sandbox } from '@vercel/sandbox';
+import { Sandbox, Snapshot } from '@vercel/sandbox';
 import {
+  buildTemplateSnapshot,
   createSandbox,
+  deleteSandbox,
+  deleteSnapshot,
   findSandbox,
   listRunningSandboxes,
   runInSpace,
@@ -130,6 +133,8 @@ test('an answer that stops halfway counts as no answer', async (t) => {
   await assert.rejects(findSandbox('space-a'), noAnswer);
   await assert.rejects(createSandbox('space-a', { region: 'fra1' }), noAnswer);
   await assert.rejects(runInSpace({ runCommand: stopsHalfway }, 'true', { timeoutMs: 300000 }), noAnswer);
+  await assert.rejects(deleteSandbox({ delete: stopsHalfway }), noAnswer);
+  await assert.rejects(stopAndMeasure({ stop: stopsHalfway }, {}, { limitMs: STOP_LIMIT_MS }), noAnswer);
 });
 
 test('nothing asked inside a deadline outlives it', async (t) => {
@@ -145,4 +150,68 @@ test('nothing asked inside a deadline outlives it', async (t) => {
   );
   await assert.rejects(later, { name: 'TimeoutError' });
   assert.ok(get.mock.calls.every((call) => call.arguments[0].signal.aborted));
+});
+
+const templateMachine = (t, fields = {}) => {
+  const machine = {
+    runCommand: async () => finished({ stdout: '{}' }),
+    snapshot: async () => ({ snapshotId: 'snap_new', sizeBytes: 5 }),
+    delete: t.mock.fn(async () => {}),
+    ...fields,
+  };
+  const create = t.mock.method(Sandbox, 'create', async () => machine);
+  return { machine, create };
+};
+
+const buildKicad = () => buildTemplateSnapshot('kicad', { image: 'kicad:1', build: null, vcpus: 4 }, 'fra1');
+const NOT_REBUILT = { status: 503, message: /took too long, so the kicad template in fra1 was not rebuilt/ };
+
+test('a template build that goes well removes its machine and gives the saved copy', async (t) => {
+  const { machine } = templateMachine(t);
+  assert.deepEqual(await buildKicad(), { snapshotId: 'snap_new', sizeBytes: 5, version: null });
+  assert.equal(machine.delete.mock.callCount(), 1);
+});
+
+test('a template machine that gets no answer is asked for once more', async (t) => {
+  speedUpLimits(t);
+  const { machine } = templateMachine(t);
+  t.mock.method(Sandbox, 'get', async () => {
+    throw Object.assign(new Error('Not found'), { response: { status: 404 } });
+  });
+  let tries = 0;
+  t.mock.method(Sandbox, 'create', (options) => (++tries === 1 ? neverAnswers(options) : Promise.resolve(machine)));
+  assert.equal((await buildKicad()).snapshotId, 'snap_new');
+  assert.equal(tries, 2);
+});
+
+for (const [step, fields] of [
+  ['command', { runCommand: neverAnswers }],
+  ['saved copy', { snapshot: neverAnswers }],
+  ['half a saved copy', { snapshot: stopsHalfway }],
+]) {
+  test(`a template build whose ${step} never comes is given up on and its machine removed`, async (t) => {
+    const limits = speedUpLimits(t);
+    const { machine } = templateMachine(t, fields);
+    await assert.rejects(buildKicad(), NOT_REBUILT);
+    assert.equal(machine.delete.mock.callCount(), 1);
+    assert.ok(limits.includes(270000));
+  });
+}
+
+test('a template build and its clean-up end before the function does, even when nothing answers', async (t) => {
+  const limits = speedUpLimits(t);
+  templateMachine(t, { snapshot: neverAnswers, delete: neverAnswers });
+  const startedAt = Date.now();
+  await assert.rejects(buildKicad(), NOT_REBUILT);
+  assert.ok(Date.now() - startedAt < 300000 / 200 + 500);
+  assert.ok(limits.includes(15000));
+});
+
+test('removing an old template copy does not wait forever', async (t) => {
+  const limits = speedUpLimits(t);
+  const get = t.mock.method(Snapshot, 'get', neverAnswers);
+  await assert.rejects(deleteSnapshot('snap_old'), { name: 'TimeoutError' });
+  get.mock.mockImplementation(async () => ({ delete: neverAnswers }));
+  await assert.rejects(deleteSnapshot('snap_old'), { name: 'TimeoutError' });
+  assert.deepEqual(limits, [15000, 15000]);
 });

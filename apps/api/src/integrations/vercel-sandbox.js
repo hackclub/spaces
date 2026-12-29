@@ -5,11 +5,18 @@ import { fileURLToPath } from 'url';
 import { Sandbox, Snapshot } from '@vercel/sandbox';
 import { Drive } from '@vercel/drives';
 import { createSpaceTicket } from '../lib/space-tickets.js';
-import { BadRequest } from '../lib/errors.js';
+import { BadRequest, ServiceUnavailable } from '../lib/errors.js';
 import { config } from '../lib/config.js';
 import { logger } from '../lib/logger.js';
-import { answerWithin, gotNoAnswer, limitedTo, withinLimit } from '../lib/deadline.js';
-import { ACTIVITY_FILE, IDLE_LIMIT_MS, MAX_RUN_MS, MOVE_LIMIT_MS, SESSION_TIMEOUT_MS } from '../lib/run-limits.js';
+import { answerWithin, gotNoAnswer, limitedTo, runWithin, withinLimit } from '../lib/deadline.js';
+import {
+  ACTIVITY_FILE,
+  IDLE_LIMIT_MS,
+  MAX_RUN_MS,
+  MOVE_LIMIT_MS,
+  SESSION_TIMEOUT_MS,
+  TEMPLATE_BUILD_LIMIT_MS,
+} from '../lib/run-limits.js';
 import { CODE_SERVER, TERMINAL_WAKATIME, WAKATIME_CLI } from './sandbox-tools.js';
 
 export const CODE_SERVER_PORT = 8080;
@@ -312,9 +319,13 @@ export const findSandbox = async (name) => (name ? lookUp(name, { triesLeft: 1 }
 
 export const wakeSandbox = (name) => lookUp(name, { triesLeft: 1, wake: true });
 
-export const deleteSandbox = async (sandbox, options = {}) => {
+/**
+ * @param {any} sandbox
+ * @param {{ deleteOrphanSnapshots?: boolean, limitMs?: number }} [options]
+ */
+export const deleteSandbox = async (sandbox, { limitMs = REMOVE_LIMIT_MS, ...options } = {}) => {
   try {
-    await sandbox.delete({ ...options, signal: limitedTo(REMOVE_LIMIT_MS) });
+    await answerWithin(limitedTo(limitMs), (signal) => sandbox.delete({ ...options, signal }));
   } catch (err) {
     if (!notFound(err)) throw err;
   }
@@ -1088,35 +1099,53 @@ const imageVersion = async (sandbox, image) => {
   }
 };
 
+const TEMPLATE_CLEAN_UP_LIMIT_MS = 15 * 1000;
+
 export const buildTemplateSnapshot = async (type, { image, build, vcpus }, region) => {
-  const sandbox = await Sandbox.create({
-    ...credentials(),
-    name: `spaces-template-${type}-${region}-${Date.now()}`,
-    image: SANDBOX_IMAGE,
-    region,
-    timeout: 30 * MINUTE,
-    resources: { vcpus: vcpus ?? GUI_VCPUS },
-    persistent: false,
-    tags: { app: 'spaces-template' },
-  });
+  let sandbox = null;
 
   try {
-    const runImage = await setupGuiApp(sandbox, { image, build });
-    const version = await imageVersion(sandbox, runImage);
-    await run(sandbox, STOP_DOCKER, { sudo: true, timeoutMs: 2 * MINUTE });
-    const snapshot = await sandbox.snapshot({ expiration: 0 });
-    return { snapshotId: snapshot.snapshotId, sizeBytes: snapshot.sizeBytes, version };
-  } finally {
-    await sandbox.delete().catch((err) => {
-      logger.error(`Failed to clean up template sandbox for ${type}`, { err });
+    return await runWithin(TEMPLATE_BUILD_LIMIT_MS, async () => {
+      sandbox = await createMachine({
+        name: `spaces-template-${type}-${region}-${Date.now()}`,
+        image: SANDBOX_IMAGE,
+        region,
+        timeout: 30 * MINUTE,
+        resources: { vcpus: vcpus ?? GUI_VCPUS },
+        persistent: false,
+        tags: { app: 'spaces-template' },
+      });
+      const runImage = await setupGuiApp(sandbox, { image, build });
+      const version = await imageVersion(sandbox, runImage);
+      await run(sandbox, STOP_DOCKER, { sudo: true, timeoutMs: 2 * MINUTE });
+      const snapshot = await answerWithin(limitedTo(TEMPLATE_BUILD_LIMIT_MS), (signal) =>
+        sandbox.snapshot({ expiration: 0, signal }),
+      );
+      return { snapshotId: snapshot.snapshotId, sizeBytes: snapshot.sizeBytes, version };
     });
+  } catch (err) {
+    if (!gotNoAnswer(err)) throw err;
+    throw new ServiceUnavailable(
+      `Vercel took too long, so the ${type} template in ${region} was not rebuilt. Try again in a few minutes.`,
+      { cause: err },
+    );
+  } finally {
+    if (sandbox) {
+      await deleteSandbox(sandbox, { limitMs: TEMPLATE_CLEAN_UP_LIMIT_MS }).catch((err) => {
+        logger.error(`Failed to clean up template sandbox for ${type}`, { err });
+      });
+    }
   }
 };
 
+const SNAPSHOT_REMOVE_LIMIT_MS = 15 * 1000;
+
 export const deleteSnapshot = async (snapshotId) => {
   try {
-    const snapshot = await Snapshot.get({ ...credentials(), snapshotId });
-    await snapshot.delete();
+    await answerWithin(limitedTo(SNAPSHOT_REMOVE_LIMIT_MS), async (signal) => {
+      const snapshot = await Snapshot.get({ ...credentials(), snapshotId, signal });
+      await snapshot.delete({ signal });
+    });
   } catch (err) {
     if (err?.response?.status !== 404) {
       throw err;
@@ -1222,7 +1251,9 @@ export const usageOf = (machine) => ({
  */
 export const stopAndMeasure = async (sandbox, space, { limitMs } = {}) => {
   const used = space.drive_name && sandbox.status === 'running' ? await driveBytesUsed(sandbox) : null;
-  const stopped = await sandbox.stop(limitMs ? { signal: AbortSignal.timeout(limitMs) } : undefined);
+  const stopped = limitMs
+    ? await answerWithin(limitedTo(limitMs), (signal) => sandbox.stop({ signal }))
+    : await sandbox.stop();
   return { bytes: space.drive_name ? used : (stopped?.snapshot?.sizeBytes ?? null), usage: usageOf(stopped) };
 };
 
@@ -1242,9 +1273,10 @@ export const usageBeforeRemoval = async (sandbox) => {
 export const deleteDesktopDrive = async (driveName) => {
   if (!driveName) return;
   try {
-    const signal = limitedTo(DRIVE_LIMIT_MS);
-    const drive = await Drive.get({ ...credentials(), name: driveName, signal });
-    await drive.delete({ signal });
+    await answerWithin(limitedTo(DRIVE_LIMIT_MS), async (signal) => {
+      const drive = await Drive.get({ ...credentials(), name: driveName, signal });
+      await drive.delete({ signal });
+    });
   } catch (err) {
     if (!notFound(err)) throw err;
   }

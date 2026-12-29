@@ -13,3 +13,5 @@ export const ACTIVITY_FILE = '/tmp/spaces-activity.json';
 export const MOVE_LIMIT_MS = 2 * MINUTE;
 export const BOOT_LIMIT_MS = 220 * 1000;
 export const CLEAN_UP_LIMIT_MS = 45 * 1000;
+export const TEMPLATE_BUILD_LIMIT_MS = 270 * 1000;
+export const TEMPLATE_CALL_LIMIT_MS = TEMPLATE_BUILD_LIMIT_MS + 20 * 1000;
