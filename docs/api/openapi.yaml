@@ -5417,7 +5417,7 @@ components:
           description: Create and start times per space type and region; the percentiles cover successful runs only
           items:
             type: object
-            required: [kind, type, region, count, failures, p50_ms, p95_ms]
+            required: [kind, type, region, count, failures, p50_ms, p95_ms, steps]
             properties:
               kind:
                 enum: [create, start]
@@ -5433,6 +5433,20 @@ components:
                 type: [integer, 'null']
               p95_ms:
                 type: [integer, 'null']
+              steps:
+                type: array
+                description: How long each step took in successful runs, slowest first. Steps can overlap or be part of another step, so they don't add up to the total
+                items:
+                  type: object
+                  required: [step, count, p50_ms]
+                  properties:
+                    step:
+                      type: string
+                    count:
+                      type: integer
+                      description: Runs that had this step
+                    p50_ms:
+                      type: integer
     AdminSandboxStats:
       type: object
       required:

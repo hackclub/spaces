@@ -6,6 +6,7 @@ import { createSpaceTicket } from '../lib/space-tickets.js';
 import { BadRequest, ServiceUnavailable } from '../lib/errors.js';
 import { config } from '../lib/config.js';
 import { logger } from '../lib/logger.js';
+import { timeCommand, timeStep } from '../lib/step-times.js';
 import { answerWithin, gotNoAnswer, limitedTo, runWithin, withinLimit } from '../lib/deadline.js';
 import {
   ACTIVITY_FILE,
@@ -227,8 +228,10 @@ const collectOutput = async (logs, output, keep) => {
 };
 
 const startCommand = (sandbox, command, signal = undefined) =>
-  answerWithin(limitedTo(COMMAND_START_LIMIT_MS, signal), (limit) =>
-    sandbox.runCommand({ ...command, detached: true, signal: limit }),
+  timeCommand(() =>
+    answerWithin(limitedTo(COMMAND_START_LIMIT_MS, signal), (limit) =>
+      sandbox.runCommand({ ...command, detached: true, signal: limit }),
+    ),
   );
 
 const never = () => new Promise(() => {});
@@ -348,14 +351,12 @@ const SCRIPT_OUTPUT_KEPT = 64 * 1024;
 /**
  * @param {any} sandbox
  * @param {string} script
- * @param {{ env?: Record<string, string>, sudo?: boolean, timeoutMs?: number, login?: boolean, signal?: AbortSignal }} [options]
+ * @param {{ step?: string, env?: Record<string, string>, sudo?: boolean, timeoutMs?: number, login?: boolean, signal?: AbortSignal }} [options]
  */
-const run = async (sandbox, script, { env, sudo = false, timeoutMs = 5 * MINUTE, login = true, signal } = {}) => {
-  const { exitCode, stdout, both, stopped } = await runBounded(
-    sandbox,
-    { cmd: 'bash', args: [login ? '-lc' : '-c', script], env, sudo },
-    { timeoutMs, keep: SCRIPT_OUTPUT_KEPT, signal },
-  );
+const run = async (sandbox, script, { step, env, sudo = false, timeoutMs = 5 * MINUTE, login = true, signal } = {}) => {
+  const command = { cmd: 'bash', args: [login ? '-lc' : '-c', script], env, sudo };
+  const execute = () => runBounded(sandbox, command, { timeoutMs, keep: SCRIPT_OUTPUT_KEPT, signal });
+  const { exitCode, stdout, both, stopped } = await (step ? timeStep(step, execute) : execute());
 
   if (exitCode !== 0) {
     const output = stopped ? `${both}\n${stopped}` : both;
@@ -422,7 +423,10 @@ const sanitizeHackatimeKey = (apiKey) => (apiKey || '').replace(/[^a-zA-Z0-9\-_]
 
 const installExtension = async (sandbox, extension) => {
   try {
-    await run(sandbox, 'code-server --install-extension "$EXTENSION" --force', { env: { EXTENSION: extension } });
+    await run(sandbox, 'code-server --install-extension "$EXTENSION" --force', {
+      step: 'install extension',
+      env: { EXTENSION: extension },
+    });
   } catch (err) {
     logger.error(`Failed to install extension ${extension}`, { err });
   }
@@ -444,6 +448,7 @@ export const ensureHackatime = async (sandbox, apiKey, machine = '') => {
         `FILE="$HOME/.wakatime.cfg"; [ -f "$FILE" ] || printf "[settings]\\napi_url = %s\\n" "$URL" > "$FILE"; ${SET_HACKATIME_KEY}; ${TAG_HACKATIME_HOSTNAME}; chmod 600 "$FILE"`,
       ].join('\n'),
       {
+        step: 'set up Hackatime',
         env: {
           TERMINAL_WAKATIME_VERSION: TERMINAL_WAKATIME.version,
           TERMINAL_WAKATIME_SHA256: TERMINAL_WAKATIME.sha256,
@@ -472,6 +477,7 @@ const INSTALL_TERMINAL_WAKATIME = fs.readFileSync(
 
 const installCodeServer = (sandbox) =>
   run(sandbox, INSTALL_CODE_SERVER, {
+    step: 'install editor',
     sudo: true,
     env: { CODE_SERVER_VERSION: CODE_SERVER.version, CODE_SERVER_SHA256: CODE_SERVER.sha256 },
   });
@@ -482,7 +488,10 @@ const createWorkspace = (sandbox, workspacePath) =>
   run(
     sandbox,
     'mkdir -p "$WORKSPACE" || exit 1; [ -e "$WORKSPACE/$FILE" ] || printf "%s" "$CONTENT" > "$WORKSPACE/$FILE" || echo "couldn\'t write $FILE" >&2',
-    { env: { WORKSPACE: workspacePath, FILE: 'README.md', CONTENT: fs.readFileSync(WELCOME_FILE, 'utf8') } },
+    {
+      step: 'create folder',
+      env: { WORKSPACE: workspacePath, FILE: 'README.md', CONTENT: fs.readFileSync(WELCOME_FILE, 'utf8') },
+    },
   );
 
 const cloneAttempt = (sandbox, { repoUrl, workspacePath, token = null, sudo = false }) =>
@@ -533,7 +542,7 @@ export const setupCodeServer = async (
   await Promise.all([
     installCodeServer(sandbox).then(() => tracked && installExtension(sandbox, 'wakatime.vscode-wakatime')),
     repoUrl
-      ? cloneRepo(sandbox, { repoUrl, workspacePath, token: cloneToken })
+      ? timeStep('copy repo', () => cloneRepo(sandbox, { repoUrl, workspacePath, token: cloneToken }))
       : createWorkspace(sandbox, workspacePath),
     tracked && ensureHackatime(sandbox, hackatimeApiKey, hackatimeMachine),
   ]);
@@ -730,7 +739,7 @@ export const startCodeServer = async (sandbox, { password, workspacePath }) => {
       `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${CODE_SERVER_INTERNAL_PORT}/healthz && break; [ "$i" = 120 ] && exit 1; sleep 0.5; done`,
       ...spaceLoginChecks(CODE_SERVER_PORT),
     ].join('; '),
-    { env: { SPACE_TICKET: createSpaceTicket(password) }, timeoutMs: 2 * MINUTE },
+    { step: 'wait for app', env: { SPACE_TICKET: createSpaceTicket(password) }, timeoutMs: 2 * MINUTE },
   );
 
   return sandbox.domain(CODE_SERVER_PORT);
@@ -1031,7 +1040,9 @@ const installedApp = (sandbox, dir) =>
 
 const installDesktopApp = async (sandbox) => {
   try {
-    await installRuntime(sandbox, { dir: DESKTOP_APP_DIR, sources: DESKTOP_APP_SOURCES });
+    await timeStep('install space login', () =>
+      installRuntime(sandbox, { dir: DESKTOP_APP_DIR, sources: DESKTOP_APP_SOURCES }),
+    );
   } catch (err) {
     if (!(await installedApp(sandbox, DESKTOP_APP_DIR))) throw err;
     logger.error('Failed to update the desktop login, using the installed one', { err });
@@ -1054,7 +1065,7 @@ const installLoveApp = async (sandbox) => {
 };
 
 export const startLoveApp = async (sandbox, { password, dataPath, firstProjectName, alongside = null }) => {
-  await Promise.all([installLoveApp(sandbox), alongside]);
+  await Promise.all([timeStep('install LÖVE editor', () => installLoveApp(sandbox)), alongside]);
 
   await launchNodeServer(sandbox, `${LOVE_APP_DIR}/app/server.mjs`, {
     prepare: ['mkdir -p "$DATA_DIR" || exit 1'],
@@ -1072,6 +1083,7 @@ export const startLoveApp = async (sandbox, { password, dataPath, firstProjectNa
   });
 
   await run(sandbox, spaceLoginChecks(CODE_SERVER_PORT).join('; '), {
+    step: 'wait for app',
     env: { SPACE_TICKET: createSpaceTicket(password) },
     timeoutMs: 2 * MINUTE,
   });
@@ -1436,6 +1448,7 @@ export const startImageDesktop = async (
       ...spaceLoginChecks(GUI_PORT),
     ].join('\n'),
     {
+      step: 'wait for app',
       env: { ...env, SPACE_PASSWORD: password, SPACE_TICKET: createSpaceTicket(password), CONFIG: GUI_CONFIG_PATH },
       timeoutMs: 4 * MINUTE,
       login: false,
@@ -1450,7 +1463,7 @@ export const startGuiApp = async (
   { image, password, build, env: typeEnv = {}, resetFiles = [], unpackZips = false, alongside = null },
 ) => {
   const [picked] = await Promise.all([
-    pickGuiImage(sandbox, { image, build }),
+    timeStep('pick desktop image', () => pickGuiImage(sandbox, { image, build })),
     installDesktopApp(sandbox).then(() =>
       launchSpaceLogin(sandbox, {
         port: GUI_PORT,
@@ -1483,6 +1496,7 @@ export const startGuiApp = async (
         ...spaceLoginChecks(GUI_PORT),
       ].join('; '),
       {
+        step: 'wait for app',
         sudo: true,
         env: {
           ...env,

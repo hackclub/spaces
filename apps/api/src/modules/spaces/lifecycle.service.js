@@ -10,6 +10,7 @@ import { config as appConfig } from '../../lib/config.js';
 import { BOOT_LIMIT_MS, CLEAN_UP_LIMIT_MS, MOVE_LIMIT_MS } from '../../lib/run-limits.js';
 import { gotNoAnswer, runWithin, withinLimit } from '../../lib/deadline.js';
 import { watchSteps } from '../../lib/slow-steps.js';
+import { stepsInMs, timeStep } from '../../lib/step-times.js';
 import {
   GUI_PORT,
   GUI_VCPUS,
@@ -297,7 +298,15 @@ const watchBoot = (action, spaceId) => {
   return {
     run: (step, task) => steps.run(step, task, { slowMs: SLOW_BOOT_STEP_MS }),
     failedStep: () => steps.failed,
+    times: () => stepsInMs(steps.times),
   };
+};
+
+const measureBoot = async ({ kind, space, country, startedAt, ok, steps }) => {
+  const totalMs = Date.now() - startedAt;
+  const { id: spaceId, type, region } = space;
+  logger.info('Space timing', { action: kind, spaceId, type, region, ok, totalMs, steps });
+  await recordMeasurement({ kind, type, region, country, valueMs: totalMs, ok, steps });
 };
 
 const lifecycleStep = async ({ failure, tookTooLong: message }, task) => {
@@ -382,9 +391,16 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
   });
 
   const createStartedAt = Date.now();
-  const measure = (ok) =>
-    recordMeasurement({ kind: 'create', type: typeLower, region, country, valueMs: Date.now() - createStartedAt, ok });
   const steps = watchBoot('create', reservedId);
+  const measure = (ok) =>
+    measureBoot({
+      kind: 'create',
+      space: { id: reservedId, type: typeLower, region },
+      country,
+      startedAt: createStartedAt,
+      ok,
+      steps: steps.times(),
+    });
   const hackatimeKey = currentHackatimeKey(user);
   const cloneLogin = githubRepo ? currentGithubLogin(user) : Promise.resolve(null);
   hackatimeKey.catch(() => {});
@@ -421,7 +437,9 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
           secret,
           {
             alongside: Promise.all([
-              setUpSpaceHackatime(sandbox, user, { id: reservedId, type: typeLower }),
+              timeStep('set up Hackatime', () =>
+                setUpSpaceHackatime(sandbox, user, { id: reservedId, type: typeLower }),
+              ),
               isGui && githubRepo
                 ? cloneLogin.then((login) =>
                     cloneGodotProject(sandbox, {
@@ -438,7 +456,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
       await steps.run('sign in', () =>
         Promise.all([
           isEditor && setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
-          syncSpaceGithub(sandbox, { id: reservedId, type: typeLower }, user),
+          timeStep('sign in to GitHub', () => syncSpaceGithub(sandbox, { id: reservedId, type: typeLower }, user)),
         ]),
       );
       return url;
@@ -553,22 +571,16 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
     await reserveSpaceSlot(user, { spaceId: space.id, type: space.type });
     reserved = true;
     const startStartedAt = Date.now();
+    const boot = watchBoot('start', space.id);
+    steps = boot;
     measure = (ok) =>
-      recordMeasurement({
-        kind: 'start',
-        type: space.type,
-        region: space.region,
-        country,
-        valueMs: Date.now() - startStartedAt,
-        ok,
-      });
+      measureBoot({ kind: 'start', space, country, startedAt: startStartedAt, ok, steps: boot.times() });
 
     const hackatimeKey = currentHackatimeKey(user);
     hackatimeKey.catch(() => {});
     const config = configFor(space.type);
     const secret = newSpaceSecret();
     const isEditor = config?.kind === 'editor';
-    steps = watchBoot('start', space.id);
 
     const { sandbox, access_url } = await runWithin(BOOT_LIMIT_MS, async () => {
       const moved =
@@ -596,7 +608,9 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
       user.hackatime_api_key = await hackatimeKey;
 
       const url = await steps.run('start app', () =>
-        startSpaceApp(machine, space, secret, { alongside: setUpSpaceHackatime(machine, user, space) }),
+        startSpaceApp(machine, space, secret, {
+          alongside: timeStep('set up Hackatime', () => setUpSpaceHackatime(machine, user, space)),
+        }),
       );
 
       await steps.run('sign in', () =>
@@ -604,7 +618,7 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
           isEditor &&
             user.hackatime_api_key &&
             ensureHackatime(machine, user.hackatime_api_key, hackatimeMachineFor(space.id)),
-          syncSpaceGithub(machine, space, user),
+          timeStep('sign in to GitHub', () => syncSpaceGithub(machine, space, user)),
           isEditor && setUpEditor(machine, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
         ]),
       );

@@ -27,9 +27,30 @@ describe('ping and start time measurements', { skip: needsDatabase }, () => {
       await recordMeasurement({ kind: 'ping', type: 'kicad', region: 'arn1', country: 'GB', valueMs });
     }
     await recordMeasurement({ kind: 'ping', type: 'kicad', region: 'iad1', country: null, valueMs: 90 });
-    await recordMeasurement({ kind: 'start', type: 'kicad', region: 'arn1', valueMs: 8000, ok: true });
-    await recordMeasurement({ kind: 'start', type: 'kicad', region: 'arn1', valueMs: 12000, ok: true });
-    await recordMeasurement({ kind: 'start', type: 'kicad', region: 'arn1', valueMs: 300000, ok: false });
+    await recordMeasurement({
+      kind: 'start',
+      type: 'kicad',
+      region: 'arn1',
+      valueMs: 8000,
+      ok: true,
+      steps: { 'start machine': 2000, 'start app': 5000 },
+    });
+    await recordMeasurement({
+      kind: 'start',
+      type: 'kicad',
+      region: 'arn1',
+      valueMs: 12000,
+      ok: true,
+      steps: { 'start app': 9000 },
+    });
+    await recordMeasurement({
+      kind: 'start',
+      type: 'kicad',
+      region: 'arn1',
+      valueMs: 300000,
+      ok: false,
+      steps: { 'start app': 290000 },
+    });
     await recordMeasurement({ kind: 'create', type: 'code-server', region: 'bom1', valueMs: 20000, ok: true });
     await recordMeasurement({ kind: 'ping', type: 'kicad', region: 'arn1', valueMs: Number.NaN });
     await recordMeasurement({ kind: 'nap', type: 'kicad', region: 'arn1', valueMs: 5 });
@@ -51,7 +72,12 @@ describe('ping and start time measurements', { skip: needsDatabase }, () => {
       failures: 1,
       p50_ms: 10000,
       p95_ms: 11800,
+      steps: [
+        { step: 'start app', count: 2, p50_ms: 7000 },
+        { step: 'start machine', count: 1, p50_ms: 2000 },
+      ],
     });
+    assert.deepEqual(timings.find((row) => row.kind === 'create').steps, []);
     assert.equal(timings.length, 2);
   });
 

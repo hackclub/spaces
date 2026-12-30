@@ -1,3 +1,5 @@
+import { newStepTimes, recordTimesIn, timeStep } from './step-times.js';
+
 const SLOW_STEP_MS = 10 * 1000;
 
 /**
@@ -31,6 +33,7 @@ export const watchSteps = (log, details) => {
   const steps = {
     /** @type {string | null} */
     failed: null,
+    times: newStepTimes(),
     /**
      * @template T
      * @param {string} step
@@ -40,7 +43,9 @@ export const watchSteps = (log, details) => {
      */
     run: async (step, task, options = {}) => {
       try {
-        return await watchStep(log, step, task, { ...details, ...options });
+        return await recordTimesIn(steps.times, () =>
+          timeStep(step, () => watchStep(log, step, task, { ...details, ...options })),
+        );
       } catch (err) {
         steps.failed ??= step;
         throw err;

@@ -4,12 +4,15 @@ import { logger } from '../../lib/logger.js';
 export const MEASUREMENT_KINDS = ['ping', 'create', 'start'];
 const MAX_VALUE_MS = 60 * 60 * 1000;
 
-export const recordMeasurement = async ({ kind, type, region, country = null, valueMs, ok = null }) => {
+/**
+ * @param {{ kind: string, type: string, region: string, country?: string | null, valueMs: number, ok?: boolean | null, steps?: Record<string, number> | null }} measurement
+ */
+export const recordMeasurement = async ({ kind, type, region, country = null, valueMs, ok = null, steps = null }) => {
   if (!MEASUREMENT_KINDS.includes(kind) || !type || !region) return;
   const value = Math.round(valueMs);
   if (!Number.isFinite(value) || value < 0 || value > MAX_VALUE_MS) return;
   try {
-    await pg('space_measurements').insert({ kind, type, region, country, value_ms: value, ok });
+    await pg('space_measurements').insert({ kind, type, region, country, value_ms: value, ok, steps });
   } catch (err) {
     logger.error(`Failed to record a ${kind} measurement`, { err });
   }
@@ -18,8 +21,10 @@ export const recordMeasurement = async ({ kind, type, region, country = null, va
 const percentile = (fraction, name, filter = '') =>
   pg.raw(`round(percentile_cont(${fraction}) within group (order by value_ms)${filter})::int as ${name}`);
 
+const groupKey = ({ kind, type, region }) => `${kind} ${type} ${region}`;
+
 export const getMeasurements = async (since) => {
-  const [pings, timings] = await Promise.all([
+  const [pings, timings, steps] = await Promise.all([
     pg('space_measurements')
       .where({ kind: 'ping' })
       .where('created_at', '>', since)
@@ -46,6 +51,28 @@ export const getMeasurements = async (since) => {
         percentile(0.95, 'p95_ms', ' filter (where ok)'),
       )
       .orderBy([{ column: 'kind' }, { column: 'count', order: 'desc' }]),
+    pg('space_measurements')
+      .joinRaw('cross join lateral jsonb_each(steps) as step(name, ms)')
+      .whereIn('kind', ['create', 'start'])
+      .where('created_at', '>', since)
+      .where('ok', true)
+      .groupBy('kind', 'type', 'region', 'step.name')
+      .select(
+        'kind',
+        'type',
+        'region',
+        'step.name as step',
+        pg.raw('count(*)::int as count'),
+        pg.raw('round(percentile_cont(0.5) within group (order by step.ms::int))::int as p50_ms'),
+      )
+      .orderBy([{ column: 'p50_ms', order: 'desc' }, { column: 'step' }]),
   ]);
-  return { pings, timings };
+  const stepsOf = Map.groupBy(steps, groupKey);
+  return {
+    pings,
+    timings: timings.map((timing) => ({
+      ...timing,
+      steps: (stepsOf.get(groupKey(timing)) ?? []).map(({ step, count, p50_ms }) => ({ step, count, p50_ms })),
+    })),
+  };
 };

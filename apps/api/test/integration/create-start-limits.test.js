@@ -148,6 +148,32 @@ describe('creating and starting when Vercel does not answer', { skip: needsDatab
     assert.equal((await spaceRow(space)).running, true);
   });
 
+  test('a create and a start each record how long their steps took', async () => {
+    await api.pg('space_measurements').del();
+    const { spaceId } = await create();
+    await lifecycle.stopSpace(user, spaceId);
+    await lifecycle.startSpace(user, spaceId);
+
+    const measured = await api.pg('space_measurements').orderBy('id').select('kind', 'ok', 'steps', 'value_ms');
+    assert.deepEqual(
+      measured.map(({ kind, ok }) => ({ kind, ok })),
+      [
+        { kind: 'create', ok: true },
+        { kind: 'start', ok: true },
+      ],
+    );
+    const [made, started] = measured.map(({ steps }) => Object.keys(steps));
+    for (const step of ['install editor', 'create folder', 'wait for app', 'send one command (average)']) {
+      assert.ok(made.includes(step), `${step} is missing from ${made}`);
+    }
+    for (const step of ['start app', 'wait for app', 'sign in to GitHub', 'send one command (average)']) {
+      assert.ok(started.includes(step), `${step} is missing from ${started}`);
+    }
+    for (const { steps, value_ms: total } of measured) {
+      assert.ok(Object.values(steps).every((ms) => Number.isInteger(ms) && ms >= 0 && ms <= total + 5));
+    }
+  });
+
   test('a create without an answer that did make a machine removes it and makes the space on the second try', async (t) => {
     speedUpLimits(t);
     const works = Sandbox.create;

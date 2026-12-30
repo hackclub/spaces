@@ -7356,6 +7356,13 @@ export interface components {
                 failures: number;
                 p50_ms: number | null;
                 p95_ms: number | null;
+                /** @description How long each step took in successful runs, slowest first. Steps can overlap or be part of another step, so they don't add up to the total */
+                steps: {
+                    step: string;
+                    /** @description Runs that had this step */
+                    count: number;
+                    p50_ms: number;
+                }[];
             }[];
         };
         AdminSandboxStats: {

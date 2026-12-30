@@ -127,8 +127,8 @@ describe('the admin log after something is deleted', { skip: needsDatabase }, ()
       default: { migrations },
     } = await import('../../knexfile.js');
     const { pg } = api;
-    const undo = () => pg.migrate.down(migrations, { name: MIGRATION });
-    const redo = () => pg.migrate.up(migrations, { name: MIGRATION });
+    const undo = () => pg.migrate.down({ ...migrations, name: MIGRATION });
+    const redo = () => pg.migrate.up({ ...migrations, name: MIGRATION });
     await undo();
 
     const owner = await api.createUser();
