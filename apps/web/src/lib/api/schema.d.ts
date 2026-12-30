@@ -6740,8 +6740,11 @@ export interface components {
             folder: string | null;
             /** @description True when the space is running but was started before ticket sign-in, so it must be restarted before it can be opened */
             needs_restart: boolean;
-            /** @enum {unknown} */
-            status: "running" | "stopped" | "locked";
+            /**
+             * @description `starting`, `stopping` and `deleting` mean the space is changing right now, also when that began in another tab. `running` can still be true while a space is stopping or being deleted.
+             * @enum {unknown}
+             */
+            status: "running" | "stopped" | "starting" | "stopping" | "deleting" | "locked";
             /**
              * Format: date-time
              * @description When a running space stops if nobody uses it, as of the last activity check (every 5 minutes); null when it isn't running or hasn't been checked yet in this run

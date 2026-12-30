@@ -64,6 +64,8 @@ export const listUserSpaceRows = (userId) =>
       'started_at',
       'last_active_at',
       'update_ready_at',
+      'reserved_at',
+      'transition',
     ]);
 
 export const listRunningSpacesOf = (userId) =>

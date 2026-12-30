@@ -8,6 +8,7 @@ const ROUTES = [
   { path: '/join', page: 'join', access: 'any' },
   { path: '/settings', page: 'settings', access: 'user' },
   { path: '/club', page: 'club', access: 'user' },
+  { path: '/open', page: 'open', access: 'user', nested: true },
   { path: '/admin', page: 'admin', access: 'user', nested: true },
 ];
 

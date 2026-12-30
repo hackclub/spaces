@@ -4110,9 +4110,13 @@ components:
           type: boolean
           description: True when the space is running but was started before ticket sign-in, so it must be restarted before it can be opened
         status:
+          description: '`starting`, `stopping` and `deleting` mean the space is changing right now, also when that began in another tab. `running` can still be true while a space is stopping or being deleted.'
           enum:
             - running
             - stopped
+            - starting
+            - stopping
+            - deleting
             - locked
         idle_stop_at:
           type:

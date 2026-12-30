@@ -6,6 +6,7 @@
   import Signup from './lib/Signup.svelte';
   import JoinEvent from './lib/JoinEvent.svelte';
   import Dashboard from './lib/dashboard/Dashboard.svelte';
+  import OpenSpace from './lib/OpenSpace.svelte';
   import Settings from './lib/settings/Settings.svelte';
   import Clubs from './lib/clubs/Clubs.svelte';
   import { onUnauthorized } from './lib/api/client.js';
@@ -44,7 +45,8 @@
   let signedIn = $derived(isAuthenticated && Boolean(userData.user));
   let route = $derived(matchRoute($url));
   let page = $derived(route?.page);
-  let opening = $derived(!ready && expected && page === 'home');
+  let opening = $derived(!ready && expected && ['home', 'open'].includes(page));
+  let openId = $derived($url.match(/^\/open\/(\d+)\/?$/)?.[1]);
 
   $effect.pre(() => {
     if (ready) {
@@ -52,6 +54,7 @@
       else if (signedIn && route.access === 'guest') navigate('/', { replace: true });
       else if (signedIn && page === 'admin' && !userData.user.is_admin) navigate('/', { replace: true });
       else if (signedIn && page === 'club' && !userData.user.club) navigate('/', { replace: true });
+      else if (page === 'open' && !openId) navigate('/', { replace: true });
     }
   });
 
@@ -125,7 +128,7 @@
 {#if ready && signedIn}
   {#if userData.user.username_state === 'choose' && !userData.user.viewing_as}
     <UsernamePrompt />
-  {:else if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== 'settings'}
+  {:else if userData.user.hackatime_prompt && !hackatimePromptClosed && !['settings', 'open'].includes(page)}
     <HackatimePrompt onclose={() => (hackatimePromptClosed = true)} />
   {/if}
 {/if}
@@ -161,6 +164,10 @@
       <Clubs />
     {:else if page === 'join'}
       <JoinEvent signedIn />
+    {:else if page === 'open' && openId}
+      {#key openId}
+        <OpenSpace spaceId={openId} />
+      {/key}
     {:else if page === 'home'}
       <Dashboard bind:spaces bind:loaded={spacesLoaded} onsettings={() => navigate('/settings')} />
     {/if}

@@ -13,7 +13,9 @@
   import CreateSpaceDialog from './CreateSpaceDialog.svelte';
   import SpaceList from './SpaceList.svelte';
   import HackatimeSwitchPrompt from './HackatimeSwitchPrompt.svelte';
-  import { typeLabel } from './spaceTypes.js';
+  import { isChanging, typeLabel } from './spaceTypes.js';
+  import { navigate } from '../router.js';
+  import { openPath, startInNewTab } from '../startRequest.js';
 
   let { spaces = $bindable([]), loaded = $bindable(false), onsettings } = $props();
 
@@ -35,6 +37,7 @@
   // A running space's card warns before it stops by itself, so keep its stop
   // times fresh: reload when the tab comes back, and now and then while open.
   const RUNNING_RELOAD_MS = 2 * 60 * 1000;
+  const CHANGING_RELOAD_MS = 5 * 1000;
 
   onMount(() => {
     loadSpaces();
@@ -51,6 +54,14 @@
       clearInterval(timer);
       document.removeEventListener('visibilitychange', reloadIfVisible);
     };
+  });
+
+  $effect(() => {
+    if (!spaces.some(isChanging)) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') loadSpaces();
+    }, CHANGING_RELOAD_MS);
+    return () => clearInterval(timer);
   });
 
   let spaceTypes = $state([
@@ -155,6 +166,14 @@
     else window.location.href = data.url;
   }
 
+  function startAndOpen(space) {
+    actionError[space.id] = '';
+    if (startInNewTab(space.id)) space.status = 'starting';
+    else navigate(openPath(space.id));
+  }
+
+  const openOrStart = (space) => (space.running ? openSpace(space) : startAndOpen(space));
+
   const SWITCH_ASKED_KEY = 'hackatime-switch-asked';
   let switchAsked = false;
 
@@ -174,12 +193,16 @@
   }
 
   function handleOpen(space) {
+    if (!space.running && userData.user?.access && !userData.user.access.ok) {
+      accessPopup.show();
+      return;
+    }
     if (userData.user?.hackatime_needs_switch && !askedForSwitch()) {
       rememberSwitchAsked();
       switchPromptSpace = space;
       return;
     }
-    openSpace(space);
+    openOrStart(space);
   }
 
   const favoriteClicks = new Map();
@@ -425,4 +448,4 @@
   />
 </div>
 
-<HackatimeSwitchPrompt bind:space={switchPromptSpace} oncontinue={(detail) => openSpace(detail)} />
+<HackatimeSwitchPrompt bind:space={switchPromptSpace} oncontinue={(detail) => openOrStart(detail)} />

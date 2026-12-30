@@ -8,6 +8,7 @@ import {
   touchLastOpened,
   listUserSpaceRows,
 } from './spaces.repo.js';
+import { currentTransition } from './transitions.js';
 import { logger } from '../../lib/logger.js';
 import { IDLE_LIMIT_MS, MAX_RUN_MS } from '../../lib/run-limits.js';
 
@@ -123,6 +124,8 @@ export const getUserSpaces = async (actor) => {
         started_at,
         last_active_at,
         update_ready_at,
+        reserved_at,
+        transition,
         ...space
       }) => {
         if (locked_at) {
@@ -145,7 +148,7 @@ export const getUserSpaces = async (actor) => {
           access_url: withoutLogin(space.access_url),
           folder: space.type === 'code-server' ? spaceNameFor(workspace_dir) : null,
           needs_restart: Boolean(space.running && !ticket_login),
-          status: space.running ? 'running' : 'stopped',
+          status: currentTransition({ reserved_at, transition }) ?? (space.running ? 'running' : 'stopped'),
           ...stopTimesFor({ running: space.running, started_at, last_active_at }),
           update_ready: Boolean(space.running && update_ready_at),
         };

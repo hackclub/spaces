@@ -34,4 +34,6 @@ export function createSeconds(spaceTypes, type, region = null) {
   return isReadyType(spaceTypes, type, region) ? 15 : 75;
 }
 
+export const isChanging = (space) => !space.locked && ['starting', 'stopping', 'deleting'].includes(space.status);
+
 export const spaceLabel = (space) => space.name || space.type;

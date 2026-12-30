@@ -18,6 +18,8 @@ export const lockUserSpaces = (trx, userId) =>
 export const isBusy = (space) =>
   Boolean(space.reserved_at) && new Date(space.reserved_at) > new Date(Date.now() - RESERVATION_MS);
 
+export const currentTransition = (space) => (isBusy(space) ? (space.transition ?? 'starting') : null);
+
 export const busyError = (space) =>
   new Conflict(BUSY_MESSAGES[space.creating ? 'creating' : space.transition] ?? BUSY_MESSAGES.starting, {
     code: 'space_busy',

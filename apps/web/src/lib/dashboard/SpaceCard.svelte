@@ -5,7 +5,7 @@
   import SpaceMenu from './SpaceMenu.svelte';
   import Tooltip from '../components/Tooltip.svelte';
   import { formatDate, formatFullDate, timeAgo } from '../dates.js';
-  import { isGuiType, kindOf, regionName, startSeconds, typeLabel } from './spaceTypes.js';
+  import { isChanging, isGuiType, kindOf, regionName, startSeconds, typeLabel } from './spaceTypes.js';
 
   let {
     space,
@@ -58,6 +58,7 @@
     if (loading === 'starting') return 'starting';
     if (loading === 'stopping' || stoppingId === space.id) return 'stopping';
     const status = space.status?.toLowerCase();
+    if (isChanging(space)) return status;
     if (space.running || status === 'running') return 'running';
     if (status === 'stopped') return 'stopped';
     return 'unknown';
@@ -95,6 +96,7 @@
 
   let stopNotice = $derived(stopNoticeFor(space, status, now));
   let refreshing = $derived(loading === 'refreshing');
+  let busyWith = $derived(loading && !refreshing ? loading : isChanging(space) ? space.status : null);
   let canOpen = $derived(status === 'running' && Boolean(space.access_url) && !space.needs_restart);
 </script>
 
@@ -335,10 +337,10 @@
           </button>
         </div>
       </div>
-    {:else if loading && !refreshing}
+    {:else if busyWith}
       <button disabled class="btn action-btn busy">
         <span class="spinner" aria-hidden="true"></span>
-        {loading}…
+        {busyWith}…
       </button>
     {:else}
       <div class="primary-actions" inert={refreshing}>
@@ -397,7 +399,7 @@
             Stop
           </button>
         {:else}
-          <button type="button" class="btn btn-success action-btn" onclick={() => onstart?.()}>
+          <button type="button" class="btn btn-success action-btn" onclick={() => onopen?.()}>
             <svg
               viewBox="0 0 24 24"
               width="18"
@@ -415,7 +417,7 @@
                 stroke="none"
               />
             </svg>
-            Start
+            Start and open
           </button>
         {/if}
       </div>
@@ -444,7 +446,7 @@
             </svg>
           </button>
         </Tooltip>
-        <SpaceMenu {space} label={space.name || label} {ondelete} />
+        <SpaceMenu {space} label={space.name || label} onstart={status === 'stopped' ? onstart : null} {ondelete} />
       </div>
     {/if}
   </div>

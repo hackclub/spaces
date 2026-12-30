@@ -1,7 +1,7 @@
 <script>
   import { onDestroy, tick } from 'svelte';
 
-  let { space, label = '', ondelete } = $props();
+  let { space, label = '', onstart = null, ondelete } = $props();
 
   let open = $state(false);
   let copied = $state(false);
@@ -68,6 +68,11 @@
     }
   }
 
+  function start() {
+    close(true);
+    onstart?.();
+  }
+
   function remove() {
     close(true);
     ondelete?.({ focusConfirm: true });
@@ -105,6 +110,15 @@
       bind:this={list}
       onkeydown={onMenuKeydown}
     >
+      {#if onstart}
+        <button type="button" class="space-menu-item" role="menuitem" tabindex="-1" onclick={start}>
+          <span class="space-menu-label">
+            <svg class="space-menu-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z" />
+            </svg>Start without opening
+          </span>
+        </button>
+      {/if}
       <button type="button" class="space-menu-item" role="menuitem" tabindex="-1" onclick={copyId}>
         <span class="space-menu-label">
           <svg class="space-menu-icon" viewBox="0 0 24 24" aria-hidden="true">
