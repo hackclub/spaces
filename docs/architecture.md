@@ -122,6 +122,10 @@ Admin access comes from roles: each role is a list of permissions, and superadmi
 
 When a space stops, its row in `space_runs` gets the processor time and network traffic Vercel measured for that run. Runs with at least 3 hours of processor time or 2 GB sent show up in the admin panel, under Usage, until someone marks the space as checked. Nothing is stopped or blocked automatically: heavy use can be a big project. Limits are in `UNUSUAL_RUNS` in `apps/api/src/modules/spaces/space-runs.repo.js`.
 
+## Timing
+
+Responses to signed-in people carry a `Server-Timing` header with the total time and the time spent in the database, which browsers show in the network tab. Signed-out requests don't get it, because the number of queries could reveal whether an account exists.
+
 ## Cron jobs
 
 Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are in `vercel.json`, in UTC).

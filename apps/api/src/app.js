@@ -7,6 +7,7 @@ const app = express();
 import api from './routes.js';
 import mcp from './modules/mcp/mcp.routes.js';
 import { requestId, notFound, errorHandler } from './lib/http/error-handler.js';
+import { serverTiming } from './lib/http/server-timing.js';
 import { apiLimiter } from './modules/auth/api-limiter.js';
 import { Forbidden } from './lib/errors.js';
 import { config, checkConfig } from './lib/config.js';
@@ -86,7 +87,7 @@ app.get('/api/v1/health', async (req, res) => {
 });
 
 app.use('/api/v1/mcp', apiLimiter, mcp);
-app.use('/api/v1', apiLimiter, api);
+app.use('/api/v1', serverTiming, apiLimiter, api);
 app.use(notFound);
 app.use(errorHandler);
 
