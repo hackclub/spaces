@@ -41,7 +41,8 @@
   let nameFromRepo = '';
   let nameFromType = '';
   let githubRepos = $state([]);
-  let githubReposFor = $state('');
+  let githubReposFor = '';
+  let githubLogin = $derived(userData.user?.github_linked ? userData.user.github_username : '');
   let error = $state('');
   let loading = $state(false);
   let createDone = $state(false);
@@ -104,12 +105,13 @@
   }
 
   async function loadGithubRepos(login) {
+    if (githubReposFor !== login) githubRepos = [];
     githubReposFor = login;
     try {
       const data = await listGithubRepos();
-      githubRepos = Array.isArray(data.data) ? data.data : [];
-    } catch {
-      githubRepos = [];
+      if (githubReposFor === login && Array.isArray(data.data)) githubRepos = data.data;
+    } catch (err) {
+      console.error('Failed to load GitHub repos:', err);
     }
   }
 
@@ -185,9 +187,7 @@
     if (open) applyTypeName(newSpaceType);
   });
   $effect.pre(() => {
-    if (open && userData.user?.github_linked && githubReposFor !== userData.user.github_username) {
-      loadGithubRepos(userData.user.github_username);
-    }
+    if (open && githubLogin) loadGithubRepos(githubLogin);
   });
   $effect.pre(() => {
     if (!open) runningConflict = [];

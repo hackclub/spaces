@@ -37,8 +37,10 @@ const openDashboard = async (page) => {
     const call = `${request.method()} ${new URL(request.url()).pathname.replace('/api/v1', '')}`;
     if (request.method() === 'POST') site.created.push([call, request.postDataJSON()]);
     const data = answers[call]?.() ?? {};
+    if (data === 'broken') return route.fulfill({ status: 500, json: { success: false, message: 'Broken' } });
     await route.fulfill({ json: { success: true, data } });
   });
+  site.answers = answers;
   await page.goto('/');
   return site;
 };
@@ -99,4 +101,35 @@ test('text that is no repo gets an error after pressing Create', async ({ page }
   await expect(page.getByText(message)).toHaveCount(0);
   await createButton(page).click();
   await expect(page.getByText(message)).toBeVisible();
+});
+
+test('a repo made since the last time shows up when the window opens again', async ({ page }) => {
+  const site = await openDashboard(page);
+  let box = await openDialog(page);
+  await box.click();
+  await expect(suggestions(page).getByRole('option')).toHaveCount(1);
+  await box.press('Escape');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  site.repos = [repo('ada/new-fork'), ...site.repos];
+  box = await openDialog(page);
+  await box.click();
+  await expect(suggestions(page).getByRole('option', { name: /new-fork/ })).toBeVisible();
+});
+
+test('repos stay suggested when loading them again fails', async ({ page }) => {
+  const site = await openDashboard(page);
+  let box = await openDialog(page);
+  await box.click();
+  await expect(suggestions(page).getByRole('option')).toHaveCount(1);
+  await box.press('Escape');
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  site.answers['GET /oauth/github/repos'] = () => 'broken';
+  const failed = page.waitForResponse((response) => response.url().endsWith('/oauth/github/repos'));
+  box = await openDialog(page);
+  await failed;
+  await box.click();
+  await expect(suggestions(page).getByRole('option', { name: /robot-arm/ })).toBeVisible();
 });
