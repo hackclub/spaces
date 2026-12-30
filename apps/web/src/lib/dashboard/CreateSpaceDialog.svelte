@@ -42,7 +42,6 @@
   let nameFromType = '';
   let githubRepos = $state([]);
   let githubReposFor = $state('');
-  let githubReposLoading = $state(false);
   let error = $state('');
   let loading = $state(false);
   let createDone = $state(false);
@@ -106,14 +105,12 @@
 
   async function loadGithubRepos(login) {
     githubReposFor = login;
-    githubReposLoading = true;
     try {
       const data = await listGithubRepos();
       githubRepos = Array.isArray(data.data) ? data.data : [];
     } catch {
       githubRepos = [];
     }
-    githubReposLoading = false;
   }
 
   function handleRepoInput() {
@@ -327,7 +324,6 @@
               describedby="spaceRepoHint"
               bind:value={newSpaceRepo}
               repos={userData.user.github_linked ? githubRepos : []}
-              loading={userData.user.github_linked && githubReposLoading}
               disabled={loading}
               placeholder={userData.user.github_linked
                 ? `Search your repos or paste a link`

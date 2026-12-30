@@ -5,7 +5,6 @@
   let {
     value = $bindable(''),
     repos = [],
-    loading = false,
     disabled = false,
     placeholder = '',
     id = 'spaceRepo',
@@ -70,14 +69,14 @@
           (repo) => repo.name.toLowerCase().includes(query) || repo.description.toLowerCase().includes(query),
         ),
   );
-  let hasList = $derived(repos.length > 0 || loading);
-  let showList = $derived(open && hasList && !disabled);
+  let hasList = $derived(repos.length > 0);
+  let showList = $derived(open && matches.length > 0 && !disabled);
   $effect.pre(() => {
     if (active >= matches.length) active = matches.length - 1;
   });
 
   async function openList() {
-    if (!hasList || disabled) return;
+    if (disabled) return;
     place();
     open = true;
     await tick();
@@ -113,7 +112,7 @@
     } else if (event.key === 'Enter' && showList && matches[active]) {
       event.preventDefault();
       choose(matches[active]);
-    } else if (event.key === 'Escape' && open) {
+    } else if (event.key === 'Escape' && showList) {
       event.preventDefault();
       close();
     }
@@ -137,7 +136,7 @@
   onDestroy(close);
 </script>
 
-<div class="repo-picker" class:has-toggle={hasList}>
+<div class="repo-picker" class:has-toggle={matches.length > 0}>
   <input
     bind:this={input}
     class="form-input"
@@ -162,7 +161,7 @@
     onkeydown={onKeydown}
   />
 
-  {#if hasList}
+  {#if matches.length}
     <button
       type="button"
       class="repo-toggle"
@@ -193,69 +192,63 @@
       use:portal
       onmousedown={(event) => event.preventDefault()}
     >
-      {#if loading && !repos.length}
-        <li class="repo-note">Loading your repos…</li>
-      {:else if !matches.length}
-        <li class="repo-note">None of your repos match. You can still paste a link to any public repo.</li>
-      {:else}
-        {#each matches as repo, index (repo.name)}
-          <li
-            id={`${listId}-${index}`}
-            class="repo-option"
-            class:active={index === active}
-            role="option"
-            aria-selected={index === active}
-            onmousedown={(event) => {
-              event.preventDefault();
-              choose(repo);
-            }}
-            onmousemove={() => (active = index)}
-          >
-            <span class="repo-icon" aria-hidden="true">
-              {#if repo.private}
-                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-                  <path
-                    d="M4 4a4 4 0 0 1 8 0v2h.25c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25v-5.5C2 6.784 2.784 6 3.75 6H4Zm8.25 3.5h-8.5a.25.25 0 0 0-.25.25v5.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25ZM10.5 6V4a2.5 2.5 0 1 0-5 0v2Z"
-                  />
-                </svg>
-              {:else}
-                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-                  <path
-                    d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"
-                  />
-                </svg>
-              {/if}
-            </span>
-            <span class="repo-text">
-              <span class="repo-name">
-                <span class="repo-owner">{repo.name.split('/')[0]}/</span><strong>
-                  {repo.name.split('/').slice(1).join('/')}
-                </strong>
-                {#if repo.private}<span class="repo-badge">Private</span>{/if}
-              </span>
-              {#if repo.description}<span class="repo-description">{repo.description}</span>{/if}
-              {#if repo.pushed_at}<span class="repo-pushed">{pushedAgo(repo.pushed_at)}</span>{/if}
-            </span>
-            {#if repo.name.toLowerCase() === query}
-              <span class="repo-chosen" role="img" aria-label="Selected">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="16"
-                  height="16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12.5l4.5 4.5L19 7.5" />
-                </svg>
-              </span>
+      {#each matches as repo, index (repo.name)}
+        <li
+          id={`${listId}-${index}`}
+          class="repo-option"
+          class:active={index === active}
+          role="option"
+          aria-selected={index === active}
+          onmousedown={(event) => {
+            event.preventDefault();
+            choose(repo);
+          }}
+          onmousemove={() => (active = index)}
+        >
+          <span class="repo-icon" aria-hidden="true">
+            {#if repo.private}
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                <path
+                  d="M4 4a4 4 0 0 1 8 0v2h.25c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25v-5.5C2 6.784 2.784 6 3.75 6H4Zm8.25 3.5h-8.5a.25.25 0 0 0-.25.25v5.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25ZM10.5 6V4a2.5 2.5 0 1 0-5 0v2Z"
+                />
+              </svg>
+            {:else}
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                <path
+                  d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"
+                />
+              </svg>
             {/if}
-          </li>
-        {/each}
-      {/if}
+          </span>
+          <span class="repo-text">
+            <span class="repo-name">
+              <span class="repo-owner">{repo.name.split('/')[0]}/</span><strong>
+                {repo.name.split('/').slice(1).join('/')}
+              </strong>
+              {#if repo.private}<span class="repo-badge">Private</span>{/if}
+            </span>
+            {#if repo.description}<span class="repo-description">{repo.description}</span>{/if}
+            {#if repo.pushed_at}<span class="repo-pushed">{pushedAgo(repo.pushed_at)}</span>{/if}
+          </span>
+          {#if repo.name.toLowerCase() === query}
+            <span class="repo-chosen" role="img" aria-label="Selected">
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            </span>
+          {/if}
+        </li>
+      {/each}
     </ul>
   {/if}
 </div>
@@ -389,11 +382,5 @@
     flex-shrink: 0;
     font-weight: 700;
     color: var(--ui-accent);
-  }
-
-  .repo-note {
-    padding: 12px 10px;
-    font-size: var(--font-size-md);
-    color: var(--ui-text-secondary);
   }
 </style>
