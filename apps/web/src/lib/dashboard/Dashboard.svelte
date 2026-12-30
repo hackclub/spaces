@@ -15,7 +15,7 @@
   import HackatimeSwitchPrompt from './HackatimeSwitchPrompt.svelte';
   import { typeLabel } from './spaceTypes.js';
 
-  let { spaces = $bindable([]), onsettings } = $props();
+  let { spaces = $bindable([]), loaded = $bindable(false), onsettings } = $props();
 
   let showCreateForm = $state(false);
   let actionLoading = $state({});
@@ -74,6 +74,9 @@
   ]);
 
   let limits = $state(null);
+  let limitsLoading = $state(true);
+  let loadFailed = $state(false);
+  let createWaiting = $state(false);
   let regions = $state([]);
   let suggestedRegion = $state('');
 
@@ -221,14 +224,35 @@
       limits = (await getLimits()).data;
     } catch (err) {
       console.error('Failed to load limits:', err);
+    } finally {
+      limitsLoading = false;
     }
   }
+
+  function retryLoad() {
+    loadFailed = false;
+    loadSpaces();
+  }
+
+  function openCreateForm() {
+    createWaiting = !userData.user;
+    if (createWaiting) return;
+    if (userData.user.access && !userData.user.access.ok) accessPopup.show();
+    else showCreateForm = true;
+  }
+
+  $effect(() => {
+    if (createWaiting && userData.user) openCreateForm();
+  });
 
   async function loadSpaces() {
     const limitsLoaded = loadLimits();
     try {
       spaces = (await spacesApi.listSpaces()).spaces;
+      loaded = true;
+      loadFailed = false;
     } catch (err) {
+      loadFailed = true;
       console.error('Failed to load spaces:', err);
     }
     await limitsLoaded;
@@ -353,10 +377,8 @@
     bind:filterStatus
     types={spaceTypeOptions}
     {limits}
-    oncreate={() => {
-      if (userData.user?.access && !userData.user.access.ok) accessPopup.show();
-      else showCreateForm = true;
-    }}
+    {limitsLoading}
+    oncreate={openCreateForm}
     onrefresh={refreshAll}
     refreshing={refreshingAll}
   />
@@ -375,6 +397,9 @@
 
   <SpaceList
     {spaces}
+    {loaded}
+    loadFailed={loadFailed && Boolean(userData.user)}
+    onretry={retryLoad}
     {spaceTypes}
     {regions}
     {viewMode}

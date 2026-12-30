@@ -23,16 +23,21 @@ const unauthorizedListeners = new Set();
  * @typedef {T extends { data: infer D } ? (D extends readonly unknown[] ? T : Omit<T, 'data'> & NonNullable<D>) : T} Flat
  */
 
+/**
+ * @param {RequestInfo} input
+ * @param {RequestInit} [options]
+ */
+const request = async (input, options) => {
+  const sentAt = performance.now();
+  const response = await globalThis.fetch(input, options);
+  if (response.status === 401) unauthorizedListeners.forEach((listener) => listener({ sentAt }));
+  return response;
+};
+
 /** @type {import('openapi-fetch').Client<paths>} */
 export const api = createClient({
   baseUrl: `${globalThis.location?.origin ?? 'http://localhost'}${API_BASE}`,
-  fetch: (input) => globalThis.fetch(input),
-});
-
-api.use({
-  onResponse({ response }) {
-    if (response.status === 401) unauthorizedListeners.forEach((listener) => listener());
-  },
+  fetch: (input) => request(input),
 });
 
 export class ApiError extends Error {
@@ -68,14 +73,11 @@ export async function send(path, { method = 'GET', body } = {}) {
     options.headers = { 'Content-Type': 'application/json' };
     options.body = JSON.stringify(body);
   }
-  let response;
   try {
-    response = await fetch(apiUrl(path), options);
+    return await request(apiUrl(path), options);
   } catch {
     throw new ApiError(ERROR_MESSAGES.NETWORK_ERROR, 0);
   }
-  if (response.status === 401) unauthorizedListeners.forEach((listener) => listener());
-  return response;
 }
 
 export async function failure(response, fallback = DEFAULT_ERROR) {

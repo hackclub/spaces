@@ -31,6 +31,20 @@ export function takeReturn() {
   }
 }
 
+const connectionResult = () =>
+  [...new URLSearchParams(window.location.hash.slice(1)).keys()].some((key) =>
+    /^(hackatime|github)(_error)?$/.test(key),
+  );
+
+export const justSignedIn = () => new URLSearchParams(window.location.hash.slice(1)).get('oauth_success') === 'true';
+
+export function leavesHomeOnLoad() {
+  try {
+    if (sessionStorage.getItem(RETURN_KEY)) return true;
+  } catch {}
+  return connectionResult() || new URLSearchParams(window.location.search).has('error');
+}
+
 const here = () => window.location.pathname + window.location.search;
 
 export const url = writable(here());
@@ -48,16 +62,14 @@ export function matchRoute(value) {
 }
 
 export function handleOAuthReturn(signedIn) {
-  const hash = new URLSearchParams(window.location.hash.slice(1));
   const query = new URLSearchParams(window.location.search);
 
-  if (hash.get('oauth_success') === 'true') {
+  if (justSignedIn()) {
     history.replaceState(null, '', here());
     return;
   }
 
-  const connectionResult = [...hash.keys()].some((key) => /^(hackatime|github)(_error)?$/.test(key));
-  if (signedIn && connectionResult && window.location.pathname !== '/settings') {
+  if (signedIn && connectionResult() && window.location.pathname !== '/settings') {
     history.replaceState(null, '', `/settings${window.location.hash}`);
     url.set('/settings');
     return;

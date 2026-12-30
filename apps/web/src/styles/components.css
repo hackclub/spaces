@@ -337,6 +337,26 @@
     }
   }
 
+  .placeholder {
+    border-radius: var(--radius-sm);
+    background: var(--ui-surface-alt);
+    color: transparent;
+    user-select: none;
+    animation: placeholder-pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes placeholder-pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .placeholder {
+      animation: none;
+    }
+  }
+
   .icon-spinning {
     animation: spin 0.8s linear infinite;
     transform-origin: center;

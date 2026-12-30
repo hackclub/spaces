@@ -32,13 +32,16 @@ import { getMe } from '../lib/api/users.js';
 class UserData {
   /** @type {User | undefined} */
   user = $state();
+  unreachable = false;
 
   async refresh() {
     try {
       const json = await getMe();
       this.user = json.data;
+      this.unreachable = false;
       return true;
-    } catch {
+    } catch (err) {
+      this.unreachable = err?.status !== 401;
       return false;
     }
   }

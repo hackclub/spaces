@@ -10,13 +10,22 @@
   import Clubs from './lib/clubs/Clubs.svelte';
   import { onUnauthorized } from './lib/api/client.js';
   import { signOut } from './lib/api/users.js';
-  import { url, navigate, matchRoute, handleOAuthReturn, takeReturn } from './lib/router.js';
-  import { rememberSignedIn, signedInBefore } from './lib/signedInBefore.js';
+  import {
+    url,
+    navigate,
+    matchRoute,
+    handleOAuthReturn,
+    justSignedIn,
+    leavesHomeOnLoad,
+    takeReturn,
+  } from './lib/router.js';
+  import { forgetSession, mayBeSignedIn, rememberSignedIn, signedInBefore } from './lib/signedInBefore.js';
   import { theme } from './stores/theme.svelte.js';
   import HackatimePrompt from './lib/HackatimePrompt.svelte';
   import UsernamePrompt from './lib/UsernamePrompt.svelte';
   import ConfirmDialog from './lib/components/ConfirmDialog.svelte';
   import AppHeader from './lib/components/AppHeader.svelte';
+  import ListError from './lib/components/ListError.svelte';
 
   import { userData } from './stores/user.svelte.js';
 
@@ -25,12 +34,17 @@
   let ready = $state(false);
   let isAuthenticated = $state(false);
   let spaces = $state([]);
+  let spacesLoaded = $state(false);
   let hackatimePromptClosed = $state(false);
   let sessionEnded = $state(false);
+  let unreachable = $state(false);
+  let checkedAt = 0;
+  const expected = (mayBeSignedIn() || justSignedIn()) && !leavesHomeOnLoad();
 
   let signedIn = $derived(isAuthenticated && Boolean(userData.user));
   let route = $derived(matchRoute($url));
   let page = $derived(route?.page);
+  let opening = $derived(!ready && expected && page === 'home');
 
   $effect.pre(() => {
     if (ready) {
@@ -42,19 +56,36 @@
   });
 
   onMount(() =>
-    onUnauthorized(() => {
-      if (isAuthenticated) {
-        isAuthenticated = false;
-        spaces = [];
+    onUnauthorized(({ sentAt }) => {
+      if (isAuthenticated && sentAt >= checkedAt) {
+        clearSession();
         sessionEnded = true;
         if (page === 'home') navigate('/signin');
       }
     }),
   );
 
-  onMount(async () => {
+  function clearSession() {
+    isAuthenticated = false;
+    spaces = [];
+    spacesLoaded = false;
+    forgetSession();
+  }
+
+  async function checkSession() {
+    checkedAt = performance.now();
     isAuthenticated = await userData.refresh();
     if (isAuthenticated) rememberSignedIn();
+    else if (!userData.unreachable) forgetSession();
+  }
+
+  async function load() {
+    unreachable = false;
+    await checkSession();
+    if (opening && userData.unreachable) {
+      unreachable = true;
+      return;
+    }
     if (isAuthenticated) theme.adoptAccount(userData.user?.theme);
     handleOAuthReturn(isAuthenticated);
     if (isAuthenticated) {
@@ -62,11 +93,12 @@
       if (next) navigate(next, { replace: true });
     }
     ready = true;
-  });
+  }
+
+  load();
 
   async function handleAuthenticated() {
-    isAuthenticated = await userData.refresh();
-    if (isAuthenticated) rememberSignedIn();
+    await checkSession();
     if (isAuthenticated) {
       sessionEnded = false;
       theme.adoptAccount(userData.user?.theme);
@@ -81,8 +113,7 @@
       console.error('Sign out error:', err);
     }
 
-    isAuthenticated = false;
-    spaces = [];
+    clearSession();
     navigate('/');
   }
 
@@ -97,19 +128,27 @@
   {:else if userData.user.hackatime_prompt && !hackatimePromptClosed && page !== 'settings'}
     <HackatimePrompt onclose={() => (hackatimePromptClosed = true)} />
   {/if}
+{/if}
+
+{#if opening || (ready && signedIn)}
   <AppHeader
     {page}
-    username={userData.user.username}
-    displayName={userData.user.slack_display_name}
-    avatarUrl={userData.user.slack_avatar_url}
-    isAdmin={userData.user.is_admin}
-    hasClub={Boolean(userData.user.club)}
+    loading={opening}
+    username={userData.user?.username}
+    displayName={userData.user?.slack_display_name}
+    avatarUrl={userData.user?.slack_avatar_url}
+    isAdmin={userData.user?.is_admin}
+    hasClub={Boolean(userData.user?.club)}
     onsignout={handleSignOut}
   />
 {/if}
 
 <main>
-  {#if ready && signedIn}
+  {#if opening && unreachable}
+    <div class="page">
+      <ListError message="Couldn't load your spaces." onretry={load} />
+    </div>
+  {:else if opening || (ready && signedIn)}
     {#if page === 'admin' && userData.user.is_admin}
       {#await loadAdminPanel() then { default: AdminPanel }}
         {#key userData.user}
@@ -123,7 +162,7 @@
     {:else if page === 'join'}
       <JoinEvent signedIn />
     {:else if page === 'home'}
-      <Dashboard bind:spaces onsettings={() => navigate('/settings')} />
+      <Dashboard bind:spaces bind:loaded={spacesLoaded} onsettings={() => navigate('/settings')} />
     {/if}
   {:else if ready}
     {#if sessionEnded}

@@ -10,6 +10,7 @@
     isAdmin = false,
     hasClub = false,
     page = 'home',
+    loading = false,
     onsignout,
   } = $props();
 
@@ -137,132 +138,136 @@
       <span class="brand-name">Hack Club Spaces</span>
     </a>
     <div class="header-end">
-      <nav class="header-nav" aria-label="Main">
-        {#each links as link (link.page)}
-          <a
-            class="nav-link"
-            href={link.href}
-            aria-current={link.page === page ? 'page' : undefined}
-            onclick={(e) => follow(e, link.href)}
-          >
-            {link.label}
-          </a>
-        {/each}
-      </nav>
-      <div class="nav-menu" bind:this={navRoot} onfocusout={(e) => navOpen && focusLeft(e, navRoot) && closeNav()}>
-        <button
-          type="button"
-          class="nav-toggle"
-          aria-label="Pages"
-          aria-haspopup="menu"
-          aria-expanded={navOpen}
-          aria-controls="nav-panel"
-          bind:this={navButton}
-          onclick={toggleNav}
-          onkeydown={(e) => !navOpen && openFromKey(e, toggleNav, () => navList)}
-        >
-          <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true">
-            {#if navOpen}
-              <path d="M6 6l12 12M18 6L6 18" />
-            {:else}
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            {/if}
-          </svg>
-        </button>
-        {#if navOpen}
-          <div
-            class="account-menu nav-panel"
-            id="nav-panel"
-            role="menu"
+      {#if loading}
+        <span class="account account-avatar placeholder" aria-hidden="true"></span>
+      {:else}
+        <nav class="header-nav" aria-label="Main">
+          {#each links as link (link.page)}
+            <a
+              class="nav-link"
+              href={link.href}
+              aria-current={link.page === page ? 'page' : undefined}
+              onclick={(e) => follow(e, link.href)}
+            >
+              {link.label}
+            </a>
+          {/each}
+        </nav>
+        <div class="nav-menu" bind:this={navRoot} onfocusout={(e) => navOpen && focusLeft(e, navRoot) && closeNav()}>
+          <button
+            type="button"
+            class="nav-toggle"
             aria-label="Pages"
-            tabindex="-1"
-            bind:this={navList}
-            onkeydown={handleListKeydown}
+            aria-haspopup="menu"
+            aria-expanded={navOpen}
+            aria-controls="nav-panel"
+            bind:this={navButton}
+            onclick={toggleNav}
+            onkeydown={(e) => !navOpen && openFromKey(e, toggleNav, () => navList)}
           >
-            {#each links as link (link.page)}
+            <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true">
+              {#if navOpen}
+                <path d="M6 6l12 12M18 6L6 18" />
+              {:else}
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              {/if}
+            </svg>
+          </button>
+          {#if navOpen}
+            <div
+              class="account-menu nav-panel"
+              id="nav-panel"
+              role="menu"
+              aria-label="Pages"
+              tabindex="-1"
+              bind:this={navList}
+              onkeydown={handleListKeydown}
+            >
+              {#each links as link (link.page)}
+                <a
+                  class="account-menu-item"
+                  role="menuitem"
+                  tabindex="-1"
+                  href={link.href}
+                  aria-current={link.page === page ? 'page' : undefined}
+                  onclick={(e) => openPage(e, link.href)}
+                >
+                  {link.label}
+                </a>
+              {/each}
+            </div>
+          {/if}
+        </div>
+        <div class="account" bind:this={menuRoot} onfocusout={(e) => menuOpen && focusLeft(e, menuRoot) && closeMenu()}>
+          <button
+            type="button"
+            class="account-button"
+            aria-label={`Account menu for ${shownName}`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-controls="account-menu"
+            bind:this={menuButton}
+            onclick={toggleMenu}
+            onkeydown={(e) => !menuOpen && openFromKey(e, toggleMenu, () => menuList)}
+          >
+            {#if showAvatar}
+              <img
+                class="account-avatar account-photo"
+                src={avatarUrl}
+                alt=""
+                width="40"
+                height="40"
+                referrerpolicy="no-referrer"
+                onerror={() => (avatarFailed = true)}
+              />
+            {:else}
+              <span class="account-avatar" aria-hidden="true">{(shownName || '?').slice(0, 1)}</span>
+            {/if}
+          </button>
+          {#if menuOpen}
+            <div
+              class="account-menu"
+              id="account-menu"
+              role="menu"
+              aria-label="Account"
+              tabindex="-1"
+              bind:this={menuList}
+              onkeydown={handleListKeydown}
+            >
+              <p class="account-menu-name">{shownName}</p>
+              <div class="account-menu-divider" role="separator"></div>
               <a
                 class="account-menu-item"
                 role="menuitem"
                 tabindex="-1"
-                href={link.href}
-                aria-current={link.page === page ? 'page' : undefined}
-                onclick={(e) => openPage(e, link.href)}
+                href="/settings"
+                aria-current={page === 'settings' ? 'page' : undefined}
+                onclick={openSettings}
               >
-                {link.label}
+                <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+                  /><circle cx="12" cy="12" r="3" />
+                </svg>
+                Settings
               </a>
-            {/each}
-          </div>
-        {/if}
-      </div>
-      <div class="account" bind:this={menuRoot} onfocusout={(e) => menuOpen && focusLeft(e, menuRoot) && closeMenu()}>
-        <button
-          type="button"
-          class="account-button"
-          aria-label={`Account menu for ${shownName}`}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          aria-controls="account-menu"
-          bind:this={menuButton}
-          onclick={toggleMenu}
-          onkeydown={(e) => !menuOpen && openFromKey(e, toggleMenu, () => menuList)}
-        >
-          {#if showAvatar}
-            <img
-              class="account-avatar account-photo"
-              src={avatarUrl}
-              alt=""
-              width="40"
-              height="40"
-              referrerpolicy="no-referrer"
-              onerror={() => (avatarFailed = true)}
-            />
-          {:else}
-            <span class="account-avatar" aria-hidden="true">{(shownName || '?').slice(0, 1)}</span>
+              <div class="account-menu-divider" role="separator"></div>
+              <button
+                type="button"
+                class="account-menu-item account-menu-danger"
+                role="menuitem"
+                tabindex="-1"
+                onclick={signOut}
+              >
+                <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" />
+                </svg>
+                Sign out
+              </button>
+            </div>
           {/if}
-        </button>
-        {#if menuOpen}
-          <div
-            class="account-menu"
-            id="account-menu"
-            role="menu"
-            aria-label="Account"
-            tabindex="-1"
-            bind:this={menuList}
-            onkeydown={handleListKeydown}
-          >
-            <p class="account-menu-name">{shownName}</p>
-            <div class="account-menu-divider" role="separator"></div>
-            <a
-              class="account-menu-item"
-              role="menuitem"
-              tabindex="-1"
-              href="/settings"
-              aria-current={page === 'settings' ? 'page' : undefined}
-              onclick={openSettings}
-            >
-              <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
-                /><circle cx="12" cy="12" r="3" />
-              </svg>
-              Settings
-            </a>
-            <div class="account-menu-divider" role="separator"></div>
-            <button
-              type="button"
-              class="account-menu-item account-menu-danger"
-              role="menuitem"
-              tabindex="-1"
-              onclick={signOut}
-            >
-              <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" />
-              </svg>
-              Sign out
-            </button>
-          </div>
-        {/if}
-      </div>
+        </div>
+      {/if}
     </div>
   </div>
 </header>

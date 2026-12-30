@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { formatBytes } from '../bytes.js';
   import BlockedSignIns from './BlockedSignIns.svelte';
-  import ListError from './ListError.svelte';
+  import ListError from '../components/ListError.svelte';
   import { SEARCH_MAX_LENGTH, VERIFIED_STATUSES, formatDate, userQuery } from './helpers.js';
 
   let {

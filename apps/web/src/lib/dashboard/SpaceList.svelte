@@ -1,10 +1,14 @@
 <script>
   import { onDestroy } from 'svelte';
+  import ListError from '../components/ListError.svelte';
   import SpaceCard from './SpaceCard.svelte';
+  import SpaceCardPlaceholder from './SpaceCardPlaceholder.svelte';
   import { typeLabel } from './spaceTypes.js';
 
   let {
     spaces = [],
+    loaded = true,
+    loadFailed = false,
     spaceTypes = [],
     regions = [],
     viewMode = 'grid',
@@ -17,6 +21,7 @@
     searchQuery = '',
     filterType = 'all',
     filterStatus = 'all',
+    onretry,
     onopen,
     onstart,
     onstop,
@@ -28,6 +33,8 @@
     onrenamecancel,
     onrename,
   } = $props();
+
+  const PLACEHOLDER_CARDS = 3;
 
   let now = $state(Date.now());
   const clock = setInterval(() => (now = Date.now()), 60 * 1000);
@@ -60,8 +67,17 @@
   );
 </script>
 
-<div class="spaces-list">
-  {#if spaces.length === 0}
+<div class="spaces-list" aria-busy={!loaded && !loadFailed}>
+  {#if !loaded && loadFailed}
+    <ListError message="Couldn't load your spaces." {onretry} />
+  {:else if !loaded}
+    <p class="visually-hidden" role="status">Loading your spaces</p>
+    <div class="spaces-grid" class:list-view={viewMode === 'list'} aria-hidden="true">
+      {#each { length: PLACEHOLDER_CARDS }}
+        <SpaceCardPlaceholder listMode={viewMode === 'list'} />
+      {/each}
+    </div>
+  {:else if spaces.length === 0}
     <div class="empty-state">
       <p>No spaces yet. Create your first space to get started!</p>
     </div>

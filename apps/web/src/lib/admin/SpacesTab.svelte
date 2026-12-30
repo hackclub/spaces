@@ -3,7 +3,7 @@
   import { confirmAction } from '../confirm.svelte.js';
   import * as adminApi from '../api/admin.js';
   import AddressRuns from './AddressRuns.svelte';
-  import ListError from './ListError.svelte';
+  import ListError from '../components/ListError.svelte';
   import { formatDate, formatDateTime, keepShown, lastOpened, looksLikeAddress, spaceQuery } from './helpers.js';
 
   let {
