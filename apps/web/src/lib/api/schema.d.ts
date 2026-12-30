@@ -6347,7 +6347,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Stop spaces that ran too long and clear expired sessions and sign-in codes
+         * Stop spaces that ran too long and clear expired sessions, sign-in codes and rate limits
          * @description Every 5 minutes. Also switches off machines that are still running for a space that is stopped, and removes spaces that never finished being created.
          */
         get: {

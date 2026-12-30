@@ -21,7 +21,7 @@ export const authenticate = async (req) => {
     throw new Unauthorized('Authorization token required');
   }
 
-  const user = await findSessionUser(token);
+  const user = req.sessionUser === undefined ? await findSessionUser(token) : req.sessionUser;
   if (!user) {
     throw new Unauthorized('Invalid authorization token');
   }

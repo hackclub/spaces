@@ -34,13 +34,6 @@ export const limiter = ({ name, windowMs, max, message, key = ipKey, handler, ..
     ...options,
   });
 
-export const apiLimiter = limiter({
-  name: 'api-ip',
-  windowMs: 60 * 1000,
-  max: 300,
-  message: 'Too many requests. Please slow down and try again shortly.',
-});
-
 export const SEND_CODE_IP = {
   name: 'send-code-ip',
   windowMs: SEND_CODE_WINDOW_MS,

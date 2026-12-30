@@ -203,6 +203,7 @@ describe('machines that do not answer', { skip: needsDatabase }, () => {
     assert.equal(summary.noReport, 1);
     assert.equal(summary.hiddenMachines.failed, 1);
     assert.equal(typeof summary.expiredSessions, 'number');
+    assert.equal(typeof summary.rateLimits, 'number');
     assert.equal((await spaceRow(space)).running, false);
   });
 });

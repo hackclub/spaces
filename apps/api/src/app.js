@@ -7,7 +7,7 @@ const app = express();
 import api from './routes.js';
 import mcp from './modules/mcp/mcp.routes.js';
 import { requestId, notFound, errorHandler } from './lib/http/error-handler.js';
-import { apiLimiter } from './lib/http/rate-limit.js';
+import { apiLimiter } from './modules/auth/api-limiter.js';
 import { Forbidden } from './lib/errors.js';
 import { config, checkConfig } from './lib/config.js';
 import { pingDatabase } from './lib/db.js';

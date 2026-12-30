@@ -7,6 +7,7 @@ import { stopHiddenMachines } from '../spaces/hidden-machines.service.js';
 import { removeUnfinishedSpaces } from '../spaces/unfinished-spaces.service.js';
 import { syncStoredSizes } from '../spaces/storage.service.js';
 import { deleteExpiredSessions } from '../sessions/sessions.repo.js';
+import { deleteExpiredRateLimits } from '../../lib/http/rate-limit-store.js';
 import { purgeVerificationCodes } from '../auth/verification.service.js';
 import { applyRetention } from '../admin/retention.service.js';
 import { stopEndedEventSpaces } from '../events/access-end.service.js';
@@ -40,9 +41,10 @@ router.get('/auto-stop', requireCronSecret, async (req, res) => {
   ]);
   const expiredSessions = await watchStep(autoStopLog, 'delete expired sessions', deleteExpiredSessions);
   const verificationCodes = await watchStep(autoStopLog, 'delete old codes', purgeVerificationCodes);
+  const rateLimits = await watchStep(autoStopLog, 'delete expired rate limits', deleteExpiredRateLimits);
   res.status(200).json({
     success: true,
-    data: { ...summary, hiddenMachines, unfinishedSpaces, expiredSessions, verificationCodes },
+    data: { ...summary, hiddenMachines, unfinishedSpaces, expiredSessions, verificationCodes, rateLimits },
   });
 });
 

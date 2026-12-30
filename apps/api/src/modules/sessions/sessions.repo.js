@@ -10,15 +10,32 @@ export const deleteExpiredUserSessions = (userId) =>
 
 export const insertSession = (session) => pg('sessions').insert(session);
 
-export const findSessionUser = async (token) => {
-  if (!token) return null;
-
-  return pg('users')
+const sessionUsers = (token) =>
+  pg('users')
     .join('sessions', 'sessions.user_id', 'users.id')
     .where('sessions.token_hash', hashToken(token))
     .where('sessions.expires_at', '>', new Date())
     .whereNull('users.suspended_at')
-    .first('users.*');
+    .select('users.*')
+    .limit(1);
+
+export const findSessionUser = async (token) => {
+  if (!token) return null;
+  const [user] = await sessionUsers(token);
+  return user;
+};
+
+export const countHitAndFindSessionUser = async (hitQuery, token) => {
+  const { rows } = await pg.raw(
+    `
+    with hit as (?), found as (?)
+    select hit.hits as rate_limit_hits, hit.reset_at as rate_limit_reset_at, found.*
+    from hit left join found on true
+  `,
+    [hitQuery, sessionUsers(token)],
+  );
+  const { rate_limit_hits: hits, rate_limit_reset_at: reset_at, ...user } = rows[0];
+  return { hit: { hits, reset_at }, user: user.id === null ? null : user };
 };
 
 export const deleteSessionByToken = (token) =>
