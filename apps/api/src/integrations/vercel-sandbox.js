@@ -503,6 +503,8 @@ const cloneAttempt = (sandbox, { repoUrl, workspacePath, token = null, sudo = fa
     timeoutMs: 5 * MINUTE,
   });
 
+const CLONE_FAILED = "Couldn't copy that repo. Check that the link is right and the repo is public.";
+
 const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null, sudo = false }) => {
   try {
     await cloneAttempt(sandbox, { repoUrl, workspacePath, sudo });
@@ -511,10 +513,7 @@ const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null, sudo =
     if (gotNoAnswer(err)) throw err;
     if (!token) {
       logger.error(`Failed to clone ${repoUrl}`, { err });
-      throw new BadRequest(
-        "Couldn't copy that repo. Check the link. For a private repo, connect GitHub in Settings and give the Spaces app access to it.",
-        { cause: err },
-      );
+      throw new BadRequest(CLONE_FAILED, { cause: err });
     }
   }
   try {
@@ -522,10 +521,7 @@ const cloneRepo = async (sandbox, { repoUrl, workspacePath, token = null, sudo =
   } catch (err) {
     if (gotNoAnswer(err)) throw err;
     logger.error(`Failed to clone ${repoUrl}`, { err });
-    throw new BadRequest(
-      "Couldn't copy that repo. Check the link, and for a private repo make sure the Spaces app can reach it in your GitHub settings.",
-      { cause: err },
-    );
+    throw new BadRequest(CLONE_FAILED, { cause: err });
   }
 };
 
