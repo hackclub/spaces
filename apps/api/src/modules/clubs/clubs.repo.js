@@ -1,14 +1,18 @@
 import pg from '../../lib/db.js';
 
+export const primaryMembership = (userId) =>
+  pg('user_club_memberships')
+    .join('clubs', 'user_club_memberships.club_id', 'clubs.id')
+    .where('user_club_memberships.user_id', userId)
+    .where('user_club_memberships.is_primary', true)
+    .limit(1);
+
 export async function getUserPrimaryMembership(userId) {
   if (!userId) {
     return null;
   }
 
-  const membership = await pg('user_club_memberships')
-    .join('clubs', 'user_club_memberships.club_id', 'clubs.id')
-    .where('user_club_memberships.user_id', userId)
-    .where('user_club_memberships.is_primary', true)
+  const membership = await primaryMembership(userId)
     .select('user_club_memberships.*', 'clubs.club_name', 'clubs.display_name', 'clubs.country', 'clubs.metadata')
     .first();
 

@@ -13,18 +13,26 @@ export const ACCESS_MESSAGES = {
     'Finish verifying your identity with HCA to create and start spaces. Your spaces and files are kept.',
 };
 
-const eventsOf = (userId) =>
-  eventAccessFor(userId).catch((err) => {
+const eventsOf = (userId, eventRows) =>
+  eventAccessFor(userId, { eventRows }).catch((err) => {
     logger.error(`Failed to check the events of user ${userId}`, { err });
     return { current: null, lastEnded: null };
   });
 
-export const spaceAccess = async (user, { live = false, confirmClub = false } = {}) => {
-  if (await hasPermission(user, 'spaces.skip_verification')) return { ok: true, via: 'perk' };
-  if (await (confirmClub ? confirmMembership(user.id) : getUserPrimaryMembership(user.id)))
-    return { ok: true, via: 'club' };
+const membershipOf = (userId, { confirmClub, facts }) => {
+  if (confirmClub) return confirmMembership(userId);
+  return facts ? facts.membership : getUserPrimaryMembership(userId);
+};
 
-  const events = await eventsOf(user.id);
+/**
+ * @param {any} user
+ * @param {{ live?: boolean, confirmClub?: boolean, facts?: { roles: any[], membership: any, eventRows: any[] } | null }} [options]
+ */
+export const spaceAccess = async (user, { live = false, confirmClub = false, facts = null } = {}) => {
+  if (await hasPermission(user, 'spaces.skip_verification', facts?.roles)) return { ok: true, via: 'perk' };
+  if (await membershipOf(user.id, { confirmClub, facts })) return { ok: true, via: 'club' };
+
+  const events = await eventsOf(user.id, facts?.eventRows);
   if (events.current) return { ok: true, via: 'event', event: events.current };
 
   const status = live ? await ensureHackclubVerified(user) : user.hackclub_verification_status;

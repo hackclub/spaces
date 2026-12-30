@@ -51,16 +51,18 @@ export const isStaffRole = (role) => isStaffPermissionList(role?.permissions) ||
 
 const grantsFrom = (roles) => [...new Set(roles.flatMap((role) => role.grants || []))];
 
-export const getPermissions = async (user) => {
+const permissionsFrom = (roles) =>
+  new Set(roles.flatMap((role) => role.permissions || []).filter((key) => PERMISSION_KEYS.has(key)));
+
+export const getPermissions = async (user, ownRoles = null) => {
   if (!user) return new Set();
   if (user.is_superadmin) return new Set(PERMISSION_KEYS);
-  const roles = await getUserRoles(user.id);
-  return new Set(roles.flatMap((role) => role.permissions || []).filter((key) => PERMISSION_KEYS.has(key)));
+  return permissionsFrom(ownRoles ?? (await getUserRoles(user.id)));
 };
 
 export const VIEW_AS_COOKIE = 'view_as';
 
-export const resolveAccess = async (user, req) => {
+export const resolveAccess = async (user, req, { ownRoles = null } = {}) => {
   const roleIds = user?.is_superadmin
     ? String(req.cookies?.[VIEW_AS_COOKIE] ?? '')
         .split(',')
@@ -72,19 +74,20 @@ export const resolveAccess = async (user, req) => {
     : [];
 
   if (!roles.length) {
-    const own = user && !user.is_superadmin ? await getUserRoles(user.id) : [];
-    return { user, permissions: await getPermissions(user), grants: grantsFrom(own), viewingAs: null };
+    const own = user && !user.is_superadmin ? (ownRoles ?? (await getUserRoles(user.id))) : [];
+    return { user, permissions: await getPermissions(user, own), grants: grantsFrom(own), viewingAs: null };
   }
 
   return {
     user: { ...user, is_superadmin: false },
-    permissions: new Set(roles.flatMap((role) => role.permissions || []).filter((key) => PERMISSION_KEYS.has(key))),
+    permissions: permissionsFrom(roles),
     grants: grantsFrom(roles),
     viewingAs: roles.map(({ id, name }) => ({ id, name })),
   };
 };
 
-export const hasPermission = async (user, permission) => (await getPermissions(user)).has(permission);
+export const hasPermission = async (user, permission, ownRoles = null) =>
+  (await getPermissions(user, ownRoles)).has(permission);
 
 export const isStaff = async (user) => Boolean(user.is_superadmin) || (await getUserRoles(user.id)).some(isStaffRole);
 

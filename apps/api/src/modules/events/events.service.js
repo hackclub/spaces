@@ -154,8 +154,8 @@ export const admitToEvent = (event, { person, makeUser = null, hold = null }) =>
     return member;
   });
 
-export const eventAccessFor = async (userId, now = Date.now()) => {
-  const rows = await userEvents(userId);
+export const eventAccessFor = async (userId, { now = Date.now(), eventRows = null } = {}) => {
+  const rows = eventRows ?? (await userEvents(userId));
   if (!rows.length) return { current: null, lastEnded: null };
   const events = new Map((await listEvents()).map((event) => [event.id, event]));
   let current = null;

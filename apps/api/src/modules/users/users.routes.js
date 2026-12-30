@@ -17,18 +17,20 @@ import { THEME_KEYS } from './editor-themes.js';
 import { chooseUsername, usernameState } from './username.service.js';
 import { spaceAccess } from '../spaces/access.service.js';
 import { applyThemeToRunningSpaces } from '../spaces/editor-theme.service.js';
-import { getUserPrimaryMembership } from '../clubs/clubs.service.js';
+import { findAccountFacts } from './account-facts.repo.js';
 
 const router = express.Router();
 
 router.get('/me', requireAuth, async (req, res) => {
   const { user } = req;
-  const access = await resolveAccess(user, req);
+  const facts = await findAccountFacts(user.id);
+  const access = await resolveAccess(user, req, { ownRoles: facts.roles });
   const permissions = [...access.permissions];
   const hackatimeAvailable = hackatimeOAuthConfigured();
   const hackatimeLinked = Boolean(user.hackatime_linked_at);
   const github = githubStatus(user);
-  const [membership, spaceAccessState] = await Promise.all([getUserPrimaryMembership(user.id), spaceAccess(user)]);
+  const { membership } = facts;
+  const spaceAccessState = await spaceAccess(user, { facts });
 
   return res.status(200).json({
     success: true,
