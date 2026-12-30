@@ -2,8 +2,6 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
-import { Sandbox, Snapshot } from '@vercel/sandbox';
-import { Drive } from '@vercel/drives';
 import { createSpaceTicket } from '../lib/space-tickets.js';
 import { BadRequest, ServiceUnavailable } from '../lib/errors.js';
 import { config } from '../lib/config.js';
@@ -24,6 +22,9 @@ export const SANDBOX_IMAGE = 'vercel/sandbox/universal';
 export const SANDBOX_ROOT = '/vercel/sandbox';
 
 const MINUTE = 60 * 1000;
+
+const sandboxSdk = () => import('@vercel/sandbox');
+const drivesSdk = () => import('@vercel/drives');
 
 const VCPUS = config.sandboxVcpus;
 
@@ -58,9 +59,10 @@ const CREATE_LIMIT_MS = 45 * 1000;
 const createMachine = async (params, { signal, triesLeft = 1 } = {}) => {
   const limit = limitedTo(CREATE_LIMIT_MS);
   try {
-    return await answerWithin(signal ? AbortSignal.any([limit, signal]) : limit, (either) =>
-      Sandbox.create({ ...credentials(), ...params, signal: either }),
-    );
+    return await answerWithin(signal ? AbortSignal.any([limit, signal]) : limit, async (either) => {
+      const { Sandbox } = await sandboxSdk();
+      return Sandbox.create({ ...credentials(), ...params, signal: either });
+    });
   } catch (err) {
     if (!limit.aborted || signal?.aborted || triesLeft === 0) throw err;
     logger.warn(`Creating ${params.name} got no answer, trying again`, { afterMs: CREATE_LIMIT_MS });
@@ -90,6 +92,7 @@ export const createSandbox = (
 const LIST_PAGE_SIZE = 50;
 
 export const getSandboxStats = async () => {
+  const { Sandbox, Snapshot } = await sandboxSdk();
   const [sandboxes, snapshots] = await Promise.all([
     Sandbox.list({ ...credentials(), limit: LIST_PAGE_SIZE, tags: { app: 'spaces' } }).then((result) =>
       result.toArray(),
@@ -111,6 +114,7 @@ const RUNNING_LOOKBACK_MS = SESSION_TIMEOUT_MS + 60 * MINUTE;
 const LIST_LIMIT_MS = 20 * 1000;
 
 export const listRunningSandboxes = async ({ now = Date.now() } = {}) => {
+  const { Sandbox } = await sandboxSdk();
   const running = [];
   const newestFirst = await Sandbox.list({
     ...credentials(),
@@ -127,6 +131,7 @@ export const listRunningSandboxes = async ({ now = Date.now() } = {}) => {
 };
 
 export const listStoredSizes = async () => {
+  const { Sandbox, Snapshot } = await sandboxSdk();
   const [sandboxes, snapshots] = await Promise.all([
     Sandbox.list({ ...credentials(), limit: LIST_PAGE_SIZE, tags: { app: 'spaces' } }).then((result) =>
       result.toArray(),
@@ -146,6 +151,7 @@ export const listStoredSizes = async () => {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const findOrphanSnapshots = async ({ keep = new Set(), minAgeMs = DAY_MS, now = Date.now() } = {}) => {
+  const { Sandbox, Snapshot } = await sandboxSdk();
   const [sandboxes, snapshots] = await Promise.all([
     Sandbox.list({ ...credentials(), limit: LIST_PAGE_SIZE }).then((result) => result.toArray()),
     Snapshot.list({ ...credentials(), limit: LIST_PAGE_SIZE }).then((result) => result.toArray()),
@@ -302,9 +308,10 @@ const lookUp = async (name, { triesLeft, wake = false }) => {
   const limitMs = wake ? WAKE_LIMIT_MS : LOOKUP_LIMIT_MS;
   const signal = limitedTo(limitMs);
   try {
-    return await answerWithin(signal, () =>
-      Sandbox.get({ ...credentials(), name, signal, ...(wake ? { resume: true } : {}) }),
-    );
+    return await answerWithin(signal, async () => {
+      const { Sandbox } = await sandboxSdk();
+      return Sandbox.get({ ...credentials(), name, signal, ...(wake ? { resume: true } : {}) });
+    });
   } catch (err) {
     if (err?.response?.status === 404) {
       return null;
@@ -1143,6 +1150,7 @@ const SNAPSHOT_REMOVE_LIMIT_MS = 15 * 1000;
 export const deleteSnapshot = async (snapshotId) => {
   try {
     await answerWithin(limitedTo(SNAPSHOT_REMOVE_LIMIT_MS), async (signal) => {
+      const { Snapshot } = await sandboxSdk();
       const snapshot = await Snapshot.get({ ...credentials(), snapshotId, signal });
       await snapshot.delete({ signal });
     });
@@ -1173,9 +1181,10 @@ const DRIVE_LIMIT_MS = 30 * 1000;
 const openDrive = async ({ name, region, signal, triesLeft = 1 }) => {
   const limit = limitedTo(DRIVE_LIMIT_MS, signal);
   try {
-    return await answerWithin(limit, () =>
-      Drive.getOrCreate({ ...credentials(), name, region, maxSize: DESKTOP_DRIVE_MAX_BYTES, signal: limit }),
-    );
+    return await answerWithin(limit, async () => {
+      const { Drive } = await drivesSdk();
+      return Drive.getOrCreate({ ...credentials(), name, region, maxSize: DESKTOP_DRIVE_MAX_BYTES, signal: limit });
+    });
   } catch (err) {
     if (!limit.aborted || triesLeft === 0) throw err;
     logger.warn(`Opening drive ${name} got no answer, trying again`, { afterMs: DRIVE_LIMIT_MS });
@@ -1274,6 +1283,7 @@ export const deleteDesktopDrive = async (driveName) => {
   if (!driveName) return;
   try {
     await answerWithin(limitedTo(DRIVE_LIMIT_MS), async (signal) => {
+      const { Drive } = await drivesSdk();
       const drive = await Drive.get({ ...credentials(), name: driveName, signal });
       await drive.delete({ signal });
     });
@@ -1282,7 +1292,10 @@ export const deleteDesktopDrive = async (driveName) => {
   }
 };
 
-export const desktopDriveFiles = async (driveName) => (await Drive.get({ ...credentials(), name: driveName })).fs;
+export const desktopDriveFiles = async (driveName) => {
+  const { Drive } = await drivesSdk();
+  return (await Drive.get({ ...credentials(), name: driveName })).fs;
+};
 
 const COMMAND_OUTPUT_LIMIT = 16 * 1024;
 
@@ -1336,6 +1349,7 @@ export const moveDesktopHome = async (oldSandbox, { name, region, boot, signal }
     last = now;
   };
 
+  const [{ Sandbox }, { Drive }] = await Promise.all([sandboxSdk(), drivesSdk()]);
   const snapshotId = await savedCopyOf(oldSandbox, signal);
   const drive = await Drive.getOrCreate({
     ...credentials(),

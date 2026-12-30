@@ -1,12 +1,14 @@
 import express from 'express';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { mcpTokenUser } from './mcp-tokens.service.js';
-import { buildMcpServer } from './mcp.server.js';
 
 const router = express.Router();
 
 router.post('/', async (req, res) => {
   const { user, readOnly } = await mcpTokenUser(req.get('authorization'));
+  const [{ StreamableHTTPServerTransport }, { buildMcpServer }] = await Promise.all([
+    import('@modelcontextprotocol/sdk/server/streamableHttp.js'),
+    import('./mcp.server.js'),
+  ]);
   const server = buildMcpServer(user, { readOnly });
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => {
