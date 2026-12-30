@@ -167,4 +167,23 @@ describe('the admin log after something is deleted', { skip: needsDatabase }, ()
     assert.equal((await pg('admin_actions').where({ id: cases[0][0] }).first()).target_space_id, null);
     await redo();
   });
+
+  test('deleting an account removes its email from roles promised before it signed up', async () => {
+    const role = await api.createRole({ permissions: ['spaces.skip_verification'] });
+    const promise = (email) =>
+      request('PUT', '/admin/role-invites', { cookie, body: { email, roleId: role.id, granted: true } });
+    assert.equal((await promise('early@example.com')).status, 200);
+    assert.equal((await promise('still-waiting@example.com')).status, 200);
+    const user = await api.createUser({ email: 'Early@Example.com' });
+    await api.signIn(user);
+
+    assert.equal((await request('DELETE', `/admin/users/${user.id}`, { cookie })).status, 200);
+
+    assert.deepEqual(await search('early@example.com'), []);
+    const [entry] = await api
+      .pg('admin_actions')
+      .where({ action: 'user.roles', target_user_id: null, target_email: `deleted user #${user.id}` });
+    assert.deepEqual(entry.details, { added: [role.name], removed: [], waiting_for_login: true });
+    assert.equal((await search('still-waiting@example.com')).length, 1);
+  });
 });

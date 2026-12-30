@@ -17,6 +17,10 @@ export const pseudonymizeAuditTrail = async (user) => {
   await pg('admin_actions').where('actor_id', user.id).update({ actor_email: label });
   await pg('admin_actions').where('target_user_id', user.id).update({ target_email: label, target_space_name: null });
   await pg('admin_actions')
+    .whereNull('target_user_id')
+    .whereRaw('lower(target_email) = ?', [user.email?.trim().toLowerCase() ?? null])
+    .update({ target_email: label });
+  await pg('admin_actions')
     .whereIn('target_space_id', pg('deleted_spaces').where('user_id', user.id).select('space_id'))
     .update({ target_space_name: null });
 };
