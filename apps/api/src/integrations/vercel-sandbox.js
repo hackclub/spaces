@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { gzipSync } from 'zlib';
 import { createSpaceTicket } from '../lib/space-tickets.js';
 import { BadRequest, ServiceUnavailable } from '../lib/errors.js';
 import { config } from '../lib/config.js';
@@ -699,9 +700,20 @@ const launchNodeServer = (sandbox, server, { prepare = [], env = {} } = {}) =>
     env: { ...env, SERVER: server },
   });
 
-const launchSpaceLogin = (sandbox, { port, targetPort, secret, upstreamBasicAuth, unpackZips = false }) =>
+const WAIT_FOR_SPACE_LOGIN = [
+  'for i in $(seq 1 1200); do [ "$(cat "$LOGIN_DIR/VERSION" 2>/dev/null)" = "$LOGIN_VERSION" ] && break; [ "$i" = 1200 ] && exit 1; sleep 0.1; done',
+  'unset LOGIN_DIR LOGIN_VERSION',
+];
+
+const launchSpaceLogin = (
+  sandbox,
+  { port, targetPort, secret, upstreamBasicAuth, unpackZips = false },
+  waitForVersion = null,
+) =>
   launchNodeServer(sandbox, `${DESKTOP_APP_DIR}/app/server.mjs`, {
+    prepare: waitForVersion ? WAIT_FOR_SPACE_LOGIN : [],
     env: {
+      ...(waitForVersion ? { LOGIN_DIR: DESKTOP_APP_DIR, LOGIN_VERSION: waitForVersion } : {}),
       PORT: String(port),
       TARGET_PORT: String(targetPort),
       SPACE_PASSWORD: secret,
@@ -715,23 +727,21 @@ const launchSpaceLogin = (sandbox, { port, targetPort, secret, upstreamBasicAuth
 
 export const startCodeServer = async (sandbox, { password, workspacePath }) => {
   await Promise.all([
-    installCodeServer(sandbox),
-    installDesktopApp(sandbox).then(() =>
-      launchSpaceLogin(sandbox, {
-        port: CODE_SERVER_PORT,
-        targetPort: CODE_SERVER_INTERNAL_PORT,
-        secret: password,
-        upstreamBasicAuth: false,
+    installCodeServer(sandbox).then(() =>
+      launch(sandbox, {
+        prepare: ['mkdir -p "$WORKSPACE" || exit 1'],
+        oldProcess: '/usr/lib/code-server/',
+        exec: `workspace=$WORKSPACE; unset OLD_PROCESS WORKSPACE; exec code-server --bind-addr 127.0.0.1:${CODE_SERVER_INTERNAL_PORT} --auth none --disable-telemetry --disable-update-check --ignore-last-opened "$workspace"`,
+        env: { WORKSPACE: workspacePath, VSCODE_PROXY_URI: './preview/{{port}}/' },
       }),
     ),
+    startSpaceLogin(sandbox, {
+      port: CODE_SERVER_PORT,
+      targetPort: CODE_SERVER_INTERNAL_PORT,
+      secret: password,
+      upstreamBasicAuth: false,
+    }),
   ]);
-
-  await launch(sandbox, {
-    prepare: ['mkdir -p "$WORKSPACE" || exit 1'],
-    oldProcess: '/usr/lib/code-server/',
-    exec: `workspace=$WORKSPACE; unset OLD_PROCESS WORKSPACE; exec code-server --bind-addr 127.0.0.1:${CODE_SERVER_INTERNAL_PORT} --auth none --disable-telemetry --disable-update-check --ignore-last-opened "$workspace"`,
-    env: { WORKSPACE: workspacePath, VSCODE_PROXY_URI: './preview/{{port}}/' },
-  });
 
   await run(
     sandbox,
@@ -1038,15 +1048,40 @@ const installRuntime = async (sandbox, { dir, sources, steps = [], env = {}, ver
 const installedApp = (sandbox, dir) =>
   succeeds(sandbox, { cmd: 'test', args: ['-f', `${dir}/app/server.mjs`] }).catch(() => false);
 
-const installDesktopApp = async (sandbox) => {
-  try {
-    await timeStep('install space login', () =>
-      installRuntime(sandbox, { dir: DESKTOP_APP_DIR, sources: DESKTOP_APP_SOURCES }),
-    );
-  } catch (err) {
-    if (!(await installedApp(sandbox, DESKTOP_APP_DIR))) throw err;
-    logger.error('Failed to update the desktop login, using the installed one', { err });
-  }
+const INSTALL_SPACE_LOGIN = [
+  'set -eo pipefail',
+  '[ -n "$DIR" ] && [ -n "$VERSION" ] || { echo "the space login folder is missing"; exit 1; }',
+  '[ "$(cat "$DIR/VERSION" 2>/dev/null)" != "$VERSION" ] || exit 0',
+  'trap \'rm -rf "$DIR.new"\' EXIT',
+  'rm -rf "$DIR.new"',
+  'while read -r file content; do mkdir -p "$DIR.new/$(dirname "$file")"; printf "%s" "$content" | base64 -d | gunzip > "$DIR.new/$file"; done <<< "$FILES"',
+  ...FINISH_RUNTIME,
+].join('\n');
+
+const packed = ({ files }) =>
+  files.map(({ path: file, content }) => `${file} ${gzipSync(content).toString('base64')}`).join('\n');
+
+const installSpaceLogin = (sandbox, bundle) =>
+  timeStep('install space login', () =>
+    run(sandbox, INSTALL_SPACE_LOGIN, {
+      sudo: true,
+      login: false,
+      env: { DIR: DESKTOP_APP_DIR, VERSION: bundle.version, FILES: packed(bundle) },
+    }),
+  );
+
+const startSpaceLogin = async (sandbox, options) => {
+  const bundle = runtimeBundle(DESKTOP_APP_SOURCES);
+  const installing = installSpaceLogin(sandbox, bundle).then(
+    () => null,
+    (err) => err,
+  );
+  await launchSpaceLogin(sandbox, options, bundle.version);
+  const err = await installing;
+  if (!err) return;
+  if (!(await installedApp(sandbox, DESKTOP_APP_DIR))) throw err;
+  logger.error('Failed to update the desktop login, using the installed one', { err });
+  await launchSpaceLogin(sandbox, options);
 };
 
 const installLoveApp = async (sandbox) => {
@@ -1420,15 +1455,13 @@ export const startImageDesktop = async (
   { password, env: typeEnv = {}, resetFiles = [], unpackZips = false, alongside = null },
 ) => {
   await Promise.all([
-    installDesktopApp(sandbox).then(() =>
-      launchSpaceLogin(sandbox, {
-        port: GUI_PORT,
-        targetPort: IMAGE_DESKTOP_PORT,
-        secret: password,
-        upstreamBasicAuth: true,
-        unpackZips,
-      }),
-    ),
+    startSpaceLogin(sandbox, {
+      port: GUI_PORT,
+      targetPort: IMAGE_DESKTOP_PORT,
+      secret: password,
+      upstreamBasicAuth: true,
+      unpackZips,
+    }),
     alongside,
   ]);
   const env = { ...GUI_STREAM_ENV, ...typeEnv, ...IMAGE_DESKTOP_ENV };
@@ -1464,15 +1497,13 @@ export const startGuiApp = async (
 ) => {
   const [picked] = await Promise.all([
     timeStep('pick desktop image', () => pickGuiImage(sandbox, { image, build })),
-    installDesktopApp(sandbox).then(() =>
-      launchSpaceLogin(sandbox, {
-        port: GUI_PORT,
-        targetPort: DESKTOP_TARGET_PORT,
-        secret: password,
-        upstreamBasicAuth: true,
-        unpackZips,
-      }),
-    ),
+    startSpaceLogin(sandbox, {
+      port: GUI_PORT,
+      targetPort: DESKTOP_TARGET_PORT,
+      secret: password,
+      upstreamBasicAuth: true,
+      unpackZips,
+    }),
     alongside,
   ]);
   const env = { ...GUI_STREAM_ENV, ...typeEnv };
