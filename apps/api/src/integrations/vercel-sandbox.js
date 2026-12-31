@@ -389,6 +389,21 @@ const APPLY_DEFAULTS_SCRIPT = fs.readFileSync(
   'utf8',
 );
 
+const waitUntil = (check, { seconds, failure, exitCode = 1 }) =>
+  `for i in $(seq 1 ${seconds * 10}); do ${check} && break; [ "$i" = ${seconds * 10} ] && { echo "${failure}"; exit ${exitCode}; }; sleep 0.1; done`;
+
+const EDITOR_INSTALL_LIMIT_SECONDS = 300;
+
+const WAIT_FOR_EDITOR_INSTALL = waitUntil('command -v code-server >/dev/null 2>&1', {
+  seconds: EDITOR_INSTALL_LIMIT_SECONDS,
+  failure: "the editor wasn't installed",
+});
+
+const WAIT_FOR_EDITOR_START = waitUntil('[ -e "$EDITOR_STARTED" ]', {
+  seconds: EDITOR_INSTALL_LIMIT_SECONDS,
+  failure: "the editor didn't start",
+});
+
 const SET_UP_EDITOR = [
   `printf '%s' "$APPLY_DEFAULTS_SCRIPT" | node - >>/tmp/spaces-extensions.log 2>&1`,
   `installed=" $(code-server --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr '\\n' ' ') "`,
@@ -400,20 +415,50 @@ const SET_UP_EDITOR = [
   '[ -z "$THEME_NAME" ] || printf \'%s\' "$APPLY_THEME_SCRIPT" | node - >>/tmp/spaces-extensions.log 2>&1',
 ].join('\n');
 
-export const setUpEditor = async (sandbox, { extensions = '', theme = null } = {}) => {
-  const list = sanitizeExtensions(extensions);
+const WAKATIME_EXTENSION = 'wakatime.vscode-wakatime';
+
+const INSTALL_WAKATIME_THEN_SET_UP = [
+  WAIT_FOR_EDITOR_START,
+  'code-server --install-extension "$WAKATIME_EXTENSION" --force',
+  'installed=$?',
+  'bash -c "$SET_UP_EDITOR" </dev/null >/dev/null 2>&1 &',
+  'exit $installed',
+].join('\n');
+
+/**
+ * @param {any} sandbox
+ * @param {{ extensions?: string, theme?: { name: string, extension?: string } | null, addWakatime?: boolean, editorStarted?: string | null }} [options]
+ */
+export const setUpEditor = async (
+  sandbox,
+  { extensions = '', theme = null, addWakatime = false, editorStarted = null } = {},
+) => {
+  const env = {
+    EXTENSIONS: sanitizeExtensions(extensions).join(' '),
+    THEME_EXTENSION: theme?.extension ?? '',
+    THEME_NAME: theme?.name ?? '',
+    APPLY_THEME_SCRIPT: theme ? APPLY_THEME_SCRIPT : '',
+    APPLY_DEFAULTS_SCRIPT,
+    ...(editorStarted ? { EDITOR_STARTED: editorStarted } : {}),
+  };
+
+  if (addWakatime) {
+    try {
+      await run(sandbox, INSTALL_WAKATIME_THEN_SET_UP, {
+        step: 'install extension',
+        env: { ...env, SET_UP_EDITOR, WAKATIME_EXTENSION },
+      });
+    } catch (err) {
+      logger.error(`Failed to install extension ${WAKATIME_EXTENSION}`, { err });
+    }
+    return;
+  }
 
   try {
     await startCommand(sandbox, {
       cmd: 'bash',
-      args: ['-lc', SET_UP_EDITOR],
-      env: {
-        EXTENSIONS: list.join(' '),
-        THEME_EXTENSION: theme?.extension ?? '',
-        THEME_NAME: theme?.name ?? '',
-        APPLY_THEME_SCRIPT: theme ? APPLY_THEME_SCRIPT : '',
-        APPLY_DEFAULTS_SCRIPT,
-      },
+      args: ['-lc', editorStarted ? `${WAIT_FOR_EDITOR_START}\n${SET_UP_EDITOR}` : SET_UP_EDITOR],
+      env,
     });
   } catch (err) {
     logger.error('Failed to start setting up the editor', { err });
@@ -421,17 +466,6 @@ export const setUpEditor = async (sandbox, { extensions = '', theme = null } = {
 };
 
 const sanitizeHackatimeKey = (apiKey) => (apiKey || '').replace(/[^a-zA-Z0-9\-_]/g, '');
-
-const installExtension = async (sandbox, extension) => {
-  try {
-    await run(sandbox, 'code-server --install-extension "$EXTENSION" --force', {
-      step: 'install extension',
-      env: { EXTENSION: extension },
-    });
-  } catch (err) {
-    logger.error(`Failed to install extension ${extension}`, { err });
-  }
-};
 
 export const ensureHackatime = async (sandbox, apiKey, machine = '') => {
   const key = sanitizeHackatimeKey(apiKey);
@@ -496,7 +530,7 @@ const createWorkspace = (sandbox, workspacePath) =>
   );
 
 const cloneAttempt = (sandbox, { repoUrl, workspacePath, token = null, sudo = false }) =>
-  run(sandbox, 'git clone --quiet -- "$REPO" "$WORKSPACE"', {
+  run(sandbox, 'mkdir -p "$WORKSPACE" && git clone --quiet -- "$REPO" "$WORKSPACE"', {
     sudo,
     env: {
       REPO: repoUrl,
@@ -539,13 +573,11 @@ export const setupCodeServer = async (
   sandbox,
   { workspacePath, hackatimeApiKey, hackatimeMachine = '', repoUrl = null, cloneToken = null },
 ) => {
-  const tracked = Boolean(sanitizeHackatimeKey(hackatimeApiKey));
   await Promise.all([
-    installCodeServer(sandbox).then(() => tracked && installExtension(sandbox, 'wakatime.vscode-wakatime')),
     repoUrl
       ? timeStep('copy repo', () => cloneRepo(sandbox, { repoUrl, workspacePath, token: cloneToken }))
       : createWorkspace(sandbox, workspacePath),
-    tracked && ensureHackatime(sandbox, hackatimeApiKey, hackatimeMachine),
+    ensureHackatime(sandbox, hackatimeApiKey, hackatimeMachine),
   ]);
 };
 
@@ -676,8 +708,11 @@ export const signOutBrowser = async (sandbox) => {
 const DASHBOARD_URL = config.frontendUrl || 'https://spaces.hackclub.com';
 const CODE_SERVER_INTERNAL_PORT = CODE_SERVER_PORT + 1;
 
-const spaceLoginChecks = (port) => [
-  `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${port}/healthz && break; [ "$i" = 120 ] && { echo "the space login didn't start"; exit 4; }; sleep 0.5; done`,
+const spaceLoginChecks = (port, { onceStarted = false } = {}) => [
+  waitUntil(
+    `${onceStarted ? '[ -e "$LOGIN_STARTED" ] && ' : ''}curl -fs -o /dev/null http://127.0.0.1:${port}/healthz`,
+    { seconds: 60, failure: "the space login didn't start", exitCode: 4 },
+  ),
   `[ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${port}/)" = 401 ] || { echo "the space answered without a login"; exit 2; }`,
   `[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/__spaces/enter?ticket=$SPACE_TICKET")" = 302 ] || { echo "the space login rejected the pass from Spaces"; exit 3; }`,
 ];
@@ -685,16 +720,21 @@ const spaceLoginChecks = (port) => [
 const STOP_OLD_SERVER =
   'pkill -f "$OLD_PROCESS" || true; for i in $(seq 1 50); do pgrep -f "$OLD_PROCESS" >/dev/null || break; sleep 0.1; done';
 
-const launch = (sandbox, { prepare = [], oldProcess, exec, env = {} }) =>
+const startedFile = (app) => `/dev/shm/spaces-${app}-${crypto.randomUUID()}`;
+
+const MARK_STARTED = 'touch "$STARTED"; unset STARTED';
+
+const launch = (sandbox, { prepare = [], oldProcess, exec, env = {}, started = null }) =>
   startCommand(sandbox, {
     cmd: 'bash',
-    args: ['-c', [...prepare, STOP_OLD_SERVER, exec].join('\n')],
-    env: { ...env, OLD_PROCESS: oldProcess },
+    args: ['-c', [...prepare, STOP_OLD_SERVER, ...(started ? [MARK_STARTED] : []), exec].join('\n')],
+    env: { ...env, ...(started ? { STARTED: started } : {}), OLD_PROCESS: oldProcess },
   });
 
-const launchNodeServer = (sandbox, server, { prepare = [], env = {} } = {}) =>
+const launchNodeServer = (sandbox, server, { prepare = [], env = {}, started = null } = {}) =>
   launch(sandbox, {
     prepare,
+    started,
     oldProcess: server,
     exec: 'server=$SERVER; unset OLD_PROCESS SERVER; exec node "$server"',
     env: { ...env, SERVER: server },
@@ -707,10 +747,11 @@ const WAIT_FOR_SPACE_LOGIN = [
 
 const launchSpaceLogin = (
   sandbox,
-  { port, targetPort, secret, upstreamBasicAuth, unpackZips = false },
+  { port, targetPort, secret, upstreamBasicAuth, unpackZips = false, started = null },
   waitForVersion = null,
 ) =>
   launchNodeServer(sandbox, `${DESKTOP_APP_DIR}/app/server.mjs`, {
+    started,
     prepare: waitForVersion ? WAIT_FOR_SPACE_LOGIN : [],
     env: {
       ...(waitForVersion ? { LOGIN_DIR: DESKTOP_APP_DIR, LOGIN_VERSION: waitForVersion } : {}),
@@ -725,32 +766,52 @@ const launchSpaceLogin = (
     },
   });
 
-export const startCodeServer = async (sandbox, { password, workspacePath }) => {
+const CHECK_LIMIT_MS = EDITOR_INSTALL_LIMIT_SECONDS * 1000 + 2 * MINUTE;
+
+const CHECK_CODE_SERVER = [
+  WAIT_FOR_EDITOR_INSTALL,
+  waitUntil(`[ -e "$EDITOR_STARTED" ] && curl -fs -o /dev/null http://127.0.0.1:${CODE_SERVER_INTERNAL_PORT}/healthz`, {
+    seconds: 60,
+    failure: "the editor didn't start",
+  }),
+  ...spaceLoginChecks(CODE_SERVER_PORT, { onceStarted: true }),
+].join('\n');
+
+/**
+ * @param {any} sandbox
+ * @param {{ password: string, workspacePath: string, setUp?: { extensions?: string, theme?: any, addWakatime?: boolean } | null }} options
+ */
+export const startCodeServer = async (sandbox, { password, workspacePath, setUp = null }) => {
+  const editorStarted = startedFile('editor');
+  const loginStarted = startedFile('login');
+
   await Promise.all([
-    installCodeServer(sandbox).then(() =>
-      launch(sandbox, {
-        prepare: ['mkdir -p "$WORKSPACE" || exit 1'],
-        oldProcess: '/usr/lib/code-server/',
-        exec: `workspace=$WORKSPACE; unset OLD_PROCESS WORKSPACE; exec code-server --bind-addr 127.0.0.1:${CODE_SERVER_INTERNAL_PORT} --auth none --disable-telemetry --disable-update-check --ignore-last-opened "$workspace"`,
-        env: { WORKSPACE: workspacePath, VSCODE_PROXY_URI: './preview/{{port}}/' },
-      }),
-    ),
+    installCodeServer(sandbox),
+    launch(sandbox, {
+      prepare: [WAIT_FOR_EDITOR_INSTALL, 'mkdir -p "$WORKSPACE" || exit 1'],
+      oldProcess: '^/usr/lib/code-server/',
+      started: editorStarted,
+      exec: `workspace=$WORKSPACE; unset OLD_PROCESS WORKSPACE; exec code-server --bind-addr 127.0.0.1:${CODE_SERVER_INTERNAL_PORT} --auth none --disable-telemetry --disable-update-check --ignore-last-opened "$workspace"`,
+      env: { WORKSPACE: workspacePath, VSCODE_PROXY_URI: './preview/{{port}}/' },
+    }),
     startSpaceLogin(sandbox, {
       port: CODE_SERVER_PORT,
       targetPort: CODE_SERVER_INTERNAL_PORT,
       secret: password,
       upstreamBasicAuth: false,
+      started: loginStarted,
     }),
+    run(sandbox, CHECK_CODE_SERVER, {
+      step: 'wait for app',
+      env: {
+        SPACE_TICKET: createSpaceTicket(password, { ttlMs: CHECK_LIMIT_MS }),
+        EDITOR_STARTED: editorStarted,
+        LOGIN_STARTED: loginStarted,
+      },
+      timeoutMs: CHECK_LIMIT_MS,
+    }),
+    setUp && setUpEditor(sandbox, { ...setUp, editorStarted }),
   ]);
-
-  await run(
-    sandbox,
-    [
-      `for i in $(seq 1 120); do curl -fs -o /dev/null http://127.0.0.1:${CODE_SERVER_INTERNAL_PORT}/healthz && break; [ "$i" = 120 ] && exit 1; sleep 0.5; done`,
-      ...spaceLoginChecks(CODE_SERVER_PORT),
-    ].join('; '),
-    { step: 'wait for app', env: { SPACE_TICKET: createSpaceTicket(password) }, timeoutMs: 2 * MINUTE },
-  );
 
   return sandbox.domain(CODE_SERVER_PORT);
 };

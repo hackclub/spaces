@@ -8,7 +8,7 @@ import { HttpError, BadRequest, Forbidden, NotFound, Conflict, ServiceUnavailabl
 import crypto from 'crypto';
 import { config as appConfig } from '../../lib/config.js';
 import { BOOT_LIMIT_MS, CLEAN_UP_LIMIT_MS, MOVE_LIMIT_MS } from '../../lib/run-limits.js';
-import { gotNoAnswer, runWithin, withinLimit } from '../../lib/deadline.js';
+import { gotNoAnswer, runOrCancel, runWithin, withinLimit } from '../../lib/deadline.js';
 import { watchSteps } from '../../lib/slow-steps.js';
 import { stepsInMs, timeStep } from '../../lib/step-times.js';
 import {
@@ -24,7 +24,6 @@ import {
   removeSandbox,
   setupCodeServer,
   startCodeServer,
-  setUpEditor,
   runStartupScript,
   startGuiApp,
   startImageDesktop,
@@ -65,7 +64,13 @@ import { logger } from '../../lib/logger.js';
 import { editorThemeFor } from '../users/editor-themes.js';
 import { DEFAULT_REGION, REGIONS, OFFERED_REGION_IDS, isOfferedRegion } from './regions.js';
 
-export const startSpaceApp = async (sandbox, space, password, { alongside = null } = {}) => {
+/**
+ * @param {any} sandbox
+ * @param {any} space
+ * @param {string} password
+ * @param {{ alongside?: Promise<any> | null, editorSetUp?: { extensions?: string, theme?: any, addWakatime?: boolean } | null }} [options]
+ */
+export const startSpaceApp = async (sandbox, space, password, { alongside = null, editorSetUp = null } = {}) => {
   const config = configFor(space.type);
   if (config?.kind === 'gui' && space.drive_name) {
     return startImageDesktop(sandbox, {
@@ -96,7 +101,11 @@ export const startSpaceApp = async (sandbox, space, password, { alongside = null
     });
   }
   const [url] = await Promise.all([
-    startCodeServer(sandbox, { password, workspacePath: toSandboxPath(space.workspace_dir) }),
+    startCodeServer(sandbox, {
+      password,
+      workspacePath: toSandboxPath(space.workspace_dir),
+      setUp: editorSetUp,
+    }),
     alongside,
   ]);
   return url;
@@ -293,6 +302,11 @@ const tookTooLong = (doing, cause) =>
 
 const SLOW_BOOT_STEP_MS = 30 * 1000;
 
+const editorPreferences = (user) => ({
+  extensions: user.vscode_extensions,
+  theme: editorThemeFor(user.theme),
+});
+
 const watchBoot = (action, spaceId) => {
   const steps = watchSteps(logger.child({ action }), { spaceId });
   return {
@@ -407,7 +421,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
   cloneLogin.catch(() => {});
 
   try {
-    const access_url = await runWithin(BOOT_LIMIT_MS, async () => {
+    const access_url = await runOrCancel(BOOT_LIMIT_MS, async () => {
       const sandbox = await steps.run('create machine', () =>
         driveName
           ? imageDesktopFor({ sandbox_name: sandboxName, drive_name: driveName, region }, config)
@@ -417,7 +431,9 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
       );
 
       user.hackatime_api_key = await hackatimeKey;
-      if (isEditor) {
+      const signIn = () =>
+        timeStep('sign in to GitHub', () => syncSpaceGithub(sandbox, { id: reservedId, type: typeLower }, user));
+      const setUpFiles = async () => {
         const login = await cloneLogin;
         await steps.run('set up editor', () =>
           setupCodeServer(sandbox, {
@@ -428,7 +444,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
             cloneToken: login?.token ?? null,
           }),
         );
-      }
+      };
 
       const url = await steps.run('start app', () =>
         startSpaceApp(
@@ -436,7 +452,10 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
           { type: typeLower, workspace_dir: workspaceDir, name: spaceName, drive_name: driveName },
           secret,
           {
+            editorSetUp: isEditor ? { ...editorPreferences(user), addWakatime: Boolean(user.hackatime_api_key) } : null,
             alongside: Promise.all([
+              isEditor && setUpFiles(),
+              isEditor && signIn(),
               timeStep('set up Hackatime', () =>
                 setUpSpaceHackatime(sandbox, user, { id: reservedId, type: typeLower }),
               ),
@@ -453,12 +472,7 @@ export const createSpace = async (actor, type, name, repo = null, region = DEFAU
           },
         ),
       );
-      await steps.run('sign in', () =>
-        Promise.all([
-          isEditor && setUpEditor(sandbox, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
-          timeStep('sign in to GitHub', () => syncSpaceGithub(sandbox, { id: reservedId, type: typeLower }, user)),
-        ]),
-      );
+      if (!isEditor) await steps.run('sign in', signIn);
       return url;
     });
 
@@ -582,7 +596,7 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
     const secret = newSpaceSecret();
     const isEditor = config?.kind === 'editor';
 
-    const { sandbox, access_url } = await runWithin(BOOT_LIMIT_MS, async () => {
+    const { sandbox, access_url } = await runOrCancel(BOOT_LIMIT_MS, async () => {
       const moved =
         !space.drive_name && (await getsDesktopImage(user, space.type, config))
           ? await steps.run('move to image', () => moveToDesktopImage(space, config, moveLimitMs))
@@ -607,21 +621,18 @@ export const startSpace = async (actor, spaceId, { country = null, moveLimitMs =
       }
       user.hackatime_api_key = await hackatimeKey;
 
+      const signIn = () => timeStep('sign in to GitHub', () => syncSpaceGithub(machine, space, user));
       const url = await steps.run('start app', () =>
         startSpaceApp(machine, space, secret, {
-          alongside: timeStep('set up Hackatime', () => setUpSpaceHackatime(machine, user, space)),
+          editorSetUp: isEditor ? editorPreferences(user) : null,
+          alongside: Promise.all([
+            timeStep('set up Hackatime', () => setUpSpaceHackatime(machine, user, space)),
+            isEditor && ensureHackatime(machine, user.hackatime_api_key, hackatimeMachineFor(space.id)),
+            isEditor && signIn(),
+          ]),
         }),
       );
-
-      await steps.run('sign in', () =>
-        Promise.all([
-          isEditor &&
-            user.hackatime_api_key &&
-            ensureHackatime(machine, user.hackatime_api_key, hackatimeMachineFor(space.id)),
-          timeStep('sign in to GitHub', () => syncSpaceGithub(machine, space, user)),
-          isEditor && setUpEditor(machine, { extensions: user.vscode_extensions, theme: editorThemeFor(user.theme) }),
-        ]),
-      );
+      if (!isEditor) await steps.run('sign in', signIn);
       return { sandbox: machine, access_url: url };
     });
 

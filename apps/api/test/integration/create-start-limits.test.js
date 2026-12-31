@@ -81,6 +81,7 @@ describe('creating and starting when Vercel does not answer', { skip: needsDatab
   };
 
   before(async () => {
+    process.env.GITHUB_TOKEN_KEY = Buffer.alloc(32, 7).toString('base64');
     api = await import('../support/api.js');
     await api.resetDatabase();
     lifecycle = await import('../../src/modules/spaces/lifecycle.service.js');
@@ -312,6 +313,135 @@ describe('creating and starting when Vercel does not answer', { skip: needsDatab
     assert.equal((await rows()).length, 1);
   });
 
+  const connectedUser = async () => {
+    const { encryptGithubToken } = await import('../../src/integrations/github.js');
+    return api.createUser({
+      hackatime_api_key: 'fake-key',
+      github_token: encryptGithubToken('gho_fake'),
+      github_username: 'robotmaker',
+      github_user_id: '7',
+      github_linked_at: new Date(),
+    });
+  };
+
+  /** @param {{ args: string[], env?: Record<string, string> }} command */
+  const kindOf = ({ args, env = {} }) => {
+    if (env.CODE_SERVER_VERSION) return 'install editor';
+    if (env.VSCODE_PROXY_URI) return 'launch editor';
+    if (env.FILES) return 'install login';
+    if (env.SERVER) return 'launch login';
+    if (env.SPACE_TICKET) return 'check';
+    if (env.CONTENT) return 'create folder';
+    if (env.REPO) return 'copy repo';
+    if (env.TERMINAL_WAKATIME_VERSION) return 'set up Hackatime';
+    if (env.APPLY_DEFAULTS_SCRIPT) return 'set up editor';
+    if (env.GITHUB_LOGIN_TOKEN) return 'sign in to GitHub';
+    return args.at(-1);
+  };
+
+  const answersTogether = () => {
+    const sent = [];
+    let waiting = [];
+    let timer;
+    const runCommand = (command) => {
+      sent.push(kindOf(command));
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const ready = waiting;
+        waiting = [];
+        sent.push('answers');
+        for (const answer of ready) answer(finished());
+      }, 300);
+      return new Promise((resolve) => waiting.push(resolve));
+    };
+    return { sent, runCommand };
+  };
+
+  const failsLater = () => {
+    const failed = finished({ exitCode: 1 });
+    return { ...failed, wait: () => new Promise((resolve) => setTimeout(() => resolve({ exitCode: 1 }), 150)) };
+  };
+
+  const everyStart = [
+    'install editor',
+    'launch editor',
+    'install login',
+    'launch login',
+    'check',
+    'set up editor',
+    'set up Hackatime',
+    'sign in to GitHub',
+  ];
+
+  test('a VS Code create and start each send all their commands before the first answer', async () => {
+    user = await connectedUser();
+    const { sent, runCommand } = answersTogether();
+    Sandbox.create = async ({ name }) => machine(name, { runCommand });
+    const { spaceId } = await create();
+    assert.equal(sent.at(-1), 'answers');
+    assert.deepEqual(sent.slice(0, -1).sort(), [...everyStart, 'create folder'].sort());
+
+    await lifecycle.stopSpace(user, spaceId);
+    sent.length = 0;
+    await lifecycle.startSpace(user, spaceId);
+    assert.deepEqual(sent.slice(0, everyStart.length).sort(), [...everyStart].sort());
+    assert.equal(sent[everyStart.length], 'answers');
+  });
+
+  test('a repo that cannot be copied gives its own error, and nothing is sent after the machine is removed', async () => {
+    user = await connectedUser();
+    const late = [];
+    Sandbox.create = async ({ name }) =>
+      machine(name, {
+        runCommand: async (command) => {
+          if (command.signal.aborted) throw command.signal.reason;
+          if (!machines.has(name)) late.push(kindOf(command));
+          if (command.env?.REPO) return finished({ exitCode: 128, stderr: 'fatal: repository not found' });
+          return failsLater();
+        },
+      });
+
+    await assert.rejects(lifecycle.createSpace(user, 'code-server', 'robot-arm', 'https://github.com/hackclub/gone'), {
+      status: 400,
+      message: "Couldn't copy that repo. Check that the link is right and the repo is public.",
+    });
+
+    assert.equal(machines.size, 0);
+    assert.equal((await rows()).length, 0);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.deepEqual(late, []);
+  });
+
+  test('a failed start sends nothing more to a machine that is being switched off', async () => {
+    user = await connectedUser();
+    const late = [];
+    const { space, sandbox } = await stoppedSpace();
+    sandbox.runCommand = async (command) => {
+      if (command.signal.aborted) throw command.signal.reason;
+      if (events.includes('stop')) late.push(kindOf(command));
+      if (command.env?.SPACE_TICKET) return finished({ exitCode: 1, stdout: "the editor didn't start" });
+      return failsLater();
+    };
+
+    await assert.rejects(lifecycle.startSpace(user, space.id), { message: 'Failed to start space' });
+
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.equal(sandbox.status, 'stopped');
+    assert.deepEqual(late, []);
+    assert.equal((await spaceRow(space)).running, false);
+  });
+
+  test('a VS Code create still works when Hackatime and GitHub cannot be set up', async () => {
+    user = await connectedUser();
+    const optional = ['set up editor', 'set up Hackatime', 'sign in to GitHub'];
+    Sandbox.create = async ({ name }) =>
+      machine(name, {
+        runCommand: async (command) => finished({ exitCode: optional.includes(kindOf(command)) ? 1 : 0 }),
+      });
+    await create();
+    assert.equal((await rows())[0].running, true);
+  });
+
   const stoppedSpace = async (fields = {}, machineFields = {}) => {
     const space = await api.createSpace(user, fields);
     return { space, sandbox: machine(space.sandbox_name, { status: 'stopped', ...machineFields }) };
@@ -387,7 +517,12 @@ describe('creating and starting when Vercel does not answer', { skip: needsDatab
 
   test('many slow answers together still end before the function does', async (t) => {
     const limits = speedUpLimits(t);
-    const slow = () => new Promise((resolve) => setTimeout(() => resolve(finished()), 200));
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const slow = async () => {
+      await wait(200);
+      const command = finished();
+      return { ...command, wait: () => wait(1200).then(command.wait) };
+    };
     const { space } = await stoppedSpace({}, { runCommand: slow, update: slow });
     Sandbox.get = (
       (works) => (options) =>

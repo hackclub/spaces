@@ -52,4 +52,20 @@ export const runWithin = (ms, task) => {
   return withinLimit(deadline.run(signal, task), signal);
 };
 
+/**
+ * @template T
+ * @param {number} ms
+ * @param {() => Promise<T>} task
+ * @returns {Promise<T>}
+ */
+export const runOrCancel = async (ms, task) => {
+  const failed = new AbortController();
+  try {
+    return await runWithin(ms, () => deadline.run(limitedTo(ms, failed.signal), task));
+  } catch (err) {
+    failed.abort(err);
+    throw err;
+  }
+};
+
 export const gotNoAnswer = (err) => err?.name === 'TimeoutError';
