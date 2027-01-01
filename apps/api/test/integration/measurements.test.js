@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { after, before, describe, test } from 'node:test';
+import { after, before, beforeEach, describe, test } from 'node:test';
 import * as environment from '../support/environment.js';
 
 const { needsDatabase } = environment;
@@ -79,6 +79,80 @@ describe('ping and start time measurements', { skip: needsDatabase }, () => {
     });
     assert.deepEqual(timings.find((row) => row.kind === 'create').steps, []);
     assert.equal(timings.length, 2);
+  });
+
+  describe('what is wrong right now', () => {
+    const MINUTE = 60 * 1000;
+    const DAY = 24 * 60 * MINUTE;
+    let cookie;
+
+    const measured = (kind, region, valueMs, ago, { ok = true, type = 'code-server' } = {}) => ({
+      kind,
+      type,
+      region,
+      ok,
+      value_ms: valueMs,
+      created_at: new Date(Date.now() - ago),
+    });
+    const many = (count, make) => Array.from({ length: count }, (_, index) => make(index));
+    const save = (...rows) => api.pg('space_measurements').insert(rows.flat());
+    const shown = async (days) => {
+      const { status, body } = await request('GET', `/admin/measurements?days=${days}`, { cookie });
+      assert.equal(status, 200);
+      return body.data;
+    };
+
+    before(async () => {
+      const admin = await api.createUser();
+      await api.giveRole(admin, await api.createRole({ permissions: ['usage.view'] }));
+      cookie = await api.signIn(admin);
+    });
+
+    beforeEach(() => api.pg('space_measurements').del());
+
+    test('nothing wrong gives two empty lists', async () => {
+      await save(many(20, (index) => measured('start', 'bom1', 3400, index * 60 * MINUTE)));
+      const { failing, slow } = await shown(7);
+      assert.deepEqual([failing, slow], [[], []]);
+    });
+
+    test('slow VS Code starts are shown whatever the period', async () => {
+      await save(
+        many(3, (index) => measured('start', 'bom1', 18200, index * MINUTE)),
+        many(3, (index) => measured('start', 'fra1', 90000, index * MINUTE, { type: 'kicad' })),
+        many(3, (index) => measured('start', 'bom1', 200000, index * MINUTE, { ok: false })),
+        many(12, (index) => measured('start', 'bom1', 3400, 2 * DAY + index * MINUTE)),
+        many(12, (index) => measured('start', 'fra1', 9000, 2 * DAY + index * MINUTE, { type: 'kicad' })),
+      );
+      const expected = [{ kind: 'start', region: 'bom1', place: 'Mumbai', recent_ms: 18200, usual_ms: 3400 }];
+      for (const days of [1, 7, 30]) assert.deepEqual((await shown(days)).slow, expected);
+    });
+
+    test('a region that is down is shown as failing, and not as slow', async () => {
+      await save(
+        measured('test', 'bom1', 90000, MINUTE, { ok: false }),
+        measured('test', 'bom1', 90000, 6 * MINUTE, { ok: false }),
+        many(3, (index) => measured('start', 'bom1', 18200, 60 * MINUTE + index * MINUTE)),
+        many(3, (index) => measured('create', 'iad1', 48000, index * MINUTE)),
+        many(12, (index) => measured('start', 'bom1', 3400, 2 * DAY + index * MINUTE)),
+        many(12, (index) => measured('create', 'iad1', 12000, 2 * DAY + index * MINUTE)),
+      );
+      const { failing, slow } = await shown(7);
+      assert.deepEqual(failing, [{ region: 'bom1', place: 'Mumbai' }]);
+      assert.deepEqual(slow, [
+        { kind: 'create', region: 'iad1', place: 'Washington, D.C.', recent_ms: 48000, usual_ms: 12000 },
+      ]);
+    });
+
+    test('test spaces stay out of the pings and times', async () => {
+      await save(measured('test', 'bom1', 4000, MINUTE), measured('start', 'bom1', 3400, MINUTE));
+      const { pings, timings } = await shown(1);
+      assert.deepEqual(pings, []);
+      assert.deepEqual(
+        timings.map(({ kind, count, p50_ms }) => ({ kind, count, p50_ms })),
+        [{ kind: 'start', count: 1, p50_ms: 3400 }],
+      );
+    });
   });
 
   test('measurements are deleted after 90 days', async () => {

@@ -2765,7 +2765,7 @@ export interface paths {
         };
         /**
          * Get ping by country and create and start times by space type and region
-         * @description Ping is the median a space's ping indicator showed, sampled every 5 minutes while someone had the space open. Country comes from the request that started the space. Measurements are kept for 90 days.
+         * @description Ping is the median a space's ping indicator showed, sampled every 5 minutes while someone had the space open. Country comes from the request that started the space. Measurements are kept for 90 days. `failing` and `slow` are about right now, whatever the period.
          */
         get: {
             parameters: {
@@ -7425,6 +7425,22 @@ export interface components {
         AdminMeasurements: {
             /** @enum {unknown} */
             days: 1 | 7 | 30;
+            /** @description Regions where spaces don't start, the same ones GET /health/spaces lists */
+            failing: {
+                region: string;
+                /** @description City of the region */
+                place: string;
+            }[];
+            /** @description Where creating or starting VS Code spaces takes over 15 seconds and over twice the usual. Compares the median of the last 3 to 10 successful ones in the past 6 hours with the median of the 7 days before them. Regions in `failing` are left out. */
+            slow: {
+                /** @enum {unknown} */
+                kind: "create" | "start";
+                region: string;
+                /** @description City of the region */
+                place: string;
+                recent_ms: number;
+                usual_ms: number;
+            }[];
             /** @description Ping per country and region, most samples first */
             pings: {
                 /** @description Two-letter country code, or null when unknown */

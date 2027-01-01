@@ -36,6 +36,13 @@ export const getBootResults = (since) =>
     .where('newness', '<=', 2)
     .select('kind', 'region', 'ok', 'created_at');
 
+export const getBootTimes = (type, since) =>
+  pg('space_measurements')
+    .whereIn('kind', ['create', 'start'])
+    .where({ type, ok: true })
+    .where('created_at', '>', since)
+    .select('kind', 'region', 'value_ms', 'created_at');
+
 const percentile = (fraction, name, filter = '') =>
   pg.raw(`round(percentile_cont(${fraction}) within group (order by value_ms)${filter})::int as ${name}`);
 

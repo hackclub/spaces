@@ -154,7 +154,8 @@ const TOOLS = [
   {
     name: 'get_latency',
     ownWords: true,
-    description: 'Ping by country and create and start times by space type and region, with the time each step took.',
+    description:
+      "Ping by country and create and start times by space type and region, with the time each step took. Also, whatever the period, regions where spaces don't start right now and regions where VS Code spaces take much longer than usual.",
     input: { days: days([1, 7, 30], 7) },
     annotations: READ,
     call: ({ days: period }) => ({ path: '/admin/measurements', query: { days: period } }),

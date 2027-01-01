@@ -1655,7 +1655,7 @@ paths:
     get:
       tags: [Admin]
       summary: Get ping by country and create and start times by space type and region
-      description: Ping is the median a space's ping indicator showed, sampled every 5 minutes while someone had the space open. Country comes from the request that started the space. Measurements are kept for 90 days.
+      description: Ping is the median a space's ping indicator showed, sampled every 5 minutes while someone had the space open. Country comes from the request that started the space. Measurements are kept for 90 days. `failing` and `slow` are about right now, whatever the period.
       x-permission: usage.view
       parameters:
         - $ref: '#/components/parameters/usageDays'
@@ -5431,6 +5431,8 @@ components:
       type: object
       required:
         - days
+        - failing
+        - slow
         - pings
         - timings
       properties:
@@ -5439,6 +5441,36 @@ components:
             - 1
             - 7
             - 30
+        failing:
+          type: array
+          description: Regions where spaces don't start, the same ones GET /health/spaces lists
+          items:
+            type: object
+            required: [region, place]
+            properties:
+              region:
+                type: string
+              place:
+                type: string
+                description: City of the region
+        slow:
+          type: array
+          description: Where creating or starting VS Code spaces takes over 15 seconds and over twice the usual. Compares the median of the last 3 to 10 successful ones in the past 6 hours with the median of the 7 days before them. Regions in `failing` are left out.
+          items:
+            type: object
+            required: [kind, region, place, recent_ms, usual_ms]
+            properties:
+              kind:
+                enum: [create, start]
+              region:
+                type: string
+              place:
+                type: string
+                description: City of the region
+              recent_ms:
+                type: integer
+              usual_ms:
+                type: integer
         pings:
           type: array
           description: Ping per country and region, most samples first

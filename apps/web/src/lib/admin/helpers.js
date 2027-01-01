@@ -59,3 +59,16 @@ export const spaceQuery = ({ search, type, status, sort }) => ({
   ...(status === 'all' ? {} : { status }),
   sort,
 });
+
+const inSeconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
+
+export const warningsFrom = ({ failing, slow }) => [
+  ...failing.map(({ place }) => ({
+    text: `Spaces aren't starting in ${place}${place.endsWith('.') ? '' : '.'}`,
+    failing: true,
+  })),
+  ...slow.map(({ kind, place, recent_ms: recent, usual_ms: usual }) => ({
+    text: `${kind === 'create' ? 'Creating' : 'Starting'} VS Code spaces in ${place} is slow: ${inSeconds(recent)}, usually ${inSeconds(usual)}.`,
+    failing: false,
+  })),
+];

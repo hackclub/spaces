@@ -1,5 +1,6 @@
 <script>
   import * as adminApi from '../api/admin.js';
+  import { warningsFrom } from './helpers.js';
 
   let { days = $bindable(7) } = $props();
 
@@ -29,6 +30,11 @@
   });
 </script>
 
+{#if measurements}
+  {#each warningsFrom(measurements) as { text, failing } (text)}
+    <p class="warning" class:failing role="status">{text}</p>
+  {/each}
+{/if}
 <div class="spaces-controls">
   <select bind:value={days} class="sort-select" aria-label="Period">
     <option value={1}>Last 24 hours</option>
@@ -105,6 +111,20 @@
 {/if}
 
 <style>
+  .warning {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-left: 3px solid var(--ui-warning);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--orange) 12%, transparent);
+    font-size: var(--font-size-md);
+  }
+
+  .warning.failing {
+    border-left-color: var(--ui-danger);
+    background: color-mix(in srgb, var(--red) 10%, transparent);
+  }
+
   .stat-sub {
     margin: 6px 0 0 0;
     font-size: var(--font-size-xs);

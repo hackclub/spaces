@@ -124,7 +124,7 @@ When a space stops, its row in `space_runs` gets the processor time and network 
 
 ## Timing
 
-Every create and start is saved in `space_measurements` with its total time and the time each step took, and logged as `Space timing`. Staff see them per space type and region at `GET /api/v1/admin/measurements`. To time a new step, wrap it in `timeStep` from `apps/api/src/lib/step-times.js`.
+Every create and start is saved in `space_measurements` with its total time and the time each step took, and logged as `Space timing`. Staff see them per space type and region at `GET /api/v1/admin/measurements`, which the Latency tab in the admin panel shows. The same answer says in which regions spaces don't start, and where creating or starting VS Code spaces takes over 15 seconds and over twice as long as in the 7 days before (`apps/api/src/modules/spaces/slow-spaces.js`). To time a new step, wrap it in `timeStep` from `apps/api/src/lib/step-times.js`.
 
 Responses to signed-in people carry a `Server-Timing` header with the total time and the time spent in the database, which browsers show in the network tab. Signed-out requests don't get it, because the number of queries could reveal whether an account exists.
 

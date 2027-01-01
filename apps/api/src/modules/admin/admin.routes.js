@@ -41,6 +41,7 @@ import {
 import { getSandboxStats, findSandbox, runInSpace } from '../../integrations/vercel-sandbox.js';
 import { getUsage, listRunsAt, listUnusualSpaces, markRunsChecked, UNUSUAL_RUNS } from '../spaces/space-runs.repo.js';
 import { getMeasurements } from '../spaces/measurements.repo.js';
+import { getWarnings } from '../spaces/space-warnings.service.js';
 import { countOrphanSnapshots, deleteOrphanSnapshots } from '../spaces/snapshots.service.js';
 import { getStats } from './stats.repo.js';
 import { logAdminAction, getAdminActions, getAdminActionTypes } from './admin-log.repo.js';
@@ -211,7 +212,9 @@ route(['get', '/measurements'])(
     const { days } = req.input;
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
-    res.status(200).json({ success: true, data: { days, ...(await getMeasurements(since)) } });
+    const [warnings, measurements] = await Promise.all([getWarnings(), getMeasurements(since)]);
+
+    res.status(200).json({ success: true, data: { days, ...warnings, ...measurements } });
   },
 );
 
