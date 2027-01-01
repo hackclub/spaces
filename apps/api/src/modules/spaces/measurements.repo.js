@@ -1,7 +1,7 @@
 import pg from '../../lib/db.js';
 import { logger } from '../../lib/logger.js';
 
-export const MEASUREMENT_KINDS = ['ping', 'create', 'start'];
+export const MEASUREMENT_KINDS = ['ping', 'create', 'start', 'test'];
 const MAX_VALUE_MS = 60 * 60 * 1000;
 
 /**
@@ -17,6 +17,24 @@ export const recordMeasurement = async ({ kind, type, region, country = null, va
     logger.error(`Failed to record a ${kind} measurement`, { err });
   }
 };
+
+export const getBootResults = (since) =>
+  pg
+    .from(
+      pg('space_measurements')
+        .whereIn('kind', ['create', 'start', 'test'])
+        .where('created_at', '>', since)
+        .select(
+          'kind',
+          'region',
+          'ok',
+          'created_at',
+          pg.raw('row_number() over (partition by region, kind, ok order by created_at desc, id desc) as newness'),
+        )
+        .as('results'),
+    )
+    .where('newness', '<=', 2)
+    .select('kind', 'region', 'ok', 'created_at');
 
 const percentile = (fraction, name, filter = '') =>
   pg.raw(`round(percentile_cont(${fraction}) within group (order by value_ms)${filter})::int as ${name}`);

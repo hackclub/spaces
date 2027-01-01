@@ -224,8 +224,8 @@ const moveToDesktopImage = async (space, config, limitMs) => {
   return { sandbox, space: moved };
 };
 
-const createEditorSandbox = async (sandboxName, type, config, region) => {
-  const options = placement(region);
+export const createEditorSandbox = async (sandboxName, type, config, region, { throwaway = false } = {}) => {
+  const options = { ...placement(region), throwaway };
   const image =
     config.prebuiltImage && (await usesPrebuiltImage(type).catch(() => false)) ? config.prebuiltImage : null;
   if (image) {

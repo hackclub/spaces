@@ -95,6 +95,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Say whether spaces start
+         * @description For an uptime monitor. Based on the creates and starts of the past day and on the test spaces of /cron/test-spaces.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Spaces start everywhere (no success envelope) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            status: "up";
+                        };
+                    };
+                };
+                /** @description The last two test spaces in a region failed, or no space was tested or started for two hours (then `regions` is empty). Neither counts while creation is paused. Also when the database didn't answer, with an empty `regions`. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            status: "down";
+                            /** @description Regions where spaces don't start */
+                            regions: string[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/send": {
         parameters: {
             query?: never;
@@ -6349,6 +6405,38 @@ export interface paths {
         /**
          * Stop spaces that ran too long and clear expired sessions, sign-in codes and rate limits
          * @description Every 5 minutes. Also switches off machines that are still running for a space that is stopped, and removes spaces that never finished being created.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Ok"];
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cron/test-spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Test whether spaces start, where there is a reason to
+         * @description Every 5 minutes. Makes a throwaway VS Code machine in a region where the last two creates or the last two starts failed, in a region whose last test failed, and in one region after an hour without a success or a test. Does nothing while creation is paused.
          */
         get: {
             parameters: {

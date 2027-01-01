@@ -56,3 +56,10 @@ test('GET /api/v1/health reports the database as down when it cannot be reached'
     database: 'down',
   });
 });
+
+test('GET /api/v1/health/spaces is down when the database cannot be reached', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/health/spaces`);
+
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { status: 'down', regions: [] });
+});

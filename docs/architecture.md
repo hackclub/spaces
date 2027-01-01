@@ -128,6 +128,18 @@ Every create and start is saved in `space_measurements` with its total time and 
 
 Responses to signed-in people carry a `Server-Timing` header with the total time and the time spent in the database, which browsers show in the network tab. Signed-out requests don't get it, because the number of queries could reveal whether an account exists.
 
+## Test spaces
+
+Every 5 minutes a cron job decides whether to check that spaces still start. It makes a VS Code machine the way a real create does, checks that its address asks for a pass, and deletes it. It does this:
+
+- in a region where the last two creates, or the last two starts, both failed within six hours, unless a test has run there since;
+- in a region whose last test failed, every time until a test passes;
+- in one region, each in turn, when nothing was tested or started successfully for an hour.
+
+It does nothing while creation is paused. A test has 90 seconds. Its machine has no row in `spaces`, is tagged `spaces-test` instead of `spaces`, never saves a snapshot and switches itself off after 5 minutes. If deleting it fails, the next run deletes it. Results are saved in `space_measurements` with the kind `test`, which the numbers in the admin panel leave out.
+
+`GET /api/v1/health/spaces` answers 503 with a region's ID when the last two tests there failed, until one passes. Failed starts of people's own spaces only cause a test, so one broken space never counts as an outage. Working starts don't end an outage, because creates can be broken while starts work. While creation is paused, no region counts as down. The rules are in `apps/api/src/modules/spaces/space-health.js`.
+
 ## Cron jobs
 
 Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are in `vercel.json`, in UTC).
@@ -135,6 +147,7 @@ Vercel Cron calls these with `Authorization: Bearer $CRON_SECRET` (schedules are
 | Route                       | When             | What it does                                                                                                                                                                                                                   |
 | --------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/api/v1/cron/auto-stop`    | Every 5 minutes  | Stops spaces nobody has used for 30 minutes, that stopped reporting for 45 minutes or that ran for 8 hours, switches off machines still running for a stopped space, deletes expired sessions, sign-in codes and rate counters |
+| `/api/v1/cron/test-spaces`  | Every 5 minutes  | Checks that spaces start, where there is a reason to (see [Test spaces](#test-spaces))                                                                                                                                         |
 | `/api/v1/cron/templates`    | Daily at 04:00   | Rebuilds out-of-date desktop snapshot templates                                                                                                                                                                                |
 | `/api/v1/cron/hackatime`    | Hourly at :20    | Imports coding time per space from Hackatime                                                                                                                                                                                   |
 | `/api/v1/cron/slack`        | Every 10 minutes | Finds Slack accounts by email and refreshes Slack names and pictures older than a day                                                                                                                                          |

@@ -15,6 +15,17 @@ Vercel builds the production branch on every push, and a preview for other branc
 
 After a deploy, `GET /api/v1/health` answers `{ "database": "up" }` when the API can reach Postgres. `GET /api/v1/up` answers without touching the database, so it also works on previews, which have no database.
 
+## Monitoring
+
+An uptime monitor outside Spaces should watch these, because Spaces doesn't send alerts itself:
+
+| Address                     | Answers 503 when                                                                                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/health`        | The API can't reach Postgres                                                                                                                             |
+| `GET /api/v1/health/spaces` | Spaces don't start in a region or nothing was tested or started for two hours (neither counts while creation is paused), or the API can't reach Postgres |
+
+The second one lists the regions that are down in `regions`. It relies on the [test spaces](architecture.md#test-spaces) a cron job makes. To see why a test space failed, search the logs for `A test space did not start`.
+
 ## Rolling back
 
 Use Vercel's Instant Rollback to promote the previous production deployment. It only rolls back code. The schema stays as the newer deploy left it, so migrations have to follow the rules below. Never roll back past a deploy whose contract migration has already run.

@@ -5,6 +5,7 @@ import { safeEqual } from '../../lib/crypto.js';
 import { stopExpiredSpaces } from '../spaces/auto-stop.service.js';
 import { stopHiddenMachines } from '../spaces/hidden-machines.service.js';
 import { removeUnfinishedSpaces } from '../spaces/unfinished-spaces.service.js';
+import { testSpaces } from '../spaces/space-tests.service.js';
 import { syncStoredSizes } from '../spaces/storage.service.js';
 import { deleteExpiredSessions } from '../sessions/sessions.repo.js';
 import { deleteExpiredRateLimits } from '../../lib/http/rate-limit-store.js';
@@ -46,6 +47,10 @@ router.get('/auto-stop', requireCronSecret, async (req, res) => {
     success: true,
     data: { ...summary, hiddenMachines, unfinishedSpaces, expiredSessions, verificationCodes, rateLimits },
   });
+});
+
+router.get('/test-spaces', requireCronSecret, async (req, res) => {
+  res.status(200).json({ success: true, data: await testSpaces() });
 });
 
 router.get('/templates', requireCronSecret, async (req, res) => {

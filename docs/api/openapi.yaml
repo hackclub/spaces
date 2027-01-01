@@ -90,6 +90,41 @@ paths:
                     const: up
         '503':
           description: The database didn't answer
+  /health/spaces:
+    get:
+      tags: [Health]
+      summary: Say whether spaces start
+      description: For an uptime monitor. Based on the creates and starts of the past day and on the test spaces of /cron/test-spaces.
+      security: []
+      responses:
+        '200':
+          description: Spaces start everywhere (no success envelope)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    const: up
+        '503':
+          description: The last two test spaces in a region failed, or no space was tested or started for two hours (then `regions` is empty). Neither counts while creation is paused. Also when the database didn't answer, with an empty `regions`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - regions
+                properties:
+                  status:
+                    const: down
+                  regions:
+                    type: array
+                    description: Regions where spaces don't start
+                    items:
+                      type: string
 
   /users/send:
     post:
@@ -3874,6 +3909,16 @@ paths:
       tags: [Cron]
       summary: Stop spaces that ran too long and clear expired sessions, sign-in codes and rate limits
       description: Every 5 minutes. Also switches off machines that are still running for a space that is stopped, and removes spaces that never finished being created.
+      security:
+        - cronSecret: []
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /cron/test-spaces:
+    get:
+      tags: [Cron]
+      summary: Test whether spaces start, where there is a reason to
+      description: Every 5 minutes. Makes a throwaway VS Code machine in a region where the last two creates or the last two starts failed, in a region whose last test failed, and in one region after an hour without a success or a test. Does nothing while creation is paused.
       security:
         - cronSecret: []
       responses:

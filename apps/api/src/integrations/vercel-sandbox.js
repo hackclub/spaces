@@ -73,9 +73,29 @@ const createMachine = async (params, { signal, triesLeft = 1 } = {}) => {
   }
 };
 
+const TEST_TAGS = { app: 'spaces-test' };
+
+const KEPT = {
+  timeout: SESSION_TIMEOUT_MS,
+  persistent: true,
+  snapshotExpiration: 0,
+  keepLastSnapshots: { count: 1, deleteEvicted: true },
+  tags: { app: 'spaces' },
+};
+
+const THROWAWAY = { timeout: 5 * MINUTE, persistent: false, tags: TEST_TAGS };
+
 export const createSandbox = (
   name,
-  { port = CODE_SERVER_PORT, vcpus = VCPUS, snapshotId = null, image = SANDBOX_IMAGE, region, failoverRegions = [] },
+  {
+    port = CODE_SERVER_PORT,
+    vcpus = VCPUS,
+    snapshotId = null,
+    image = SANDBOX_IMAGE,
+    region,
+    failoverRegions = [],
+    throwaway = false,
+  },
 ) =>
   createMachine({
     name,
@@ -83,12 +103,8 @@ export const createSandbox = (
     region,
     failoverRegions,
     ports: [port],
-    timeout: SESSION_TIMEOUT_MS,
     resources: { vcpus },
-    persistent: true,
-    snapshotExpiration: 0,
-    keepLastSnapshots: { count: 1, deleteEvicted: true },
-    tags: { app: 'spaces' },
+    ...(throwaway ? THROWAWAY : KEPT),
   });
 
 const LIST_PAGE_SIZE = 50;
@@ -131,6 +147,13 @@ export const listRunningSandboxes = async ({ now = Date.now() } = {}) => {
   }
   return running;
 };
+
+export const listTestSandboxes = () =>
+  answerWithin(limitedTo(LIST_LIMIT_MS), async (signal) => {
+    const { Sandbox } = await sandboxSdk();
+    const found = await Sandbox.list({ ...credentials(), limit: LIST_PAGE_SIZE, tags: TEST_TAGS, signal });
+    return (await found.toArray()).map(({ name }) => name);
+  });
 
 export const listStoredSizes = async () => {
   const { Sandbox, Snapshot } = await sandboxSdk();

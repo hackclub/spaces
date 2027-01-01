@@ -13,6 +13,7 @@ import { Forbidden } from './lib/errors.js';
 import { config, checkConfig } from './lib/config.js';
 import { pingDatabase } from './lib/db.js';
 import { logger } from './lib/logger.js';
+import { getSpacesHealth } from './modules/spaces/space-tests.service.js';
 
 for (const warning of checkConfig()) {
   logger.warn(`Config: ${warning}`);
@@ -83,6 +84,16 @@ app.get('/api/v1/health', async (req, res) => {
   } catch (error) {
     logger.error('Health check failed', { err: error });
     res.status(503).json({ status: 'down', service: 'api', database: 'down' });
+  }
+});
+
+app.get('/api/v1/health/spaces', async (req, res) => {
+  try {
+    const { up, regions } = await getSpacesHealth();
+    res.status(up ? 200 : 503).json(up ? { status: 'up' } : { status: 'down', regions });
+  } catch (error) {
+    logger.error('Spaces health check failed', { err: error });
+    res.status(503).json({ status: 'down', regions: [] });
   }
 });
 
