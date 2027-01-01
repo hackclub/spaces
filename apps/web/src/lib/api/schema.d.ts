@@ -3683,6 +3683,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/{userId}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See what happened with someone's account and spaces
+         * @description Newest first. Spaces and runs need spaces.view, admin actions need logs.view and Hackatime time needs hackatime.view. Callers without one of them get a timeline without those entries. Only superadmins can see the timeline of people who have a staff role.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description next_cursor of the page before */
+                    cursor?: string;
+                    limit?: number;
+                    /** @description Time zone that decides where a day of Hackatime time starts, such as Europe/Berlin */
+                    tz?: string;
+                };
+                header?: never;
+                path: {
+                    userId: components["parameters"]["userId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of the timeline */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["TimelineEntry"][];
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{userId}/notes": {
         parameters: {
             query?: never;
@@ -7515,6 +7571,51 @@ export interface components {
             success: true;
             /** @description Human-readable result */
             message: string;
+        };
+        TimelineSpace: {
+            id: number;
+            name: string | null;
+            type: string | null;
+            /** @description False once the space is deleted */
+            exists: boolean;
+        };
+        TimelineEntry: {
+            /** @description Unique within one person's timeline */
+            key: string;
+            /** @enum {unknown} */
+            kind: "account" | "sign_in" | "space_created" | "run" | "action" | "space_deleted" | "hackatime";
+            /**
+             * Format: date-time
+             * @description When it happened. A run is placed at its start, and a day of Hackatime time at the end of that day
+             */
+            at: string;
+            /** @description How they signed in (sign_in) */
+            method?: string | null;
+            space?: components["schemas"]["TimelineSpace"];
+            /**
+             * Format: date-time
+             * @description Null while it still runs (run)
+             */
+            stopped_at?: string | null;
+            /** @description Why it stopped (run) */
+            stop_reason?: string | null;
+            /** @description Name of the admin action, as in the admin log (action) */
+            action?: string;
+            /** @description Username of whoever did it (action) */
+            actor?: string | null;
+            /** @description As in the admin log (action) */
+            details?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description The reason they gave (action) */
+            reason?: string | null;
+            /**
+             * Format: date
+             * @description The day the time is from (hackatime)
+             */
+            day?: string;
+            /** @description Time tracked that day (hackatime) */
+            seconds?: number;
         };
         StaffNote: {
             id: number;

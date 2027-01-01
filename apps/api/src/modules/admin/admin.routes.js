@@ -91,6 +91,7 @@ import {
 } from './admin.repo.js';
 import { onOff, userFilterQuery } from './user-filters.js';
 import { searchEverything } from './search.repo.js';
+import { getTimeline, readTimelineCursor } from './timeline.repo.js';
 import { addUserNote, deleteUserNote, findUserNote, listUserNotes } from './user-notes.repo.js';
 import { USER_SORTS, SPACE_SORTS, readCursor, nextCursor } from './list-sorting.js';
 import { logger } from '../../lib/logger.js';
@@ -365,6 +366,47 @@ router.get(
           : result,
       ),
     });
+  },
+);
+
+const TIMELINE_KINDS = {
+  'users.view': ['account', 'sign_in'],
+  'spaces.view': ['space_created', 'run', 'space_deleted'],
+  'logs.view': ['action'],
+  'hackatime.view': ['hackatime'],
+};
+
+const isTimeZone = (value) => {
+  try {
+    return /^[A-Za-z]/.test(value) && Boolean(new Intl.DateTimeFormat('en', { timeZone: value }));
+  } catch {
+    return false;
+  }
+};
+
+const timelineQuery = z.object({
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).catch(50),
+  tz: z.string().refine(isTimeZone).catch('UTC'),
+});
+
+router.get(
+  '/users/:userId/timeline',
+  requirePermission('users.view'),
+  validate({ query: timelineQuery }),
+  async (req, res) => {
+    const target = await findTarget(req);
+    const { cursor, limit, tz: timeZone } = req.query;
+    const kinds = Object.entries(TIMELINE_KINDS)
+      .filter(([permission]) => req.permissions.has(permission))
+      .flatMap(([, shown]) => shown);
+    const { entries, nextCursor: next } = await getTimeline(target.id, {
+      kinds,
+      cursor: readTimelineCursor(cursor),
+      limit,
+      timeZone,
+    });
+    res.status(200).json({ success: true, data: entries, next_cursor: next });
   },
 );
 

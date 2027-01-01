@@ -36,6 +36,11 @@ export const formatDate = (value, empty = '—') => (value ? new Date(value).toL
 export const formatDateTime = (value, empty = '—') =>
   value ? new Date(value).toLocaleString(undefined, { ...DATE, ...TIME }) : empty;
 
+export const formatTime = (value) => new Date(value).toLocaleTimeString(undefined, TIME);
+
+export const formatDay = (value) =>
+  new Date(value).toLocaleDateString(undefined, { ...DATE, weekday: 'long', month: 'long' });
+
 export const formatFullDate = (value) =>
   new Date(value).toLocaleString(undefined, {
     weekday: 'long',

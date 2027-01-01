@@ -40,6 +40,7 @@
   let stats = $state(null);
   let statsDays = $state(30);
   let managing = $state(null);
+  let manager = $state();
   let moderating = $state(null);
   let moderated = $state(0);
   const me = userData.user;
@@ -251,6 +252,11 @@
     spacesList.refresh();
   }
 
+  function moderationClosed() {
+    moderating = null;
+    manager?.refresh();
+  }
+
   function userChanged() {
     usersList.refresh();
     if (can('stats.view')) loadAnalytics();
@@ -436,13 +442,15 @@
 </div>
 
 {#if moderating}
-  <SpaceModerationModal space={moderating} onclose={() => (moderating = null)} onchanged={spaceModerated} />
+  <SpaceModerationModal space={moderating} onclose={moderationClosed} onchanged={spaceModerated} />
 {/if}
 
 {#if managing}
   <UserManageModal
+    bind:this={manager}
     user={managing}
     {me}
+    onmoderate={canModerate && can('spaces.view') ? (space) => (moderating = space) : null}
     onclose={() => (managing = null)}
     onchanged={userChanged}
     onshowspaces={(detail) => {

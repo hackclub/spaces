@@ -104,6 +104,8 @@ Only superadmins can moderate the spaces of people who have a role themselves. E
 
 Staff with `users.view` can write notes about a person in Admin > Users > Manage, or about its owner in a space's moderation window. Only staff can read them, and only superadmins can read or write notes about people who have a role themselves. Everyone can delete their own notes, and superadmins can delete any. The admin log says when a note was added or deleted, without its text. Notes are deleted after two years, or with the account.
 
+The Manage window also has a timeline of the person: their account, sign-ins, spaces, runs, Hackatime time and every admin action about them or their spaces. Each part needs the permission of the tab it comes from, and it goes back as far as those records are kept.
+
 ## Cupid, the LÖVE editor
 
 `apps/web/public/love/` is the build of [Cupid](https://github.com/mostlime12195/cupid), committed as is. The website serves it as the playground at `/love/`, and the API uploads it into every LÖVE space. `CUPID_VERSION` records the source commit, the workflow run it came from and the SHA-256 of `love.wasm`.

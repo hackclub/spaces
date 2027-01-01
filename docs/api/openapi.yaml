@@ -2290,6 +2290,46 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/users/{userId}/timeline:
+    get:
+      tags: [Admin]
+      summary: See what happened with someone's account and spaces
+      description: Newest first. Spaces and runs need spaces.view, admin actions need logs.view and Hackatime time needs hackatime.view. Callers without one of them get a timeline without those entries. Only superadmins can see the timeline of people who have a staff role.
+      x-permission: users.view
+      parameters:
+        - $ref: '#/components/parameters/userId'
+        - name: cursor
+          in: query
+          description: next_cursor of the page before
+          schema: { type: string, maxLength: 200 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: tz
+          in: query
+          description: Time zone that decides where a day of Hackatime time starts, such as Europe/Berlin
+          schema: { type: string, default: UTC }
+      responses:
+        '200':
+          description: One page of the timeline
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data, next_cursor]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TimelineEntry'
+                  next_cursor:
+                    type: [string, 'null']
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users/{userId}/notes:
     get:
       tags: [Admin]
@@ -5338,6 +5378,66 @@ components:
         message:
           type: string
           description: Human-readable result
+    TimelineSpace:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, exists]
+      properties:
+        id:
+          type: integer
+        name:
+          type: [string, 'null']
+        type:
+          type: [string, 'null']
+        exists:
+          type: boolean
+          description: False once the space is deleted
+    TimelineEntry:
+      type: object
+      additionalProperties: false
+      required: [key, kind, at]
+      properties:
+        key:
+          type: string
+          description: Unique within one person's timeline
+        kind:
+          enum: [account, sign_in, space_created, run, action, space_deleted, hackatime]
+        at:
+          type: string
+          format: date-time
+          description: When it happened. A run is placed at its start, and a day of Hackatime time at the end of that day
+        method:
+          type: [string, 'null']
+          description: How they signed in (sign_in)
+        space:
+          $ref: '#/components/schemas/TimelineSpace'
+        stopped_at:
+          type: [string, 'null']
+          format: date-time
+          description: Null while it still runs (run)
+        stop_reason:
+          type: [string, 'null']
+          description: Why it stopped (run)
+        action:
+          type: string
+          description: Name of the admin action, as in the admin log (action)
+        actor:
+          type: [string, 'null']
+          description: Username of whoever did it (action)
+        details:
+          type: [object, 'null']
+          additionalProperties: true
+          description: As in the admin log (action)
+        reason:
+          type: [string, 'null']
+          description: The reason they gave (action)
+        day:
+          type: string
+          format: date
+          description: The day the time is from (hackatime)
+        seconds:
+          type: integer
+          description: Time tracked that day (hackatime)
     StaffNote:
       type: object
       additionalProperties: false

@@ -102,6 +102,13 @@ const USER_ACTIONS = {
 export const manageUser = (userId, action, body) =>
   unwrap(Promise.resolve(USER_ACTIONS[action](userId, /** @type {any} */ (body))), FALLBACK);
 
+/** @param {number} userId @param {import('./client.js').QueryOf<'/admin/users/{userId}/timeline', 'get'>} query */
+export const getTimeline = (userId, query) =>
+  unwrap(
+    api.GET('/admin/users/{userId}/timeline', { params: { path: { userId }, query } }),
+    "Couldn't load the timeline.",
+  );
+
 /** @param {number} userId */
 export const listNotes = (userId) =>
   unwrap(api.GET('/admin/users/{userId}/notes', userPath(userId)), "Couldn't load the notes.");

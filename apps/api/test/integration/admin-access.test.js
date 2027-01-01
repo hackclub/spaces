@@ -40,6 +40,7 @@ const ROUTES = [
   ['POST', '/admin/users/:userId/stop-spaces', 'users.stop_spaces'],
   ['POST', '/admin/users/:userId/suspend', 'users.suspend'],
   ['POST', '/admin/users/:userId/unsuspend', 'users.suspend'],
+  ['GET', '/admin/users/:userId/timeline', 'users.view'],
   ['GET', '/admin/users/:userId/notes', 'users.view'],
   ['POST', '/admin/users/:userId/notes', 'users.view'],
   ['DELETE', '/admin/users/:userId/notes/:noteId', 'users.view'],

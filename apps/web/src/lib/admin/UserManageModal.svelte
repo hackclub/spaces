@@ -1,14 +1,16 @@
 <script>
   import { confirmAction } from '../confirm.svelte.js';
   import Modal from '../components/Modal.svelte';
-  import { manageUser } from '../api/admin.js';
+  import { getTimeline, manageUser } from '../api/admin.js';
   import { formatBytes } from '../bytes.js';
   import { formatDateTime } from '../dates.js';
   import NotesPanel from './NotesPanel.svelte';
   import PersonTabs from './PersonTabs.svelte';
+  import TimelinePanel from './TimelinePanel.svelte';
   import { PersonNotes } from './person-notes.svelte.js';
+  import { Timeline } from './timeline.svelte.js';
 
-  let { user = $bindable(), me, onchanged, onclose, onopenroles, onshowspaces } = $props();
+  let { user = $bindable(), me, onchanged, onclose, onopenroles, onshowspaces, onmoderate } = $props();
   const can = (permission) => Boolean(me?.is_superadmin || me?.permissions?.includes(permission));
 
   let maxSpaces = $state(user.max_spaces);
@@ -40,6 +42,7 @@
   const uid = $props.id();
   const panelId = `manage-panel-${uid}`;
   const notes = canManage ? new PersonNotes(user.id) : null;
+  const timeline = new Timeline((query) => getTimeline(user.id, query));
   notes?.load();
   let tab = $state('account');
   let panel = $state();
@@ -47,11 +50,18 @@
   let tabs = $derived([
     { key: 'account', label: 'Account' },
     { key: 'notes', label: 'Notes', count: notes?.items?.length },
+    { key: 'timeline', label: 'Timeline' },
   ]);
 
   function selectTab(key) {
     panelHeight = Math.max(panelHeight, panel?.offsetHeight ?? 0);
     tab = key;
+    if (key === 'timeline') timeline.load();
+  }
+
+  export function refresh() {
+    notes?.load();
+    if (tab === 'timeline') timeline.load();
   }
 
   let hasActions = $derived(
@@ -432,6 +442,8 @@
         {/if}
       {:else if tab === 'notes'}
         <NotesPanel {notes} />
+      {:else if tab === 'timeline'}
+        <TimelinePanel {timeline} {onmoderate} />
       {/if}
     </div>
   {/if}

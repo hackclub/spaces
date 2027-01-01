@@ -1,17 +1,11 @@
 <script>
+  import { LOGIN_METHODS } from '../login-methods.js';
   import { onMount } from 'svelte';
   import { errorMessage } from '../api/client.js';
   import * as usersApi from '../api/users.js';
   import { formatDate } from '../dates.js';
 
   let { user = null } = $props();
-
-  const LOGIN_METHODS = {
-    hackclub: 'Hack Club',
-    email: 'an email code',
-    event: 'an event code',
-    password: 'a club password',
-  };
 
   let sessions = $state([]);
   let sessionsLoading = $state(true);
