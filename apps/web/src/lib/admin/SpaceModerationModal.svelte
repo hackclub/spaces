@@ -6,6 +6,7 @@
   import { formatDateTime } from '../dates.js';
   import ModerationFiles from './ModerationFiles.svelte';
   import NotesPanel from './NotesPanel.svelte';
+  import { asOneLine, LOCK_REASONS, wroteTheirOwn } from './lock-reasons.js';
   import { PersonNotes } from './person-notes.svelte.js';
   import { userData } from '../../stores/user.svelte.js';
 
@@ -71,8 +72,21 @@
     }
   }
 
+  async function pickReason(text) {
+    if (wroteTheirOwn(lockReason)) {
+      const replace = await confirmAction({
+        title: 'Replace your reason with this one?',
+        message: text,
+        confirmLabel: 'Replace',
+      });
+      if (!replace) return;
+    }
+    lockReason = text;
+    error = '';
+  }
+
   async function lock() {
-    const reason = lockReason.trim();
+    const reason = asOneLine(lockReason);
     if (!reason) {
       error = 'Give a reason. The owner sees it on their dashboard.';
       return;
@@ -194,14 +208,20 @@
           Stops the space and signs everyone out of it. The owner can't start, delete or change it, and sees this reason
           on their dashboard.
         </p>
+        <div class="row reasons">
+          {#each LOCK_REASONS as { label, text } (label)}
+            <button class="btn btn-secondary btn-sm" disabled={busy !== ''} onclick={() => pickReason(text)}>
+              {label}
+            </button>
+          {/each}
+        </div>
         <div class="row">
-          <input
-            type="text"
+          <textarea
+            rows="3"
             aria-label="Reason for locking"
             placeholder="Reason (the owner sees this)"
             bind:value={lockReason}
-            maxlength="1000"
-          />
+            maxlength="1000"></textarea>
           <button class="btn btn-warning" disabled={busy !== ''} onclick={lock}>
             {busy === 'lock' ? 'Locking...' : 'Lock space'}
           </button>
@@ -322,7 +342,12 @@
     align-items: center;
   }
 
-  input[type='text'] {
+  .reasons {
+    margin-bottom: 8px;
+  }
+
+  input[type='text'],
+  textarea {
     flex: 1;
     min-width: 200px;
   }

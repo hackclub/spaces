@@ -100,6 +100,8 @@ Moderators are people with a role that has the moderation permissions, given out
 | `moderation.files`       | Browse a space's files and preview or download them                                                                                                                                       |
 | `moderation.full_access` | Open someone's space. It starts if it isn't running, and the owner's GitHub, Hackatime and Slack sign-ins are removed from it first. Release stops it again unless the owner is using it  |
 
+The ready-made reasons for locking a space are in `apps/web/src/lib/admin/lock-reasons.js`. The owner reads the reason on their dashboard, so write them for the owner.
+
 Only superadmins can moderate the spaces of people who have a role themselves. Every moderation and admin action is written to the admin log (`admin_actions`), with who did it, to whom and the reason; people with `logs.view` read it in Admin > Logs. Entries are deleted after two years. An entry keeps the ID, name and type of its space after the space is deleted. When an account is deleted, its email and the names of its spaces are removed from the entry's own fields, and the IDs stay.
 
 Staff with `users.view` can write notes about a person in Admin > Users > Manage, or about its owner in a space's moderation window. Only staff can read them, and only superadmins can read or write notes about people who have a role themselves. Everyone can delete their own notes, and superadmins can delete any. The admin log says when a note was added or deleted, without its text. Notes are deleted after two years, or with the account.
