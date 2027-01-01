@@ -36,6 +36,7 @@ tmux
 less
 ripgrep (rg)
 rsync
+ssh
 ```
 
 ##### Python
