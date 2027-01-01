@@ -3683,6 +3683,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/{userId}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the notes staff wrote about someone
+         * @description Newest first. Only superadmins can read notes about people who have a staff role.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: components["parameters"]["userId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every note about them */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["StaffNote"][];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /**
+         * Write a note about someone
+         * @description Only staff can read it. The admin log says that a note was added, without its text.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: components["parameters"]["userId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Spaces around it are removed */
+                        text: string;
+                        /** @description The space the note is about, which has to be theirs */
+                        space_id?: number | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description The new note */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: components["schemas"]["StaffNote"];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{userId}/notes/{noteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a note about someone
+         * @description People can delete the notes they wrote. Superadmins can delete any note.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: components["parameters"]["userId"];
+                    noteId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Confirmation message */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMessage"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{userId}/sign-out": {
         parameters: {
             query?: never;
@@ -6693,7 +6830,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Delete logins and space runs after a year, space measurements after 90 days and admin log entries after two
+         * Delete logins and space runs after a year, space measurements after 90 days and admin log entries and staff notes after two
          * @description Daily at 04:40 UTC.
          */
         get: {
@@ -7378,6 +7515,22 @@ export interface components {
             success: true;
             /** @description Human-readable result */
             message: string;
+        };
+        StaffNote: {
+            id: number;
+            text: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Username of whoever wrote it, or null once their account is deleted */
+            author: string | null;
+            /** @description The space it is about, if it is about one */
+            space: null | {
+                id: number;
+                name: string | null;
+                type: string | null;
+            };
+            /** @description Whether the caller can delete it */
+            can_delete: boolean;
         };
         AdminAnalytics: {
             totalUsers: number;

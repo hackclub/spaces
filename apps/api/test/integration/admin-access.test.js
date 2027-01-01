@@ -40,6 +40,9 @@ const ROUTES = [
   ['POST', '/admin/users/:userId/stop-spaces', 'users.stop_spaces'],
   ['POST', '/admin/users/:userId/suspend', 'users.suspend'],
   ['POST', '/admin/users/:userId/unsuspend', 'users.suspend'],
+  ['GET', '/admin/users/:userId/notes', 'users.view'],
+  ['POST', '/admin/users/:userId/notes', 'users.view'],
+  ['DELETE', '/admin/users/:userId/notes/:noteId', 'users.view'],
   ['POST', '/admin/users/:userId/grant-role', GRANTS],
   ['PUT', '/admin/users/:userId/roles', SUPERADMIN],
   ['POST', '/admin/users/:userId/roles', SUPERADMIN],
@@ -113,6 +116,7 @@ const MISSING = {
   ':spaceId': NOBODY,
   ':roleId': NOBODY,
   ':blockId': NOBODY,
+  ':noteId': NOBODY,
   ':tokenId': NOBODY,
   ':eventId': 'recMissing',
   ':type': 'no-such-type',
@@ -243,7 +247,7 @@ describe('admin and moderation access', { skip: needsDatabase }, () => {
     };
     for (const [method, path, needs] of ROUTES) {
       const cookie = entry[String(needs)] ?? (await withPermissions(permissionsOf(needs)));
-      const ids = method === 'GET' ? { ':spaceId': space.id, ':roleId': perk.id } : {};
+      const ids = method === 'GET' ? { ':userId': owner.id, ':spaceId': space.id, ':roleId': perk.id } : {};
       const response = await request(method, pathFor(path, ids) + (NEEDED_QUERY[path] ?? ''), {
         cookie,
         body: { type: 'no-such-type' },
@@ -275,6 +279,7 @@ describe('admin and moderation access', { skip: needsDatabase }, () => {
       beta_access: true,
       roleId: perk.id,
       granted: true,
+      text: 'Asked about limits',
     };
     const protectedPeople = {
       'someone with a staff role': (await withRole({ permissions: ['stats.view'] })).user,

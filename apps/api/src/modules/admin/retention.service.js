@@ -8,6 +8,7 @@ export const RETENTION_DAYS = {
   deletedSpaces: 365,
   spaceMeasurements: 90,
   adminActions: 730,
+  userNotes: 730,
 };
 
 const before = (days) => new Date(Date.now() - days * DAY_MS);
@@ -45,4 +46,5 @@ export const applyRetention = async () => ({
     .where('created_at', '<', before(RETENTION_DAYS.spaceMeasurements))
     .delete(),
   adminActions: await pg('admin_actions').where('created_at', '<', before(RETENTION_DAYS.adminActions)).delete(),
+  userNotes: await pg('user_notes').where('created_at', '<', before(RETENTION_DAYS.userNotes)).delete(),
 });

@@ -51,7 +51,7 @@ import { deleteUserMcpTokens } from '../mcp/mcp-tokens.repo.js';
 import { signInEmailUse } from '../auth/sign-in-emails.service.js';
 import { BadGateway, BadRequest, Conflict, Forbidden, NotFound } from '../../lib/errors.js';
 import { validate, validateInput, idParam } from '../../lib/http/validate.js';
-import { z, id as idField, emailField, integerId, flag, reason as reasonField } from '../../lib/schemas.js';
+import { z, id as idField, emailField, integerId, flag, noteText, reason as reasonField } from '../../lib/schemas.js';
 import { findUserById } from '../users/users.repo.js';
 import { deleteAllUserSessions } from '../sessions/sessions.repo.js';
 import { endSessions } from '../sessions/sessions.service.js';
@@ -91,6 +91,7 @@ import {
 } from './admin.repo.js';
 import { onOff, userFilterQuery } from './user-filters.js';
 import { searchEverything } from './search.repo.js';
+import { addUserNote, deleteUserNote, findUserNote, listUserNotes } from './user-notes.repo.js';
 import { USER_SORTS, SPACE_SORTS, readCursor, nextCursor } from './list-sorting.js';
 import { logger } from '../../lib/logger.js';
 
@@ -99,6 +100,7 @@ const router = express.Router();
 router.param('userId', idParam('Invalid user ID'));
 router.param('spaceId', idParam('Invalid space ID'));
 router.param('blockId', idParam('Invalid block ID'));
+router.param('noteId', idParam('Invalid note ID'));
 
 const route =
   (...endpoints) =>
@@ -365,6 +367,63 @@ router.get(
     });
   },
 );
+
+const ownsNote = (req, note) => note.author_id === req.user.id;
+
+const describeNote = (req, note) => ({
+  id: note.id,
+  text: note.text,
+  created_at: note.created_at,
+  author: note.author,
+  space: note.space_id ? { id: note.space_id, name: note.space_name, type: note.space_type } : null,
+  can_delete: Boolean(req.user.is_superadmin) || ownsNote(req, note),
+});
+
+router.get('/users/:userId/notes', requirePermission('users.view'), async (req, res) => {
+  const target = await findTarget(req);
+  const notes = await listUserNotes(target.id);
+  res.status(200).json({ success: true, data: notes.map((note) => describeNote(req, note)) });
+});
+
+router.post(
+  '/users/:userId/notes',
+  requirePermission('users.view'),
+  validate({ body: z.object({ text: noteText, space_id: integerId('Which space?').nullish() }) }),
+  async (req, res) => {
+    const target = await findTarget(req);
+    const { text, space_id: spaceId = null } = req.body;
+
+    if (spaceId && (await findSpaceById(spaceId))?.user_id !== target.id) {
+      throw new BadRequest("That space isn't theirs");
+    }
+
+    const note = await addUserNote({ userId: target.id, spaceId, authorId: req.user.id, text });
+    await logAdminAction(req.user, 'user.note_add', { targetUser: target, targetSpaceId: spaceId });
+
+    res.status(201).json({ success: true, data: describeNote(req, note) });
+  },
+);
+
+router.delete('/users/:userId/notes/:noteId', requirePermission('users.view'), async (req, res) => {
+  const target = await findTarget(req);
+  const note = await findUserNote(target.id, req.params.noteId);
+  if (!note) {
+    throw new NotFound('That note was already deleted');
+  }
+  if (!req.user.is_superadmin && !ownsNote(req, note)) {
+    throw new Forbidden("Only superadmins can delete other people's notes");
+  }
+
+  if (await deleteUserNote(note.id)) {
+    await logAdminAction(req.user, 'user.note_delete', {
+      targetUser: target,
+      targetSpaceId: note.space_id,
+      details: ownsNote(req, note) ? null : { author: note.author },
+    });
+  }
+
+  res.status(200).json({ success: true, message: 'Note deleted' });
+});
 
 const limit = (label, max, min = 0) => {
   const message = `${label} must be a whole number from ${min} to ${max}`;

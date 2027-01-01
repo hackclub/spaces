@@ -4,6 +4,9 @@
   import { manageUser } from '../api/admin.js';
   import { formatBytes } from '../bytes.js';
   import { formatDateTime } from '../dates.js';
+  import NotesPanel from './NotesPanel.svelte';
+  import PersonTabs from './PersonTabs.svelte';
+  import { PersonNotes } from './person-notes.svelte.js';
 
   let { user = $bindable(), me, onchanged, onclose, onopenroles, onshowspaces } = $props();
   const can = (permission) => Boolean(me?.is_superadmin || me?.permissions?.includes(permission));
@@ -34,6 +37,23 @@
   let canManage = $derived(me?.is_superadmin || !isStaff);
   let canSuspend = $derived(can('users.suspend') && !isSelf && !user.is_superadmin);
   let canGiveRoles = $derived(!me?.is_superadmin && (me?.grantable_roles ?? []).length > 0 && !isSelf);
+  const uid = $props.id();
+  const panelId = `manage-panel-${uid}`;
+  const notes = canManage ? new PersonNotes(user.id) : null;
+  notes?.load();
+  let tab = $state('account');
+  let panel = $state();
+  let panelHeight = $state(0);
+  let tabs = $derived([
+    { key: 'account', label: 'Account' },
+    { key: 'notes', label: 'Notes', count: notes?.items?.length },
+  ]);
+
+  function selectTab(key) {
+    panelHeight = Math.max(panelHeight, panel?.offsetHeight ?? 0);
+    tab = key;
+  }
+
   let hasActions = $derived(
     can('users.sign_out') ||
       (can('users.stop_spaces') && user.runningCount > 0) ||
@@ -186,219 +206,234 @@
   {#if !canManage}
     <p class="note">Only superadmins can manage people with roles.</p>
   {:else}
-    <div class="settings">
-      {#if can('users.limits')}
-        <div class="setting">
-          <div class="setting-text">
-            <span class="setting-name">Limits</span>
+    <PersonTabs {tabs} active={tab} {panelId} onselect={selectTab} />
+    <div
+      class="panel"
+      id={panelId}
+      role="tabpanel"
+      aria-labelledby="{panelId}-{tab}"
+      bind:this={panel}
+      style:min-height="{panelHeight}px"
+    >
+      {#if tab === 'account'}
+        <div class="settings">
+          {#if can('users.limits')}
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-name">Limits</span>
+              </div>
+              <div class="limits">
+                <label class="limit">
+                  Spaces
+                  <input type="number" min="0" max="100" bind:value={maxSpaces} />
+                </label>
+                <label class="limit">
+                  Running at once
+                  <input type="number" min="0" max="10" bind:value={maxRunning} />
+                </label>
+                <label class="limit">
+                  Storage (GB)
+                  <input type="number" min="1" max="1000" bind:value={maxStorage} />
+                </label>
+                <button
+                  class="btn btn-secondary"
+                  disabled={busy !== '' || !limitsChanged}
+                  onclick={() =>
+                    act('limits', 'update', {
+                      max_spaces: Number(maxSpaces),
+                      max_running: Number(maxRunning),
+                      max_storage_gb: Number(maxStorage),
+                    })}
+                >
+                  {busy === 'limits' ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+              {#if result?.section === 'limits'}<p
+                  class="result"
+                  class:error={result.error}
+                  role={result.error ? 'alert' : 'status'}
+                >
+                  {result.text}
+                </p>{/if}
+            </div>
+          {/if}
+
+          {#if me?.is_superadmin || canGiveRoles}
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-name">Roles</span>
+                <span class="setting-desc">{(user.roles ?? []).map((role) => role.name).join(', ') || 'No roles'}</span>
+              </div>
+              <button class="btn btn-link btn-sm" onclick={() => onopenroles?.()}>
+                Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}
+              </button>
+            </div>
+          {/if}
+
+          {#if me?.is_superadmin}
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-name" id="superadmin-label">Superadmin</span>
+                <span class="setting-desc">
+                  {isSelf
+                    ? "You can't change your own superadmin."
+                    : 'Every permission, including managing roles. Their roles still apply if this is turned off.'}
+                </span>
+              </div>
+              <button
+                class="switch"
+                role="switch"
+                aria-checked={Boolean(user.is_superadmin)}
+                aria-labelledby="superadmin-label"
+                disabled={busy !== '' || isSelf}
+                onclick={() =>
+                  act(
+                    'superadmin',
+                    'superadmin',
+                    { is_superadmin: !user.is_superadmin },
+                    user.is_superadmin ? PROMPTS.removeSuperadmin() : PROMPTS.makeSuperadmin(),
+                  )}
+              ></button>
+              {#if result?.section === 'superadmin'}<p
+                  class="result"
+                  class:error={result.error}
+                  role={result.error ? 'alert' : 'status'}
+                >
+                  {result.text}
+                </p>{/if}
+            </div>
+          {/if}
+
+          {#if can('beta.manage')}
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-name" id="beta-label">Beta space types</span>
+                <span class="setting-desc">
+                  {user.is_superadmin
+                    ? 'Superadmins always see them.'
+                    : user.beta_access
+                      ? 'Turning this off keeps their existing beta spaces working.'
+                      : 'Lets them see and create beta space types.'}
+                </span>
+              </div>
+              <button
+                class="switch"
+                role="switch"
+                aria-checked={Boolean(user.beta_access || user.is_superadmin)}
+                aria-labelledby="beta-label"
+                disabled={busy !== '' || user.is_superadmin}
+                onclick={() => act('beta', 'beta', { beta_access: !user.beta_access })}
+              ></button>
+              {#if result?.section === 'beta'}<p
+                  class="result"
+                  class:error={result.error}
+                  role={result.error ? 'alert' : 'status'}
+                >
+                  {result.text}
+                </p>{/if}
+            </div>
+          {/if}
+        </div>
+
+        {#if hasActions}
+          <div class="row actions">
+            {#if can('spaces.view') && user.spaceCount > 0}
+              <button class="btn btn-secondary" onclick={() => onshowspaces?.(user)}>Show their spaces</button>
+            {/if}
+            {#if can('users.sign_out')}
+              <button
+                class="btn btn-secondary"
+                disabled={busy !== ''}
+                onclick={() => act('signout', 'sign-out', {}, PROMPTS.signOut())}
+              >
+                {busy === 'signout' ? 'Signing out...' : 'Sign out everywhere'}
+              </button>
+            {/if}
+            {#if can('users.stop_spaces') && user.runningCount > 0}
+              <button
+                class="btn btn-secondary"
+                disabled={busy !== ''}
+                onclick={() => act('stop', 'stop-spaces', {}, PROMPTS.stop())}
+              >
+                {busy === 'stop' ? 'Stopping...' : 'Stop running spaces'}
+              </button>
+            {/if}
           </div>
-          <div class="limits">
-            <label class="limit">
-              Spaces
-              <input type="number" min="0" max="100" bind:value={maxSpaces} />
-            </label>
-            <label class="limit">
-              Running at once
-              <input type="number" min="0" max="10" bind:value={maxRunning} />
-            </label>
-            <label class="limit">
-              Storage (GB)
-              <input type="number" min="1" max="1000" bind:value={maxStorage} />
-            </label>
-            <button
-              class="btn btn-secondary"
-              disabled={busy !== '' || !limitsChanged}
-              onclick={() =>
-                act('limits', 'update', {
-                  max_spaces: Number(maxSpaces),
-                  max_running: Number(maxRunning),
-                  max_storage_gb: Number(maxStorage),
-                })}
+          {#if result?.section === 'actions'}<p
+              class="result"
+              class:error={result.error}
+              role={result.error ? 'alert' : 'status'}
             >
-              {busy === 'limits' ? 'Saving...' : 'Save'}
+              {result.text}
+            </p>{/if}
+        {/if}
+
+        {#if canSuspend}
+          <div class="suspension">
+            <span class="setting-text">
+              <span class="setting-name">{user.suspended_at ? 'Suspended' : 'Suspend account'}</span>
+              <span class="setting-desc">
+                {#if user.suspended_at}
+                  Since {formatDateTime(user.suspended_at)}{user.suspended_reason ? `: ${user.suspended_reason}` : ''}
+                {:else}
+                  Signs them out, stops their spaces and refuses new sign-ins. Their files are kept.
+                {/if}
+              </span>
+            </span>
+            {#if user.suspended_at}
+              <button
+                class="btn btn-secondary"
+                disabled={busy !== ''}
+                onclick={() => act('unsuspend', 'unsuspend', {}, PROMPTS.unsuspend())}
+              >
+                {busy === 'unsuspend' ? 'Lifting...' : 'Lift suspension'}
+              </button>
+            {:else}
+              <div class="suspend-form">
+                <input
+                  type="text"
+                  aria-label="Reason for suspending"
+                  placeholder="Reason (only staff see this)"
+                  bind:value={suspendReason}
+                  maxlength="1000"
+                />
+                <button class="btn btn-warning" disabled={busy !== ''} onclick={suspend}>
+                  {busy === 'suspend' ? 'Suspending...' : 'Suspend'}
+                </button>
+              </div>
+            {/if}
+            {#if result?.section === 'suspend'}<p
+                class="result"
+                class:error={result.error}
+                role={result.error ? 'alert' : 'status'}
+              >
+                {result.text}
+              </p>{/if}
+          </div>
+        {/if}
+
+        {#if can('users.delete') && !isSelf && !user.is_superadmin}
+          <div class="danger">
+            <span class="setting-text">
+              <span class="setting-name">Delete account</span>
+              <span class="setting-desc">
+                With {user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`} and files. Can't be
+                undone.
+              </span>
+            </span>
+            <button
+              class="btn btn-danger"
+              disabled={busy !== ''}
+              onclick={() => act('delete', 'delete', {}, PROMPTS.remove())}
+            >
+              {busy === 'delete' ? 'Deleting...' : 'Delete user'}
             </button>
           </div>
-          {#if result?.section === 'limits'}<p
-              class="result"
-              class:error={result.error}
-              role={result.error ? 'alert' : 'status'}
-            >
-              {result.text}
-            </p>{/if}
-        </div>
-      {/if}
-
-      {#if me?.is_superadmin || canGiveRoles}
-        <div class="setting">
-          <div class="setting-text">
-            <span class="setting-name">Roles</span>
-            <span class="setting-desc">{(user.roles ?? []).map((role) => role.name).join(', ') || 'No roles'}</span>
-          </div>
-          <button class="btn btn-link btn-sm" onclick={() => onopenroles?.()}>
-            Change in {me?.is_superadmin ? 'Roles' : 'Give roles'}
-          </button>
-        </div>
-      {/if}
-
-      {#if me?.is_superadmin}
-        <div class="setting">
-          <div class="setting-text">
-            <span class="setting-name" id="superadmin-label">Superadmin</span>
-            <span class="setting-desc">
-              {isSelf
-                ? "You can't change your own superadmin."
-                : 'Every permission, including managing roles. Their roles still apply if this is turned off.'}
-            </span>
-          </div>
-          <button
-            class="switch"
-            role="switch"
-            aria-checked={Boolean(user.is_superadmin)}
-            aria-labelledby="superadmin-label"
-            disabled={busy !== '' || isSelf}
-            onclick={() =>
-              act(
-                'superadmin',
-                'superadmin',
-                { is_superadmin: !user.is_superadmin },
-                user.is_superadmin ? PROMPTS.removeSuperadmin() : PROMPTS.makeSuperadmin(),
-              )}
-          ></button>
-          {#if result?.section === 'superadmin'}<p
-              class="result"
-              class:error={result.error}
-              role={result.error ? 'alert' : 'status'}
-            >
-              {result.text}
-            </p>{/if}
-        </div>
-      {/if}
-
-      {#if can('beta.manage')}
-        <div class="setting">
-          <div class="setting-text">
-            <span class="setting-name" id="beta-label">Beta space types</span>
-            <span class="setting-desc">
-              {user.is_superadmin
-                ? 'Superadmins always see them.'
-                : user.beta_access
-                  ? 'Turning this off keeps their existing beta spaces working.'
-                  : 'Lets them see and create beta space types.'}
-            </span>
-          </div>
-          <button
-            class="switch"
-            role="switch"
-            aria-checked={Boolean(user.beta_access || user.is_superadmin)}
-            aria-labelledby="beta-label"
-            disabled={busy !== '' || user.is_superadmin}
-            onclick={() => act('beta', 'beta', { beta_access: !user.beta_access })}
-          ></button>
-          {#if result?.section === 'beta'}<p
-              class="result"
-              class:error={result.error}
-              role={result.error ? 'alert' : 'status'}
-            >
-              {result.text}
-            </p>{/if}
-        </div>
+        {/if}
+      {:else if tab === 'notes'}
+        <NotesPanel {notes} />
       {/if}
     </div>
-
-    {#if hasActions}
-      <div class="row actions">
-        {#if can('spaces.view') && user.spaceCount > 0}
-          <button class="btn btn-secondary" onclick={() => onshowspaces?.(user)}>Show their spaces</button>
-        {/if}
-        {#if can('users.sign_out')}
-          <button
-            class="btn btn-secondary"
-            disabled={busy !== ''}
-            onclick={() => act('signout', 'sign-out', {}, PROMPTS.signOut())}
-          >
-            {busy === 'signout' ? 'Signing out...' : 'Sign out everywhere'}
-          </button>
-        {/if}
-        {#if can('users.stop_spaces') && user.runningCount > 0}
-          <button
-            class="btn btn-secondary"
-            disabled={busy !== ''}
-            onclick={() => act('stop', 'stop-spaces', {}, PROMPTS.stop())}
-          >
-            {busy === 'stop' ? 'Stopping...' : 'Stop running spaces'}
-          </button>
-        {/if}
-      </div>
-      {#if result?.section === 'actions'}<p
-          class="result"
-          class:error={result.error}
-          role={result.error ? 'alert' : 'status'}
-        >
-          {result.text}
-        </p>{/if}
-    {/if}
-
-    {#if canSuspend}
-      <div class="suspension">
-        <span class="setting-text">
-          <span class="setting-name">{user.suspended_at ? 'Suspended' : 'Suspend account'}</span>
-          <span class="setting-desc">
-            {#if user.suspended_at}
-              Since {formatDateTime(user.suspended_at)}{user.suspended_reason ? `: ${user.suspended_reason}` : ''}
-            {:else}
-              Signs them out, stops their spaces and refuses new sign-ins. Their files are kept.
-            {/if}
-          </span>
-        </span>
-        {#if user.suspended_at}
-          <button
-            class="btn btn-secondary"
-            disabled={busy !== ''}
-            onclick={() => act('unsuspend', 'unsuspend', {}, PROMPTS.unsuspend())}
-          >
-            {busy === 'unsuspend' ? 'Lifting...' : 'Lift suspension'}
-          </button>
-        {:else}
-          <div class="suspend-form">
-            <input
-              type="text"
-              aria-label="Reason for suspending"
-              placeholder="Reason (only staff see this)"
-              bind:value={suspendReason}
-              maxlength="1000"
-            />
-            <button class="btn btn-warning" disabled={busy !== ''} onclick={suspend}>
-              {busy === 'suspend' ? 'Suspending...' : 'Suspend'}
-            </button>
-          </div>
-        {/if}
-        {#if result?.section === 'suspend'}<p
-            class="result"
-            class:error={result.error}
-            role={result.error ? 'alert' : 'status'}
-          >
-            {result.text}
-          </p>{/if}
-      </div>
-    {/if}
-
-    {#if can('users.delete') && !isSelf && !user.is_superadmin}
-      <div class="danger">
-        <span class="setting-text">
-          <span class="setting-name">Delete account</span>
-          <span class="setting-desc">
-            With {user.spaceCount === 1 ? 'their space' : `all ${user.spaceCount} of their spaces`} and files. Can't be undone.
-          </span>
-        </span>
-        <button
-          class="btn btn-danger"
-          disabled={busy !== ''}
-          onclick={() => act('delete', 'delete', {}, PROMPTS.remove())}
-        >
-          {busy === 'delete' ? 'Deleting...' : 'Delete user'}
-        </button>
-      </div>
-    {/if}
   {/if}
 </Modal>
 
@@ -453,9 +488,12 @@
     min-width: 0;
   }
 
+  .panel {
+    padding-top: 14px;
+  }
+
   .settings {
-    margin-top: 12px;
-    border-top: 1px solid var(--ui-border-soft);
+    margin-top: -14px;
   }
 
   .setting {

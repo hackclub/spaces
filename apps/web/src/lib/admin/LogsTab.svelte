@@ -21,6 +21,8 @@
     'user.unsuspend': 'Lifted suspension',
     'user.unblock': 'Let a deleted account sign up again',
     'user.delete': 'Deleted user',
+    'user.note_add': 'Added a note',
+    'user.note_delete': 'Deleted a note',
     'space.delete': 'Deleted space',
     'space.usage_check': 'Checked unusual runs',
     'space.lock': 'Locked space',
@@ -123,6 +125,8 @@
           `stopped ${plural(d.spaces?.length ?? 0, 'space')}`,
           d.failed_spaces?.length && `couldn't stop ${d.failed_spaces.map((id) => `#${id}`).join(', ')} right away`,
         );
+      case 'user.note_delete':
+        return d.author ? `written by ${d.author}` : '';
       case 'user.unsuspend':
         return d.suspended_reason ? `had been suspended for: ${d.suspended_reason}` : '';
       case 'user.unblock':

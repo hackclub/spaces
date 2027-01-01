@@ -102,6 +102,8 @@ Moderators are people with a role that has the moderation permissions, given out
 
 Only superadmins can moderate the spaces of people who have a role themselves. Every moderation and admin action is written to the admin log (`admin_actions`), with who did it, to whom and the reason; people with `logs.view` read it in Admin > Logs. Entries are deleted after two years. An entry keeps the ID, name and type of its space after the space is deleted. When an account is deleted, its email and the names of its spaces are removed from the entry's own fields, and the IDs stay.
 
+Staff with `users.view` can write notes about a person in Admin > Users > Manage, or about its owner in a space's moderation window. Only staff can read them, and only superadmins can read or write notes about people who have a role themselves. Everyone can delete their own notes, and superadmins can delete any. The admin log says when a note was added or deleted, without its text. Notes are deleted after two years, or with the account.
+
 ## Cupid, the LÖVE editor
 
 `apps/web/public/love/` is the build of [Cupid](https://github.com/mostlime12195/cupid), committed as is. The website serves it as the playground at `/love/`, and the API uploads it into every LÖVE space. `CUPID_VERSION` records the source commit, the workflow run it came from and the SHA-256 of `love.wasm`.

@@ -102,6 +102,21 @@ const USER_ACTIONS = {
 export const manageUser = (userId, action, body) =>
   unwrap(Promise.resolve(USER_ACTIONS[action](userId, /** @type {any} */ (body))), FALLBACK);
 
+/** @param {number} userId */
+export const listNotes = (userId) =>
+  unwrap(api.GET('/admin/users/{userId}/notes', userPath(userId)), "Couldn't load the notes.");
+
+/** @param {number} userId @param {BodyOf<'/admin/users/{userId}/notes', 'post'>} body */
+export const addNote = (userId, body) =>
+  unwrap(api.POST('/admin/users/{userId}/notes', { ...userPath(userId), body }), "Couldn't add the note.");
+
+/** @param {number} userId @param {number} noteId */
+export const deleteNote = (userId, noteId) =>
+  unwrap(
+    api.DELETE('/admin/users/{userId}/notes/{noteId}', { params: { path: { userId, noteId } } }),
+    "Couldn't delete the note.",
+  );
+
 export const listBlockedSignIns = () => unwrap(api.GET('/admin/blocked-sign-ins'));
 
 /** @param {number} blockId */

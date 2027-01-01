@@ -82,6 +82,11 @@ export const flag = (message) => z.boolean(message);
 
 export const reason = z.string('Give a reason').trim().max(1000, 'Keep the reason under 1000 characters');
 
+export const noteText = z
+  .string('Write a note first')
+  .transform((value) => value.replaceAll('\u0000', '').trim())
+  .pipe(z.string().min(1, 'Write a note first').max(2000, 'Keep the note under 2000 characters'));
+
 export { z };
 
 export const eventHold = z.string().trim().max(128).nullish();

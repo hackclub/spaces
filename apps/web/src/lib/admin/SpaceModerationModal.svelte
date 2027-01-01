@@ -5,12 +5,17 @@
   import Modal from '../components/Modal.svelte';
   import { formatDateTime } from '../dates.js';
   import ModerationFiles from './ModerationFiles.svelte';
+  import NotesPanel from './NotesPanel.svelte';
+  import { PersonNotes } from './person-notes.svelte.js';
   import { userData } from '../../stores/user.svelte.js';
 
   let { space = $bindable(), onchanged, onclose } = $props();
 
   const me = userData.user;
   const can = (permission) => Boolean(me?.is_superadmin || me?.permissions?.includes(permission));
+
+  const notes = can('users.view') ? new PersonNotes(space.user_id, space.id) : null;
+  notes?.load();
 
   let explored = $state(false);
   let accessReason = $state('');
@@ -202,6 +207,13 @@
           </button>
         </div>
       {/if}
+    </section>
+  {/if}
+
+  {#if notes && !notes.hidden && (notes.items || notes.loadError)}
+    <section>
+      <h3>Notes about {space.username}</h3>
+      <NotesPanel {notes} first={3} />
     </section>
   {/if}
 

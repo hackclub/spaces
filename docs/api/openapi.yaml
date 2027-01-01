@@ -2290,6 +2290,96 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/users/{userId}/notes:
+    get:
+      tags: [Admin]
+      summary: Read the notes staff wrote about someone
+      description: Newest first. Only superadmins can read notes about people who have a staff role.
+      x-permission: users.view
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      responses:
+        '200':
+          description: Every note about them
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StaffNote'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Admin]
+      summary: Write a note about someone
+      description: Only staff can read it. The admin log says that a note was added, without its text.
+      x-permission: users.view
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                  description: Spaces around it are removed
+                space_id:
+                  type: [integer, 'null']
+                  description: The space the note is about, which has to be theirs
+      responses:
+        '201':
+          description: The new note
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/StaffNote'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/users/{userId}/notes/{noteId}:
+    delete:
+      tags: [Admin]
+      summary: Delete a note about someone
+      description: People can delete the notes they wrote. Superadmins can delete any note.
+      x-permission: users.view
+      parameters:
+        - $ref: '#/components/parameters/userId'
+        - name: noteId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Confirmation message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMessage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/users/{userId}/sign-out:
     post:
       tags: [Admin]
@@ -4027,7 +4117,7 @@ paths:
   /cron/retention:
     get:
       tags: [Cron]
-      summary: Delete logins and space runs after a year, space measurements after 90 days and admin log entries after two
+      summary: Delete logins and space runs after a year, space measurements after 90 days and admin log entries and staff notes after two
       description: Daily at 04:40 UTC.
       security:
         - cronSecret: []
@@ -5248,6 +5338,37 @@ components:
         message:
           type: string
           description: Human-readable result
+    StaffNote:
+      type: object
+      additionalProperties: false
+      required: [id, text, created_at, author, space, can_delete]
+      properties:
+        id:
+          type: integer
+        text:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        author:
+          type: [string, 'null']
+          description: Username of whoever wrote it, or null once their account is deleted
+        space:
+          description: The space it is about, if it is about one
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, name, type]
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: [string, 'null']
+                type:
+                  type: [string, 'null']
+        can_delete:
+          type: boolean
+          description: Whether the caller can delete it
     AdminAnalytics:
       type: object
       required:
