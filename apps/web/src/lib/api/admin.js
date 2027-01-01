@@ -61,6 +61,9 @@ export const listEveryUser = (query) => allPages((cursor) => listUsers({ ...quer
 export const listSpaces = (query) =>
   unwrap(api.GET('/admin/spaces', { params: { query } }), "Couldn't load the spaces.");
 
+/** @param {string} q */
+export const searchAdmin = (q) => unwrap(api.GET('/admin/search', { params: { query: { q } } }), "Couldn't search.");
+
 /** @param {string} url */
 export const traceSpaceAddress = (url) => unwrap(api.GET('/admin/space-addresses', { params: { query: { url } } }));
 

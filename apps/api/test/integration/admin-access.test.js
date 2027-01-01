@@ -27,6 +27,7 @@ const ROUTES = [
   ['GET', '/admin/logs', 'logs.view'],
   ['POST', '/admin/logs', 'logs.view'],
   ['GET', '/admin/sign-in-emails', STAFF],
+  ['GET', '/admin/search', STAFF],
 
   ['GET', '/admin/users', 'users.view'],
   ['POST', '/admin/users', 'users.view'],
@@ -116,6 +117,8 @@ const MISSING = {
   ':eventId': 'recMissing',
   ':type': 'no-such-type',
 };
+
+const NEEDED_QUERY = { '/admin/space-addresses': '?url=nobody.vercel.run', '/admin/search': '?q=nobody' };
 
 const pathFor = (path, ids = {}) => path.replace(/:\w+/g, (name) => String(ids[name] ?? MISSING[name]));
 const routesNeeding = (wanted) => ROUTES.filter(([, , needs]) => needs === wanted);
@@ -241,8 +244,10 @@ describe('admin and moderation access', { skip: needsDatabase }, () => {
     for (const [method, path, needs] of ROUTES) {
       const cookie = entry[String(needs)] ?? (await withPermissions(permissionsOf(needs)));
       const ids = method === 'GET' ? { ':spaceId': space.id, ':roleId': perk.id } : {};
-      const query = path === '/admin/space-addresses' ? '?url=nobody.vercel.run' : '';
-      const response = await request(method, pathFor(path, ids) + query, { cookie, body: { type: 'no-such-type' } });
+      const response = await request(method, pathFor(path, ids) + (NEEDED_QUERY[path] ?? ''), {
+        cookie,
+        body: { type: 'no-such-type' },
+      });
       assert.ok(![401, 403].includes(response.status), `${method} ${path} with ${needs}: ${response.status}`);
       if (method === 'GET' && !path.includes(':eventId')) assert.equal(response.status, 200, `${method} ${path}`);
       assert.notEqual(response.status, 500, `${method} ${path}`);

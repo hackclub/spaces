@@ -1928,6 +1928,48 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/search:
+    get:
+      tags: [Admin]
+      summary: Find a person or a space
+      description: Looks for a person's ID, username or email and for a space's ID, name or machine name. People are only included for callers with users.view, spaces only for callers with spaces.view. A search never matches the email of a space's owner.
+      x-permission: any admin permission
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: 'An ID can start with #'
+          schema: { type: string, minLength: 1, maxLength: 254 }
+      responses:
+        '200':
+          description: At most five people and five spaces. An exact ID comes first, then an exact username, email or machine name, then an exact space name, then names that start with the text, then the rest
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      oneOf:
+                        - type: object
+                          required: [kind, user]
+                          properties:
+                            kind: { const: person }
+                            user:
+                              $ref: '#/components/schemas/AdminUserRow'
+                        - type: object
+                          required: [kind, space]
+                          properties:
+                            kind: { const: space }
+                            space:
+                              $ref: '#/components/schemas/AdminSpaceRow'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /admin/space-addresses:
     get:
       tags: [Admin]

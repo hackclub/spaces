@@ -3094,6 +3094,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a person or a space
+         * @description Looks for a person's ID, username or email and for a space's ID, name or machine name. People are only included for callers with users.view, spaces only for callers with spaces.view. A search never matches the email of a space's owner.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description An ID can start with # */
+                    q: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description At most five people and five spaces. An exact ID comes first, then an exact username, email or machine name, then an exact space name, then names that start with the text, then the rest */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            success: true;
+                            data: ({
+                                /** @constant */
+                                kind: "person";
+                                user: components["schemas"]["AdminUserRow"];
+                            } | {
+                                /** @constant */
+                                kind: "space";
+                                space: components["schemas"]["AdminSpaceRow"];
+                            })[];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/space-addresses": {
         parameters: {
             query?: never;

@@ -90,6 +90,7 @@ import {
   deleteUser,
 } from './admin.repo.js';
 import { onOff, userFilterQuery } from './user-filters.js';
+import { searchEverything } from './search.repo.js';
 import { USER_SORTS, SPACE_SORTS, readCursor, nextCursor } from './list-sorting.js';
 import { logger } from '../../lib/logger.js';
 
@@ -335,6 +336,32 @@ router.get(
     res.status(200).json({
       success: true,
       data: { hostname, runs: runs.map((run) => ({ ...run, email: showEmail(run.email) })) },
+    });
+  },
+);
+
+router.get(
+  '/search',
+  requireStaff,
+  validate({
+    query: z.object({
+      q: z.string('Search for something').trim().min(1, 'Search for something').max(254, 'That search is too long'),
+    }),
+  }),
+  async (req, res) => {
+    const showEmail = emailsFor(req);
+    const found = await searchEverything(req.query.q, {
+      people: req.permissions.has('users.view'),
+      spaces: req.permissions.has('spaces.view'),
+      staffPermissionKeys: STAFF_PERMISSION_KEYS,
+    });
+    res.status(200).json({
+      success: true,
+      data: found.map((result) =>
+        result.kind === 'space'
+          ? { ...result, space: { ...result.space, email: showEmail(result.space.email) } }
+          : result,
+      ),
     });
   },
 );

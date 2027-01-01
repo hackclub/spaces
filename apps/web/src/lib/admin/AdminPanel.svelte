@@ -12,6 +12,7 @@
   import LogsTab from './LogsTab.svelte';
   import RolesTab from './RolesTab.svelte';
   import GiveRolesTab from './GiveRolesTab.svelte';
+  import JumpBox from './JumpBox.svelte';
   import McpTab from './McpTab.svelte';
   import UserManageModal from './UserManageModal.svelte';
   import SpaceModerationModal from './SpaceModerationModal.svelte';
@@ -95,11 +96,18 @@
   let spaceSort = $state('newest');
   let selectedSpaces = $state(new Set());
 
-  function showSpacesOf(user) {
-    spaceSearch = user.email;
+  function searchSpaces(search) {
+    spaceSearch = search;
     spaceType = 'all';
     spaceStatus = 'all';
     navigate(tabPath('spaces'));
+  }
+
+  const showSpacesOf = (user) => searchSpaces(user.email);
+
+  function goToSpace(space) {
+    if (canModerate) moderating = space;
+    else searchSpaces(space.sandbox_name ?? String(space.id));
   }
 
   function tabPath(tab) {
@@ -270,6 +278,9 @@
 <div class="page admin-panel">
   <header class="page-head">
     <h1 class="page-title">Admin panel</h1>
+    {#if can('users.view') || can('spaces.view')}
+      <JumpBox onperson={(user) => (managing = user)} onspace={goToSpace} />
+    {/if}
   </header>
 
   {#if me?.viewing_as}
@@ -448,6 +459,14 @@
 <style>
   .admin-panel {
     --page-width: 1440px;
+  }
+
+  .page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 24px;
   }
 
   .admin-layout {

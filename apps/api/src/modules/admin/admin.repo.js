@@ -19,10 +19,12 @@ export const countSpacesOverview = async (inactiveSince) => {
 const matchId = (column, search, partial) =>
   partial ? [`${column}::text like ?`, [likePattern(search)]] : [`${column}::text = ?`, [search]];
 
-const matchingUsers = ({ search = null, partialIds = false, filters = {} }) =>
+/** @param {{ search?: string | null, partialIds?: boolean, ids?: number[], filters?: Record<string, any> }} wanted */
+const matchingUsers = ({ search = null, partialIds = false, ids, filters = {} }) =>
   pg('users')
     .leftJoin('spaces', 'spaces.user_id', 'users.id')
     .modify((query) => {
+      if (ids) query.whereIn('users.id', ids);
       if (search) {
         query.where((match) =>
           match
